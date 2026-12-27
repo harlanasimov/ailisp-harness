@@ -3,312 +3,200 @@
 - **Status:** Draft
 - **Version:** 0.1.0
 - **Target Implementation:** Common Lisp / SBCL
-- **Architecture:** Modular Monolith implementation layers with All-Plugin Runtime composition
-- **Persistence:** PostgreSQL
+- **Architecture:** Modular monolith with composed plugin tree (RFC-0002–RFC-0005)
+- **Persistence:** Persistence service/backend plugins (RFC-0015/RFC-0028)
 - **Primary Object Model:** CLOS
-- **Package Management:** ASDF + AILisp Harness Plugin Registry
-- **Dependencies:** RFC-0001, RFC-0006, RFC-0007
+- **Package Management:** ASDF + manifest v2 plugin packages
+- **Dependencies:** RFC-0001, RFC-0002, RFC-0003, RFC-0004, RFC-0005, RFC-0006, RFC-0007
 
 ---
 
 ## 1. Abstract
 
-This RFC defines the unified Plugin Packaging and Lifecycle specification for AILisp Harness.
+This RFC defines Plugin Packaging and Lifecycle for AILisp Harness under the
+kernel, plugin, service/event, and composition architecture of
+RFC-0002–RFC-0005.
 
-AILisp Harness adopts the All-Plugin Architecture, providing capabilities such
-as Model Gateway, Agent Runtime, Tool Runtime, Memory, Execution Backend,
-Observability, and MCP/LSP integrations as installable, configurable,
-composable built-in core plugins or extension plugins. ACP/SDK/control protocol
-modes and the bootstrap host remain non-plugin host/protocol infrastructure.
+Product capabilities are built-in core plugins (`:core/*`) or extension/
+provider plugins composed through the same kernel lifecycle. The bootstrap
+host, kernel, platform, foundation, protocol/service-definition libraries, and
+host modes are non-plugin infrastructure.
 
 The plugin system is responsible for:
 
-1. Plugin metadata and package format.
-2. Plugin discovery and registration.
-3. Plugin version management.
-4. Plugin dependency declaration and dependency resolution.
-5. Plugin installation, initialization, startup, stopping, and uninstallation.
-6. Plugin lifecycle hooks.
-7. Plugin resource registration and automatic cleanup.
-8. Plugin configuration and Secret references.
-9. Plugin capability and service registration.
-10. Plugin health checks and failure isolation.
-11. Plugin upgrades, rollback, and compatibility checks.
-12. Dependency constraints and conflict handling between plugins.
+1. Safe plugin manifests (`plugin.sexp`, manifest version 2) and package
+   metadata.
+2. Discovery, registration, dependency/version resolution, and compatibility.
+3. Lifecycle operations: resolve, initialize, activate, deactivate, stop, unload.
+4. Plugin Context and Scope ownership with deterministic resource cleanup.
+5. Service/event registration through RFC-0004 contracts.
+6. Configuration schema and component configuration resolution under RFC-0005.
+7. Capability/permission declaration, trust, and governance integration.
+8. Failure isolation, bounded shutdown, recovery, replacement, and health.
+9. Lifecycle event publication and durable lifecycle records.
 
-The goal of this RFC is to establish a unified Plugin Runtime so that all core subsystems can be extended through the same mechanism without implementing lifecycle management separately for each type of plugin.
+### 1.1 Non-plugin boundaries
 
-### Non-plugin boundaries
-
-Replaceable product capabilities are composed as built-in and provider core
-plugins through the bootstrap host and service-driven plugin tree, while
-RFC-0001's layered ASDF modules remain the implementation substrate. The
-following boundaries apply:
-
-- The **bootstrap host** creates the kernel/context/catalog, resolves
-  profiles/bundles/patches, boots the plugin tree, and launches UI/protocol
-  modes; it is intentionally not a plugin.
-- **Kernel, platform, foundation, and protocol/service-definition libraries**
-  are shared infrastructure rather than plugins. A protocol library may define
-  a service contract while provider plugins implement it.
-- **Built-in core plugins** package product capabilities (for example
-  security, execution, model gateway, tools, session/persistence, context,
-  agent, workflow, observability, and control) and expose them through kernel
-  services, scopes, effects, config, health, and replacement semantics.
-- **Extension plugins** provide optional capabilities or alternate provider
-  implementations through the same kernel plugin lifecycle.
-- A plugin is a runtime composition and lifecycle unit, not every ASDF system,
-  function, or macro. Core modules may retain their existing internal
-  implementations while adding plugin wrappers and service contracts.
-- Security/trust rules protect security, execution, approval, policy, and
-  session-persistence contracts; replay/determinism rules require the
-  effective plugin composition to be recorded and checked for durable sessions.
-- CLI, control/ACP, session/event, MCP/LSP, and plugin surfaces follow their
-  respective specification contracts. Profile composition uses
-  `:plugin-bundles`/`:plugins` rows and service contracts only; flat profile
-  fields are outside this specification.
-
-The layered ASDF boundaries in RFC-0001 remain valid implementation packaging;
-the plugin tree does not require each module to implement its own
-plugin manager.
+- The bootstrap host (`ailh-boot`) creates the kernel/Context/catalog, resolves
+  canonical RFC-0005 Profiles/Bundles through the Composition Manager
+  (Composition Plan and Lock Manifest), boots/shuts down the plugin tree, and
+  launches modes; it is not a plugin and carries no capability business logic.
+- Kernel, platform, foundation, safe config, and protocol/service-definition
+  libraries are shared non-plugin infrastructure.
+- Built-in core plugins package product capabilities such as security,
+  execution, model gateway, tools, context, agent runtime, session/domain,
+  workflow, orchestration, observability, and control-facing services.
+- Extension/provider plugins supply concrete model, storage, execution,
+  integration, and tool providers through the same kernel lifecycle.
+- A plugin is a runtime composition/lifecycle unit, not every ASDF system or
+  function. Core modules remain layered ASDF implementation substrate wrapped
+  by plugin descriptors.
+- Profile composition uses only canonical RFC-0005 `:configuration`, `:bundles`,
+  `:plugins`, and optional `:extends`, `:patches`, `:governance` sections.
+  Legacy flat composition keys, profile plugin-directory fields, and context-key
+  dependency injection are not part of this specification.
 
 ## 2. Design Principles
 
 ### 2.1 Plugin as a First-class Runtime Component
 
-A plugin is not merely a code-loading unit; it is a complete component managed by the Runtime.
-
-A Plugin must have:
-
-- A unique identity.
-- An explicit version.
-- Dependency declarations.
-- A configuration Schema.
-- Services or capabilities it provides.
-- A lifecycle implementation.
-- A resource ownership scope.
-- A health check interface.
-- Optional upgrade and migration logic.
-
-Plugins must not manage their own lifecycle outside the Runtime.
+A plugin has unique identity, explicit version, dependency declarations,
+configuration schema, provided/consumed services and events, lifecycle entry
+points, resource ownership Scope, health contract, and optional migration/
+replacement metadata. Plugins MUST NOT manage lifecycle outside the Plugin
+Manager.
 
 ### 2.2 Explicit Lifecycle
 
-All plugins must pass through explicit lifecycle stages.
-
-The following are prohibited:
-
-- Automatically connecting to external services during package loading.
-- Starting background tasks during `defclass` or `defmethod` initialization.
-- Performing irreversible external side effects during ASDF loading.
-- Creating long-lived threads without Runtime management.
-- Continuing to hold Runtime resources after a plugin is uninstalled.
-
-ASDF is responsible for loading code, and the Plugin Manager is responsible for managing the plugin lifecycle.
+All plugins follow explicit kernel-managed stages. Prohibited: external
+connections during ASDF load/`defclass`, background tasks started during class
+or method initialization, irreversible side effects during loading, unmanaged
+long-lived threads, or retaining resources after unload. ASDF loads code; the
+Plugin Manager manages lifecycle.
 
 ### 2.3 Dependency Inversion
 
-Business modules depend on stable interfaces rather than concrete plugins.
-
-For example:
-
-- Agent Runtime depends on the Model Gateway Protocol.
-- Model Gateway Provider plugins implement Provider Adapters.
-- Tool Runtime depends on the Tool Provider Protocol.
-- MCP plugins provide a remote Tool Provider.
-- Memory Runtime depends on the Memory Backend Protocol.
-- PostgreSQL Memory plugins implement a persistent backend.
-
-Business modules must not directly depend on a specific vendor's plugin package.
+Business modules depend on stable versioned service contracts, not concrete
+plugins. Provider plugins implement or extend contracts; capability modules
+never import provider/integration implementations.
 
 ### 2.4 Explicit Resource Ownership
 
-Each plugin has its own independent Plugin Scope.
+Every activated plugin owns a kernel Scope. Services, event subscriptions,
+tools, timers, connections, file/process handles, and cleanup handlers are
+registered with that Scope. Closure rejects new acquisition, cancels related
+work, runs cleanup in reverse registration order, isolates/reports failures, and
+is idempotent. `effect-fiber` denotes Scope-owned resource ownership, not
+execution semantics.
 
-Resources registered while a plugin is starting must belong to that Scope:
+### 2.5 Runtime State Is Not Persistent State
 
-- Event Subscriptions.
-- Service Registrations.
-- Tool Registrations.
-- Background Tasks.
-- Scheduler Jobs.
-- Network Connections.
-- Database Connections.
-- File Handles.
-- Execution Workers.
-- Timers.
-- Health Check Providers.
-
-When a plugin stops, the Runtime must release these resources in reverse order.
-
-Cleanup must be idempotent and must execute all cleanup actions whenever possible. Multiple cleanup errors should be reported in aggregate rather than skipping remaining resources because of the first error.
-
-### 2.5 Runtime State Is Not Plugin State
-
-A distinction must be made between:
-
-- Plugin Definition: the static plugin definition.
-- Plugin Instance: a plugin instance within a particular Runtime.
-- Plugin Runtime State: in-process runtime state.
-- Plugin Persistent State: state that must be retained in the database.
-
-CLOS objects in a Lisp Image are not a persistent data source.
-
-Persistent data must use versioned DTOs or database records.
-
----
+Plugin definition, plugin instance, in-memory runtime state, and durable plugin
+state (records/configuration/migrations) are distinct. CLOS object identity is
+never persisted; durable state uses versioned records through persistence
+services.
 
 ## 3. Scope
 
 ### 3.1 In Scope
 
-This RFC defines:
-
-- Plugin Manifest.
-- Plugin Definition.
-- Plugin Instance.
-- Plugin Registry.
-- Plugin Manager.
-- Plugin Resolver.
-- Plugin Scope.
-- Plugin Lifecycle.
-- Service Registration.
-- Extension Points.
-- Plugin Configuration.
-- Plugin Dependency Graph.
-- Plugin Compatibility.
-- Plugin Upgrade and Rollback.
-- Plugin Health.
-- Plugin Failure Handling.
-- Plugin Security Boundary.
+Plugin manifest/package format, definition/instance model, discovery,
+registration, dependency/version resolution, lifecycle operations, lifecycle
+commands, Plugin Scope/resource ownership, service/event registration
+integration, configuration, compatibility, failure isolation, recovery,
+replacement, health, security/trust boundaries, and manager APIs.
 
 ### 3.2 Out of Scope
 
-The following are defined by other RFCs:
-
 | Subsystem | Specification |
 |---|---|
-| Runtime Context and overall lifecycle | RFC-0001 |
-| Model Gateway and Provider Protocol | RFC-0006 |
-| Agent Runtime and Context Management | RFC-0007 |
-| Detailed execution protocol for Tool Runtime | Subsequent Tool Runtime specification |
-| Memory data model and retrieval strategy | RFC-0013 |
-| DSL and macro system | RFC-0014 |
-| Persistence and Crash Recovery | RFC-0015 |
-| Live Programming and Image Management | RFC-0016 |
-| Execution Backend security isolation | RFC-0012 |
+| Kernel runtime primitives and Context/Scope/Fiber/Effect contracts | RFC-0002, RFC-0003 |
+| Service Registry and Event System semantics | RFC-0004 |
+| Profiles, Bundles, Composition Manager, configuration precedence | RFC-0005 |
+| Model Gateway and provider protocol | RFC-0006 |
+| Agent Runtime and context management | RFC-0007, RFC-0009 |
+| Session/Workspace/Task/Artifact domains | RFC-0010 |
+| Execution isolation and providers | RFC-0012, RFC-0030 |
+| Persistence and recovery | RFC-0015, RFC-0028 |
+| Tool/skill/workflow business contracts | RFC-0021, RFC-0022 |
 
-This RFC defines how these subsystems are installed and run as plugins; it does not redefine their internal business protocols.
-
----
+This RFC defines how capabilities are packaged, composed, and lifecycle-managed;
+it does not redefine their business protocols.
 
 ## 4. Terminology
 
 | Name | Definition |
 |---|---|
-| Plugin | An extension component managed by the Plugin Manager |
-| Plugin Manifest | Plugin metadata and dependency declarations |
-| Plugin Definition | The static CLOS definition of a plugin |
-| Plugin Instance | The plugin object actually running in a particular Runtime |
-| Plugin Registry | Registry of plugin metadata |
-| Plugin Manager | A component that manages the plugin lifecycle |
-| Plugin Resolver | A component that resolves plugin dependencies and version constraints |
-| Plugin Scope | The resource lifecycle scope owned by a plugin |
-| Plugin Provider | A plugin that implements a service interface |
-| Extension Point | A stable interface through which plugins can extend the system |
-| Service Contract | A versioned interface defined by a protocol/service-definition library and published by a plugin through the kernel service registry |
-| Plugin Bundle | A distributable plugin package |
-| Plugin Capability | A capability declared as provided by a plugin |
-| Plugin Dependency | A dependency of a plugin on another plugin or service |
-| Plugin Effect | Resources and side effects produced during a plugin's lifecycle |
+| Plugin | Lifecycle-managed runtime extension component |
+| Plugin Manifest | Safe S-expression descriptor (`plugin.sexp`, version 2) |
+| Plugin Definition | Static immutable descriptor/definition record |
+| Plugin Instance | Runtime object owned by a Plugin Manager and Scope |
+| Plugin Manager | Service owning discovery, registration, lifecycle, health, replacement |
+| Plugin Resolver | Deterministic dependency/version/compatibility resolver |
+| Plugin Scope | Kernel Scope owning a plugin's resources |
+| Service Contract | Versioned interface defined by a protocol/service-definition library |
+| Service Definition | Registry record with id, contract, implementation, version, owner, state, deps, metadata |
+| Plugin Package | Built-in or external distribution unit containing descriptor/ASDF/source/tests |
+| Bundle | RFC-0005 reusable composition collection of plugin references; not a runtime instance |
+| Profile | RFC-0005 runtime composition and configuration definition |
+| Composition Plan/Lock | Deterministic resolved composition and reproducible lock manifest |
+| Plugin Capability | Capability declared by a plugin (permission request only) |
+| Scope Resource | Resource/cleanup handler owned by a Plugin Scope |
 
----
+## 5. Plugin Architecture
 
-# 5. Plugin Architecture
-
-## 5.1 High-level Architecture
-
-The plugin system consists of the following components:
+### 5.1 Components
 
 ```text
-                 Bootstrap Host (non-plugin)
-                             |
-                  Runtime Kernel / Context
-                             |
-                     Plugin Manager
-                             |
-              +--------------+--------------+
-              |              |              |
-         Plugin Registry  Plugin Resolver  Plugin Loader
-              |              |              |
-              +--------------+--------------+
-                             |
-                      Plugin Lifecycle
-                             |
-              +--------------+--------------+
-              |              |              |
-          Plugin Scope   Service Registry  Event Bus
-              |              |              |
-              +--------------+--------------+
-                             |
-                     Plugin Instances
-                             |
-        +--------------------+--------------------+
-        |                    |                    |
-    Core Plugins        Provider Plugins     Extension Plugins
-        |                    |                    |
-    Agent Runtime        OpenAI Adapter        MCP Server
-    Tool Runtime         Anthropic Adapter     LSP Adapter
-    Memory Runtime       Local Model Adapter   Custom Tools
-    Execution Runtime    PostgreSQL Backend    Observability Exporter
+Bootstrap Host + Composition Manager (non-plugin)
+        |  Profile/Bundle -> Composition Plan/Lock
+        v
+Kernel Context + Plugin Manager
+        |
+        +-- Plugin Registry / Descriptor Catalog
+        +-- Plugin Resolver (dependencies, compatibility, cycles)
+        +-- Loader (ASDF + safe manifest discovery)
+        +-- Lifecycle Engine (Resolve/Initialize/Activate/Deactivate/Stop/Unload)
+        +-- Health/Recovery/Replacement Coordinator
+        |
+        v
+Plugin Instances (each owns Context binding + Scope + services/events)
+        |
+        +-- Core Plugins (:core/*)
+        +-- Provider/Extension Plugins (:provider/*, integrations, custom tools)
+        |
+Kernel Services: Context | Scope | Fibers | Effects | Services | Events
 ```
 
-### 5.2 Architectural Layers
+### 5.2 Responsibility Layers
 
-The target composition places a non-plugin bootstrap host above this plugin
-manager; the host creates the kernel and plugin runtime, resolves the profile
-plugin tree, and launches application modes. Core plugins and extension plugins
-are mounted beside one another in that tree rather than being wired by a
-privileged composition root.
+1. **Packaging:** manifest, version, dependencies, configuration schema,
+   provided/consumed services/events, capabilities/permissions.
+2. **Discovery:** built-in catalog descriptors plus explicit plugin-store/
+   descriptor locations referenced by the composition; discovery never starts
+   code or executes side effects.
+3. **Resolution:** dependency graph, version constraints, kernel compatibility,
+   cycle/conflict detection, deterministic order.
+4. **Lifecycle:** Resolve -> Initialize -> Activate -> Deactivate -> Stop ->
+   Unload with bounded timeout and failure isolation.
+5. **Services/Events:** registration through RFC-0004 Service Registry and
+   Event Dispatcher; scoped cleanup on deactivation.
+6. **Resource Management:** kernel Scope resource registration, cancellation,
+   reverse-order deterministic cleanup.
 
-**Layer 1: Plugin Packaging**
+The Plugin Manager runs inside the kernel runtime; host composition selects
+which plugins exist, while the Plugin Manager alone owns lifecycle transitions.
 
-Responsible for plugin description, versioning, dependencies, configuration Schema, and distribution.
-
-**Layer 2: Plugin Discovery**
-
-Responsible for resolving built-in core descriptors and per-user plugin-store
-descriptors referenced by active profile plugin rows. Profile plugin-directory
-discovery fields are not part of the profile schema.
-
-**Layer 3: Plugin Resolution**
-
-Responsible for version constraints, dependency graphs, conflict detection, and startup order.
-
-**Layer 4: Plugin Lifecycle**
-
-Responsible for installation, initialization, startup, stopping, uninstallation, and disposal.
-
-**Layer 5: Plugin Services**
-
-Responsible for registering capabilities such as Services, Tools, Model Providers, and Memory Backends with the Runtime.
-
-**Layer 6: Plugin Resource Management**
-
-Responsible for Plugin Scopes, Effects, and resource release.
-
----
-
-# 6. Plugin Manifest
-
-The Plugin Manifest is the foundation for plugin distribution and dependency resolution.
+## 6. Plugin Manifest v2
 
 The manifest is a safe S-expression descriptor named `plugin.sexp`. The reader
-binds `*read-eval*` NIL, enforces size, depth, cycle, and string bounds,
-validates allowed keys, and evaluates no code during parsing. Compiled-in
-built-in core descriptors use the same descriptor shape with source type
-`:built-in`; external `plugin.sexp` descriptors default to `:external` and
-cannot declare that built-in source type.
+binds `*read-eval*` NIL, bounds size/depth/cycles/strings, rejects duplicate or
+unknown keys and trailing forms, and evaluates no code during parsing.
+
+External descriptors default to source type `:external`; compiled-in built-in
+descriptors use the same shape with source type `:built-in` and may not be
+impersonated by external files. Only canonical manifest version 2 fields are
+accepted; legacy manifest fields are rejected.
 
 Example:
 
@@ -318,1786 +206,583 @@ Example:
  :factory "AILH-PROVIDER-EXAMPLE:MAKE-EXAMPLE-PROVIDER-PLUGIN"
  :description "Example model provider plugin"
  :version "1.0.0"
- :runtime-min-version "0.3.1"
- :manifest-version 1
- :service-contracts ((:id :example/model-provider :version "1.0"))
- :required-service-injections
- ((:id :model-gateway :contract-version "1.0"))
- :optional-service-injections ((:id :observability-hooks))
- :permissions (:network.outbound))
+ :kernel-compatibility (:min-version "0.3.1" :max-version "0.4.0")
+ :manifest-version 2
+ :dependencies (:required (:core/model-gateway) :optional nil)
+ :lifecycle (:resolve "AILH-KERNEL:PLUGIN-RESOLVE"
+             :initialize "AILH-KERNEL:PLUGIN-INITIALIZE"
+             :activate "AILH-KERNEL:PLUGIN-ACTIVATE"
+             :deactivate "AILH-KERNEL:PLUGIN-DEACTIVATE"
+             :stop "AILH-KERNEL:PLUGIN-STOP"
+             :unload "AILH-KERNEL:PLUGIN-UNLOAD"
+             :health "AILH-KERNEL:PLUGIN-HEALTH")
+ :provides (:services ((:id :example/model-provider :version "1.0"))
+            :events ((:type :example/provider-ready)))
+ :consumes (:services ((:id :model-gateway :contract-version "1.0" :required t))
+            :events nil)
+ :configuration (:optional (:timeout))
+ :capabilities (:model-provider)
+ :permissions (:network.outbound)
+ :metadata nil)
 ```
 
-Plugin descriptors use this single manifest contract; no format compatibility
-adapter layer is part of the specification.
-
-## 6.1 Descriptor Fields
-
-Every plugin descriptor must provide `:id`, `:system`, and `:factory`.
-Supported fields are:
+### 6.1 Descriptor Fields
 
 | Field | Description |
 |---|---|
-| `:id` | Stable unique plugin or descriptor ID (required keyword symbol) |
-| `:system` | ASDF system that loads the implementation (required) |
-| `:factory` | Factory designator/string that creates the plugin instance (required) |
+| `:id` | Stable unique plugin id symbol (required; must not embed a version) |
+| `:system` | ASDF system loading the implementation (required) |
+| `:factory` | Function/symbol/string designator creating the plugin instance (required) |
 | `:description` | Human-readable description |
-| `:version` | Plugin version (defaults to the Harness version when omitted) |
-| `:runtime-min-version` | Minimum compatible Harness version (optional `:runtime-max-version`) |
-| `:manifest-version` | Descriptor schema version (defaults to `1`) |
-| `:service-contracts` | Services provided with contract versions |
-| `:metadata` | Bounded declarative property list; known `:runtime-config` bindings/variants are validated before composition |
+| `:version` | Plugin semantic version (defaults to Harness version when omitted) |
+| `:kernel-compatibility` | `:min-version`/`:max-version` kernel compatibility range |
+| `:manifest-version` | Descriptor schema version; canonical value `2` |
+| `:dependencies` | `:required`/`:optional` plugin or service dependency declarations |
+| `:lifecycle` | Entry points for resolve/initialize/activate/deactivate/stop/unload/health |
+| `:provides` | `:services` (id + version/contract-version) and `:events` (`:type`) |
+| `:consumes` | `:services` (id + contract-version + required flag) and `:events` |
+| `:configuration` | Configuration requirements/schema metadata; secrets stay references |
+| `:capabilities` | Declared capability keywords (permission request) |
+| `:permissions` | Declared permission keywords (request only; Security Manager grants) |
+| `:metadata` | Bounded declarative metadata (for example validated `:runtime-config` bindings) |
 
-Optional dependency and permission fields include `:depends-on`,
-`:optional-dependencies`, `:version-requirements`,
-`:required-service-injections`, `:optional-service-injections`, and
-`:permissions`. Service injections use a service id symbol or
-`(:id SERVICE-ID :contract-version STRING)`; duplicates, conflicts, malformed
-keys, and self-injection are rejected. Service contracts are versioned
-independently of the plugin version.
+Dependency entries are plugin ids or plists with `:id`, `:min-version`,
+`:max-version`; duplicate/self/conflicting/malformed entries are rejected.
+Service contracts are versioned independently from plugin versions. Versioning
+follows Semantic Versioning `MAJOR.MINOR.PATCH`; kernel/service contracts carry
+independent versions.
 
-## 6.2 Plugin ID
+## 7. Plugin Package Format and ASDF Integration
 
-A plugin ID must be stable and unique within a catalog. Current built-in IDs use
-keyword namespaces such as:
-
-```text
-:core/security-manager
-:core/model-gateway
-:core/tool-registry
-:core/agent-loop
-:core/orchestration
-:provider/deepseek
-:provider/openai-compatible
-:provider/execution-local-process
-```
-
-External example plugins may use a simple keyword id such as `:hello`.
-
-A plugin ID should not contain a version number.
-
-## 6.3 Semantic Versioning
-
-Plugin versions use Semantic Versioning:
-
-`MAJOR.MINOR.PATCH`
-
-Rules:
-
-- MAJOR: Incompatible API or behavioral changes.
-- MINOR: Backward-compatible feature additions.
-- PATCH: Backward-compatible bug fixes.
-
-Runtime APIs and Service Contracts must also have independent versions.
-
-Compatibility between two Service Contracts cannot be determined solely from the plugin version.
-
----
-
-# 7. Plugin Bundle
-
-## 7.1 Bundle Structure
-
-Recommended plugin directory structure:
+Recommended package layout:
 
 ```text
-plugins/
-  model-provider-example/
-    plugin.sexp
-    model-provider-example.asd
-    README.md
-    LICENSE
-    src/
-      package.lisp
-      plugin.lisp
-      provider.lisp
-    tests/
-      package.lisp
-      plugin-tests.lisp
+plugins/model-provider-example/
+  plugin.sexp
+  model-provider-example.asd
+  README.md
+  LICENSE
+  src/package.lisp
+  src/plugin.lisp
+  src/provider.lisp
+  resources/        ; optional
+  migrations/       ; optional
+  tests/package.lisp
+  tests/plugin-tests.lisp
 ```
 
-Plugins that require external resources may also include:
+ASDF systems are the code-loading unit; they handle system location, Lisp
+dependencies, compilation, and FASL loading. The Plugin Manager handles
+registration, configuration validation, runtime dependency resolution,
+lifecycle, service/event registration, resource ownership, and unloading. ASDF
+dependencies and plugin dependency graphs are distinct and must remain
+consistent.
+
+Distribution sources include built-in descriptors, local plugin packages, and
+future verified repository/Git/signed packages. External packages must be
+source/version/integrity verified before activation; unverified packages must
+not be automatically loaded into a production runtime. `ailh-boot`/Plugin
+Manager never silently download plugins at startup.
+
+## 8. Plugin Object Model
+
+### 8.1 Plugin Definition
+
+`plugin-definition` is immutable static metadata: id, version, manifest,
+factory/implementation reference, lifecycle entry points, dependencies,
+provided/consumed services and events, configuration requirements, capabilities,
+permissions, and source type.
+
+### 8.2 Plugin Instance
+
+`plugin-instance` is runtime state owned by the Plugin Manager: id, definition,
+manifest/schema version, kernel/Context binding, configuration, lifecycle state,
+Scope, published services/subscriptions, resolved dependencies, health,
+activation/deactivation timestamps, and metadata. State transitions go through
+the kernel transition interface; consumers never mutate instance state directly.
+
+### 8.3 Plugin Base and Scope
+
+Plugins implement the kernel lifecycle protocol (`plugin-resolve`,
+`plugin-initialize`, `plugin-activate`, `plugin-deactivate`, `plugin-stop`,
+`plugin-unload`, `plugin-health`) and access Context, Scope, configuration,
+and services explicitly. Lifecycle generic default methods are no-ops returning
+success (`plugin-health` defaults to `:healthy`).
+
+Each plugin owns a kernel Scope (RFC-0003) with resources registered via
+`plugin-register-resource` or automatically attached by context/service/event/
+tool/permission registration. Closing a Scope is idempotent and rejects new
+resources; cleanup runs in reverse order even when individual handlers fail.
+Registering resources after Scope closure is prohibited.
+
+## 9. Plugin Lifecycle
+
+### 9.1 States
 
 ```text
-  execution-docker/
-    plugin.sexp
-    execution-docker.asd
-    src/
-    resources/
-    migrations/
-    tests/
-```
-
-## 7.2 ASDF Integration
-
-Common Lisp plugins use an ASDF System as their code-loading unit.
-
-For example:
-
-```lisp
-(asdf:defsystem "ailh-provider-example"
-  :description "Example Model Provider Plugin"
-  :version "1.0.0"
-  :depends-on ("ailh-kernel"
-               "ailh-llm")
-  :serial t
-  :components
-  ((:file "src/package")
-   (:file "src/provider")
-   (:file "src/plugin")))
-```
-
-ASDF is responsible only for:
-
-- Locating Systems.
-- Resolving Lisp System dependencies.
-- Loading Lisp source code or FASLs.
-- Providing compilation and loading mechanisms.
-
-The Plugin Manager is responsible for:
-
-- Plugin registration.
-- Configuration validation.
-- Plugin dependency resolution.
-- Lifecycle.
-- Service Registration.
-- Resource Ownership.
-- Plugin uninstallation and stopping.
-
-**The ASDF Dependency Graph and the Plugin Dependency Graph are two different graphs.**
-
-ASDF dependencies represent code-loading dependencies.
-
-Plugin dependencies represent runtime capability dependencies.
-
-The two must remain consistent, but must not be conflated.
-
-## 7.3 Plugin Distribution
-
-The initial version supports three sources:
-
-1. Built-in Plugins: Installed with the Harness.
-2. Local Plugins: Plugins in the local filesystem.
-3. Git Plugins: Plugins installed from a Git Repository.
-
-The following may be added later:
-
-- Plugin Registry.
-- OCI Artifact.
-- Signed Plugin Bundle.
-- Remote Plugin Repository.
-
-External plugin installation must verify source, version, and integrity.
-
-Unverified plugin packages must not be automatically loaded into a production Runtime.
-
----
-
-# 8. Plugin Object Model
-
-## 8.1 Plugin Definition
-
-A Plugin Definition represents the static definition of a plugin.
-
-```lisp
-(defclass plugin-definition ()
-  ((id
-    :initarg :id
-    :reader plugin-definition-id)
-
-   (name
-    :initarg :name
-    :reader plugin-definition-name)
-
-   (version
-    :initarg :version
-    :reader plugin-definition-version)
-
-   (manifest
-    :initarg :manifest
-    :reader plugin-definition-manifest)
-
-   (implementation-class
-    :initarg :implementation-class
-    :reader plugin-definition-class)
-
-   (dependencies
-    :initarg :dependencies
-    :reader plugin-definition-dependencies)
-
-   (provides
-    :initarg :provides
-    :reader plugin-definition-provides)
-
-   (configuration-schema
-    :initarg :configuration-schema
-    :reader plugin-definition-configuration-schema)))
-```
-
-## 8.2 Plugin Instance
-
-A Plugin Instance represents a running instance of a plugin within a particular Runtime.
-
-```lisp
-(defclass plugin-instance ()
-  ((id
-    :initarg :id
-    :reader plugin-instance-id)
-
-   (definition
-    :initarg :definition
-    :reader plugin-instance-definition)
-
-   (runtime-context
-    :initarg :runtime-context
-    :reader plugin-runtime-context)
-
-   (state
-    :initform :discovered
-    :accessor plugin-state)
-
-   (configuration
-    :initarg :configuration
-    :accessor plugin-configuration)
-
-   (scope
-    :initform nil
-    :accessor plugin-scope)
-
-   (services
-    :initform nil
-    :accessor plugin-services)
-
-   (dependencies
-    :initform nil
-    :accessor plugin-resolved-dependencies)
-
-   (health
-    :initform :unknown
-    :accessor plugin-health-status)
-
-   (started-at
-    :initform nil
-    :accessor plugin-started-at)
-
-   (stopped-at
-    :initform nil
-    :accessor plugin-stopped-at)))
-```
-
-## 8.3 Plugin Scope
-
-Each plugin has an independent resource Scope.
-
-```lisp
-(defclass plugin-scope ()
-  ((plugin-id
-    :initarg :plugin-id
-    :reader plugin-scope-plugin-id)
-
-   (runtime-context
-    :initarg :runtime-context
-    :reader plugin-scope-runtime-context)
-
-   (effects
-    :initform nil
-    :accessor plugin-scope-effects)
-
-   (state
-    :initform :active
-    :accessor plugin-scope-state)
-
-   (lock
-    :initform (bt:make-lock "plugin-scope")
-    :reader plugin-scope-lock)))
-```
-
-An Effect represents a cleanable resource registered by a plugin.
-
-```lisp
-(defclass effect ()
-  ((description
-    :initarg :description
-    :reader effect-description)
-
-   (owner
-    :initarg :owner
-    :reader effect-owner)
-
-   (disposed-p
-    :initform nil
-    :reader effect-disposed-p)
-
-   (failed-p
-    :initform nil
-    :reader effect-failed-p)
-
-   (condition
-    :initarg :condition
-    :initform nil
-    :accessor effect-condition)))
-```
-
-When registering a resource, a cleanup action must be registered at the same time.
-
-```lisp
-(plugin-register-effect cleanup-function &key description)
-
-(scope-add-effect scope effect)
-```
-
-Cleanup order must be the reverse of registration order.
-
-Closing a Scope must be idempotent.
-
-Registering new Effects after a Scope has been closed is prohibited.
-
----
-
-# 9. Plugin Lifecycle
-
-## 9.1 Lifecycle States
-
-Plugin lifecycle:
-
-```text
-DISCOVERED
+Discovered
     |
-    v
-RESOLVED
+Registered
     |
-    v
-INSTALLED
+Resolved
     |
-    v
-INITIALIZED
+Initialized
     |
-    v
-STARTED
+Activated
     |
-    v
-STOPPING
+Deactivating
     |
-    v
-STOPPED
+Stopped
     |
-    v
-DISPOSED
+Unloaded
 ```
 
-Failure state:
+Any lifecycle operation MAY move a plugin to `Failed`. Recovery is a controlled
+operation (reinitialization/replacement/restart through dependency and
+governance validation), not a direct state jump from `Failed` to `Activated`.
 
-```text
-FAILED
-```
+### 9.2 Operations
 
-State descriptions:
-
-| State | Description |
+| Operation | Responsibility |
 |---|---|
-| DISCOVERED | Manifest has been discovered |
-| RESOLVED | Dependencies have been resolved |
-| INSTALLED | Plugin code and configuration have been installed |
-| INITIALIZED | Plugin initialization succeeded |
-| STARTED | Plugin is running and providing services |
-| STOPPING | Shutting down |
-| STOPPED | Stopped, but can still be restarted |
-| DISPOSED | Plugin instance has been destroyed |
-| FAILED | A lifecycle operation failed |
+| Discover | Locate/validate descriptor metadata and entry point without code side effects |
+| Register | Register identity and manifest in the Plugin Manager/registry |
+| Resolve | Validate dependencies, versions, kernel compatibility, cycles, conflicts |
+| Initialize | Allocate Context/Scope, validate configuration, resolve dependencies, prepare internal components/resources |
+| Activate | Make capabilities available: publish services, subscribe events, start managed background work/health |
+| Deactivate | Stop accepting new work, mark services unavailable, drain/cancel plugin-owned effects |
+| Stop | Terminate active work within timeout, unregister services/subscriptions, release Scope resources |
+| Unload | Remove plugin-owned runtime registrations/instance after cleanup completes |
 
-### 9.2 Lifecycle Transition Rules
+Each operation has an explicit success/failure result. Jumping from
+`Discovered` directly to `Activated` is prohibited; all transitions go through
+`transition-plugin-state` and illegal transitions signal
+`invalid-plugin-state-transition`.
 
-Valid state transitions:
+### 9.3 Lifecycle Semantics
 
-| From | To | Operation |
-|---|---|---|
-| DISCOVERED | RESOLVED | resolve |
-| RESOLVED | INSTALLED | install |
-| INSTALLED | INITIALIZED | initialize |
-| INITIALIZED | STARTED | start |
-| STARTED | STOPPING | stop |
-| STOPPING | STOPPED | finish-stop |
-| STOPPED | INITIALIZED | initialize-again |
-| STOPPED | DISPOSED | dispose |
-| FAILED | STOPPED | recover |
-| FAILED | DISPOSED | dispose |
+- **Discover/Register:** safe descriptor parsing; duplicate IDs rejected;
+  external descriptors cannot claim built-in source.
+- **Resolve:** check kernel compatibility, dependencies, provided/consumed
+  contracts, cycles, and conflicts; produce deterministic order.
+- **Initialize:** create Context binding/Scope, apply configuration schema,
+  resolve required services; failure rolls back partially initialized resources.
+- **Activate:** publish services via `plugin-provide-service`, subscribe events
+  through Scope-managed helpers, start managed Fibers/tasks/health; only after
+  successful initialization and dependency activation.
+- **Deactivate/Stop:** stop new work, mark services unavailable, cancel/drain
+  active operations under shutdown policy/timeout, unregister services and
+  event subscriptions, close Scope and release resources; cleanup is idempotent.
+- **Unload:** only after cleanup completes; removes instance/runtime
+  registrations; does not delete durable package records/migrations.
 
-Jumping directly from `DISCOVERED` to `STARTED` is prohibited.
+Failure in any stage is isolated, recorded, and reported through events and
+health; dependent plugins are deactivated/stopped in reverse order when
+required. Automatic recovery MUST NOT bypass dependency or governance checks.
 
-All state changes must go through a unified state transition interface.
+## 10. Dependency Management
 
-```lisp
-(defgeneric transition-plugin-state (plugin new-state
-                                     &key reason))
-```
+### 10.1 Dependency Types
 
-An illegal transition must signal:
+- **Plugin dependency:** explicit plugin id/range.
+- **Service dependency:** required/optional service contract with contract
+  version constraints.
+- **Runtime/kernel dependency:** kernel compatibility range.
+- **Capability/permission dependency:** declared capability requirement
+  validated by governance.
+- **Optional dependency:** failure/absence may allow degraded operation only
+  when the plugin explicitly supports it; required dependency failure blocks
+  activation.
 
-```lisp
-invalid-plugin-state-transition
-```
+### 10.2 Resolution
 
-### 9.3 Plugin Lifecycle Contract
+The Resolver MUST:
 
-Plugin base class:
+1. Collect target plugins/bundles/profiles.
+2. Parse and validate manifests.
+3. Validate kernel compatibility and source type.
+4. Resolve plugin versions and required/optional service dependencies.
+5. Detect missing/conflicting/incompatible dependencies and cycles.
+6. Build a DAG and topologically sort for deterministic initialization/
+   activation order.
+7. Reject circular dependencies by default; shared contracts must be extracted
+   rather than hidden by arbitrary cycle breaking.
+8. Produce the deterministic Composition Plan/order and lock data (RFC-0005).
 
-```lisp
-(defclass harness-plugin ()
-  ((context
-    :initarg :context
-    :accessor plugin-context)
+Policy defaults: one active provider per service unless explicit profile/
+`:replace`/binding selects another; no silent dependency upgrades; no network
+auto-install at startup; one active instance per plugin id per runtime by
+default. Provider pools/multi-instance isolation are future extensions.
 
-   (scope
-    :initform nil
-    :accessor plugin-scope)
+### 10.3 Service Resolution Instead of Context Injection
 
-   (configuration
-    :initarg :configuration
-    :accessor plugin-configuration)))
-```
-
-Lifecycle Generic Functions:
-
-```lisp
-(defgeneric plugin-resolve (plugin resolver))
-
-(defgeneric plugin-install-resources (plugin context))
-
-(defgeneric plugin-initialize (plugin context))
-
-(defgeneric plugin-start (plugin context))
-
-(defgeneric plugin-stop (plugin context))
-
-(defgeneric plugin-dispose (plugin context))
-
-(defgeneric plugin-health (plugin context))
-
-(defgeneric plugin-configure (plugin configuration))
-```
-
-Default implementations:
+Plugins receive dependencies by resolving versioned services through the
+Context-bound Service Registry (RFC-0004) during initialization/activation;
+arbitrary context-key dependency injection is prohibited.
 
 ```lisp
-(defmethod plugin-resolve ((plugin harness-plugin) resolver)
-  t)
-
-(defmethod plugin-install-resources ((plugin harness-plugin) context)
-  t)
-
-(defmethod plugin-initialize ((plugin harness-plugin) context)
-  t)
-
-(defmethod plugin-start ((plugin harness-plugin) context)
-  t)
-
-(defmethod plugin-stop ((plugin harness-plugin) context)
-  t)
-
-(defmethod plugin-dispose ((plugin harness-plugin) context)
-  t)
-
-(defmethod plugin-health ((plugin harness-plugin) context)
-  :healthy)
-```
-
-The default methods apply only to plugins with no additional lifecycle behavior.
-
-### 9.4 Lifecycle Semantics
-
-**Resolve**
-
-- Check dependencies.
-- Check version constraints.
-- Check conflicts.
-- Build the dependency graph.
-- Determine initialization order.
-
-**Install**
-
-- Check the code package and resources.
-- Validate the Manifest.
-- Validate the configuration Schema.
-- Prepare persistent resources required by the plugin.
-- External services should not be started by default.
-
-**Initialize**
-
-- Create the Plugin Scope.
-- Inject the Runtime Context.
-- Inject dependent services.
-- Validate configuration.
-- Register internal components.
-- Prepare resources required for startup.
-
-**Start**
-
-- Establish connections.
-- Register Services.
-- Register Event Subscriptions.
-- Start background tasks.
-- Start Health Checks.
-- Expose capabilities externally.
-
-**Stop**
-
-- Stop accepting new requests.
-- Mark the plugin as Draining.
-- Wait for active operations to finish or until the timeout expires.
-- Cancel background tasks.
-- Unregister externally exposed Services.
-- Clean up the Plugin Scope.
-
-**Dispose**
-
-- Clean up instance-level resources.
-- Release object references that are no longer needed.
-- Remove the plugin instance record from the Runtime.
-
-Dispose is not equivalent to deleting the plugin package from disk.
-
----
-
-# 10. Dependency Management
-
-## 10.1 Dependency Types
-
-Plugin dependencies are divided into:
-
-1. Plugin Dependency.
-2. Service Dependency.
-3. Runtime Dependency.
-4. Capability Dependency.
-5. Optional Dependency.
-
-### Plugin Dependency
-
-Depends on another explicit plugin ID.
-
-For example:
-
-```text
-model-openai
-    -> models-core
-```
-
-### Service Dependency
-
-Depends on an abstract service rather than a specific implementation.
-
-For example:
-
-```text
-agent-runtime
-    -> model-gateway
-```
-
-### Runtime Dependency
-
-Requires a specific version of the AILisp Harness Runtime.
-
-### Capability Dependency
-
-Requires the Runtime to provide a specific capability.
-
-For example:
-
-```text
-scheduler
-event-bus
-secret-store
-persistence
-```
-
-### Optional Dependency
-
-A plugin can continue running without this dependency, but the related functionality is unavailable.
-
-## 10.2 Dependency Graph
-
-Plugin dependencies form a directed graph whose roots are non-plugin
-infrastructure and service contracts, not runtime-core/plugin-api plugins:
-
-```text
-Bootstrap Host + kernel/platform/foundation/protocol libraries (non-plugin)
-    |  (provide kernel service contracts and plugin lifecycle)
-    |
-    +---- models-core (:core/model-gateway)
-    |        |
-    |        +---- :provider/deepseek
-    |        +---- :provider/openai-compatible
-    |
-    +---- agents-core (:core/agent-registry, :core/agent-loop, :core/agent-manager)
-    |        |
-    |        +---- agent extension plugins
-    |
-    +---- tools-core (:core/tool-registry, :core/tool-executor, :core/builtin-tools)
-    |        |
-    |        +---- :core/mcp
-    |        +---- custom tool plugins
-    |
-    +---- memory-core (built-in core plugin, RFC-0013)
-    |        |
-    |        +---- memory provider plugins
-    |
-    +---- execution-core (:core/security-manager, :core/execution-service, :core/execution)
-             |
-             +---- :provider/execution-local-process
-             +---- :provider/execution-terminal
-             +---- :provider/execution-browser
-```
-
-Runtimes, kernel primitives, and protocol libraries are not plugin nodes; they
-supply the service contracts and lifecycle that plugins depend on.
-
-## 10.3 Resolution Algorithm
-
-The Resolver must:
-
-1. Collect all target plugins.
-2. Read the Manifests.
-3. Validate Runtime compatibility.
-4. Resolve plugin version constraints.
-5. Resolve Service Dependencies.
-6. Check for missing dependencies.
-7. Check for version conflicts.
-8. Check for circular dependencies.
-9. Build a directed acyclic graph.
-10. Perform topological sorting.
-11. Output the installation and startup plan.
-
-If a circular dependency is found, startup is rejected by default.
-
-Circular dependencies must not be concealed by arbitrarily breaking dependency order.
-
-For modules that require bidirectional collaboration, the shared protocol should be extracted into an independent Core Package.
-
-## 10.4 Dependency Resolution Policy
-
-The initial version adopts a conservative policy:
-
-- Each Service has only one Active Provider by default.
-- Multiple Providers must be selected through explicit configuration.
-- Optional Providers do not participate in mandatory dependencies.
-- Version constraints must be explicit.
-- Silent dependency upgrades are not allowed.
-- Automatically installing plugins from the network when the Runtime starts is not allowed.
-- The same Plugin ID has only one Active Instance in the same Runtime by default.
-
-Provider Pools, load balancing, and multi-instance isolation may be supported later.
-
-## 10.5 Dependency Injection
-
-Plugin dependencies are injected through the kernel service registry bound to
-the Runtime Context.
-
-For example:
-
-```lisp
-(defmethod plugin-initialize ((plugin agent-runtime-plugin)
-                              context)
-  (let ((gateway
-          (context-resolve-service context :model-gateway))
-        (tool-registry
-          (context-resolve-service context :tool-registry))
-        (context-controller
-          (context-resolve-service context :context-controller)))
+(defmethod plugin-initialize ((plugin provider-plugin) context)
+  (let ((gateway (context-resolve-service context :model-gateway)))
     ...))
 ```
 
-Plugins must not search for global variables on their own or access the internal instances of other plugins.
+Plugins MUST NOT search global variables or access another plugin's internal
+instance. Runtime/config values are explicit arguments or registered services,
+not hidden dynamic pointers.
 
----
+## 11. Service Registry Integration
 
-# 11. Service Registry
+Service registration, resolution, lifecycle, and replacement semantics are
+defined by RFC-0004. Every service definition includes unique id,
+contract/interface, implementation reference, version, owner plugin, lifecycle
+state, dependency declarations, and configuration/metadata. Service lifecycle
+is:
 
-## 11.1 Purpose
-
-The Service Registry is responsible for registering, resolving, and discovering
-versioned services provided by plugins. The service registry bound to a context
-is the single authoritative service source; context keys are not used for
-service lookup. Service registries may be strict isolated boundaries
-(`:isolated t`) or snapshots produced through the kernel `isolate` primitive;
-isolated registries keep parent links for ownership/kernel inheritance but do
-not fall back to parent definitions.
-
-A service definition includes:
-
-- Service ID.
-- Contract Version.
-- Owner / provider identity.
-- Dependencies and optional injection map.
-- Factory or constant value.
-- Resolution scope (`:singleton` or `:transient`).
-
-## 11.2 Service Registration
-
-```lisp
-(defclass service-definition ()
-  ((id
-    :initarg :id
-    :reader service-definition-id)
-
-   (dependencies
-    :initarg :dependencies
-    :initform nil
-    :reader service-definition-dependencies)
-
-   (inject
-    :initarg :inject
-    :initform nil
-    :reader service-definition-inject)
-
-   (factory
-    :initarg :factory
-    :reader service-definition-factory)
-
-   (value
-    :initarg :value
-    :reader service-definition-value)
-
-   (scope
-    :initarg :scope
-    :initform :singleton
-    :reader service-definition-scope)
-
-   (owner
-    :initarg :owner
-    :reader service-definition-owner)
-
-   (contract-version
-    :initarg :contract-version
-    :initform "1.0"
-    :reader service-definition-contract-version)))
+```text
+Registered -> Initialized -> Available -> Unavailable -> Unregistered
 ```
 
-Public API:
+with `Failed` reachable on unsafe initialization/execution; only `Available`
+services resolve for normal work. Registration validates identifier/contract,
+rejects conflicting registrations unless explicitly authorized, binds owner
+plugin/Scope, and validates required dependencies before activation.
+
+Plugin lifecycle owns service transitions: activation publishes services;
+deactivation marks them unavailable and stops new dispatch; drain completes
+before registration removal; stop/unload cleans up Scope/service resources. The
+registry MUST NOT report an available service after its plugin stopped. Service
+replacement validates compatibility, preserves ownership, analyzes active
+consumers, and fails safely. Context resolution uses only the Context-bound
+registry; protected contracts enforce contract version, permissions, and
+profile governance/trust on every registration path including scoped overlays.
+
+## 12. Extension Points and Provider Selection
+
+Extensions are versioned service contracts, registered event types, plugin rows/
+configuration, and scoped contributions; there is no global mutable extension
+point registry. Representative contracts include model gateway/provider
+registry, agent/run/loop/context, tool registry/executor, execution service/
+backends, session/persistence, content/artifact, observability, skills,
+workflow, orchestration/subagent, security/approval, and domain services.
+
+Provider selection uses canonical RFC-0005 profile rows and explicit
+`:replace`/`:service-binding`/governance rules, not runtime globals:
 
 ```lisp
-(make-service-registry &key parent)
-
-(service-registry-register registry service-id
-                           &key dependencies inject factory value
-                                scope owner contract-version)
-
-(service-registry-find registry service-id)
-
-(service-registry-resolve registry service-id &key context)
-
-(service-registry-unregister registry service-id)
-
-(service-registry-ids registry &key include-inherited)
-```
-
-Context bindings:
-
-```lisp
-(context-bind-service-registry context registry)
-
-(context-service-registry context)
-
-(ensure-context-service-registry context)
-
-(context-install-service context service-id value
-                         &key contract-version owner)
-
-(context-resolve-service context service-id)
-```
-
-`context-resolve-service` resolves only through the bound service registry and
-returns `(values value found-p)`. A registry may have a parent registry; local
-definitions shadow parent definitions without mutating the parent, and removing
-a local definition restores the parent definition. Protected contracts enforce
-contract version, permission, and explicit trust authorization on every
-registration path, including scoped overlays.
-
-### 11.3 Service Ownership
-
-A Service must be bound to the Provider Plugin Scope.
-
-When the plugin stops:
-
-1. The Service state becomes unavailable.
-2. The Runtime stops dispatching new requests to it.
-3. Active calls enter Drain.
-4. The registration is removed after Drain completes.
-5. Service resources are cleaned up.
-
-The Service Registry must not continue to mark a Service as available after its plugin has stopped.
-
-### 11.4 Service Contract
-
-Each Service must have a stable interface protocol.
-
-For example:
-
-| Service | Contract |
-|---|---|
-| Model Gateway | RFC-0006 |
-| Agent Runtime | RFC-0007 |
-| Tool Runtime | Tool Runtime Protocol |
-| Memory | RFC-0013 |
-| Execution Backend | RFC-0012 |
-| Event Bus | RFC-0001 |
-| Persistence | RFC-0015 |
-
-Service Contracts are separate from plugin implementations.
-
----
-
-# 12. Extension Points
-
-AILisp Harness exposes extension points through versioned service contracts,
-profile plugin rows, and scoped contributions. There is no global mutable
-extension-point registry: plugins publish or consume service contracts, and
-scoped overrides are published as contributions in the owning plugin or agent
-scope.
-
-Representative service-contract extension points include:
-
-| Service Contract | Purpose |
-|---|---|
-| `:model-gateway`, `:provider-registry` | Model provider and routing integration |
-| `:agent-registry`, `:agent-loop`, `:agent-manager` | Agent runtime and loop strategy |
-| `:tool-registry`, `:tool-executor` | Tool definitions and guarded execution |
-| `:execution-service`, `:execution` | Execution backends |
-| `:persistence-service`, `:session-persistence` | Persistence and session storage |
-| `:observability-hooks` | Observability hooks and exporters |
-| `:skill-registry`, `:workflow-registry` | Skills and workflow registration |
-| `:orchestration-runtime`, `:subagent-manager` | Orchestration and subagent coordination |
-
-Every Service Contract and Extension Point must have an explicit Protocol
-Definition.
-
-Plugin compatibility must not be determined solely by whether a Symbol exists in a Lisp Package.
-
-## 12.1 Provider Selection
-
-A Service Contract has one active provider in the effective plugin tree by
-default. Alternate or replacement providers are selected through profile
-`:plugins` rows and `:replace`/`:service-binding` rules rather than runtime
-configuration globals.
-
-For example:
-
-```lisp
-(:plugin-bundles (:core-base :core-model :core-providers)
+(:id "provider-profile"
+ :version "1.0.0"
+ :configuration (:provider-id :openai :model "gpt-4.1")
+ :bundles (:core-base :core-model :core-providers)
  :plugins
- ((:id :core/model-gateway
-   :plugin :core/model-gateway)
-  (:id :provider/openai-compatible
+ ((:id :provider/openai-compatible
    :plugin :provider/openai-compatible
    :service-binding :provider-registry
    :config (:provider-id :openai
             :base-url "https://api.openai.com/v1"
-            :credential-env "OPENAI_API_KEY"))))
+            :credential-env "OPENAI_API_KEY")))
+ :governance (:trusted-plugins ()))
 ```
 
-This may be extended in the future to:
+Future routing modes (primary/fallback, weighted, capability/cost/latency
+routing) remain inside RFC-0006 model routing contracts. Provider plugins MUST
+NOT redefine contracts or silently replace protected contracts; replacement
+requires explicit profile/policy/trust authorization and compatibility checks.
 
-- Primary / Fallback.
-- Round Robin.
-- Weighted Routing.
-- Capability-based Routing.
-- Cost-based Routing.
-- Latency-based Routing.
+## 13. Plugin Configuration
 
-Specific model routing is still defined by RFC-0006.
-
----
-
-# 13. Plugin Configuration
-
-## 13.1 Configuration Sources
-
-Plugin configuration sources:
-
-1. Runtime Defaults.
-2. Plugin Defaults.
-3. Runtime Configuration File.
-4. Environment Variables.
-5. Secret Store.
-6. Explicit Runtime API.
-
-Precedence is defined by the Runtime Configuration Policy and must remain predictable.
-
-Recommended:
+Configuration follows RFC-0005's fixed precedence:
 
 ```text
-Runtime Defaults
-      |
 Plugin Defaults
-      |
-Runtime Config
-      |
-Environment Overrides
-      |
-Secret References
+  -> Bundle Configuration
+  -> Profile Configuration
+  -> Environment Configuration
+  -> Explicit Runtime Overrides
 ```
 
-Secrets should not be written into the Manifest as plain strings.
+Plugin configuration schemas declare keys/types/defaults/required fields and
+secret-reference formats. Configuration flow: load layered configuration ->
+validate schema -> resolve secret references -> normalize values -> configure/
+initialize plugin. Secrets are references (environment/secret provider), never
+literal manifest/profile values or unredacted logs/events. Config updates are
+explicit: hot-apply, reconfigure, or restart-required behavior is declared by
+the plugin; running instances are not mutated implicitly by default.
 
-## 13.2 Configuration Schema
+## 14. Plugin Security and Governance
 
-Each plugin should provide a configuration Schema.
+Trust levels (built-in, verified, local, untrusted) inform policy but never
+substitute for permission authorization. Manifest `:capabilities`/`:permissions`
+are requests; the Security Manager grants/denies based on validated policy,
+principal, and governance. Plugins cannot expand their own permissions.
 
-Example:
+Protected services (security, execution, approval, policy, session/persistence,
+and execution/storage backends) require explicit manifest permission plus
+profile `:governance (:trusted-plugins ...)` authorization for external
+providers; protected contracts reject unauthorized/incompatible registration on
+every path, including scoped overlays. Built-in plugins must also follow
+capability policy.
 
-```json
-{
-  "type": "object",
-  "properties": {
-    "base_url": {
-      "type": "string"
-    },
-    "api_key": {
-      "type": "string",
-      "format": "secret-reference"
-    },
-    "timeout": {
-      "type": "integer",
-      "default": 30
-    }
-  },
-  "required": ["api_key"]
-}
-```
+Native Lisp plugins share the trusted Lisp image and are not a sandbox; CLOS/
+package namespaces do not provide security isolation. Untrusted plugins and
+generated code MUST NOT load directly into the main Lisp image and must use
+process/container/execution isolation (RFC-0012/RFC-0030). Source/integrity
+verification and least-privilege permissions apply before activation.
 
-Configuration flow:
-
-```text
-Load Configuration
-        |
-Validate Schema
-        |
-Resolve Secret References
-        |
-Normalize Values
-        |
-Plugin Configure
-        |
-Initialize
-```
-
-Configuration updates must not modify a running plugin instance directly by default.
-
-The following should be chosen according to the plugin's declaration:
-
-- Hot Apply.
-- Reconfigure.
-- Restart Required.
-
-## 13.3 Configuration API
-
-```lisp
-(defgeneric validate-plugin-configuration
-    (plugin configuration))
-
-(defgeneric load-plugin-configuration
-    (plugin source))
-
-(defgeneric update-plugin-configuration
-    (plugin configuration
-     &key restart-policy))
-```
-
----
-
-# 14. Plugin Security
-
-## 14.1 Trust Levels
-
-Plugins are managed according to trust level:
-
-| Level | Description |
-|---|---|
-| Built-in | Plugins bundled with the Harness |
-| Verified | Plugins that have been signed or audited |
-| Local | Local plugins installed by the user |
-| Untrusted | Plugins from unverified sources |
-
-Trust level cannot substitute for permission authorization.
-
-Even Built-in Plugins must follow the Runtime's Capability Policy.
-
-## 14.2 Capability Declaration
-
-Plugins must declare the capabilities they require.
-
-For example:
-
-```json
-{
-  "security": {
-    "capabilities": [
-      "network.outbound",
-      "filesystem.read:/workspace",
-      "secrets.read:openai-api-key"
-    ]
-  }
-}
-```
-
-Declarations in the Manifest are only permission requests, not permission grants.
-
-Final authorization is determined by the Runtime Security Manager.
-
-Plugins must not expand their own permissions.
-
-## 14.3 In-process Plugin Limitation
-
-When Common Lisp plugins run in the same Lisp Image, CLOS and Package Namespaces do not provide security isolation.
-
-Therefore:
-
-- Untrusted plugins must not be loaded directly into the main Lisp Image.
-- Execution of untrusted code must use a separate process or Execution Backend.
-- Plugin Capabilities must not be regarded as a sandbox for malicious Lisp code.
-- Source and integrity verification must be performed before installing a plugin.
-- Plugin runtime permissions must follow the principle of least privilege.
-
-True isolation requires a process, container, or other controlled execution boundary.
-
----
-
-# 15. Plugin Failure Handling
-
-## 15.1 Failure Categories
+## 15. Failure Handling and Recovery
 
 | Failure | Handling |
 |---|---|
-| Manifest Invalid | Reject discovery or installation |
-| Dependency Missing | Reject resolution |
-| Version Conflict | Reject resolution |
-| Initialization Failure | Roll back initialization resources |
-| Startup Failure | Clean up resources that have already started |
-| Health Check Failure | Mark as Degraded |
-| Service Failure | Reject new requests and trigger the recovery policy |
-| Stop Timeout | Enter the exceptional cleanup flow |
-| Dispose Failure | Aggregate errors and record them |
-| Dependency Failure | Stop or degrade consumers according to the dependency policy |
+| Invalid manifest / duplicate id | Reject discovery/registration |
+| Missing/conflicting dependency, cycle, incompatible kernel | Reject resolution |
+| Initialization failure | Roll back partial resources, mark Failed, report |
+| Activation failure | Deactivate/stop already activated resources in reverse order, mark Failed |
+| Health check failure | Mark degraded/unhealthy; report; policy may restart/replace |
+| Service failure | Mark unavailable, reject new work, apply recovery policy |
+| Stop timeout | Bounded exceptional cleanup, report unresolved resources |
+| Cleanup failure | Aggregate/report; continue remaining cleanup |
+| Dependency failure | Stop/degrade consumers according to dependency policy |
+| Unload failure | Keep instance observable in Failed/cleanup-needed state; do not claim unloaded |
 
-## 15.2 Failure Isolation
+A single optional plugin failure should not crash the runtime; required/critical
+plugin failure follows composition policy (fail startup or enter defined
+degraded state). Rollback proceeds in reverse order of successful operations.
+Controlled restart/replacement/reinitialization must re-run dependency and
+governance validation and report observable lifecycle events. Normal Stop/Unload
+must not run on a plugin that did not successfully initialize unless explicitly
+supported.
 
-A single plugin startup failure should not cause the entire Runtime to crash by default.
+## 16. Upgrade, Replacement, and Migration
 
-However, a distinction must be made between:
+Controlled plugin replacement stops/deactivates the old instance, validates new
+version/kernel/service compatibility, loads/initializes/activates the new
+instance, verifies health, and either commits the switch or rolls back to the
+old version with configuration/service restoration. The default strategy is
+stop-and-replace; blue-green/rolling upgrades are future extensions for multiple
+workers/remote backends. Plugin data migrations are versioned and scoped to the
+plugin's own records; plugins must not mutate another domain's data. Code,
+configuration, database, and runtime-state migrations are distinguishable;
+irreversible migrations are declared before upgrade and coordinated with
+persistence/backup/rollback contracts.
 
-- Required Plugin.
-- Optional Plugin.
-- Critical Plugin.
+## 17. Plugin Manager API
 
-When a Required Plugin fails, Runtime startup should fail.
-
-When an Optional Plugin fails, the Runtime may continue starting.
-
-When a Critical Plugin fails, the Runtime Failure Policy determines whether to enter the Degraded state or stop.
-
-## 15.3 Lifecycle Rollback
-
-Startup process:
-
-```text
-Resolve
-  |
-Install
-  |
-Initialize A
-  |
-Start A
-  |
-Initialize B
-  |
-Start B
-  |
-Initialize C
-  |
-Start C
-  |
-Runtime Ready
-```
-
-If C fails to start:
-
-```text
-C Startup Failed
-       |
-       v
-Cleanup C
-       |
-       v
-Stop B
-       |
-       v
-Stop A
-       |
-       v
-Runtime Startup Failed
-```
-
-Rollback must proceed in reverse order of actual successful startup.
-
-The normal Stop flow must not be called on a plugin that has not successfully initialized unless its implementation explicitly supports this case.
-
----
-
-# 16. Plugin Upgrade and Rollback
-
-## 16.1 Upgrade Model
-
-Plugin upgrades are divided into:
-
-1. Download.
-2. Verify.
-3. Resolve New Version.
-4. Compatibility Check.
-5. Prepare Migration.
-6. Stop Old Instance.
-7. Install New Version.
-8. Initialize New Instance.
-9. Start New Instance.
-10. Health Check.
-11. Commit Upgrade.
-
-When an upgrade fails:
-
-- Restore the old plugin version.
-- Roll back reversible resource changes.
-- Restore the old configuration.
-- Re-register the old Service.
-- Publish an Upgrade Failed Event.
-
-## 16.2 Upgrade Strategies
-
-Initially supported:
-
-**Stop-and-Replace**
-
-Stop the old version first, then start the new version.
-
-Suitable for a single-process Modular Monolith implementation with All-Plugin Runtime composition.
-
-Supported in the future:
-
-**Blue-Green**
-
-Run the old and new plugins simultaneously, then switch Service Registration after validation.
-
-**Rolling Upgrade**
-
-Suitable for multiple independent Workers or remote Backends.
-
-## 16.3 Data Migration
-
-Plugin data migrations must be versioned.
-
-Plugins must not arbitrarily modify data tables owned by other plugins.
-
-Using plugin namespaces is recommended:
-
-```text
-plugin_openai_*
-plugin_memory_postgresql_*
-plugin_execution_docker_*
-```
-
-Shared data structures are managed by the corresponding Core Service.
-
-Upgrades must distinguish between:
-
-- Code Migration.
-- Configuration Migration.
-- Database Migration.
-- Runtime State Migration.
-
-Database migrations that cannot be guaranteed to be reversible must be explicitly declared before the upgrade.
-
----
-
-# 17. Plugin Manager API
-
-The Plugin Manager is the main entry point to the plugin system.
+Conceptual public interface (names are conceptual, not fixed signatures):
 
 ```lisp
-(defclass plugin-manager ()
-  ((runtime-context
-    :initarg :runtime-context
-    :reader plugin-manager-runtime-context)
-
-   (registry
-    :initarg :registry
-    :reader plugin-manager-registry)
-
-   (resolver
-    :initarg :resolver
-    :reader plugin-manager-resolver)
-
-   (instances
-    :initform (make-hash-table :test #'equal)
-    :reader plugin-manager-instances)
-
-   (lock
-    :initform (bt:make-lock "plugin-manager")
-    :reader plugin-manager-lock)))
+(discover-plugins manager source)
+(register-plugin manager descriptor)
+(resolve-plugin manager plugin-id)
+(initialize-plugin manager plugin-id &key configuration context)
+(activate-plugin manager plugin-id context)
+(deactivate-plugin manager plugin-id &key reason timeout context)
+(stop-plugin manager plugin-id &key reason timeout context)
+(unload-plugin manager plugin-id context)
+(restart-plugin manager plugin-id &key context)
+(replace-plugin manager plugin-id new-descriptor &key context)
+(find-plugin manager plugin-id)
+(list-plugins manager &key state)
+(plugin-status manager plugin-id)
+(check-plugin-health manager plugin-id context)
 ```
 
-## 17.1 Public API
+Batch operations initialize/activate in dependency order and deactivate/stop/
+unload in reverse dependency order. Lifecycle operations on the same plugin
+instance are serialized. Requests pass only configuration values/secret
+references, validated before activation; lifecycle APIs return explicit results
+or typed conditions.
 
-```lisp
-(defgeneric discover-plugin (manager source))
+## 18. Plugin DSL
 
-(defgeneric register-plugin (manager definition))
-
-(defgeneric install-plugin (manager plugin-id
-                            &key configuration))
-
-(defgeneric initialize-plugin (manager plugin-id))
-
-(defgeneric start-plugin (manager plugin-id))
-
-(defgeneric stop-plugin (manager plugin-id
-                         &key timeout))
-
-(defgeneric dispose-plugin (manager plugin-id))
-
-(defgeneric uninstall-plugin (manager plugin-id))
-
-(defgeneric enable-plugin (manager plugin-id))
-
-(defgeneric disable-plugin (manager plugin-id))
-
-(defgeneric resolve-plugin-dependencies (manager plugin-ids))
-
-(defgeneric list-plugins (manager
-                          &key state category))
-
-(defgeneric find-plugin (manager plugin-id))
-
-(defgeneric plugin-status (manager plugin-id))
-
-(defgeneric check-plugin-health (manager plugin-id))
-
-(defgeneric upgrade-plugin (manager plugin-id version))
-
-(defgeneric rollback-plugin (manager plugin-id))
-```
-
-## 17.2 Batch Operations
-
-```lisp
-(defgeneric install-plugins (manager plugin-specs))
-
-(defgeneric start-plugins (manager plugin-ids))
-
-(defgeneric stop-plugins (manager plugin-ids))
-
-(defgeneric dispose-plugins (manager plugin-ids))
-```
-
-Batch operations must respect dependency order.
-
-Startup follows topological order.
-
-Stopping follows the reverse of topological order.
-
-## 17.3 Plugin Specification
-
-An installation request may use:
-
-```lisp
-(install-plugin manager
-                :provider/deepseek
-                :configuration
-                '(:credential-env "DEEPSEEK_API_KEY"
-                  :timeout 30))
-```
-
-Only Secret References are passed in configuration, never plaintext credentials.
-
----
-
-# 18. Plugin DSL
-
-Common Lisp macros provide declarative plugin definitions.
+Declarative macros expand into manifest v2 metadata, lifecycle entry points, and
+factory/class bindings without executing lifecycle code or side effects at
+expansion time:
 
 ```lisp
 (define-plugin deepseek-provider
   (:id :provider/deepseek)
   (:version "1.0.0")
-  (:name "DeepSeek Model Provider")
-
-  (:depends-on
-    (:service :model-gateway :contract-version "1.0"))
-
-  (:provides
-    (:model-provider :version "1.0"))
-
-  (:permissions
-    (:network-outbound))
-
-  (:configuration
-    (:credential-env :string :required t)
-    (:base-url :string)
-    (:timeout :integer :default 30))
-
-  (:implementation
-    deepseek-provider-plugin))
+  (:kernel-compatibility (:min-version "0.3.1"))
+  (:dependencies (:required (:core/model-gateway)))
+  (:provides (:services ((:id :deepseek/provider :version "1.0"))
+                        :events ((:type :deepseek/ready))))
+  (:consumes (:services ((:id :model-gateway :contract-version "1.0"))))
+  (:configuration (:optional (:credential-env :timeout)))
+  (:capabilities (:model-provider))
+  (:permissions (:network.outbound))
+  (:lifecycle (:resolve ... :initialize ... :activate ...
+              :deactivate ... :stop ... :unload ... :health ...))
+  (:implementation deepseek-provider-plugin))
 ```
 
-The macro should expand into:
+Expansion produces registration metadata; validation, resolution, activation,
+service publication, and Scope ownership occur through Plugin Manager
+operations.
 
-1. Plugin Definition.
-2. Manifest Metadata.
-3. Configuration Schema.
-4. Dependency Declarations.
-5. Implementation Class Registration.
-
-A macro must not start plugins or produce external side effects during expansion.
-
-Configuration parsing and runtime validation must occur during explicit Lifecycle stages.
-
----
-
-# 19. Example: OpenAI Model Provider Plugin
-
-## 19.1 Implementation
+## 19. Example: Model Provider Plugin
 
 ```lisp
-(defclass openai-provider-plugin (harness-plugin)
-  ((provider
-    :initform nil
-    :accessor openai-provider)))
+(defclass example-provider-plugin (harness-plugin)
+  ((provider :initform nil :accessor example-provider)))
 
-(defmethod plugin-initialize
-    ((plugin openai-provider-plugin) context)
+(defmethod plugin-initialize ((plugin example-provider-plugin) context)
+  (let ((config (plugin-configuration plugin)))
+    (setf (example-provider plugin)
+          (make-example-provider
+           :credential-env (getf config :credential-env)
+           :base-url (getf config :base-url)
+           :timeout (or (getf config :timeout) 30)))))
 
-  (let ((configuration
-          (plugin-configuration plugin)))
-
-    (setf (openai-provider plugin)
-          (make-openai-provider
-           :credential-env
-           (getf configuration :credential-env)
-           :base-url
-           (getf configuration :base-url)
-           :timeout
-           (getf configuration :timeout)))))
-
-(defmethod plugin-start
-    ((plugin openai-provider-plugin) context)
-
-  (let* ((provider (openai-provider plugin))
-         (registry (context-resolve-service context :provider-registry)))
-
-    (plugin-register-effect
+(defmethod plugin-activate ((plugin example-provider-plugin) context)
+  (let ((provider (example-provider plugin))
+        (registry (context-resolve-service context :provider-registry)))
+    (plugin-register-resource
+     plugin
      (lambda ()
        (provider-registry-remove registry (provider-id provider))))
+    (plugin-provide-service
+     plugin context :provider-registry provider
+     :contract-version "1.0")))
 
-    (provider-registry-register registry provider)))
+(defmethod plugin-deactivate ((plugin example-provider-plugin) context)
+  (declare (ignore context))
+  (mark-not-accepting-new-requests (example-provider plugin)))
 
-(defmethod plugin-stop
-    ((plugin openai-provider-plugin) context)
+(defmethod plugin-stop ((plugin example-provider-plugin) context)
+  (declare (ignore context))
+  (close-example-provider (example-provider plugin)))
 
-  (close-openai-provider
-   (openai-provider plugin)))
+(defmethod plugin-unload ((plugin example-provider-plugin) context)
+  (declare (ignore context))
+  (setf (example-provider plugin) nil))
+
+(defmethod plugin-health ((plugin example-provider-plugin) context)
+  (if (example-provider plugin) :healthy :degraded))
 ```
 
-The example illustrates the lifecycle structure. The actual Provider Interface must follow RFC-0006.
+The example illustrates lifecycle structure; actual Provider Interface follows
+RFC-0006. Consumers (for example Agent Runtime) resolve `:model-gateway` from
+Context and never know that this plugin exists.
 
-## 19.2 Agent Runtime Consumption
+## 20. Built-in Plugin Catalog
 
-Agent Runtime should not know that the OpenAI plugin exists.
+The bootstrap host, kernel, platform, foundation, event catalog/definition
+registries, protocol libraries, and host modes are non-plugin infrastructure.
+Built-in core/provider plugin descriptors are compiled-in manifests using the
+same manifest v2 shape and selected by canonical RFC-0005 profile `:bundles` and
+`:plugins` rows (with optional `:governance`).
 
-It consumes only:
+Representative domains/rows:
 
-```lisp
-(context-resolve-service context :model-gateway)
-```
-
-It then issues model requests through the Gateway Protocol defined by RFC-0006.
-
----
-
-# 20. Built-in Plugin Catalog
-
-The bootstrap host (`ailh-boot`), kernel (`ailh-kernel`), platform, foundation,
-Event Bus, protocol/service-definition libraries, and ACP/SDK/control protocol
-modes are non-plugin infrastructure and are not listed as capability plugins.
-
-The built-in core catalog supplies descriptors and core bundles selected by
-profile rows (`:plugin-bundles`, `:plugins`, `:disabled-plugin-bundles`).
-Representative built-in rows:
-
-| Domain | Built-in core / provider plugin rows |
+| Domain | Representative built-in core/provider rows |
 |---|---|
-| Context | `:core/prompt-registry`, `:core/workspace-instructions`, `:core/context-budgets`, `:core/context-compaction`, `:core/context-artifacts`, `:core/context` |
-| Storage and persistence | `:core/content-store`, `:core/attachment-store`, `:core/session`, `:core/persistence`; providers `:provider/content-memory`, `:provider/content-file`, `:provider/attachment-memory`, `:provider/attachment-file`, `:provider/session-memory`, `:provider/session-file`, `:provider/persistence-memory`, `:provider/persistence-file` |
-| Security and execution | `:core/security-manager`, `:core/execution-usage-ledger`, `:core/execution-service`, `:core/execution`; providers `:provider/execution-local-process`, `:provider/execution-terminal`, `:provider/execution-browser`, `:provider/execution-computer`, `:provider/execution-worktree` |
-| Tools and integrations | `:core/tool-registry`, `:core/tool-executor`, `:core/builtin-tools`, `:core/mcp`, `:core/lsp` |
+| Context | `:core/prompt-registry`, `:core/workspace-instructions`, `:core/context-budgets`, `:core/context-compaction`, `:core/context`, `:core/context-artifacts` |
+| Storage/domains | `:core/content-store`, `:core/attachment-store`, `:core/session`, `:core/persistence`; providers `:provider/content-*`, `:provider/attachment-*`, `:provider/session-*`, `:provider/persistence-*`; future domain rows `:core/workspace`, `:core/task` |
+| Security/execution | `:core/security-manager`, `:core/execution-usage-ledger`, `:core/execution-service`, `:core/execution`; providers `:provider/execution-*` |
+| Tools/integrations | `:core/tool-registry`, `:core/tool-executor`, `:core/builtin-tools`, `:core/mcp`, `:core/lsp` |
 | Model | `:core/model-gateway`; providers `:provider/deepseek`, `:provider/openai-compatible` |
-| Agent | `:core/agent-registry`, `:core/agent-loop`, `:core/agent-manager` |
-| Observability, skills, workflow, orchestration | `:core/observability`, `:core/skills`, `:core/workflow`, `:core/orchestration-scheduler`, `:core/subagent-manager`, `:core/orchestration` |
+| Agent | `:core/agent-registry`, `:core/agent-loop`, `:core/run-manager` (Phase 2 target; replaces `:agent-manager`) |
+| Workflow/orchestration/skills | `:core/workflow`, `:core/skills`, `:core/orchestration-scheduler`, `:core/subagent-manager`, `:core/orchestration` |
+| Observability | `:core/observability` |
 
-Built-in core bundles include `:core-base`, `:core-context`, `:core-storage`,
-`:core-tools`, `:core-integrations`, `:core-execution`, `:core-model`,
-`:core-observability`, `:core-skills`, `:core-orchestration`, and
-`:core-providers`. Profiles merge bundle rows with explicit `:plugins` rows by
-row ID; active rows are authoritative and missing required services fail closed.
-The complete catalog and contract versions are implementation-defined within
-these domains.
+Profiles merge bundle rows with explicit `:plugins` rows by row `:id`; active
+rows are authoritative and missing required services fail closed. Complete
+catalog and contract versions are implementation-defined within these domains
+and tracked by the generated service-contract inventory.
 
-### 20.1 Core Plugin vs Provider Plugin
+Core plugins package product capabilities; provider/extension plugins implement
+or extend contracts through the same lifecycle. Provider plugins MUST NOT
+redefine contract interfaces or silently replace protected contracts.
 
-**Core Plugin**
+## 21. Event Model and Observability
 
-Packages a built-in product capability and publishes its service through
-versioned kernel service contracts defined by protocol/service-definition
-libraries.
-
-**Provider / Extension Plugin**
-
-Implements or extends a service contract through the same kernel plugin
-lifecycle and scoped contributions.
-
-For example:
+Plugin lifecycle and service/event changes publish typed events through the
+RFC-0004 Event Dispatcher and registered event catalog. Event envelope contains
+id, type, version, source, timestamp, correlation id, optional causation id,
+and validated payload. Representative event types:
 
 ```text
-:core/model-gateway
-    |
-    +---- :provider/deepseek
-    +---- :provider/openai-compatible
-
-:core/security-manager + :core/execution-service
-    |
-    +---- :provider/execution-local-process
-    +---- :provider/execution-terminal
-    +---- :provider/execution-browser
-
-:core/session / :core/persistence
-    |
-    +---- :provider/session-memory / :provider/session-file
-    +---- :provider/persistence-memory / :provider/persistence-file
+:plugin/discovered :plugin/registered :plugin/resolved :plugin/initialized
+:plugin/activated :plugin/deactivating :plugin/stopped :plugin/unloaded
+:plugin/failed :plugin/health-changed :plugin/replaced
+:service/registered :service/available :service/unavailable :service/unregistered
 ```
 
-Provider plugins MUST NOT redefine contract interfaces and MUST NOT silently
-replace protected contracts; replacement requires explicit profile/policy/trust
-authorization and compatibility validation.
+Delivery is the kernel in-memory semantics: process-local, best-effort,
+non-persistent, possibly duplicated under async/retry, no global ordering.
+Publication must not block critical cleanup; failures are reported/isolated.
+Durable lifecycle audit/state records use persistence/event-store/outbox
+(RFC-0015), separate from Event Dispatcher responsibilities.
 
----
+Observability records plugin id/version/instance id/runtime id, operation, state
+transition, failure condition, dependencies, cleanup result, service
+registrations, health (`:healthy :degraded :unhealthy :unknown`), and timing
+metrics. Health checks verify live resources/services, not merely object
+existence.
 
-# 21. Event Model
+## 22. Concurrency and Lifecycle Safety
 
-The Plugin Manager must publish lifecycle events through the RFC-0001 Event Bus.
-
-Event names:
+Lifecycle operations on the same instance are serialized and thread-safe;
+concurrent starts/stops must not duplicate resource creation. Plugin Manager
+tables, Scope resource registries, and Service Registry registration/
+unregistration are synchronized. Startup is dependency-ordered; shutdown is
+reverse dependency-ordered with bounded stop timeouts:
 
 ```text
-plugin.discovered
-plugin.registered
-plugin.resolved
-plugin.installed
-plugin.initialized
-plugin.started
-plugin.stopping
-plugin.stopped
-plugin.disposed
-plugin.uninstalled
-plugin.failed
-plugin.health.changed
-plugin.upgraded
-plugin.upgrade.failed
-plugin.rollback.completed
-plugin.service.registered
-plugin.service.unregistered
+compute active dependency graph -> deactivate/stop dependents first
+  -> unregister services/subs -> close Scopes -> unload instances
 ```
 
-Events must include:
+Runtime/config/service values are explicit arguments or resolved services, not
+hidden global dynamic pointers. Asynchronous tasks/Fibers explicitly hold their
+Context and resource Scope and are supervised/canceled with the owning plugin.
+Dependency-aware shutdown must not stop a dependency while consumers may still
+call it.
 
-```lisp
-(defstruct plugin-event
-  event-id
-  event-type
-  plugin-id
-  plugin-instance-id
-  runtime-id
-  timestamp
-  sequence
-  correlation-id
-  trace-id
-  payload)
-```
+## 23. Persistence
 
-Event publication must not block critical cleanup flows.
+Plugin durable state uses persistence services/backends (RFC-0015), not a
+hardcoded database in plugin infrastructure. Logical records include plugin
+descriptors/packages/versions, instances/state metadata, configurations
+(redacted), dependencies, service registrations, lifecycle events/audit,
+upgrade/replacement history, and migrations. Records use stable ids, versions,
+and codecs; CLOS objects and live object references are never persisted. In-memory
+runtime state is distinct from durable records, which support recovery,
+auditing, and diagnostics without violating domain record ownership.
 
-Lifecycle events that require reliable recording should use the persistence mechanism defined by RFC-0015.
+## 24. Conditions and Restarts
 
-The Event Bus and the Durable Event Log must maintain a separation of responsibilities.
+Typed conditions derived from a plugin error hierarchy include plugin not found,
+invalid/unsafe manifest, duplicate id, dependency missing/conflict/cycle,
+kernel/service incompatibility, initialization/activation/stop/unload failure,
+stop timeout, service conflict, permission/governance denied, protected-service
+violation, and invalid state transition. Each carries plugin id, operation,
+state, dependency/contract context, and reason.
 
----
+Restarts (conceptual) include retry-plugin-start, skip-optional-plugin,
+disable-plugin, rollback-plugin-replacement, abort-runtime-startup, and
+retry-cleanup. Restarts apply only when safety semantics are defined; retries
+are bounded and must not bypass authorization, dependency validation, or
+governance; irreversible side effects require explicit recovery policy.
 
-# 22. Observability
+## 25. ASDF System Organization
 
-The Plugin Manager must provide:
-
-### Metrics
+Kernel plugin primitives live in `ailh-kernel`; host composition lives in
+`ailh-boot`; runtime configuration/profile-file/health facades live in
+`ailh-services` (with `ailh-runtime` deleted and `ailh-management` narrowed to
+plugin-store management). System roles:
 
 ```text
-plugin_instances_total
-plugin_instances_started
-plugin_instances_failed
-plugin_start_duration_seconds
-plugin_stop_duration_seconds
-plugin_health_status
-plugin_service_registrations
-plugin_active_effects
-plugin_dependency_resolution_duration_seconds
-```
-
-### Logs
-
-At minimum, record:
-
-- Plugin ID.
-- Plugin Version.
-- Plugin Instance ID.
-- Runtime ID.
-- Lifecycle Operation.
-- State Transition.
-- Failure Condition.
-- Dependency Information.
-- Cleanup Result.
-
-### Health Check
-
-```lisp
-(plugin-health plugin context)
-```
-
-Returns a standardized status:
-
-```text
-:healthy
-:degraded
-:unhealthy
-:unknown
-```
-
-A health check must not merely determine whether the plugin object exists.
-
-It should check the services actually provided by the plugin whenever possible.
-
----
-
-# 23. Concurrency and Lifecycle Safety
-
-## 23.1 Plugin Manager Locking
-
-Lifecycle operations on the same Plugin Instance must be serialized.
-
-The following must not execute concurrently:
-
-```text
-start-plugin
-stop-plugin
-upgrade-plugin
-dispose-plugin
-```
-
-## 23.2 Dependency-aware Shutdown
-
-When stopping the Runtime:
-
-1. Stop accepting new plugin management requests.
-2. Compute the dependency graph of active plugins.
-3. Stop plugins in reverse dependency order.
-4. Unregister Services.
-5. Clean up Scopes.
-6. Dispose plugin instances.
-
-Dependency relationship:
-
-```text
-Agent Runtime -> Model Gateway
-```
-
-On shutdown:
-
-```text
-Agent Runtime
-      |
-      v
-Model Gateway
-```
-
-The Gateway must not be shut down while the Agent Runtime may still call it.
-
-## 23.3 Thread Safety
-
-The following must be explicit:
-
-- The Plugin Manager's instance table is thread-safe.
-- The Plugin Scope's Effect Registry is thread-safe.
-- Registration and unregistration in the Service Registry are thread-safe.
-- Lifecycle operations have atomic semantics.
-- Concurrent starts or stops of the same instance must not result in duplicate resource creation.
-
-Runtime and context values must not be stored as implicit global dynamic
-pointers. Host/application code resolves the `:host/runtime` service through
-the bootstrap host service registry or receives an explicit runtime value.
-
-Plugin asynchronous tasks must explicitly hold the Runtime Context, Plugin
-Instance, and any necessary Agent Context.
-
----
-
-# 24. Persistence
-
-Plugin persistent state is managed by PostgreSQL.
-
-Recommended tables:
-
-```text
-plugins
-plugin_versions
-plugin_instances
-plugin_configurations
-plugin_dependencies
-plugin_service_registrations
-plugin_lifecycle_events
-plugin_upgrade_history
-plugin_migrations
-```
-
-Recommended fields:
-
-### plugins
-
-```text
-id
-name
-current_version
-manifest
-source
-trust_level
-created_at
-updated_at
-```
-
-### plugin_instances
-
-```text
-id
-plugin_id
-runtime_id
-state
-configuration_version
-started_at
-stopped_at
-last_health_status
-created_at
-updated_at
-```
-
-### plugin_dependencies
-
-```text
-plugin_id
-dependency_id
-dependency_type
-version_constraint
-optional
-```
-
-### plugin_lifecycle_events
-
-```text
-event_id
-plugin_instance_id
-event_type
-previous_state
-new_state
-timestamp
-payload
-```
-
-The in-memory state of a plugin instance must be clearly distinguished from its database state.
-
-Database records are used for recovery, auditing, and state tracking.
-
-CLOS Objects or internal object references from a Lisp Image must not be persisted directly.
-
----
-
-# 25. Conditions and Restarts
-
-The plugin system must use Common Lisp Conditions to handle errors.
-
-Recommended Conditions:
-
-```lisp
-(define-condition plugin-error (error)
-  ((plugin-id
-    :initarg :plugin-id
-    :reader plugin-error-id)))
-
-(define-condition plugin-not-found (plugin-error) ())
-
-(define-condition plugin-invalid-manifest (plugin-error) ())
-
-(define-condition plugin-dependency-error (plugin-error) ())
-
-(define-condition plugin-version-conflict (plugin-error) ())
-
-(define-condition plugin-initialization-failed (plugin-error) ())
-
-(define-condition plugin-start-failed (plugin-error) ())
-
-(define-condition plugin-stop-timeout (plugin-error) ())
-
-(define-condition plugin-service-conflict (plugin-error) ())
-
-(define-condition plugin-permission-denied (plugin-error) ())
-
-(define-condition invalid-plugin-state-transition (plugin-error) ())
-```
-
-Recommended Restarts:
-
-```lisp
-retry-plugin-start
-skip-optional-plugin
-disable-plugin
-rollback-plugin-upgrade
-abort-runtime-startup
-```
-
-A Restart may be used only when the operation has well-defined safety semantics.
-
-For example, startup must not be retried indefinitely merely because a plugin connection times out.
-
-Before retrying irreversible side effects, it must first be determined whether retrying is safe.
-
----
-
-# 26. ASDF System Organization
-
-The unified plugin runtime is not a separate plugin stack: kernel plugin
-primitives live in `ailh-kernel` and host composition lives in `ailh-boot`.
-System roles are:
-
-```text
-ailh-kernel       plugin descriptors, lifecycle, services, scopes, effects,
-                  events, introspection, and kernel protocols
-ailh-platform     OS/runtime adaptation
-ailh-foundation   safe config parsing, schema, shared primitives
-ailh-boot         layered profile/bundle/patch composition, built-in core
-                  catalog, plugin tree, protected services, host modes
-ailh-* capability built-in core plugin implementation substrate publishing
-                  :core/* service contracts
-provider/extension systems (for example ailh-llm-providers and
-                  examples/plugins/hello) ship plugin.sexp descriptors and
-                  implement service contracts
-ailh-tests        plugin lifecycle, architecture/compliance, contract, and
-                  profile plugin-tree boot tests
+ailh-kernel       Context, Scope, Fiber, Effect, Service/Event, plugin
+                  descriptors/lifecycle, introspection, protections
+ailh-platform     OS/runtime adaptation, default Fiber/supervisor execution
+ailh-foundation   safe config/schema/serialization/shared primitives
+ailh-config       layered configuration/schema/precedence engine
+ailh-boot         capability-free bootstrap host, built-in catalog,
+                  Composition Manager (Profile/Bundle/Plan/Lock), plugin tree
+ailh-services     canonical profile-file/runtime-config/host facades
+ailh-* capability built-in core plugin substrate publishing :core/* contracts
+provider/extension systems (ailh-llm-providers, ailh-plugin-hello, examples)
+ailh-tests        lifecycle, architecture/compliance, contract, profile/tree tests
 ```
 
 Dependency direction:
@@ -2105,275 +790,138 @@ Dependency direction:
 ```text
 kernel / platform / foundation (non-plugin)
     |
-    +---- protocol/service-definition libraries
-    |        |
-    |        +---- built-in core plugin modules (:core/*)
-    |                 |
-    |                 +---- extension/provider plugins (:provider/*, MCP/LSP)
+    +-- protocol/service-definition libraries
+    |       |
+    |       +-- built-in core capability modules (:core/*)
+    |       |       |
+    |       |       +-- extension/provider plugins (:provider/*, MCP/LSP)
+    |       |
+    |       +-- bootstrap host (ailh-boot) -> composition -> modes
     |
-    +---- bootstrap host (ailh-boot) -> profile plugin tree -> modes
+    +-- host/application facades (ailh-services/application/protocols/control)
 ```
 
-Concrete ASDF dependencies must avoid circular dependencies. The dependency
-architecture is enforced by the project boundary guards.
+Concrete ASDF dependencies avoid cycles and are enforced by architecture guards.
+Kernel/host MUST NOT depend in reverse on Model Gateway, Agent Runtime,
+provider implementations, or capability internals; capability modules must not
+import host/control/CLI packages.
 
-The plugin runtime and host MUST NOT depend in reverse on Model Gateway, Agent
-Runtime, or any concrete Provider implementation.
+## 26. Testing Requirements
 
----
+Unit/lifecycle tests cover manifest v2 safe parsing/rejection of legacy fields,
+id uniqueness, semantic versions, kernel compatibility, dependency/version/cycle
+resolution, deterministic order, every lifecycle state/transition, illegal
+transition rejection, Scope resource cleanup/reverse order/idempotency, service
+registration/unregistration/conflict, event subscription cleanup, configuration
+validation/secret references, capability/governance checks, health, replacement/
+rollback, and failure at each stage.
 
-# 27. Testing Requirements
+Integration tests cover built-in core plugin activation, provider registration/
+replacement, runtime boot/shutdown dependency order, Service Registry/Event
+Dispatcher integration, profile/bundle composition rows, protected-service
+authorization, and plugin store discovery. Failure-injection tests cover
+initialization/activation failures, stop timeouts, dependency failure, cleanup
+failure, duplicate/concurrent starts/stops, interrupted replacement, crash
+recovery, and repeated start/stop. Tests are deterministic/offline, clean up
+resources, and use bounded timeouts.
 
-## 27.1 Unit Tests
+## 27. Acceptance Criteria
 
-The following must be tested:
+1. Plugins are described by canonical manifest v2 and discovered/built-in
+   descriptors without code evaluation.
+2. Plugin code loads via ASDF and plugin dependencies resolve independently
+   with version constraints, kernel compatibility, cycle/conflict rejection,
+   and deterministic order.
+3. Plugin lifecycle follows Discovered -> Registered -> Resolved -> Initialized
+   -> Activated -> Deactivating -> Stopped -> Unloaded, with Failed reachable
+   and invalid transitions rejected.
+4. Plugin Manager exposes discover/register/resolve/initialize/activate/
+   deactivate/stop/unload/restart/replace/health operations and enforces
+   serialization, bounded shutdown, failure isolation, and dependency-aware
+   reverse shutdown.
+5. Each plugin owns a kernel Scope; resources/services/subscriptions clean up
+   in reverse order and cleanup failures are isolated/reported.
+6. Services use RFC-0004 lifecycle/ownership/replacement semantics; only
+   available services resolve; events use RFC-0004 envelope/contracts/delivery
+   semantics and are cleaned up on deactivation.
+7. Configuration follows RFC-0005 fixed precedence and schema validation;
+   secrets remain references; profile composition uses canonical fields only.
+8. Capabilities/permissions are authorized by Security Manager; protected
+   services require declared permission and profile governance trust; untrusted
+   plugins use external isolation.
+9. Failures, health, recovery, replacement, and migrations are observable and
+   auditable; unsupported/uncertain operations fail closed.
+10. Plugin package/external distribution verification, lifecycle events, durable
+    records, and non-plugin/host boundaries are enforced by architecture guards
+    and tests.
 
-- Manifest Schema Validation.
-- Plugin ID Uniqueness.
-- Semantic Version Parsing.
-- Dependency Resolution.
-- Version Conflict Detection.
-- Circular Dependency Detection.
-- Topological Ordering.
-- Plugin Lifecycle Transition.
-- Plugin Scope Cleanup.
-- Effect Cleanup Ordering.
-- Idempotent Stop.
-- Idempotent Dispose.
-- Service Registration.
-- Service Conflict Detection.
-- Configuration Validation.
-- Secret Reference Resolution.
-- Capability Validation.
-- Health Check.
-- Upgrade Rollback.
+## 28. Implementation Roadmap
 
-## 27.2 Integration Tests
+Implementation status and task ordering are tracked in
+[docs/roadmap.md](../roadmap.md). The plugin architecture follows RFC-0002–RFC-0005:
+kernel/plugin primitives, manifest v2 and Plugin Manager, Service Registry/
+Event Dispatcher, Composition Manager/Profiles/Bundles, host convergence, then
+Phase 2 capability plugins and provider ecosystem. Future distribution features
+(registry, signed packages, Git/remote installation, blue-green/rolling
+upgrades) follow after core lifecycle/composition contracts are stable. Each step
+completes only when its RFC acceptance criteria and architecture/test guards
+pass.
 
-At minimum, implement the following tests:
-
-1. Install the Model Gateway Core Plugin.
-2. Install the OpenAI Provider Plugin.
-3. Start the Plugin Manager.
-4. Verify that the OpenAI Provider registers successfully.
-5. Invoke the Provider through the Model Gateway.
-6. Stop the Provider.
-7. Verify that the Service has been unregistered.
-8. Verify that resources have been cleaned up.
-9. Restart the Provider.
-10. Verify that the service is restored.
-
-Other integration tests:
-
-- Agent Runtime + Model Gateway.
-- Tool Runtime + MCP.
-- Memory Core + PostgreSQL Backend.
-- Execution Core + Local Backend.
-- Runtime Shutdown + Dependency-aware Cleanup.
-
-## 27.3 Failure Injection Tests
-
-The following must be covered:
-
-- Failure during the initialization stage.
-- Failure during the startup stage.
-- Timeout during the stop stage.
-- Failure of a dependent plugin.
-- Failure of a Service Provider.
-- Interrupted plugin upgrade.
-- Failure of a cleanup action.
-- Recovery of plugin instances after a Runtime crash.
-- Repeated startup of the same plugin.
-- Concurrent Start/Stop.
-
----
-
-# 28. Acceptance Criteria
-
-Completion of the RFC-0008 implementation must satisfy the following:
-
-1. Plugins can be described through a Manifest.
-2. Built-in and local plugins can be discovered.
-3. Plugin code can be loaded through ASDF.
-4. The Plugin Dependency Graph can be resolved independently.
-5. Version conflicts and circular dependencies can be detected.
-6. Plugins can be initialized and started in topological order.
-7. Plugins can be stopped in reverse order.
-8. Plugins can register services with the Service Registry.
-9. Business modules can discover and use services through abstract interfaces.
-10. Each plugin has an independent Plugin Scope.
-11. A plugin's Effects are automatically cleaned up when it stops.
-12. Plugin cleanup is idempotent.
-13. A plugin failure does not cause the entire Runtime to crash by default.
-14. Plugin configuration supports Schema Validation.
-15. Secrets are not written into the Manifest in plaintext.
-16. Plugin Capabilities are authorized by the Runtime.
-17. Plugins can be stopped, uninstalled, and restarted.
-18. Basic upgrades and rollbacks can be performed.
-19. Plugin lifecycle events can be observed through the Event Bus.
-20. Plugin instances and lifecycle states can be persisted.
-21. Plugin management operations are thread-safe.
-22. Provider plugins do not depend on a concrete Agent Runtime implementation.
-23. Untrusted code is not mistakenly treated as having in-process security isolation.
-
----
-
-# 29. Implementation Roadmap
-
-Implementing the complete plugin marketplace, signing system, remote installation, and dynamic upgrades all at once is not recommended.
-
-A four-phase approach is recommended.
-
-## Phase 1: Core Plugin Lifecycle
-
-Goal: Establish a minimal, runnable plugin system.
-
-Implement:
-
-- Plugin Manifest.
-- Plugin Definition.
-- Plugin Instance.
-- Plugin Manager.
-- Plugin Lifecycle.
-- Plugin Scope.
-- Plugin Dependency.
-- Service Registry.
-- ASDF Integration.
-- Lifecycle Events.
-
-Acceptance:
-
-A plugin can be installed, initialized, started, stopped, and destroyed.
-
-## Phase 2: Core Subsystem Plugins
-
-Goal: Unify core modules under the plugin architecture. Core modules remain
-layered ASDF substrate wrapped by `:core/*` plugins; profiles select them
-through `:plugin-bundles`/`:plugins` rows, and the bootstrap host boots the
-tree. Memory core plugins are specified by RFC-0013.
-
-Implement:
-
-- Model Gateway Plugin (`:core/model-gateway`).
-- Agent Runtime Plugins (`:core/agent-registry`, `:core/agent-loop`,
-  `:core/agent-manager`).
-- Tool Runtime Plugins (`:core/tool-registry`, `:core/tool-executor`).
-- Memory Plugin (RFC-0013).
-- Execution Backend Plugins (`:core/security-manager`,
-  `:core/execution-service`, `:core/execution`, `:provider/execution-*`).
-- Persistence Plugins (`:core/session`, `:core/persistence`,
-  `:provider/persistence-*`, `:provider/content-*`, `:provider/attachment-*`).
-
-Acceptance:
-
-The system can start all core services through the bootstrap host and
-service-driven plugin tree.
-
-## Phase 3: Provider Ecosystem
-
-Goal: Support multiple external Providers.
-
-Implement:
-
-- OpenAI Plugin.
-- Anthropic Plugin.
-- Ollama Plugin.
-- PostgreSQL Memory Plugin.
-- Local Execution Plugin.
-- Docker Execution Plugin.
-- MCP Plugin.
-
-Acceptance:
-
-Providers can be installed, switched, stopped, and replaced independently.
-
-## Phase 4: Plugin Distribution
-
-Goal: Form an extensible plugin ecosystem.
-
-Implement:
-
-- Plugin Registry.
-- Git Installation.
-- Signed Bundles.
-- Plugin Upgrade.
-- Rollback.
-- Configuration Migration.
-- Plugin Compatibility Validation.
-- Plugin CLI.
-
-Acceptance:
-
-Plugins can be installed and managed through a unified distribution mechanism.
-
----
-
-# 30. Design Decisions
-
-This RFC finalizes the following architecture decisions:
+## 29. Design Decisions
 
 | Decision | Choice |
 |---|---|
-| Plugin Runtime | CLOS |
-| Code Loading | ASDF |
-| Plugin Metadata | Safe S-expression `plugin.sexp` descriptor; built-in core descriptors use the same shape |
-| Plugin Lifecycle | Explicit Lifecycle |
-| Dependency Management | Dedicated Dependency Resolver |
-| Dependency Ordering | Topological Sort |
-| Service Discovery | Service Registry |
-| Resource Ownership | Plugin Scope |
-| Cleanup | Reverse-order Effects |
-| Configuration | Schema-based |
-| Secret Management | Secret References |
-| Persistence | PostgreSQL |
-| Event Delivery | RFC-0001 Event Bus |
-| Security | Capability-based Authorization |
-| Initial Deployment | In-process Modular Monolith implementation with All-Plugin Runtime composition |
-| External Isolation | Process / Container Backend |
-| Plugin Upgrade | Stop-and-Replace |
-| Plugin Distribution | Local + Git |
+| Plugin runtime | CLOS + generic lifecycle protocol |
+| Code loading | ASDF |
+| Plugin metadata | Safe S-expression `plugin.sexp`, manifest v2; same shape for built-ins |
+| Lifecycle | Discovered -> Registered -> Resolved -> Initialized -> Activated -> Deactivating -> Stopped -> Unloaded / Failed |
+| Dependency management | Dedicated deterministic Resolver with cycle/version checks |
+| Service discovery | Context-bound Service Registry (RFC-0004); no context-key DI |
+| Resource ownership | Kernel Scope + reverse-order cleanup resources |
+| Configuration | Schema-based layered config with RFC-0005 five-tier precedence |
+| Secrets | Credential/secret references only |
+| Event delivery | RFC-0004 in-memory best-effort Event Dispatcher; durable via persistence |
+| Security | Capability/permission authorization by Security Manager + profile governance trust |
+| Composition | RFC-0005 Profile/Bundle/Composition Manager, deterministic Plan/Lock |
+| Initial deployment | In-process modular monolith with composed plugin tree |
+| External isolation | Process/container/execution backend (RFC-0012/RFC-0030) |
+| Persistence | Persistence service/backend plugins (RFC-0015) |
+| Replacement | Stop-and-replace default; future blue-green/rolling |
 
-## 31. Relationship to Other RFCs
+## 30. Relationship to Other RFCs
 
-```text
-RFC-0001 Runtime Architecture
-          |
-          v
-RFC-0008 Plugin Packaging & Lifecycle
-          |
-          +-------------------------------+
-          |               |               |
-          v               v               v
-RFC-0006              RFC-0007        Tool Runtime
-Model Gateway         Agent Runtime    Protocol
-          |               |               |
-          +---------------+---------------+
-                          |
-             +------------+------------+
-             |            |            |
-             v            v            v
-          RFC-0012      RFC-0013      RFC-0015
-          Execution     Memory        Persistence
-          Backend       System        & Recovery
-```
+| RFC | Relationship |
+|---|---|
+| RFC-0001 | Overall architecture; this RFC implements its plugin extension infrastructure |
+| RFC-0002 | Kernel boundaries and Context/Scope/Fiber/Effect primitives |
+| RFC-0003 | Plugin lifecycle, Context/Scope/Effect contracts summarized here |
+| RFC-0004 | Service Registry and Event System contracts used by plugins |
+| RFC-0005 | Profiles, Bundles, Composition Manager and configuration precedence |
+| RFC-0006 | Model Gateway/provider contract implemented by model provider plugins |
+| RFC-0007 | Agent Runtime/Context contracts implemented by agent core plugins |
+| RFC-0009 | Run lifecycle owned by `:run-manager` core plugin |
+| RFC-0010 | Session/Workspace/Task/Artifact domain ownership |
+| RFC-0012, RFC-0030 | Execution backend and isolation provider boundaries |
+| RFC-0015, RFC-0028 | Persistence and recovery boundaries |
+| RFC-0021, RFC-0022 | Workflow, tools, and skills capabilities packaged as plugins |
 
-RFC-0008 is the system extension infrastructure and does not own the core protocols of other business modules.
+This RFC is the unified extension infrastructure; other RFCs own their business
+protocols and this RFC turns those contracts into manageable plugin services.
 
-Other RFCs define their own business interfaces, and RFC-0008 is responsible for turning those interfaces into manageable Plugin Services.
+## 31. Final Architectural Principle
 
-## 32. Final Architectural Principle
+The plugin system is the unified component management mechanism of AILisp
+Harness, not a dynamic code loader:
 
-The AILisp Harness plugin system must not degenerate into a simple dynamic code loader.
-
-It should become the unified component management mechanism for the entire system:
-
-- ASDF manages code.
-- Plugin Manager manages component lifecycles.
-- Plugin Resolver manages dependencies.
-- Service Registry manages capability discovery.
-- Plugin Scope manages resource ownership.
-- Runtime Security Manager manages permissions.
-- Event Bus manages lifecycle events.
-- PostgreSQL manages persistent state.
-
-**Final Goal: Any core subsystem or external extension that implements a stable Service Contract can be installed, composed, replaced, started, stopped, and upgraded as an independent plugin without changing the core code of Agent Runtime or other business modules.**
+- ASDF manages code loading.
+- Manifest v2 describes static metadata, dependencies, lifecycle entry points,
+  configuration, capabilities, and service/event contracts.
+- The Plugin Manager manages lifecycle transitions and recovery.
+- The Resolver manages deterministic dependency/version ordering.
+- The Composition Manager manages Profile/Bundle compositions and lock manifests.
+- The Service Registry and Event Dispatcher manage capability discovery and
+  communication under RFC-0004 semantics.
+- Kernel Scope manages resource ownership, cancellation, and deterministic cleanup.
+- Security Manager and profile governance manage permissions and protected
+  service trust.
+- Persistence services manage durable plugin state and lifecycle audit.

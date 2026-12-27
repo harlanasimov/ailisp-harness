@@ -211,18 +211,13 @@ Runtime objects and persistent domain state MUST be separated.
 
 CLOS instances MAY contain transient operational state, but durable state MUST be represented through explicit persistence interfaces.
 
-## 3.8 Backward Compatibility
+## 3.8 Versioned Contracts
 
-Public Kernel APIs MUST be versioned.
-
-Breaking changes MUST be documented.
-
-Experimental interfaces MUST be clearly marked.
-
-Runtime composition uses profile plugin rows/bundles and kernel service
-contracts directly. Flat profile composition fields, profile plugin-directory
-discovery, and a runtime-capability registry bridge are not part of this
-architecture.
+Kernel APIs, plugin descriptors, service and event contracts, profiles, and
+session formats are versioned compatibility surfaces. Breaking changes require
+version negotiation or migration and documentation. Runtime composition uses
+the canonical contracts in RFC-0002–RFC-0005 only; legacy profile aliases and
+superseded composition entrypoints are not architectural contracts.
 
 ---
 
@@ -233,27 +228,21 @@ architecture.
 ```text
 +------------------------------------------------------------+
 |              Bootstrap Host (non-plugin)                   |
-|                                                            |
-| Profile/bundle/patch composition | Kernel/context/catalog  |
+| Composition Manager (Profile/Bundle/Plan/Lock) | Kernel    |
 | Plugin-tree boot/shutdown | Mode launch | Host diagnostics |
 +------------------------------------------------------------+
                             |
 +------------------------------------------------------------+
 |     Kernel, Platform, Foundation & Protocol Libraries      |
 |                       (non-plugin)                         |
-|                                                            |
-| Runtime Context | Service Registry  | Events | Effects      |
-| Plugin Lifecycle | Service Contracts | Shared Primitives    |
+| Context | Scopes | Fibers | Effects | Services | Events    |
+| Plugin Manager & Lifecycle | Versioned Contracts           |
 +------------------------------------------------------------+
                             |
 +------------------------------------------------------------+
-|      Service-Driven Plugin Tree (profile-composed)         |
-|                                                            |
-| Built-in Core Plugins: security, execution, model gateway, |
-| tools/skills, context, agent, orchestration, workflow,     |
-| session/persistence, observability, control                |
-|                                                            |
-| Extension Plugins: providers, MCP/LSP, memory, custom tools |
+|             Composed Plugin Tree (RFC-0005)                |
+| Built-in core plugins (:core/*) + extension plugins        |
+| model/provider/tool/context/agent/workflow/integrations    |
 +------------------------------------------------------------+
                             |
 +------------------------------------------------------------+
@@ -263,16 +252,17 @@ architecture.
                             |
 +------------------------------------------------------------+
 |                  Common Lisp Runtime                       |
-|                                                            |
 | SBCL | CLOS | MOP | Conditions | Threads | ASDF | REPL      |
 +------------------------------------------------------------+
 ```
 
-Profiles select the effective plugin tree through `:plugin-bundles`,
-`:disabled-plugin-bundles`, `:trusted-plugins`, and `:plugins` rows. Security,
-persistence, session, observability, memory, execution, and orchestration are
-plugin-provided service domains rather than non-plugin cross-cutting
-infrastructure.
+Profiles compose the effective runtime through canonical `:configuration`,
+`:bundles`, `:plugins`, and optional `:governance` sections. Plugin rows merge
+by `:id` and capabilities are resolved only through kernel service contracts;
+security, persistence, session, observability, memory, execution, and
+orchestration are plugin-provided domains rather than hardwired runtime layers.
+
+---
 
 ## 4.2 Architectural Layers
 
@@ -281,1590 +271,414 @@ replaceable capabilities are hardwired into the runtime.
 
 ### Layer 1: Lisp Runtime (non-plugin)
 
-Responsibilities:
-
-- Lisp implementation.
-- Object system.
-- Thread management.
-- System loading.
-- Conditions and Restarts.
-- Interactive development.
+Lisp implementation, object system, threads, system loading, conditions and
+restarts, and interactive development.
 
 ### Layer 2: Bootstrap Host, Runtime Kernel, and Protocol Libraries (non-plugin)
 
-Responsibilities:
-
-- Layered profile/bundle/patch composition and plugin-tree boot/shutdown.
-- Runtime Context.
-- Service Registry and service-driven plugin lifecycle.
-- Event Bus.
-- Effect Management.
-- Dependency Resolution and Runtime Introspection.
-- Protocol/service-definition libraries that define versioned contracts.
+`ailh-boot` owns RFC-0005 composition resolution, composition plans/locks,
+plugin-tree boot/shutdown, and mode launch. `ailh-kernel` provides structured
+Context, Fibers, Scopes, guarded Effects, Service Registry, Event Dispatcher,
+Plugin Manager, and introspection. Platform/foundation primitives and
+protocol/service-definition libraries provide OS adaptation, safe config/schema,
+and versioned contracts. None of these layers contain product capabilities.
 
 ### Layer 3: Built-in Core Plugins
 
-Responsibilities:
-
-- Model Gateway and provider registry.
-- Tool Registry, guarded execution pipeline, and built-in tools.
-- Context assembly, prompt sections, budgets, compaction, and artifacts.
-- Agent Loop, agent registry/manager, lifecycle, pause/resume, and recovery.
-- Orchestration, workflow, skills, scheduler, and subagent coordination.
-- Security, approval, policy, execution service, and execution backends.
-- Session/persistence, observability, and host-control services.
+Replaceable product capabilities composed through `:core/*` plugin rows and
+versioned service contracts: model gateway, agent runtime, context, tools and
+skills, workflow/orchestration, security, execution, session/persistence,
+content/artifacts, integrations, observability, and control-facing services.
 
 ### Layer 4: Extension Plugins
 
-Responsibilities:
-
-- Concrete model provider implementations.
-- MCP/LSP and other external integrations.
-- Alternate storage, memory, execution, or tool providers.
-- Skills, workflows, and custom capability plugins.
+Provider/integration plugins (`:provider/*`, MCP/LSP, storage, execution,
+custom tools) implementing service contracts through the same kernel lifecycle.
 
 ### Layer 5: Host-Launched Modes and Applications
 
-Responsibilities:
-
-- REPL, CLI, TUI, Web UI, HTTP API, ACP/SDK protocol modes.
-- Research, coding, quant, knowledge, and custom applications consuming
-  versioned service contracts through the bootstrap host.
+REPL, CLI, TUI, Web UI, HTTP API, ACP/SDK protocol modes, and product
+applications consuming public host/application services and protocol contracts.
 
 ---
 
-# 5. Runtime Kernel Specification
+# 5. Kernel and Core Runtime Contracts (RFC-0002–RFC-0005)
 
-The Runtime Kernel is the most important foundational component.
+The kernel (`ailh-kernel`) is capability-free: it provides only Context,
+Fiber/Supervisor/Cancellation, Scope/resource ownership, Effect pipeline,
+Service Registry, Event Dispatcher, Plugin Manager, and introspection. It MUST
+NOT know agents, model providers, tools, sessions, workflows, or application
+concerns. Higher-level capabilities are plugins selected by composition.
 
-It MUST be usable independently of the LLM and Agent subsystems. The kernel is
-capability-free: it knows plugin lifecycle, services, contexts, events, scopes,
-effects, and introspection, but MUST NOT know agents, model providers, tools,
-sessions, workflows, or application concerns. Capabilities are supplied by
-plugins in the service-driven plugin tree; plugin activation follows service
-availability rather than hardwired module construction.
+## 5.1 Context
 
-## 5.1 Kernel Modules
+- Structured fields: runtime id, execution id, parent context, plugin identity,
+  active Scope, cancellation signal, trace/correlation metadata, and explicit
+  execution metadata.
+- Child contexts inherit parent metadata and cancellation relationships but
+  remain isolated between unrelated executions.
+- Context resolves services only through its bound kernel Service Registry;
+  arbitrary context-key dependency injection is prohibited.
+- Context never implicitly grants authorization, and its lifetime is bounded by
+  its owning execution.
+
+## 5.2 Scope, Fiber, and Cancellation
+
+Scope is the sole resource ownership boundary. It has a unique id, optional
+parent, resource records, cleanup handlers, lifecycle
+`Created -> Active -> Closing -> Closed`, and cancellation relationships.
+Resources register with their owning Scope; closure rejects new acquisition,
+cancels related work, runs cleanup in deterministic reverse order, isolates and
+reports failures, and is idempotent.
+
+Fibers are explicit managed executions provided by the kernel interface with a
+default implementation in `ailh-platform`. They support parent-child
+relationships, cancellation propagation, failure reporting to a supervisor, and
+execution metadata. `effect-fiber` denotes resource ownership by a Scope, not
+execution semantics.
+
+## 5.3 Effect Pipeline
+
+An Effect is a constructed request for a controlled operation; construction MUST
+NOT execute it. Execution follows one pipeline:
 
 ```text
-kernel/
-├── context.lisp
-├── services.lisp
-├── lifecycle.lisp
-├── events.lisp
-├── effects.lisp
-├── conditions.lisp
-├── dependencies.lisp
-├── configuration.lisp
-├── registry.lisp
-└── introspection.lisp
+construct -> submit -> resolve Context -> policy/authorization
+ -> resolve EffectHandler -> execute -> result/error -> audit/trace
 ```
 
-## 5.2 Runtime Context
-
-A Runtime Context is a scoped dependency-injection context owned by the kernel
-or by a plugin/agent scope. It is not a service container: services are
-published as versioned definitions in the kernel service registry, and each
-context is bound to the authoritative registry or to a scoped registry overlay.
-
-It provides:
-
-- Scoped dependency-injection entries and a parent/child context chain.
-- An authoritative service registry binding for service resolution.
-- Kernel-managed Plugin Registry, Event Bus, Effect Registry, Runtime
-  Configuration, Lifecycle State, and Runtime Metadata.
-
-### CLOS Definition
-
-Conceptual shape:
-
-```lisp
-(defclass context ()
-  ((parent
-    :initarg :parent
-    :initform nil
-    :reader context-parent)
-
-   (children
-    :initform nil
-    :reader context-children)
-
-   (service-registry
-    :initarg :service-registry
-    :initform nil
-    :reader context-service-registry)
-
-   (disposed-p
-    :initform nil
-    :reader context-disposed-p)))
-```
-
-### Kernel API
-
-```lisp
-(make-context &key parent)
-
-(context-child parent)
-
-(context-bind-service-registry context registry)
-
-(context-service-registry context)
-
-(ensure-context-service-registry context)
-
-(context-install-service context service-id value
-                         &key contract-version owner)
-
-(context-resolve-service context service-id)
-```
-
-`context-resolve-service` resolves only through the context's bound service
-registry and returns `(values value found-p)`. Contexts without a bound
-registry resolve nothing; there is no context-key fallback.
-
-Contexts, scopes, and service registries may be marked isolated (`:isolated t`)
-as strict lookup boundaries. An isolated boundary keeps its parent link for
-ownership and kernel inheritance but performs no parent fallback for key,
-contribution, or service lookup. `isolate` returns a strictly isolated view of a
-context, scope, or service registry (copying effective state when `:copy-p` is
-true), and `with-isolated-service` runs a body with one service installed in an
-isolated derived context.
-
-Direct context-key helpers (`context-set`, `context-get`, `context-has-p`,
-`context-remove`, `context-keys`) are not a service-resolution mechanism.
-Service consumers MUST use `context-resolve-service` or a domain helper;
-context-key operations remain only for reviewed infrastructure entries (the
-kernel diagnostics sink). Direct operations on the diagnostics key are
-restricted to the diagnostics implementation.
-
-Kernel lifecycle is explicit: `kernel-start` activates the composed plugin
-tree and `kernel-stop` stops it. Host/application code that needs a runtime
-resolves the `:host/runtime` service through the bootstrap host's service
-registry; there is no global runtime pointer stored under a context key.
-
-### Dynamic Runtime Binding
-
-Runtime and context values MUST NOT be stored as implicit global dynamic
-pointers. Code receives the required context or runtime explicitly, or resolves
-`:host/runtime` through the host service registry.
-
-Dynamic bindings MUST NOT be assumed to propagate automatically across threads
-or processes. Background tasks MUST explicitly capture and restore the required
-context or runtime.
-
-## 5.3 Service Registry
-
-Services are versioned runtime dependencies published by plugins through the
-kernel service registry. The registry is the single authoritative source for
-service resolution; contexts bind to the registry rather than storing services
-under context keys.
-
-### API
-
-```lisp
-(make-service-registry &key parent)
-
-(service-registry-register registry service-id
-                           &key dependencies inject factory value
-                                scope owner contract-version)
-
-(service-registry-find registry service-id)
-
-(service-registry-resolve registry service-id &key context)
-
-(service-registry-unregister registry service-id)
-
-(service-registry-ids registry &key include-inherited)
-
-(context-bind-service-registry context registry)
-
-(ensure-context-service-registry context)
-
-(context-install-service context service-id value
-                         &key contract-version owner)
-
-(context-resolve-service context service-id)
-```
-
-### Service Ownership
-
-Service definitions declare dependencies, an injection map, a factory or
-constant value, a resolution scope (`:singleton` or `:transient`), an owner,
-and a contract version. Plugins publish services during their lifecycle
-through `plugin-provide-service` or `service-registry-register`, with
-registration cleanup owned by the plugin scope effect. Service providers are
-managed by plugin lifecycle and health; services do not have a separate
-start/stop/health lifecycle.
-
-### Requirements
-
-1. Service IDs MUST be unique in the effective registry unless replacement or
-   local overlay semantics explicitly authorize an override.
-2. Duplicate local registration MUST fail unless replacement is explicitly
-   authorized.
-3. Service resolution MUST return the resolved service object; missing
-   required services MUST fail closed.
-4. Service dependencies MUST be validated and cycles MUST be rejected.
-5. A child registry overlay MUST shadow parent definitions without mutating the
-   parent; removing a local override restores parent resolution.
-6. Services MUST declare lifecycle ownership and cleanup MUST be idempotent.
-7. Protected service contracts MUST enforce contract version, permissions, and
-   trust authorization on every registration path, including scoped overlays.
-
-## 5.4 Dependency Injection
-
-The Kernel MUST support explicit dependency injection.
-
-A service MAY declare dependencies:
-
-```lisp
-(defclass market-data-service ()
-  ((database
-    :initarg :database
-    :reader market-database)
-
-   (http-client
-    :initarg :http-client
-    :reader market-http-client)))
-```
-
-A plugin descriptor declares service dependencies and injection mappings:
-
-```lisp
-(:required-service-injections
- ((:id :database :contract-version "1.0")
-  (:id :http-client :contract-version "1.0")))
-
-(:optional-service-injections
- ((:id :observability-hooks)))
-```
-
-The Dependency Resolver MUST:
-
-1. Build a dependency graph.
-2. Detect missing dependencies.
-3. Detect cycles.
-4. Verify service contract versions and compatibility.
-5. Calculate initialization order.
-6. Calculate reverse shutdown order.
-7. Reject unresolved mandatory dependencies.
-
-Optional service injections MUST NOT fail startup when absent; missing required
-injections MUST fail closed in profile-composed runtimes.
-
-## 5.5 Effect Management
-
-An Effect represents a resource or side effect that must be cleaned up.
-
-Examples:
-
-- Event subscription.
-- Background task.
-- File watcher.
-- Network connection.
-- Service registration.
-- Tool registration.
-
-### CLOS Definition
-
-```lisp
-(defclass effect ()
-  ((description
-    :initarg :description
-    :reader effect-description)
-
-   (owner
-    :initarg :owner
-    :reader effect-owner)
-
-   (disposed-p
-    :initform nil
-    :reader effect-disposed-p)
-
-   (failed-p
-    :initform nil
-    :reader effect-failed-p)
-
-   (condition
-    :initarg :condition
-    :initform nil
-    :accessor effect-condition)))
-```
-
-### API
-
-```lisp
-(make-effect cleanup-function &key description owner)
-
-(scope-add-effect scope effect)
-
-(effect-dispose effect)
-
-(dispose-effects effects)
-
-(plugin-register-effect cleanup-function &key description)
-```
-
-`plugin-register-effect` attaches a cleanup effect to the current plugin scope.
-Cleanup ordering and disposal are owned by the scope.
-
-Requirements:
-
-- Cleanup MUST be idempotent.
-- Cleanup SHOULD execute in reverse registration order.
-- Cleanup failures MUST be recorded.
-- One cleanup failure MUST NOT prevent unrelated cleanup operations.
-- Effects MUST have an identifiable owner.
+The pipeline supports cancellation and deadlines. Every handler declares its
+effect type, identity/owner, required capabilities, execution requirements,
+result/error contract, and resource-ownership requirements. External side
+effects are auditable, retry behavior is explicit, and handlers execute inside
+the applicable Context and Scope.
+
+## 5.4 Service Registry
+
+Every service definition includes a unique id, contract/interface,
+implementation, version, owning plugin, lifecycle state, dependency
+declarations, and optional configuration/metadata. Service lifecycle is
+`Registered -> Initialized -> Available -> Unavailable -> Unregistered`, with
+`Failed` reachable on unsafe initialization or execution; only `Available`
+services resolve for normal work. The registry supports required/optional
+dependencies, version constraints, cycle detection, controlled replacement,
+compatibility validation, and consumer-impact analysis. Registration and
+resolution are scoped and lifecycle-owned; removal respects dependents.
+
+## 5.5 Event Dispatcher
+
+Event contracts are registered in the event catalog. An event carries id, type,
+version, source, timestamp, correlation id, optional causation id, and payload.
+Subscriptions declare type/pattern, handler identity, owning plugin, execution
+requirements, optional filters, priority, and dispatch mode. The dispatcher
+supports synchronous and asynchronous dispatch, isolates and reports handler
+failures, and automatically removes plugin subscriptions through Scope cleanup.
+
+In-memory delivery is explicitly process-local and best-effort: it does not
+persist across process termination, duplicate delivery is possible with async or
+retry, and no global ordering is guaranteed. Durable delivery, replay, and
+cross-process messaging belong to persistence/event-store plugins, never the
+kernel event bus.
+
+## 5.6 Plugin Lifecycle and Composition
+
+Plugin lifecycle, manifest rules, and lifecycle operations are specified by
+RFC-0003/RFC-0008; profile, bundle, composition plan/lock, and profile-switching
+rules are specified by RFC-0005. The bootstrap host owns composition, while the
+Plugin Manager owns lifecycle transitions. Neither is a plugin.
 
 ---
 
-# 6. Plugin Architecture
+# 6. Plugin Architecture (RFC-0003, RFC-0008)
 
-The bootstrap host owns composition: it resolves layered profiles, bundles, and
-patches into an effective plugin tree, creates the kernel/context/catalog, and
-activates plugins in service-dependency order. Built-in core plugins and
-extension plugins use the same kernel lifecycle and publish or consume
-versioned service contracts; the host, kernel, platform, foundation, and
-protocol libraries are not plugins. Profiles select plugins only through
-`:plugin-bundles` and `:plugins` rows; flat capability fields are not part of
-the profile schema.
+All product capabilities are composed as built-in core plugins (`:core/*`) or
+extension/provider plugins through the same kernel lifecycle. The bootstrap
+host is non-plugin and only resolves composition, creates the kernel, boots the
+plugin tree, and launches modes.
 
-## 6.1 Plugin Definition
+## 6.1 Manifest v2 and Definition
 
-A Plugin is a runtime-managed extension package.
+Plugins are described by the versioned `plugin.sexp` manifest (manifest version
+2 for external descriptors; built-in descriptors use the same shape with source
+type `:built-in`). The safe reader binds `*read-eval*` NIL and bounds input.
+Canonical fields are:
 
-It MAY provide:
+- `:id`, `:version`, `:system`, `:factory`, `:description`
+- `:kernel-compatibility` (`:min-version`, `:max-version`)
+- `:dependencies` (`:required`, `:optional`)
+- `:lifecycle` entry points
+- `:provides` and `:consumes` (`:services`, `:events`)
+- `:configuration`, `:capabilities`, `:permissions`, `:metadata`
 
-- Services.
-- Tools.
-- Agents.
-- Skills.
-- Event Handlers.
-- Model Providers.
-- Execution Backends.
-- Workflow Components.
-- UI Extensions.
+Legacy manifest fields and aliases are rejected. Built-in and external
+descriptors share one contract; external manifests cannot claim built-in source
+type. The static `plugin-definition` is immutable and the runtime
+`plugin-instance` owns state, Context, Scope, configuration, services,
+dependencies, and health.
 
-### Base Class
-
-```lisp
-(defclass harness-plugin ()
-  ((id
-    :initarg :id
-    :reader plugin-id)
-
-   (name
-    :initarg :name
-    :reader plugin-name)
-
-   (version
-    :initarg :version
-    :reader plugin-version)
-
-   (dependencies
-    :initarg :dependencies
-    :initform nil
-    :reader plugin-dependencies)
-
-   (capabilities
-    :initarg :capabilities
-    :initform nil
-    :reader plugin-capabilities)
-
-   (state
-    :initform :discovered
-    :accessor plugin-state)
-
-   (context
-    :accessor plugin-context)
-
-   (effects
-    :initform nil
-    :accessor plugin-effects)))
-```
-
-## 6.2 Plugin Lifecycle Generic Functions
-
-```lisp
-(defgeneric plugin-resolve (plugin resolver))
-
-(defgeneric plugin-install-resources (plugin context))
-
-(defgeneric plugin-initialize (plugin context))
-
-(defgeneric plugin-start (plugin context))
-
-(defgeneric plugin-stop (plugin context))
-
-(defgeneric plugin-dispose (plugin context))
-
-(defgeneric plugin-health (plugin context))
-```
-
-All lifecycle methods MUST be safe against repeated invocation or explicitly reject invalid repeated transitions.
-
-## 6.3 Plugin Protocol
-
-A plugin MUST implement the lifecycle protocol.
+## 6.2 Lifecycle States and Operations
 
 ```text
-DISCOVERED
-    |
-    v
-RESOLVED
-    |
-    v
-INSTALLED
-    |
-    v
-INITIALIZED
-    |
-    v
-STARTED
-    |
-    v
-STOPPING
-    |
-    v
-STOPPED
-    |
-    v
-DISPOSED
+Discovered -> Registered -> Resolved -> Initialized -> Activated
+                                                          |
+                                                          v
+Deactivating -> Stopped -> Unloaded
 ```
 
-Failure transitions:
+A plugin MAY enter `Failed` from any stage. Operations are `discover`,
+`register`, `resolve`, `initialize`, `activate`, `deactivate`, `stop`, `unload`,
+with deterministic dependency order, cycle rejection, bounded shutdown timeout,
+failure isolation, and controlled restart/replacement/reinitialization through
+normal dependency and governance checks. Jumping directly from discovery to
+activation is prohibited.
 
-```text
-RESOLVED
-    |
-    v
-INSTALLING
-    |
-    +------> FAILED
-    |
-    v
-INITIALIZED
-    |
-    +------> FAILED
-    |
-    v
-STARTED
-    |
-    +------> FAILED
-```
+Lifecycle-generic protocol is `plugin-resolve`, `plugin-initialize`,
+`plugin-activate`, `plugin-deactivate`, `plugin-stop`, `plugin-unload`, and
+`plugin-health`. Default methods do nothing except report `:healthy`. Every
+activated plugin owns a Scope; resources and service/event registrations are
+cleaned up deterministically on deactivation/stop, and unload happens only after
+cleanup completes.
 
-A failed installation MUST trigger rollback of successfully acquired resources.
+## 6.3 Packaging and Trust
 
-A failed shutdown MUST NOT prevent the remaining cleanup operations.
+A plugin package contains `plugin.sexp`, an ASDF system, source, optional
+resources/migrations, and tests. ASDF handles code loading; the Plugin Manager
+handles registration, resolution, configuration, lifecycle, services, resource
+ownership, and unloading. ASDF and plugin dependency graphs remain distinct.
 
-## 6.4 Plugin Package Format
-
-Recommended package structure:
-
-```text
-example-plugin/
-├── plugin.sexp
-├── example-plugin.asd
-├── src/
-│   ├── package.lisp
-│   ├── plugin.lisp
-│   ├── services.lisp
-│   └── tools.lisp
-├── skills/
-├── agents/
-├── workflows/
-├── hooks/
-├── mcp/
-├── resources/
-└── README.md
-```
-
-### Manifest
-
-The implementation uses `plugin.sexp` descriptors read safely with
-`*read-eval*` NIL, bounded input, and no code evaluation during parsing.
-Compiled-in core catalog descriptors use the same descriptor shape with source
-type `:built-in`, while external descriptors default to `:external`.
-
-```lisp
-(:id :example
- :system "example-plugin"
- :factory "EXAMPLE-PLUGIN:MAKE-PLUGIN"
- :description "Example AILisp Harness plugin"
- :version "0.1.0"
- :runtime-min-version "0.3.1"
- :manifest-version 1
- :service-contracts ((:id :example/service :version "1.0"))
- :required-service-injections
- ((:id :model-gateway :contract-version "1.0"))
- :permissions (:filesystem.read))
-```
-
-### Plugin Compatibility
-
-Plugin compatibility MUST be evaluated across three independent dimensions:
-
-1. Manifest compatibility.
-2. Service/contract compatibility.
-3. Runtime compatibility.
-
-External plugins MUST use the same descriptor contract and kernel plugin
-lifecycle.
-
-## 6.5 Plugin Isolation
-
-Two plugin execution classes are defined.
-
-### Native Plugin
-
-Runs inside the trusted Lisp Image.
-
-Requirements:
-
-- Explicit trust.
-- Version compatibility.
-- Dependency validation.
-- Lifecycle ownership.
-- Effect cleanup.
-
-### External Plugin
-
-Runs outside the trusted Lisp Image.
-
-Possible environments:
-
-- Python.
-- Node.js.
-- Rust.
-- Go.
-- MCP Server.
-- Container.
-- Remote Process.
-
-External plugins MUST communicate through defined protocol adapters.
+Native Lisp plugins are trusted-code extensions. Untrusted code MUST NOT execute
+in the trusted Lisp image and MUST use an isolated execution boundary. Manifest
+permissions are requests only; the Security Manager authorizes them, and
+protected services additionally require explicit profile `:governance` trust
+authorization where specified.
 
 ---
 
 # 7. Lifecycle State Machines
 
-## 7.1 Runtime Lifecycle
+## 7.1 Runtime and Kernel Lifecycle
+
+The bootstrap host creates the kernel and Context, resolves a composition plan,
+initializes/activates plugins in dependency order, and exposes the runtime only
+after required plugins are active. Runtime shutdown stops accepting new work,
+deactivates/stops plugins in reverse dependency order with bounded timeouts,
+closes scopes, and reports unresolved failures. Kernel and platform packages
+start and stop without loading any product plugin.
+
+## 7.2 Run Lifecycle (RFC-0009)
+
+Agent definitions are immutable registry records, not execution state. The
+`:run-manager` service is the sole authority for bounded Agent execution (Run)
+lifecycle:
 
 ```text
-CREATED
-   |
-   v
-INITIALIZING
-   |
-   v
-READY
-   |
-   v
-STARTING
-   |
-   v
-RUNNING
-   |
-   v
-STOPPING
-   |
-   v
-STOPPED
-   |
-   v
-DISPOSED
+:created -> :queued -> :starting -> :running
+                                      +-> :waiting -> :running
+                                      +-> :finalizing -> :completed
+                                                           :failed
+                                                           :cancelled
+                                                           :timed-out
 ```
 
-Failure state:
+Every Run owns a unique identity, Context, Scope, cancellation relationship,
+limits, and event sequence. Terminal Runs are immutable; new execution creates
+a new Run. Agent Loop implementations are replaceable and MUST NOT manage Run
+state directly.
 
-```text
-INITIALIZING / STARTING
-           |
-           v
-         FAILED
-           |
-           v
-        CLEANUP
-           |
-           v
-        STOPPED
-```
+## 7.3 Task and Domain Lifecycle (RFC-0010)
 
-Runtime invariants:
-
-1. Services MUST NOT be exposed as ready before initialization succeeds.
-2. New tasks MUST be rejected once shutdown begins, except explicitly permitted cleanup tasks.
-3. Active tasks SHOULD be drained before resource disposal.
-4. Disposal MUST be idempotent.
-5. A disposed Runtime MUST NOT be restarted.
-
-## 7.2 Agent Lifecycle
-
-```text
-CREATED
-   |
-   v
-READY
-   |
-   v
-RUNNING
-   |
-   +------> WAITING
-   |
-   +------> WAITING_APPROVAL
-   |
-   +------> RECOVERING
-   |
-   v
-COMPLETED
-```
-
-Terminal alternatives:
-
-```text
-FAILED
-CANCELLED
-TIMED_OUT
-```
-
-Agent state and Task state MUST be separate.
-
-An Agent MAY execute multiple tasks over its lifetime, subject to concurrency policy.
-
-An Agent definition MUST NOT be confused with an Agent execution instance.
-
-## 7.3 Task Lifecycle
-
-```text
-PENDING
-   |
-   v
-QUEUED
-   |
-   v
-ASSIGNED
-   |
-   v
-RUNNING
-   |
-   +------> WAITING
-   |
-   +------> WAITING_APPROVAL
-   |
-   +------> RECOVERING
-   |
-   v
-COMPLETED
-```
-
-Alternative terminal states:
-
-```text
-FAILED
-CANCELLED
-TIMED_OUT
-```
-
-Each Task MUST contain:
-
-- Unique ID.
-- Parent Task ID, if applicable.
-- Assigned Agent ID.
-- Creation timestamp.
-- Deadline.
-- Budget.
-- Execution status.
-- Result reference.
-- Error information.
-- Correlation ID.
+Task is distinct from Run and follows
+`:created -> :pending -> :ready -> :running`,
+`:running -> :completed/:failed/:cancelled/:blocked`, and
+`:blocked -> :ready` (reopen from failed/cancelled only under explicit retry
+policy). Task dependencies form a DAG. Session, Workspace, Task, and Artifact
+lifecycles and ownership boundaries are defined by RFC-0010; closing a Session
+or archiving a Workspace does not delete Runs, Tasks, or Artifacts.
 
 ---
 
-# 8. Event System Specification
+# 8. Event System Specification (RFC-0004)
 
-## 8.1 Event Architecture
+Event types are declared in the event catalog with schema, version, and stable
+identifier; payloads are validated against the declared contract before
+publication. Events are immutable and carry an envelope with id, type, version,
+source, timestamp, correlation id, optional causation id, and payload.
 
-The Event System provides decoupled communication between Runtime components.
-
-It supports:
-
-1. Synchronous events.
-2. Asynchronous events.
-3. Serial event handlers.
-4. Parallel event handlers.
-5. Waterfall middleware.
-6. Decision events.
-7. Lifecycle events.
-
-## 8.2 Event Object
-
-```lisp
-(defclass harness-event ()
-  ((id
-    :initarg :id
-    :reader event-id)
-
-   (name
-    :initarg :name
-    :reader event-name)
-
-   (payload
-    :initarg :payload
-    :reader event-payload)
-
-   (timestamp
-    :initarg :timestamp
-    :reader event-timestamp)
-
-   (correlation-id
-    :initarg :correlation-id
-    :reader event-correlation-id)
-
-   (metadata
-    :initarg :metadata
-    :initform nil
-    :reader event-metadata)))
-```
-
-## 8.3 Event Bus API
-
-```lisp
-(defgeneric subscribe-event
-    (bus event-name handler
-     &key priority once owner))
-
-(defgeneric unsubscribe-event
-    (bus subscription-id))
-
-(defgeneric publish-event
-    (bus event))
-
-(defgeneric publish-event-async
-    (bus event))
-
-(defgeneric list-subscriptions
-    (bus event-name))
-```
-
-## 8.4 Event Handler Semantics
-
-Handlers MUST execute according to a deterministic ordering policy.
-
-Default ordering:
-
-1. Higher priority first.
-2. Registration sequence as tie-breaker.
-
-Handlers MUST NOT mutate the original event payload unless the event explicitly defines mutable semantics.
-
-Default events SHOULD be immutable.
-
-## 8.5 Error Handling
-
-A handler failure MUST be recorded independently.
-
-The Event Bus MUST support configurable policies:
-
-- Continue.
-- Stop current dispatch.
-- Retry.
-- Propagate condition.
-
-Default behavior:
-
-- Synchronous dispatch: propagate the first unhandled error.
-- Asynchronous dispatch: record the failure and continue dispatching unrelated handlers.
-
-## 8.6 Event Types
-
-Core lifecycle events:
+Subscriptions bind handler identity, owning plugin, event type/pattern,
+optional filters, priority, execution requirements, and dispatch mode.
+Synchronous handlers run in the publisher's execution flow and report failures
+to the publisher; asynchronous handlers run as managed Fibers and report
+failures through supervision/observability. Handler failures are isolated; one
+failure MUST NOT terminate unrelated handlers or silently disappear.
 
 ```text
-runtime.created
-runtime.initialized
-runtime.started
-runtime.stopping
-runtime.stopped
-
-plugin.discovered
-plugin.installed
-plugin.initialized
-plugin.started
-plugin.stopped
-plugin.failed
-
-agent.created
-agent.started
-agent.completed
-agent.failed
-
-task.created
-task.assigned
-task.started
-task.completed
-task.failed
-task.cancelled
-
-model.requested
-model.responded
-model.failed
-
-tool.requested
-tool.started
-tool.completed
-tool.failed
-
-memory.created
-memory.updated
-memory.retrieved
+Synchronous dispatch:  publisher -> handler(s) in execution flow
+Asynchronous dispatch: publisher -> managed Fiber per subscription -> report
 ```
 
-Event names MUST use stable namespaces.
+Plugin deactivation removes its subscriptions through Scope cleanup; invalid
+payloads and unregistered subscriptions receive no delivery. The kernel event
+bus is process-local, best-effort, non-persistent, may duplicate async/retry
+delivery, and guarantees no global ordering. Durable event logging, replay, and
+cross-process delivery are provided by persistence plugins/event-store/outbox,
+not by the Event Dispatcher.
 
-## 8.7 Conditions and Restarts
-
-Conditions and Restarts SHOULD be used for recoverable runtime failures.
-
-Examples:
-
-- Model timeout.
-- Provider unavailable.
-- Tool execution failure.
-- Missing optional service.
-- Task cancellation.
-- Resource exhaustion.
-
-Possible recovery strategies:
-
-```lisp
-(restart-case
-    (execute-operation)
-
-  (retry ()
-    (execute-operation))
-
-  (use-fallback ()
-    (execute-fallback-operation))
-
-  (skip ()
-    nil)
-
-  (abort ()
-    (throw 'operation-aborted nil)))
-```
-
-Restart policies MUST respect retry limits and execution budgets.
-
-Conditions MUST NOT be used as a replacement for normal business return values.
+Plugin lifecycle events (`:plugin/discovered`, `:plugin/registered`,
+`:plugin/resolved`, `:plugin/initialized`, `:plugin/activated`,
+`:plugin/deactivating`, `:plugin/stopped`, `:plugin/unloaded`,
+`:plugin/failed`, and service/event registration changes) are observational and
+MUST NOT block cleanup when publication fails.
 
 ---
 
-# 9. Agent Runtime Architecture
+# 9. Agent Runtime Architecture (RFC-0007, RFC-0009)
 
-## 9.1 Agent Object Model
+Agent Runtime is a composed capability implemented by built-in plugins, not a
+kernel component. Core contracts are:
 
-The Agent model consists of:
+- `:agent-registry`: immutable Agent Definitions and version lookup.
+- `:run-manager`: sole Run lifecycle authority (RFC-0009).
+- `:agent-loop`: replaceable loop strategy consuming a Run, Context, limits,
+  model gateway, tool executor, and context controller.
+- `:context-controller`: context assembly, snapshots, budgets, and compaction.
+- `:model-gateway`, `:tool-executor`, `:security-manager`: capability services
+  consumed through contracts and guarded Effects, never concrete plugin classes.
 
-```text
-Agent Definition
-      |
-      v
-Agent Instance
-      |
-      v
-Agent Execution
-      |
-      v
-Task Execution
-```
+The Agent Loop is an explicit, bounded state machine. It assembles context from
+explicit sources, invokes model/tool capabilities through service/Effect
+boundaries, records usage and steps, checks cancellation/deadlines/budgets at
+safe points, and emits typed events through the event catalog. It MUST NOT call
+providers or execute tools directly, and it MUST NOT recurse without bounds.
 
-### Base Agent Class
-
-```lisp
-(defclass agent ()
-  ((id
-    :initarg :id
-    :reader agent-id)
-
-   (name
-    :initarg :name
-    :accessor agent-name)
-
-   (model-policy
-    :initarg :model-policy
-    :accessor agent-model-policy)
-
-   (system-prompt
-    :initarg :system-prompt
-    :accessor agent-system-prompt)
-
-   (tools
-    :initarg :tools
-    :initform nil
-    :accessor agent-tools)
-
-   (skills
-    :initarg :skills
-    :initform nil
-    :accessor agent-skills)
-
-   (memory
-    :initarg :memory
-    :accessor agent-memory)
-
-   (policy
-    :initarg :policy
-    :accessor agent-policy)))
-```
-
-### Agent Generic Functions
-
-```lisp
-(defgeneric initialize-agent (agent context))
-
-(defgeneric build-context (agent task))
-
-(defgeneric run-agent (agent task))
-
-(defgeneric execute-agent-step (agent state))
-
-(defgeneric handle-agent-error (agent condition))
-
-(defgeneric agent-handoff (agent target task))
-
-(defgeneric stop-agent (agent))
-```
-
-## 9.2 Agent Loop
-
-The Agent Loop MUST be implemented as an explicit state machine.
-
-It MUST NOT depend on a provider-specific API format.
-
-Required stages:
-
-```text
-Task Input
-    |
-    v
-Task Planning
-    |
-    v
-Context Construction
-    |
-    v
-Model Request
-    |
-    v
-Response Normalization
-    |
-    +------> Final Response
-    |
-    v
-Tool Call Validation
-    |
-    v
-Permission Check
-    |
-    v
-Approval Check
-    |
-    v
-Tool Execution
-    |
-    v
-Result Processing
-    |
-    v
-Context Update
-    |
-    +------> Next Model Request
-```
-
-## 9.3 Execution Constraints
-
-Every Agent Execution MUST support:
-
-- Maximum steps.
-- Token budget.
-- Time budget.
-- Tool call budget.
-- Cancellation.
-- Deadline.
-- Retry policy.
-- Execution trace.
-
-## 9.4 Context Engineering
-
-The Context Manager MUST assemble:
-
-- System instructions.
-- User request.
-- Conversation history.
-- Relevant memory.
-- Available tools.
-- Skills.
-- Agent state.
-- Task state.
-- Relevant external information.
-
-Context assembly SHOULD be deterministic where possible.
-
-Context compression MUST preserve critical constraints and references to original records.
+Agent Definitions are independent from Sessions, Workspaces, Tasks, and Runs.
+Sessions/Workspaces/Tasks/Artifacts are domain services (RFC-0010); context
+manager modules and snapshots are specified by RFC-0007.
 
 ---
 
-# 10. Model Gateway
+# 10. Model Gateway (RFC-0006)
 
-## 10.1 Architecture
+The Model Gateway is a built-in core plugin publishing `:model-gateway` and
+`:provider-registry` service contracts. Provider plugins (`:provider/*`) adapt
+vendor APIs behind the provider-neutral Model Request/Response/Stream IR and
+register through the provider registry; capability modules never import
+provider implementations.
 
-```text
-Agent Runtime
-      |
-      v
-Model Gateway
-      |
-      +---- Provider Registry
-      |
-      +---- Model Router
-      |
-      +---- Request Normalizer
-      |
-      +---- Response Normalizer
-      |
-      +---- Streaming Adapter
-      |
-      +---- Usage Tracker
-      |
-      +---- Retry / Fallback
-      |
-      v
-Provider Adapters
-      |
-      +---- OpenAI
-      +---- Anthropic
-      +---- DeepSeek
-      +---- Ollama
-      +---- llama.cpp
-      +---- Other Providers
-```
-
-## 10.2 Provider Interface
-
-```lisp
-(defclass model-provider ()
-  ((name
-    :initarg :name
-    :reader provider-name)
-
-   (capabilities
-    :initarg :capabilities
-    :reader provider-capabilities)))
-
-(defgeneric provider-health (provider))
-
-(defgeneric provider-models (provider))
-
-(defgeneric complete (provider request))
-
-(defgeneric stream-complete
-    (provider request callback))
-
-(defgeneric normalize-request
-    (provider request))
-
-(defgeneric normalize-response
-    (provider response))
-```
-
-## 10.3 Internal Message Representation
-
-The system MUST define an internal normalized conversation model.
-
-Supported message types:
-
-```text
-SYSTEM
-USER
-ASSISTANT
-TOOL
-```
-
-Supported content types:
-
-```text
-TEXT
-IMAGE
-AUDIO
-VIDEO
-STRUCTURED_DATA
-```
-
-Supported assistant outputs:
-
-```text
-TEXT_RESPONSE
-TOOL_CALL
-STRUCTURED_OUTPUT
-REFUSAL
-```
-
-The normalized model MUST preserve provider-specific metadata when needed.
-
-Provider-specific extensions MUST NOT contaminate the generic Agent API.
-
-## 10.4 Model Routing
-
-Routing policies MAY consider:
-
-- Task type.
-- Model capability.
-- Context window.
-- Latency.
-- Cost.
-- Reliability.
-- Privacy requirements.
-- Provider availability.
-
-Model fallback MUST distinguish between:
-
-1. Request failure before execution.
-2. Request failure after possible execution.
-3. Response parsing failure.
-4. Tool execution failure.
-
-Non-idempotent operations MUST NOT be blindly replayed.
+Model requests are built from immutable Context Snapshots and include messages,
+tools, model policy, sampling/output limits, and correlation metadata. Streaming
+is incremental, normalized, bounded, cancelable, and respects deadlines via
+kernel cancellation signals and Scopes. Provider errors, retries, fallback,
+usage accounting, and credential references are handled inside provider/gateway
+contracts. The runtime invokes model operations through guarded Effect/service
+boundaries and records audit/trace metadata.
 
 ---
 
-# 11. Tool and Skill Architecture
+# 11. Tool and Skill Architecture (RFC-0007, RFC-0022)
 
-## 11.1 Tool Model
+Tool definitions are separated from execution. `:core/tool-registry` publishes
+definitions with name, description, input schema, permission requirements, and
+capability metadata; `:core/tool-executor` owns the centralized guarded
+execution pipeline: schema validation/coercion, capability and policy
+authorization, approval, sandbox/execution backend selection, timeout and
+cancellation, output bounds, audit, and result normalization. Every tool call,
+including built-ins and integrations, MUST pass this pipeline through the
+`:tool/execute` Effect contract; no caller may bypass it.
 
-A Tool represents an executable capability.
+Tools execute within the Run's Context/Scope; independent calls may run as
+managed child Fibers only when policy enables parallelism, with deterministic
+result ordering and cancellation propagation. Approval suspends the Run rather
+than blocking unrelated work.
 
-```lisp
-(defclass agent-tool ()
-  ((name
-    :initarg :name
-    :reader tool-name)
-
-   (description
-    :initarg :description
-    :reader tool-description)
-
-   (input-schema
-    :initarg :input-schema
-    :reader tool-input-schema)
-
-   (permission
-    :initarg :permission
-    :reader tool-permission)
-
-   (execution-backend
-    :initarg :execution-backend
-    :reader tool-execution-backend)))
-```
-
-## 11.2 Tool API
-
-```lisp
-(defgeneric validate-tool-input (tool input))
-
-(defgeneric authorize-tool (tool context))
-
-(defgeneric invoke-tool (tool input context))
-
-(defgeneric tool-result-schema (tool))
-```
-
-## 11.3 Tool Execution Pipeline
-
-```text
-Model Tool Call
-      |
-      v
-Tool Registry
-      |
-      v
-Input Validation
-      |
-      v
-Authorization
-      |
-      v
-Human Approval
-      |
-      v
-Execution Backend
-      |
-      v
-Result Normalization
-      |
-      v
-Agent Context
-```
-
-Tool authorization MUST be independent of model-generated instructions.
-
-Tool arguments MUST be validated before execution.
-
-## 11.4 Skill Model
-
-A Skill is a reusable package of instructions, references, and optional scripts.
-
-Suggested structure:
-
-```text
-skills/
-└── code-review/
-    ├── SKILL.md
-    ├── references/
-    ├── scripts/
-    └── assets/
-```
-
-The Skill Loader SHOULD support the external Agent Skills specification.
-
-Skills MUST NOT automatically receive execution privileges merely because they are loaded.
-
-## 11.5 Tool Registry
-
-```lisp
-(register-tool registry tool)
-
-(unregister-tool registry tool-name)
-
-(find-tool registry tool-name)
-
-(list-tools registry)
-
-(list-tools-for-agent registry agent)
-```
-
-Tool registration MUST validate name uniqueness and input schemas.
+Skills are declarative guidance and resource definitions loaded by the skills
+registry/plugins. They may contribute prompt sections, tool references, and
+workflow guidance but cannot grant permissions, bypass policy, or execute code
+directly.
 
 ---
 
 # 12. Multi-Agent Orchestration
 
-## 12.1 Orchestrator Responsibilities
+Orchestration is provided by plugins publishing `:orchestration-runtime`,
+`:orchestration-scheduler`, `:subagent-manager`, and related domain services.
+The scheduler coordinates Task DAGs, child Runs, delegation depth, concurrency,
+and resource budgets through Run manager, Session/Workspace/Task services, and
+kernel Fibers. Unlimited recursive delegation is prohibited by default.
 
-The Orchestrator manages:
-
-- Agent Registry.
-- Task Registry.
-- Task Scheduling.
-- Agent Delegation.
-- Message Passing.
-- Concurrency.
-- Budget Management.
-- Execution Cancellation.
-
-## 12.2 Agent Communication
-
-Agent communication MUST use explicit messages or task protocols.
-
-Agents MUST NOT depend on direct access to another Agent's private mutable state.
-
-### Message Types
-
-```text
-TASK_REQUEST
-TASK_ACCEPTED
-TASK_REJECTED
-TASK_PROGRESS
-TASK_RESULT
-TASK_FAILED
-TASK_CANCELLED
-AGENT_HANDOFF
-APPROVAL_REQUIRED
-```
-
-Each message MUST contain:
-
-- Message ID.
-- Sender ID.
-- Recipient ID.
-- Message Type.
-- Correlation ID.
-- Payload.
-- Timestamp.
-
-## 12.3 Coordination Models
-
-The system SHOULD support:
-
-1. Supervisor / Worker.
-2. Hierarchical Agents.
-3. Peer-to-Peer.
-4. Pipeline.
-5. Debate / Consensus.
-6. Blackboard.
-
-These models SHOULD reuse the same Task Scheduler and Agent Runtime.
-
-## 12.4 Resource Governance
-
-The Orchestrator MUST support:
-
-- Maximum concurrent tasks.
-- Maximum concurrent Agents.
-- Per-Agent token budgets.
-- Per-Task timeouts.
-- Global resource budgets.
-- Maximum delegation depth.
-- Maximum retry count.
-
-Unlimited recursive Agent delegation MUST be prohibited by default.
+Agents communicate only through explicit service calls or typed events with
+correlation/causation metadata; they MUST NOT access another Agent's private
+mutable state. Every child execution receives its own Context/Scope and
+canonical agent/run identifiers; cancellation propagates along parent-child
+links. Coordination models (supervisor/worker, hierarchical, pipeline, etc.)
+reuse the same scheduler and execution contracts rather than adding private
+runtime loops.
 
 ---
 
-# 13. Execution Backend Architecture
+# 13. Execution Backend Architecture (RFC-0012, RFC-0030)
 
-## 13.1 Execution Backend Interface
+Execution is a replaceable plugin domain. `:core/execution-service` publishes
+protected execution contracts and owns backend selection, authorization
+integration, quotas, normalization, and audit; provider plugins
+(`:provider/execution-local-process`, terminal, browser, computer, worktree and
+future container/remote providers) implement the backend interface through the
+same lifecycle. `ailh-execution-core` owns contracts, while provider adapters
+remain implementation packages.
 
-```lisp
-(defclass execution-backend ()
-  ((name
-    :initarg :name
-    :reader backend-name)
-
-   (capabilities
-    :initarg :capabilities
-    :reader backend-capabilities)))
-
-(defgeneric execute (backend request))
-
-(defgeneric cancel-execution (backend execution-id))
-
-(defgeneric execution-status (backend execution-id))
-
-(defgeneric terminate-backend (backend))
-```
-
-## 13.2 Required Backend Categories
-
-### Local Backend
-
-Runs trusted Lisp functions.
-
-### Process Backend
-
-Runs external commands.
-
-### Python Backend
-
-Runs Python programs in an external process or environment.
-
-### Container Backend
-
-Runs isolated workloads using OCI-compatible containers.
-
-### Browser Backend
-
-Provides browser automation through an external browser runtime.
-
-### Remote Backend
-
-Executes tasks on remote machines through RPC, SSH, or other supported transports.
-
-### GPU Backend
-
-Delegates inference and GPU workloads to external engines.
-
-## 13.3 Execution Result
-
-Every execution MUST produce a normalized result:
-
-```text
-ExecutionResult
-├── execution_id
-├── status
-├── exit_code
-├── stdout
-├── stderr
-├── artifacts
-├── duration
-├── resource_usage
-└── error
-```
-
-Execution results SHOULD reference external artifacts instead of embedding arbitrarily large binary data.
-
-## 13.4 Security Boundaries
-
-The Local Backend MUST be restricted to trusted code.
-
-External execution MUST support:
-
-- Timeout.
-- Cancellation.
-- Resource limits.
-- Working directory restrictions.
-- Environment variable controls.
-- Network policy.
-- Filesystem restrictions.
+Execution requests support cancellation, deadline, resource limits, working
+directory/environment controls, network/filesystem policy, and output bounds.
+Results are normalized (execution id, status, exit code, output/artifact refs,
+duration, usage, error); large output stays in content/artifact stores. Local
+execution is restricted to trusted code; untrusted or untrusted-generated
+workloads require an isolated execution boundary, with authorization and
+isolation policy enforced before dispatch.
 
 ---
 
 # 14. Persistence and Memory
 
-## 14.1 Persistence Architecture
+Persistence is provided through `:persistence-service` contracts and backend
+provider plugins (`:provider/persistence-*`, `:provider/session-*`,
+`:provider/content-*`, `:provider/attachment-*`). Durable state is stored as
+versioned records/DTOs through codecs and migrations; CLOS objects and Lisp
+image identity are never persisted directly. Transaction boundaries and
+outbox/event-store commit state transitions with durable domain events.
 
-PostgreSQL is the recommended primary database.
+Session/Workspace/Task/Artifact domain ownership and state are defined by
+RFC-0010. Durable event logging, replay, checkpointing, and recovery semantics
+belong to persistence/recovery (RFC-0015/RFC-0028), not the kernel event bus.
+Record ownership is isolated by domain; plugins must not mutate another
+domain's tables.
 
-Core persistence domains:
-
-```text
-Persistence
-├── Runtime Metadata
-├── Agent Definitions
-├── Agent Instances
-├── Sessions
-├── Messages
-├── Tasks
-├── Task Events
-├── Tool Calls
-├── Plugin Registry
-├── Approvals
-├── Memory
-└── Model Usage
-```
-
-## 14.2 Event Log
-
-Important state transitions SHOULD be recorded as append-only events.
-
-The event log SHOULD support:
-
-- Execution history.
-- Audit.
-- Recovery.
-- Debugging.
-- Replay.
-- Cost analysis.
-
-The event log MUST NOT be confused with the synchronous in-memory Event Bus.
-
-## 14.3 Memory Layers
-
-The Memory Runtime defines four logical memory categories.
-
-### Working Memory
-
-Current execution state and temporary context.
-
-### Episodic Memory
-
-Past tasks, decisions, outcomes, and experiences.
-
-### Semantic Memory
-
-Knowledge, documents, entities, and relationships.
-
-### Procedural Memory
-
-Skills, workflows, reusable procedures, and validated strategies.
-
-## 14.4 Memory API
-
-```lisp
-(defgeneric remember (store item))
-
-(defgeneric recall (store query))
-
-(defgeneric search-memory (store query))
-
-(defgeneric update-memory (store id item))
-
-(defgeneric forget-memory (store id))
-
-(defgeneric consolidate-memory (store))
-```
-
-Memory operations MUST preserve provenance where possible.
-
-Memory consolidation SHOULD distinguish verified facts from model-generated interpretations.
+Memory is an optional capability core plugin (RFC-0013) providing working,
+episodic, semantic, and procedural memory through explicit retrieval/store
+interfaces. Retrieval is opt-in and bounded, preserves provenance and trust
+metadata, never silently overrides system/developer instructions, and treats
+memory content as untrusted data.
 
 ---
 
 # 15. Security and Permission Architecture
 
-Security is a cross-cutting Runtime responsibility.
+The `:core/security-manager` core plugin publishes protected security,
+policy, capability, approval, audit, and decision-pipeline contracts. Security
+authorization is independent of model output and is enforced at every guarded
+boundary (tool execution, Effects, plugin registration, execution backends,
+profile/composition governance, and high-risk file/network/process actions).
 
-## 15.1 Capability-Based Security
+Capabilities are declared by plugins and tools, then granted by validated
+policy; declarations are requests, never grants. Execution risk levels are 0
+(read-only) through 4 (financial/irreversible), with explicit approval for
+higher-risk or policy-required operations. Approval records bind request,
+capability, principal/agent, Context/Run identity, validated arguments, and
+expiration; changing arguments invalidates approval.
 
-Tools and Plugins MUST declare required capabilities.
-
-Example capabilities:
-
-```text
-filesystem.read
-filesystem.write
-shell.execute
-network.request
-database.read
-database.write
-browser.navigate
-browser.interact
-container.execute
-model.invoke
-agent.delegate
-```
-
-Capabilities MUST be granted by policy.
-
-A model-generated request MUST NOT grant itself additional permissions.
-
-## 15.2 Permission Levels
-
-Recommended execution levels:
-
-```text
-LEVEL 0: Read-only
-LEVEL 1: Local reversible operation
-LEVEL 2: External operation
-LEVEL 3: Destructive operation
-LEVEL 4: Financial or irreversible operation
-```
-
-Higher-risk operations SHOULD require explicit approval.
-
-## 15.3 Approval API
-
-```lisp
-(defgeneric request-approval (policy request))
-
-(defgeneric approve-request (approval))
-
-(defgeneric reject-request (approval))
-
-(defgeneric approval-status (approval))
-```
-
-Approval records MUST include:
-
-- Request identity.
-- Requested capability.
-- Agent identity.
-- Execution context.
-- Decision.
-- Timestamp.
-- Expiration.
-
-Approval MUST be bound to a specific operation and MUST NOT authorize unrelated future operations.
-
-## 15.4 Secrets
-
-Secrets MUST NOT be stored in:
-
-- Agent prompts.
-- Skill files.
-- Plugin manifests.
-- Ordinary event payloads.
-- Unrestricted logs.
-
-A dedicated Secret Provider interface SHOULD be implemented.
+Secrets are credential references resolved through a credential/secret provider,
+never literal manifest/profile/prompt values or unredacted logs/events. Native
+Lisp plugins share the trusted image and are not a security sandbox; untrusted
+plugins or generated code must run behind process/container/execution isolation
+with least-privilege policy and explicit profile `:governance` trust where
+protected services are involved.
 
 ---
 
@@ -1878,35 +692,27 @@ Macros MUST NOT contain hidden lifecycle side effects during ordinary macro expa
 
 ## 16.1 Plugin DSL
 
+Declarative plugin macros expand into a manifest v2 descriptor and lifecycle
+entry points without executing lifecycle code or external side effects at
+expansion time:
+
 ```lisp
 (define-plugin :filesystem
   (:version "0.1.0")
-
-  (:depends-on
-    :runtime
-    :security)
-
-  (:provides
-    :filesystem
-    :filesystem-tools)
-
-  (:initialize
-    (initialize-filesystem))
-
-  (:start
-    (register-filesystem-tools))
-
-  (:stop
-    (shutdown-filesystem)))
+  (:kernel-compatibility (:min-version "0.3.1"))
+  (:dependencies (:required (:service :security)))
+  (:provides (:services ((:id :filesystem :version "1.0"))
+                        :events ((:type :filesystem/changed))))
+  (:consumes (:services ((:id :security-manager :version "1.0"))))
+  (:configuration (:optional (:root :read-only-p)))
+  (:capabilities (:filesystem-read :filesystem-write))
+  (:lifecycle (:resolve ... :initialize ... :activate ...
+              :deactivate ... :stop ... :unload ... :health ...)))
 ```
 
-The macro MUST expand into:
-
-- Plugin metadata.
-- CLOS class or constructor.
-- Lifecycle methods.
-- Dependency declarations.
-- Registration metadata.
+Macro expansion produces descriptor metadata and class/factory bindings only;
+validation, resolution, activation, service publication, and Scope resource
+ownership occur through explicit Plugin Manager lifecycle operations.
 
 ## 16.2 Agent DSL
 
@@ -2025,195 +831,116 @@ Public DSL macros SHOULD be tested using macroexpansion tests.
 
 ---
 
-# 17. Configuration and Profiles
+# 17. Configuration and Profiles (RFC-0005)
 
-The Runtime MUST support layered configuration.
-
-Recommended precedence:
-
-```text
-Schema Defaults and Shipped Composition
-      |
-      v
-:extends Parent Profile Chain
-      |
-      v
-Current Profile
-      |
-      v
-Profile-local :patches
-      |
-      v
-Explicit CLI --patch Overlays
-```
-
-Profiles are reusable runtime compositions resolved by the bootstrap host. A
-profile MUST express plugin composition through `:plugin-bundles`,
-`:disabled-plugin-bundles`, `:trusted-plugins`, and `:plugins` rows. Each
-plugin row carries `:id`, `:plugin`, `:config`, `:disabled`, `:replace`, and an
-optional `:service-binding`. Runtime selection and safety keys such as
-`:provider-id`, `:model`, workspace paths, network/approval policy, and turn
-limits remain profile settings; capability-specific settings live in plugin-row
-`:config` or runtime-derived defaults for existing rows.
-
-Example:
+Profiles, Bundles, and the Composition Manager are the only runtime composition
+model. A canonical profile has:
 
 ```lisp
-(:id "research"
- :workspace-root "/path/to/workspace"
- :allow-network-p t
- :plugin-bundles (:core-base :core-tools :core-model)
+(:id "local"
+ :version "1.0.0"
+ :configuration (:provider-id :deepseek
+                 :model "deepseek-chat"
+                 :allow-network-p t
+                 :max-turns 24)
+ :bundles (:core-base :core-tools :core-model)
  :plugins
- ((:id :core/model-gateway
-   :plugin :core/model-gateway
-   :config (:default-policy :balanced))
-  (:id :provider/deepseek
+ ((:id :provider/deepseek
    :plugin :provider/deepseek
-   :config (:provider-id :deepseek
-            :model "deepseek-chat"
-            :credential-env "DEEPSEEK_API_KEY"))
-  (:id :core/mcp
-   :plugin :core/mcp
-   :config (:start-p t :servers (...))))
- :provider-id :deepseek
- :model "deepseek-chat"
- :max-turns 24)
+   :config (:credential-env "DEEPSEEK_API_KEY")))
+ :governance (:trusted-plugins ...))
 ```
 
-Agent definitions, skills, tool permissions, execution backends, memory
-configuration, and resource budgets are supplied by those plugin rows/config or
-runtime-derived defaults. Flat profile keys are not part of the profile schema;
-profiles compose capabilities only through plugin rows/bundles and service
-contracts.
+Canonical fields are `:id`, `:version`, `:configuration`, `:bundles`,
+`:plugins`, plus optional `:extends`, `:patches`, and `:governance`. Plugin rows
+merge by `:id` and carry `:plugin`, `:config`, `:disabled`, `:replace`, and
+optional `:service-binding`. Flat composition fields and legacy bundle/plugin
+aliases are not part of the schema.
 
-Profiles MUST NOT override hard security restrictions.
+Configuration precedence is fixed and deterministic:
+
+```text
+Plugin Defaults
+  -> Bundle Configuration
+  -> Profile Configuration
+  -> Environment Configuration
+  -> Explicit Runtime Overrides
+```
+
+The Composition Manager recursively resolves bundles with version constraints
+and cycle detection, validates plugin dependencies and conflicts, applies
+governance, and produces a deterministic Composition Plan and Lock Manifest
+(profile/bundle/plugin versions, resolved dependencies, configuration
+fingerprints, compatibility data). Activation initializes/activates in
+dependency order only after validation; profile switching computes
+shared/added/removed plugin differences, protects active executions and
+resource ownership, applies lifecycle operations in dependency-safe order, and
+preserves consistency on failure. All profiles share one kernel.
+
+Secrets are references (environment variables or secret providers), never
+literal values in profiles/manifests; diagnostics and lock manifests redact
+sensitive values while retaining fingerprints.
 
 ---
 
 # 18. ASDF System Architecture
 
-ASDF is the primary system construction and code-loading mechanism. ASDF
-systems, packages, and protocol libraries are the implementation substrate;
-runtime composition is the bootstrap host plus the service-driven plugin tree
-(RFC-0008). The system roles below define the required dependency direction;
-the concrete system list is implementation-defined.
-
-The project MUST be organized into independently loadable systems with one-way
-dependencies.
+ASDF systems and packages are the code-loading and implementation substrate;
+runtime composition is the bootstrap host plus the composed plugin tree.
+Systems have one-way dependencies and circular dependencies are prohibited.
+The authoritative module/system disposition lives in
+[architecture.md](../architecture.md) and
+[future-module-map.md](../future-module-map.md); architecture guards enforce
+the boundary.
 
 ## 18.1 System Roles
 
 ```text
 Non-plugin infrastructure:
-  ailh-kernel            Runtime Kernel primitives
-  ailh-platform          OS/runtime adaptation
-  ailh-foundation        Shared config, serialization, transport primitives
-  ailh-boot              Capability-free bootstrap host
-  protocol libraries     Versioned service contracts, generic functions,
-                         event names, value objects, and conditions
+  ailh-kernel, ailh-platform, ailh-foundation, ailh-config
+      kernel contracts, OS/runtime adaptation, safe config/schema/primitives
+  protocol/service-definition libraries
+      ailh-agent-protocol, ailh-event-catalog, ailh-definition-registry,
+      ailh-ir, versioned event/service/value/condition contracts
+  ailh-boot
+      capability-free bootstrap host and RFC-0005 Composition Manager
+      (Bundle/Profile/Composition/Plan/Lock, plugin-tree activation)
 
-Built-in core plugin systems:
-  capability modules     Implementation modules wrapped by built-in core
-                         plugins; each plugin publishes or consumes kernel
-                         service contracts (for example :core/security-manager,
-                         :core/execution-service, :core/model-gateway,
-                         :core/tool-registry, :core/agent-loop, :core/workflow,
-                         :core/orchestration, :core/observability)
+Built-in core plugin substrate (L2 capability modules):
+  ailh-llm, ailh-llm-providers, ailh-security, ailh-execution-core,
+  ailh-execution-adapters, ailh-tools, ailh-builtins, ailh-persistence,
+  ailh-session, ailh-content, ailh-agent-runtime, ailh-context,
+  ailh-context-bridge, ailh-workflow, ailh-skills, ailh-orchestration*,
+  ailh-integrations, ailh-observability, and Phase 2 domain modules
+  (ailh-workspace, ailh-task); each exposes :core/* plugin rows/services
 
-Extension plugin systems:
-  provider/integration   Model providers (:provider/*), MCP/LSP integrations,
-                         storage/execution providers, external plugins with
-                         plugin.sexp descriptors
+Host/application layer (L3):
+  ailh-services   canonical profile-file/runtime-config host facades
+  ailh-application application service facades
+  ailh-protocols, ailh-control control/ACP/SDK protocol adapters
+  ailh-management narrow plugin-store management (no composition ownership)
+  ailh-runtime    deleted; responsibilities live in ailh-boot/ailh-services
 
-Test systems:
-  ailh-tests             Focused tests, architecture guards, profile/plugin-tree
-                         boot matrices, and integration suites
+Experience layer (L4):
+  ailh-cli, and future devtools/workbench; thin clients over public services
+
+Extension/provider packages:
+  examples/plugins/*, ailh-plugin-hello, future external plugin packages with
+  plugin.sexp descriptors implementing service contracts
+
+Tests:
+  ailh-tests architecture guards, contract tests, profile/plugin-tree matrices
 ```
 
-The exact system list and package ownership are recorded in the architecture
-inventory and verified by dependency guards.
-
-## 18.2 Dependency Rules
-
-The dependency graph MUST follow these principles:
-
-1. Kernel, platform, and foundation MUST NOT depend on capabilities, runtime
-   composition, services, management, control, CLI, or product packages.
-2. The bootstrap host depends only on kernel/platform/foundation primitives and
-   MUST NOT contain capability-specific business logic.
-3. Protocol/service-definition libraries MUST NOT depend on concrete provider
-   or capability implementations.
-4. Built-in core plugins depend on kernel/platform/foundation and protocol
-   contracts; they MUST NOT construct replaceable core implementations directly.
-5. Extension/provider plugins depend on service contracts, not concrete core
-   plugin classes, and are selected through profile plugin rows.
-6. Consumers resolve services through the kernel service registry and scoped
-   contexts; missing required services fail closed in profile-composed runtimes.
-7. UI and control entrypoints depend on public application/service APIs and the
-   bootstrap host, not internal implementation details.
-8. Tests MAY depend on all relevant implementation systems and MUST boot
-   through the bootstrap host/profile plugin tree or explicit test fixtures.
-
-Circular dependencies between ASDF systems MUST be prohibited. The dependency
-rules are enforced by the project architecture guards.
-
-## 18.3 Bootstrap Host System Example
-
-```lisp
-(asdf:defsystem "ailh-boot"
-  :description "Capability-free AILisp Harness Bootstrap Host"
-
-  :version "0.3.1"
-
-  :depends-on
-  ("ailh-kernel"
-   "ailh-platform"
-   "ailh-foundation")
-
-  :serial t
-
-  :components
-  ((:file "src/boot/package")
-   (:file "src/boot/conditions")
-   (:file "src/boot/service-protection")
-   (:file "src/boot/core-catalog")
-   (:file "src/boot/plugin-tree")
-   (:file "src/boot/host")
-   (:file "src/boot/diagnostics")
-   (:file "src/boot/profile")
-   (:file "src/boot/bootstrap")))
-```
-
-The actual dependency graph MUST be reflected in component dependencies and
-verified by the project build process.
-
-## 18.4 Package Organization
-
-Packages follow the `ailh-*` repository naming convention and align with the
-non-plugin, protocol, core-plugin, extension-plugin, and test roles above:
-
-```text
-ailh-kernel, ailh-platform, ailh-config   Non-plugin infrastructure
-ailh-boot                                 Bootstrap host
-ailh-agent-protocol, protocol packages    Service contracts and protocols
-ailh-* capability module packages         Core plugin implementation substrate
-ailh-llm-providers, ailh-plugin-hello     Extension/provider plugins
-ailh-tests                                Test systems
-```
-
-Package naming MUST be consistent.
-
-Internal symbols SHOULD NOT be exported.
-
-Public APIs and service contracts MUST be exported deliberately.
-
-## 18.5 Dependency Management
-
-Quicklisp and Ultralisp MAY be used for dependency discovery and installation.
-
-Production builds SHOULD use reproducible dependency versions.
-
-The project MUST maintain a dependency inventory and document implementation-specific dependencies.
+`ailh-boot` depends only on kernel/platform/foundation primitives and protocol
+contracts; capability modules never depend on `ailh-boot`, `ailh-services`,
+`ailh-application`, `ailh-control`, or `ailh-management`. `ailh-services`
+resolves canonical profiles through the Composition Manager and publishes host
+facades; `ailh-application` and control/CLI/Emacs consume public services and
+protocols only. Service/application resolution uses the kernel service registry
+and scoped Context, never concrete core plugin construction. The concrete
+system list, ownership, and dependency direction are recorded by the
+architecture inventory and enforced by tests.
 
 ---
 
@@ -2292,73 +1019,48 @@ Tests SHOULD be organized by ASDF system.
 
 ## 20.2 Test Categories
 
-### A. Kernel Unit Tests
+### A. Kernel Contract Tests
 
 Required tests:
 
-- Runtime Context creation.
-- Runtime state transitions.
-- Service registration.
-- Service resolution.
-- Duplicate service detection.
-- Dependency resolution.
-- Dependency cycle detection.
-- Effect registration.
-- Effect cleanup.
-- Effect cleanup ordering.
-- Cleanup failure handling.
+- Structured Context fields, parent-child propagation, service registry binding, and no context-key DI.
+- Scope ownership, nested closure, deterministic reverse cleanup, idempotency, and failure isolation.
+- Fiber parent-child relationships, cancellation propagation, and supervisor failure reporting.
+- Effect construction/execution separation, handler resolution, authorization, deadline/cancellation, and audit metadata.
+- Service lifecycle states, availability resolution, dependency/version checks, replacement, and consumer impact.
+- Event catalog/schema validation, subscription filters/priorities, sync/async dispatch, failure isolation, and in-memory delivery semantics.
 
 ### B. Plugin Tests
 
 Required tests:
 
-- Plugin discovery.
-- Manifest parsing.
-- Dependency validation.
-- Plugin installation.
-- Plugin initialization.
-- Plugin startup.
-- Plugin shutdown.
-- Plugin disposal.
-- Failed installation rollback.
-- Failed startup rollback.
-- Repeated lifecycle invocation.
-- Plugin unload.
-- Resource cleanup.
+- Plugin manifest v2 safe parsing, legacy-field rejection, and source-type checks.
+- Discovery, registration, dependency/version/kernel compatibility resolution, and cycle/conflict rejection.
+- Resolve/initialize/activate/deactivate/stop/unload transitions and deterministic dependency order.
+- Reverse dependency shutdown, bounded timeout, failure isolation, controlled restart/replacement/recovery.
+- Failed-stage rollback, Scope cleanup, health checks, protected-service governance, and no stale registrations.
+- Repeated lifecycle invocation, concurrent start/stop serialization, and resource cleanup.
 
 ### C. Event System Tests
 
 Required tests:
 
-- Event subscription.
-- Event unsubscription.
-- Handler ordering.
-- Priority ordering.
-- One-shot subscriptions.
-- Synchronous dispatch.
-- Asynchronous dispatch.
-- Handler failure.
-- Cancellation.
-- Concurrent publishing.
-- Owner-based cleanup.
+- Event type registration and payload schema validation.
+- Event subscription/unsubscription and scope-based cleanup.
+- Subscription filters, priority ordering, and one-shot subscriptions.
+- Synchronous and asynchronous dispatch.
+- Handler failure isolation/reporting and cancellation.
+- Concurrent publishing and in-memory delivery semantics.
 
 ### D. Agent Runtime Tests
 
 Required tests:
 
-- Agent creation.
-- Agent initialization.
-- Context construction.
-- Model request.
-- Response normalization.
-- Tool calling.
-- Multi-step execution.
-- Token budget enforcement.
-- Step budget enforcement.
-- Timeout.
-- Cancellation.
-- Recovery.
-- Final response generation.
+- Agent Definition registration/versioning and Run manager lifecycle transitions.
+- Kernel Context/Scope binding and cancellation propagation for Runs.
+- Context assembly/snapshot immutability, model request construction, and response normalization.
+- Model/tool Effect boundaries, guarded tool authorization/approval, multi-step execution, and budgets.
+- Timeout, suspend/resume, cancellation, handoff/delegation, recovery, and final outcome.
 
 ### E. Model Gateway Tests
 
@@ -2432,14 +1134,14 @@ Required tests:
 
 The following invariants SHOULD be tested with generated inputs.
 
-1. A disposed Effect MUST NOT execute cleanup more than once.
-2. A stopped Plugin MUST NOT remain registered as started.
+1. A constructed Effect MUST NOT execute until submitted through a registered handler.
+2. A closed Scope MUST NOT execute cleanup more than once.
 3. A dependency graph with a cycle MUST be rejected.
-4. An unauthorized Tool MUST never execute.
-5. A cancelled Task MUST NOT transition back to RUNNING.
-6. A completed Task MUST have a terminal result.
-7. Runtime disposal MUST leave no owned active Effects.
-8. Repeated Runtime disposal MUST remain safe.
+4. A service in a non-Available state MUST NOT resolve for normal execution.
+5. An unauthorized Tool MUST never execute.
+6. A terminal Run or Task MUST NOT transition or mutate.
+7. A completed Task MUST have a terminal result.
+8. Runtime shutdown MUST leave no active owned resources.
 
 ## 20.4 Concurrency Testing
 
@@ -2472,28 +1174,22 @@ Real external API tests MUST be optional and MUST NOT be required for ordinary C
 
 ## 20.6 Acceptance Criteria
 
-The initial Kernel release is acceptable only when:
+The kernel/plugin release is acceptable only when:
 
-1. Runtime Context can be created and disposed.
-2. Multiple services can be registered and resolved.
-3. Dependencies are resolved correctly.
-4. Plugins can be loaded and unloaded.
-5. Plugin failures trigger rollback.
-6. Event subscriptions are correctly cleaned up.
-7. Effects are disposed in reverse order.
-8. Runtime introspection can inspect active services and plugins.
-9. All Kernel tests pass.
-10. The system can run without an LLM provider.
+1. Kernel starts/stops without loading product plugins.
+2. Context, Scope, Fiber/cancellation, guarded Effect pipeline, Service Registry, and Event Dispatcher contracts pass their RFC-0002–RFC-0004 tests.
+3. Plugin Manager/manifest v2 lifecycle and deterministic dependency handling pass RFC-0003/RFC-0008 tests.
+4. Composition Manager resolves canonical Profiles/Bundles to deterministic plans/locks and profile switching preserves active execution/resources.
+5. Runtime introspection can inspect active services, plugins, resources, and health.
+6. Failure isolation, cleanup, and shutdown timeout behavior are verified.
 
 The first Agent Runtime release is acceptable only when:
 
-1. At least two model providers can be used through the same Agent API.
-2. Multi-turn Tool Calling works.
-3. Streaming works.
-4. Permissions are enforced.
-5. Task budgets are enforced.
-6. Sessions can be persisted.
-7. Agent execution traces are available.
+1. At least two model providers can be used through the provider-neutral gateway.
+2. Run lifecycle, Agent Loop, Context Snapshots, and guarded tool calling work.
+3. Streaming, cancellation, budgets/deadlines, and handoff/delegation are enforced.
+4. Session/Task/Workspace/Artifact boundaries and persistence/outbox are implemented.
+5. Typed events and execution traces are observable.
 
 ---
 
@@ -2561,120 +1257,16 @@ Every public module MUST document:
 
 ---
 
-# 22. Initial Implementation Roadmap
+# 22. Implementation Roadmap
 
-## Phase 0: Runtime Kernel
-
-Implement:
-
-```text
-Runtime Context
-Service Registry
-Dependency Resolver
-Plugin Manager
-Lifecycle Manager
-Event Bus
-Effect Manager
-Runtime Inspector
-```
-
-Deliverable:
-
-A standalone Lisp Runtime that can load, start, inspect, stop, and unload plugins without requiring any LLM integration.
-
-## Phase 1: Single Agent Runtime
-
-Implement:
-
-```text
-Model Gateway
-Provider Adapters
-Agent Object Model
-Agent Loop
-Tool Registry
-Tool Calling
-Skills Loader
-Session Management
-Permission System
-```
-
-Deliverable:
-
-A functional single-Agent platform.
-
-## Phase 2: Plugin Ecosystem
-
-Implement:
-
-```text
-Plugin Manifest
-Plugin Loader
-Plugin Registry
-Skills Compatibility
-MCP Client
-Bundle Manager
-Profile Manager
-```
-
-Deliverable:
-
-Installable and reusable Agent extensions.
-
-## Phase 3: Multi-Agent
-
-Implement:
-
-```text
-Agent Registry
-Task Scheduler
-Message Bus
-Supervisor
-Worker Agents
-Delegation
-Budget Manager
-```
-
-Deliverable:
-
-A multi-Agent execution environment.
-
-## Phase 4: Persistence and Execution Fabric
-
-Implement:
-
-```text
-PostgreSQL
-Event Store
-Memory Runtime
-Python Backend
-Process Backend
-Container Backend
-Browser Backend
-Remote Worker
-```
-
-Deliverable:
-
-A persistent, recoverable Agent platform.
-
-## Phase 5: Lisp-native Agent Environment
-
-Implement:
-
-```text
-Agent DSL
-Workflow DSL
-Policy DSL
-Live Programming
-Advanced Inspector
-ACP
-TUI / Web UI
-Plugin Distribution
-```
-
-Deliverable:
-
-A programmable Agent Computing Environment.
+Implementation status, completion definitions, and the active task sequence
+are tracked in [docs/roadmap.md](../roadmap.md). The architecture follows
+RFC-0002–RFC-0005 in dependency order: kernel baseline and naming,
+Fiber/Context/Scope/Effect execution model, Plugin Manager and manifest v2,
+Service Registry and Event System, Profiles/Bundles/Composition Manager, host
+and protocol convergence, then Phase 2 domain contracts and capability
+plugins. Each step is complete only when its RFC acceptance criteria and
+architecture guards pass.
 
 ---
 
@@ -2689,8 +1281,8 @@ The following decisions are binding for v0.1 unless superseded by a later RFC.
 | ADR-003 | Initial deployment is an in-process Modular Monolith; runtime composition is All-Plugin | Accepted |
 | ADR-004 | Kernel scopes and contexts define resource ownership boundaries | Accepted |
 | ADR-005 | Plugins use explicit lifecycle protocols | Accepted |
-| ADR-006 | Effects are registered and explicitly disposed | Accepted |
-| ADR-007 | Event Bus is independent of persistent Event Log | Accepted |
+| ADR-006 | Effects execute only through registered handlers and the guarded pipeline; resources are Scope-owned | Accepted |
+| ADR-007 | Event Bus is in-memory and independent of persistent Event Log | Accepted |
 | ADR-008 | Agent and Task states are separate | Accepted |
 | ADR-009 | Model Gateway normalizes provider APIs | Accepted |
 | ADR-010 | Tools use capability-based authorization | Accepted |
@@ -2701,79 +1293,49 @@ The following decisions are binding for v0.1 unless superseded by a later RFC.
 | ADR-015 | DSLs are implemented using Common Lisp macros | Accepted |
 | ADR-016 | Runtime state and persistent state are separate | Accepted |
 | ADR-017 | Multi-Agent execution uses a shared Scheduler | Accepted |
+| ADR-018 | Kernel execution model uses Fibers, structured Context, Scope ownership, and guarded Effects (RFC-0002/0003) | Accepted |
+| ADR-019 | Plugin lifecycle and manifest v2 follow RFC-0003/0008; composition follows RFC-0005 | Accepted |
+| ADR-020 | Service and event semantics follow RFC-0004; kernel event delivery is in-memory best-effort | Accepted |
 
 ---
 
-# 24. Open Questions and Future RFCs
+# 24. Related RFCs
 
-The following topics require separate design documents.
-
-### RFC-0006: Model Gateway and Provider Protocol
-
-Detailed normalized message representation, streaming protocol, tool calling, multimodal content, provider routing, and fallback.
-
-### RFC-0007: Agent Runtime and Context Engineering
-
-Detailed Agent state machine, Agent execution semantics, Context Builder, Token Budget, Hooks, and recovery.
-
-### RFC-0008: Plugin Packaging and Distribution
-
-Manifest schema, package installation, version resolution, dependency locking, signature verification, and external plugin compatibility.
-
-### RFC-0011: Multi-Agent Orchestration
-
-Task model, Scheduler, Agent Message Protocol, concurrency, delegation, coordination, and budgets.
-
-### RFC-0012: Execution Backend and Security
-
-Process isolation, container execution, filesystem policy, network restrictions, browser execution, and remote workers.
-
-### RFC-0013: Memory and Knowledge Architecture
-
-Working, episodic, semantic, and procedural memory; retrieval; consolidation; provenance; and long-term knowledge.
-
-### RFC-0014: Lisp-native DSL
-
-Agent DSL, Plugin DSL, Tool DSL, Workflow DSL, Policy DSL, macro expansion, validation, and compilation.
-
-### RFC-0015: Persistence and Recovery
-
-Database schema, Event Log, task checkpointing, crash recovery, migrations, and state restoration.
-
-### RFC-0016: Live Programming and Lisp Image
-
-REPL integration, runtime inspection, hot updates, transactional plugin upgrades, image deployment, and controlled Agent-assisted code evolution.
+The canonical RFC index is [docs/rfcs/README.md](README.md). RFC-0002–RFC-0005
+define kernel execution, plugin lifecycle, service/event, and composition
+contracts that this document summarizes. RFC-0006–RFC-0030 define model,
+agent, session/workspace/task, orchestration, execution/isolation,
+persistence/recovery, workflow/tools/skills, security/governance, DSL,
+observability, and experience domains. RFC-0009 is authoritative for Run
+lifecycle; RFC-0010 for Session/Workspace/Task/Artifact ownership. Where an
+older summary in this document conflicts with a dedicated RFC, the dedicated
+RFC governs.
 
 ---
 
 # 25. Final Architectural Statement
 
-AILisp Harness is not intended to be merely another LLM Agent Framework implemented in Common Lisp.
+AILisp Harness is a Lisp-native Agent Computing Environment built on a small,
+capability-free kernel. The kernel provides structured Context, Fibers,
+Scopes, guarded Effects, a Service Registry, an Event Dispatcher, and Plugin
+Manager; all product capabilities are composed plugins.
 
-It is intended to become a Lisp-native Agent Computing Environment.
+The bootstrap host resolves canonical RFC-0005 profiles into a deterministic
+composition plan, activates plugins through RFC-0003/0008 lifecycle contracts,
+and never carries capability business logic. Built-in core plugins provide
+model access, agent runtime, tools, memory, execution, persistence, security,
+workflows, and observability through versioned services and scoped resources.
+Extension plugins supply providers and integrations through the same contracts.
 
-The Bootstrap Host and Runtime Kernel provide a capability-free, programmable
-foundation.
+Every execution is bounded, observable, cancelable, and recoverable: Fibers and
+Scopes own work and resources, Effects route external operations through
+policy and authorization, Events communicate without becoming a durable queue,
+and persistence owns durable state. Common Lisp remains the native language for
+the runtime, object model, configuration, DSLs, and interactive environment.
 
-The service-driven plugin tree provides extensibility and composition.
-
-Built-in core plugins provide autonomous Agent execution, multi-agent
-orchestration, model access, guarded tool execution, security, persistence, and
-observability.
-
-Extension plugins provide concrete providers, integrations, and external
-computational resources.
-
-The Memory and DSL systems provide long-term knowledge and a native language
-for describing and composing the entire environment.
-
-Common Lisp is not simply the implementation language. It is the primary extension language, object system, configuration language, and interactive programming environment of the platform.
-
-The long-term objective is to create a system in which humans and AI Agents can collaboratively inspect, program, extend, and evolve a persistent computing environment.
-
-**Core architectural principle:**
-
-> Build the Runtime as a programmable Lisp environment first. Build Agents as first-class Runtime participants. Build the Agent platform through composable Runtime capabilities rather than application-specific abstractions.
+**Core principle:** build the kernel as a small programmable runtime, compose
+capabilities as lifecycle-managed plugins, and route every side effect through
+explicit scope, service, effect, and governance boundaries.
 
 ---
 
