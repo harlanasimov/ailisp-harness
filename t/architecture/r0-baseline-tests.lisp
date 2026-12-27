@@ -818,16 +818,25 @@ Registered" rfc-0008))
             "RFC ~A still uses legacy Agent API ~A" (car entry) banned)))))
 
 (test rfc-dependencies-declare-direct-contracts-only
-  (let ((expected '((14 . (5 6 7 8 9 11 12 13))
-                    (16 . (2 5 7 8 9 12 14 15 23 24 25))
-                    (17 . (6 8 9 11 12 14 15))
-                    (18 . (5 8 12 15 17 25 28))
-                    (19 . (6 7 8 9 12 13 14 15 16 17 18 25))
-                    (20 . (7 8 9 11 12 14 15 17 18))
-                    (21 . (5 8 9 11 12 14 15 17))
-                    (22 . (3 4 5 8 9 12 13 14 15 21 23 29))
-                    (23 . (8 9 11 12 13 14 15))
-                    (24 . (8 9 12 14 15 21 23)))))
+  (let ((expected '((9 . (1 2 3 4 5 6 7 8))
+                    (10 . (2 3 4 5 7))
+                    (12 . (1 3 4 5 6 8 9 23))
+                    (14 . (3 4 5 6 7 8 9 12 15 23))
+                    (15 . (2 3 4 5 8))
+                    (16 . (2 3 4 5 7 8 9 12 14 15 23 24 25))
+                    (17 . (4 6 7 8 9 11 12 14 15 23 28))
+                    (18 . (2 5 7 8 9 10 12 15 16 17 25 28))
+                    (19 . (6 7 8 9 10 12 14 15 16 17 18 23 25 28))
+                    (20 . (7 8 9 11 12 14 15 17 18 23 28))
+                    (21 . (5 7 8 9 10 11 14 15 17 23 28))
+                    (22 . (3 4 5 8 9 12 14 15 21 23 29))
+                    (23 . (2 3 4 5 8 9 10 15))
+                    (24 . (3 4 5 7 8 9 10 14 15 23))
+                    (26 . (2 3 7 8 12 14 15 23 24 25))
+                    (27 . (2 3 4 6 7 9 10 12 23 24))
+                    (28 . (2 3 7 9 10 12 15 23 24 25))
+                    (29 . (2 3 4 5 8 23 24))
+                    (30 . (2 3 5 7 8 10 12 23 24 25 28 29)))))
     (dolist (entry expected)
       (let* ((number (car entry))
              (file (find number (%r0-rfc-pathnames)
@@ -880,4 +889,110 @@ Registered" rfc-0008))
                         "PostgreSQL is the initial authoritative persistence database"))
         (is (not (search banned (cdr entry)))
             "RFC ~A still binds persistence authority to PostgreSQL: ~A"
+            (car entry) banned)))))
+
+
+(test rfc-security-ownership-is-rfc-0023
+  (let ((rfc-0012 (%r0-collapsed-text (%r0-read-file "docs/rfcs/RFC-0012-execution-isolation.md")))
+        (rfc-0023 (%r0-collapsed-text (%r0-read-file "docs/rfcs/RFC-0023-identity-authorization-trust.md")))
+        (rfc-0024 (%r0-collapsed-text (%r0-read-file "docs/rfcs/RFC-0024-governance-oversight-policy.md")))
+        (rfc-0030 (%r0-collapsed-text (%r0-read-file "docs/rfcs/RFC-0030-runtime-isolation.md")))
+        (architecture (%r0-collapsed-text (%r0-read-file "docs/architecture.md")))
+        (decisions (%r0-collapsed-text (%r0-read-file "docs/architecture-decisions.md")))
+        (glossary (%r0-collapsed-text (%r0-read-file "docs/rfcs/glossary.md"))))
+    (is (search "RFC-0023 is the sole normative owner of identity, Principal" rfc-0023))
+    (is (search "`auth-capability` issuance/validation/delegation/revocation" rfc-0023))
+    (is (search "RFC-0023 is the sole normative owner of identity, Principal" rfc-0012))
+    (is (search "MUST NOT define a second Capability Model" rfc-0012))
+    (is (search "RFC-0023 is the sole owner of Identity, Authorization" rfc-0030))
+    (is (search "RFC-0012 and RFC-0030 MUST NOT define a second authorization engine" rfc-0023))
+    (is (search "RFC-0024 owns governance, risk, approval, and policy lifecycle" rfc-0030))
+    (is (search "Sole RFC-0023 coordination entry point" glossary))
+    (is (search "RFC-0023 owns identity, authorization, auth-capability, trust, tenant, and the Security Manager coordination entry point" architecture))
+    (is (search "RFC-0023 owns identity/authorization/auth-capability/Trust/Tenant and the Security Manager coordination entry point" decisions))
+    (is (search "## D52 — Repair cross-RFC ownership, dependency order, and legacy terminology" decisions))
+    (dolist (entry (list (cons "RFC-0012" rfc-0012)
+                         (cons "RFC-0030" rfc-0030)))
+      (dolist (banned '("(defgeneric issue-capability"
+                        "(defgeneric grant-capability"
+                        "(defgeneric revoke-capability"
+                        "(defgeneric authorize-execution"
+                        "(defgeneric issue-auth-capability"
+                        "(defgeneric grant-auth-capability"
+                        "(defgeneric revoke-auth-capability"))
+        (is (not (search banned (cdr entry)))
+            "~A must not define duplicate authorization/capability APIs: ~A"
+            (car entry) banned)))))
+
+(test rfc-run-agent-task-ownership-and-terminology-are-current
+  (let ((rfc-0001 (%r0-collapsed-text (%r0-read-file "docs/rfcs/RFC-0001-ailisp-harness-architecture.md")))
+        (rfc-0007 (%r0-collapsed-text (%r0-read-file "docs/rfcs/RFC-0007-agent-runtime-lifecycle.md")))
+        (rfc-0009 (%r0-collapsed-text (%r0-read-file "docs/rfcs/RFC-0009-runtime-context.md")))
+        (rfc-0010 (%r0-collapsed-text (%r0-read-file "docs/rfcs/RFC-0010-session-workspace-task.md")))
+        (rfc-0011 (%r0-read-file "docs/rfcs/RFC-0011-orchestration-coordination.md"))
+        (rfc-0015 (%r0-read-file "docs/rfcs/RFC-0015-persistence-event-recovery.md"))
+        (rfc-0028 (%r0-read-file "docs/rfcs/RFC-0028-checkpoint-undo-recovery.md"))
+        (glossary (%r0-read-file "docs/rfcs/glossary.md")))
+    (is (search "there is no separate mutable Agent Instance state" rfc-0001))
+    (is (search ":run-manager" rfc-0007))
+    (is (search "Agent Definition" rfc-0009))
+    (is (search "Task" rfc-0010))
+    (is (search "Task Entity Ownership (RFC-0010)" rfc-0011))
+    (is (not (search "## 8.2 Task State Machine" rfc-0011)))
+    (is (search "MUST NOT define a parallel `agent-task` class" rfc-0011))
+    (is (search "There is no `register-agent-instance` API" rfc-0011))
+    (is (search "Run-bound Steps (RFC-0007)" rfc-0015))
+    (is (not (search "CREATE TABLE agent_turns" rfc-0015)))
+    (is (search "| Run / Context State |" rfc-0028))
+    (is (search "Execution Step / Step" glossary))
+    (is (not (search "composed of turns" glossary)))
+    (dolist (entry (%r0-all-rfc-texts))
+      (dolist (banned '("Agent Turn"
+                        "agent-turn"
+                        "agent_turn"
+                        "agent_turns_total"
+                        "Turn 1"
+                        "Turn 2"
+                        "Multi-turn"
+                        "defgeneric register-agent-instance"
+                        "defgeneric find-agent-instance"
+                        "defgeneric make-agent-instance"
+                        "defgeneric initialize-agent"
+                        "defclass agent-task"))
+        (is (not (search banned (cdr entry)))
+            "RFC ~A still exposes legacy Agent/Turn/Task model ~A"
+            (car entry) banned)))))
+
+(test rfc-ownership-boundaries-and-formats-are-converged
+  (let ((rfc-0002 (%r0-collapsed-text (%r0-read-file "docs/rfcs/RFC-0002-minimal-kernel-runtime.md")))
+        (rfc-0005 (%r0-collapsed-text (%r0-read-file "docs/rfcs/RFC-0005-profiles-bundles.md")))
+        (rfc-0014 (%r0-collapsed-text (%r0-read-file "docs/rfcs/RFC-0014-dsl-native-programming.md")))
+        (rfc-0015 (%r0-collapsed-text (%r0-read-file "docs/rfcs/RFC-0015-persistence-event-recovery.md")))
+        (rfc-0026 (%r0-collapsed-text (%r0-read-file "docs/rfcs/RFC-0026-self-modification.md")))
+        (rfc-0028 (%r0-collapsed-text (%r0-read-file "docs/rfcs/RFC-0028-checkpoint-undo-recovery.md")))
+        (glossary (%r0-collapsed-text (%r0-read-file "docs/rfcs/glossary.md")))
+        (readme (%r0-collapsed-text (%r0-read-file "docs/rfcs/README.md"))))
+    (is (search "Plugin Lifecycle (RFC-0003 Authority)" rfc-0002))
+    (is (search "MUST NOT define a parallel plugin state model" rfc-0002))
+    (is (search "Plugin Manager implemented by RFC-0008 using lifecycle semantics owned by RFC-0003" rfc-0005))
+    (is (search "Live Programming validation, atomic activation, and rollback are owned by RFC-0025" rfc-0014))
+    (is (search "RFC-0015 MUST NOT define a competing Recovery Manager" rfc-0015))
+    (is (search "Change Recovery Manager" rfc-0026))
+    (is (search "The Recovery Manager defined by this RFC" rfc-0028))
+    (is (search "owned by the RFC-0004 Event System" glossary))
+    (is (search "Plugin Packaging and Plugin Manager" readme))
+    (is (search "Persistence Schema (Default Provider Example)" rfc-0015))
+    (dolist (entry (%r0-all-rfc-texts))
+      (dolist (banned '("RFC-0001 Event Bus"
+                        "Plugin Lifecycle of RFC-0008"
+                        "lifecycle defined in RFC-0008"
+                        "Recovery Manager of RFC-0015"
+                        "RFC-0015 is responsible for Persistence"
+                        "## 22.1 PostgreSQL Schema"
+                        "### 19.2 PostgreSQL Tables"
+                        "Suggested PostgreSQL Tables"
+                        "## 19.1 PostgreSQL Tables"
+                        "PostgreSQL durable Workflow Engine"))
+        (is (not (search banned (cdr entry)))
+            "RFC ~A still has stale ownership/provider wording ~A"
             (car entry) banned)))))

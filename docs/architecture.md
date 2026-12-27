@@ -87,7 +87,13 @@ Key runtime rules:
    semantics; RFC-0025 owns Lisp Image/Live Programming/Introspection; RFC-0016
    only defines development-environment/REPL workflows; RFC-0003 owns plugin lifecycle
    semantics; RFC-0008 owns plugin packaging, manifest v2, and Plugin Manager
-   implementation (ADR D47, ADR D51).
+   implementation; RFC-0023 owns identity, authorization, auth-capability,
+   trust, tenant, and the Security Manager coordination entry point, while
+   RFC-0012 consumes those decisions for execution isolation and RFC-0024 owns
+   governance; RFC-0007 owns Run/Step lifecycle and Run Manager, RFC-0009 owns
+   immutable Agent Definitions/Registry and Context, and RFC-0010 owns
+   Session/Workspace/Task/Artifact with no mutable Agent Instance/Agent State
+   or persistent Turn entity (ADR D47, ADR D51, ADR D52).
 9. Runtime instance lifecycle is host orchestration, not a Kernel component:
    the bootstrap/application host (`ailh-boot`/`ailh-services`, future
    `ailh-operations`) orchestrates one Runtime instance around one Kernel
@@ -497,15 +503,19 @@ security boundaries.
 | RFC-0008 | Plugin packaging, manifest v2, Plugin Manager APIs/implementation, and lifecycle entry points consuming RFC-0003 semantics | `ailh-kernel` manifest/plugin-manager/loader, `ailh-boot` core catalog and plugin tree, `ailh-management` plugin store; R2 manifest v2 plus Plugin Manager discover/register/resolve/initialize/activate/deactivate/stop/unload/restart/recover implementation over RFC-0003 lifecycle |
 | RFC-0004 | Service registry lifecycle/replacement and typed event dispatch/delivery semantics | `ailh-kernel` registry/event bus, `ailh-event-catalog`; R3 implements explicit service states/dependency constraints/consumer-impact replacement, event metadata/filters/async dispatch/failure isolation/authorization, and explicit in-memory delivery semantics |
 | RFC-0005 | Plugin composition, profiles, bundles, configuration precedence, lock manifests, profile switching | `ailh-boot` (composition/lock/profile switching), `ailh-config`, narrow `ailh-management`; R4 implements Bundle/Profile/Composition/Plan/Lock models, deterministic recursive bundle resolution, fixed five-tier precedence, governed resolution, life-cycle activation/deactivation, diff-based profile switching with active-execution protection and rollback, and schema-version 1 lock manifests; `ailh-services` is the runtime-config consumer and canonical profile-file facade |
-| RFC-0007 | Agent run lifecycle, run manager, replaceable agent loop, limits, run events | `ailh-agent-protocol`; baseline `ailh-agent`/`ailh-agent-lifecycle`, target `ailh-agent-runtime` |
-| RFC-0010 | Session, workspace, task, and artifact domain model | `ailh-session`, `ailh-content`, `ailh-persistence`; target `ailh-workspace` and `ailh-task`; `ailh-orchestration` consumes `ailh-task` |
+| RFC-0007 | Agent Run/Step lifecycle, Run Manager, replaceable Agent Loop boundary, limits, run events | `ailh-agent-protocol`; baseline `ailh-agent`/`ailh-agent-lifecycle`, target `ailh-agent-runtime` |
+| RFC-0009 | Immutable Agent Definition/Registry, Context management/default Agent Loop, Handoff transfer; consumes RFC-0007 Run lifecycle; no mutable Agent Instance/Agent State | `ailh-agent-protocol`, `ailh-context`, `ailh-context-bridge`, target `ailh-agent-runtime` |
+| RFC-0010 | Session, workspace, task, and artifact domain model; Task lifecycle/state authority | `ailh-session`, `ailh-content`, `ailh-persistence`; target `ailh-workspace` and `ailh-task`; `ailh-orchestration` consumes `ailh-task` |
+| RFC-0012 | Execution backends, execution requests/sessions/profiles, sandbox/resource/network/secret constraints; consumes RFC-0023 authorization and RFC-0024 governance; no duplicate capability/authorization/policy engine | `ailh-execution-core`, `ailh-execution-adapters`, target `ailh-isolation` |
+| RFC-0015 | Persistence substrate only (repositories, event log, outbox/inbox, idempotency, leases, checkpoint storage, snapshots); execution recovery semantics belong to RFC-0028 | `ailh-persistence` |
+| RFC-0023 | Sole identity, Principal, authentication, authorization, `auth-capability` issuance/validation/delegation/revocation, Trust, Tenant, security policy decisions, Security Manager coordination | `ailh-security` authorization/policy/capability/audit pipeline plus `ailh-identity` identity/authentication/tenant/trust records; Runtime/domain consumers use `:security-manager` |
 | RFC-0018 | Runtime instance operations, leases/fencing, worker registry, scheduler recovery, HA | `ailh-boot`/`ailh-services` (Runtime instance lifecycle orchestration); future `ailh-operations` (lease/worker/scheduler-recovery coordination); `ailh-persistence` (durable lease/fencing records); Kernel exposes no lease/scheduler primitives |
 | RFC-0025 | Lisp image lifecycle, live programming, definition management, runtime introspection | `ailh-kernel` introspection; future `ailh-image` and `ailh-devtools` |
-| RFC-0026 | Governed self-modification, validation pipeline, deployment, rollback/recovery | future `ailh-change` over `ailh-image`, `ailh-security`, `ailh-governance`, and `ailh-persistence` |
+| RFC-0026 | Governed self-modification of plugins/Definitions/data, validation pipeline, deployment, change rollback/recovery; Kernel code/Definitions remain immutable (offline Image rebuild/switch); execution recovery belongs to RFC-0028 | future `ailh-change` over `ailh-image`, `ailh-security`, `ailh-governance`, and `ailh-persistence` |
 | RFC-0027 | RLM / recursive inference runtime, programmable context environment, inference budgets/traces | future `ailh-inference` |
 | RFC-0028 | Execution checkpoint, undo/compensation, recovery plans, execution journal | `ailh-persistence`, `ailh-session`, target `ailh-agent-runtime`; future `ailh-recovery` |
 | RFC-0029 | Generic capability contracts, plugin-layer capability catalog/query/resolution; results feed RFC-0005 composition plans/locks; no composition lifecycle | RFC-0004 Service Registry/RFC-0008 metadata plus future `ailh-capability` |
-| RFC-0030 | Production runtime isolation, trust boundaries, capability permissions, incident recovery | `ailh-security`, `ailh-execution-core`/`ailh-execution-adapters`; future `ailh-isolation` |
+| RFC-0030 | Production isolation levels 0–4, provider trust boundaries, isolation-provider contracts, incident containment; consumes RFC-0023 `auth-capability` and RFC-0012 execution isolation; no authorization/capability issuance APIs | `ailh-execution-core`/`ailh-execution-adapters`; future `ailh-isolation` |
 
 Future owner modules, layer assignments, allowed dependencies, and forbidden
 boundaries for these RFCs are recorded in the
@@ -757,9 +767,14 @@ The Phase 2 service, event, effect, domain, and module contracts are frozen in
 - RFC-0006/0009 route model requests, tool calls, context snapshots, and Agent
   Runtime operations through `:model-gateway`, `:context-controller`,
   `:tool-executor`, and Effect contracts; providers remain replaceable plugins.
-- RFC-0012/0030 separate Security Manager authorization, Execution Service
-  backend selection/state, and `ailh-isolation` provider enforcement with
-  canonical isolation levels 0–4.
+- RFC-0023 owns identity/authorization/auth-capability/Trust/Tenant and the
+  Security Manager coordination entry point; RFC-0012/0030 consume those
+  decisions for Execution Service backend selection/state and `ailh-isolation`
+  provider enforcement with canonical isolation levels 0–4 (no parallel
+  authorization/capability engine).
+- RFC-0007 owns Run/Step lifecycle and `:run-manager`; RFC-0009 owns immutable
+  Agent Definitions (`:agent-registry`), Context, default Agent Loop, and
+  Handoff; no mutable Agent Instance/Agent State or persistent Turn entity.
 - RFC-0015/0028 separate durable persistence/event-store/outbox/checkpoint
   storage from semantic recovery/undo orchestration and revalidate security on
   restore.
@@ -868,7 +883,10 @@ instruction contributions, health, bounded I/O, and cleanup.
 ### Agent runtime and context
 
 `ailh-agent` implements event-sourced conversations/traces, hooks, controls,
-turn/step state, bounded model/tool loops, and `:core/agent-loop`.
+step state, bounded model/tool loops, and `:core/agent-loop` (the baseline
+implementation retains legacy turn/agent-lifecycle names until Phase 2
+migration; the target contracts are RFC-0007 Run/Step + RFC-0009 immutable
+Agent Definition/Context with no mutable Agent Instance/Agent State).
 Conversations are always backed by a session log (standalone conversations
 create an internal log) and derive model-visible messages from message events.
 `ailh-agent-lifecycle` provides definitions, instances, runs, registry,
@@ -883,7 +901,9 @@ consumer-facing protocol surface.
 instructions, token budgets, context compaction/spill, artifact event bridging, and
 the `:core/context` governor. Agent execution resolves model, tool, context,
 security, and persistence services through the kernel rather than concrete
-classes; budget, turn, token, time, and output limits are enforced explicitly.
+classes; budget, step, token, time, and output limits are enforced explicitly
+(profile compatibility may retain the legacy `:max-turns` key mapped to step
+limits until migration).
 
 ### Sessions, persistence, and recovery
 
@@ -944,8 +964,10 @@ never authorize themselves or expand capabilities.
 
 `SECURITY-PIPELINE-SERVICE` is the centralized pipeline provider owned by
 `:core/security-manager` (and attached to the security manager for standalone
-manager-owned fallback). It injects the security manager, event bus, audit sink,
-and configured governance/approval defaults. Workflow approval, execution
+manager-owned fallback) implementing the RFC-0023 authorization/Security Manager
+coordination entry point; execution isolation consumes its decisions (RFC-0012)
+and governance controls remain RFC-0024. It injects the security manager, event
+bus, audit sink, and configured governance/approval defaults. Workflow approval, execution
 authorization, tool boundary, and tool executor entry points resolve the
 pipeline through `security-pipeline-service-for-context`,
 `security-decision-pipeline-for-context`, or the `:security-pipeline` service

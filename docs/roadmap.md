@@ -61,7 +61,7 @@ definition are recorded in [Architecture decisions](architecture-decisions.md).
 | RFC-0005 | Plugin composition, profiles, bundles | Refactored | R4 implements Bundle/Profile/Composition/Plan/Lock Manifest models, recursive versioned bundle resolution, fixed five-tier configuration precedence (Plugin Defaults → Bundle → Profile → Environment → Explicit Runtime Overrides), deterministic dependency/conflict resolution, governed activation with approval hooks, lifecycle activation/deactivation, diff-based profile switching with active-execution protection and rollback, and safe lock-manifest round-trip generation; R5 converges canonical profile-file loading, runtime config assembly, and host composition into `ailh-services`/`ailh-boot`; accepted by `:ailh-composition`, `:ailh-management-m24`, and host composition tests |
 | RFC-0006 | Model Gateway and provider protocol | Baseline | Gateway, message IR, block streaming, providers, credentials, routing/fallback, retries, capability catalogs, token/cost, multimodal blocks |
 | RFC-0007 | Agent run lifecycle | Baseline | Agent definitions/instances/runs, manager, scheduler, pause/resume, checkpoints, recovery, middleware exist; full Run Manager state set/events (starting/waiting/finalizing/timed out) remain |
-| RFC-0008 | Plugin packaging and lifecycle | Refactored | R2 manifest v2 (Kernel compatibility, dependencies, lifecycle entry points, provided/consumed services, published/subscribed events, configuration, capabilities, permissions, metadata), Plugin Manager Discover/Register/Resolve/Initialize/Activate/Deactivate/Stop/Unload/Restart/Recover, deterministic dependency ordering/cycle detection, shutdown timeouts, failure isolation, controlled recovery, transactional replace/upgrade, and plugin store/management |
+| RFC-0008 | Plugin packaging and Plugin Manager | Refactored | R2 manifest v2 (Kernel compatibility, dependencies, lifecycle entry points, provided/consumed services, published/subscribed events, configuration, capabilities, permissions, metadata), Plugin Manager Discover/Register/Resolve/Initialize/Activate/Deactivate/Stop/Unload/Restart/Recover, deterministic dependency ordering/cycle detection, shutdown timeouts, failure isolation, controlled recovery, transactional replace/upgrade, and plugin store/management |
 | RFC-0009 | Agent Runtime and context management | Baseline | Event-sourced agent loop, state machine, hooks/controls, context governance/budgets/compaction/artifacts, runtime protocol |
 | RFC-0010 | Session/Workspace/Task/Artifact domain | Baseline | Session log/projections/replay/fork/export, content/artifact stores, task records exist; first-class Workspace domain/lifecycle and retention policy remain |
 | RFC-0011 | Multi-agent orchestration | Baseline | Task DAGs, planning/jobs, groups, coordination strategies, budgets, handoffs, supervisors, blackboard, security-aware selection |
@@ -96,7 +96,8 @@ Agent Runtime/Context, then RFC-0010 Session/Workspace/Task/Artifact domain
 layer. All remaining RFCs MUST integrate through stable plugin/service/Effect
 contracts. A new Kernel mechanism requires an explicit ADR, at least two
 independent upper-layer consumers, and a versioned compatibility/migration plan
-(ADR D51).
+(ADR D51). Cross-RFC ownership, Run/Agent/Task terminology, dependency order,
+and provider boundaries are normalized by ADR D52.
 
 ## Phase 2 contract design (R6 — design complete)
 

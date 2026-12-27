@@ -511,20 +511,18 @@ All production Packages MUST be explicitly declared using `defpackage`.
 Example:
 
 ```lisp
-(defpackage #:ailisp-harness-agent
+(defpackage #:ailh-agent-protocol
   (:use #:cl)
 
-  (:import-from #:ailisp-harness-core
-                #:runtime
-                #:runtime-state)
+  (:import-from #:ailh-platform
+                #:monotonic-time)
 
   (:export
-   #:agent
-   #:make-agent
-   #:agent-id
-   #:agent-state
-   #:start-agent
-   #:stop-agent))
+   #:agent-definition
+   #:make-agent-definition
+   #:agent-definition-id
+   #:run-id
+   #:run-state))
 ```
 
 ### 7.4 Package Usage
@@ -587,13 +585,13 @@ All Lisp symbols MUST use lowercase kebab-case in source code.
 Examples:
 
 ```lisp
-make-agent
-start-agent
-stop-agent
+make-agent-definition
+register-agent-definition
+run-manager-create-run
 register-tool
 execute-workflow
 memory-store
-agent-state
+run-state
 ```
 
 ### 8.2 Functions
@@ -814,14 +812,14 @@ Classes SHOULD be used where inheritance, polymorphism, encapsulation, or extens
 Example:
 
 ```lisp
-(defclass agent ()
+(defclass agent-definition ()
   ((id
     :initarg :id
-    :reader agent-id)
+    :reader agent-definition-id)
 
-   (state
-    :initarg :state
-    :accessor agent-state)))
+   (version
+    :initarg :version
+    :accessor agent-definition-version)))
 ```
 
 ### 10.3 DEFSTRUCT

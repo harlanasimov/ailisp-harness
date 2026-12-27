@@ -8,7 +8,7 @@
 | Implementation | Baseline |
 | Category | Observability / Evaluation / Quality |
 | Version | 0.1.0 |
-| Depends On | RFC-0006, RFC-0008, RFC-0009, RFC-0011, RFC-0012, RFC-0014, RFC-0015 |
+| Depends On | RFC-0004, RFC-0006, RFC-0007, RFC-0008, RFC-0009, RFC-0011, RFC-0012, RFC-0014, RFC-0015, RFC-0023, RFC-0028 |
 | Related RFCs | RFC-0001, RFC-0013, RFC-0016, RFC-0019, RFC-0025 |
 | Target Runtime | Common Lisp / SBCL |
 | Persistence | Persistence service/protocol (PostgreSQL is the initial default backend provider) |
@@ -24,7 +24,7 @@ This RFC defines the Observability, distributed Tracing, runtime Evaluation, and
 The system must be able to answer the following questions:
 
 1. Why did the Agent execute a particular task?
-2. What Turns, Steps, and state changes did the Agent experience during a Run?
+2. What Steps and state changes did the Agent experience during a Run?
 3. What Context did the Agent receive, and which model did it call?
 4. What structured result did the model return, and which Tool Calls did it produce?
 5. Why was a Tool allowed or denied? What permissions and Execution Profile were used during execution?
@@ -328,7 +328,7 @@ Image
            │    ├── Memory Retrieval
            │    └── Context Snapshot
            │
-           ├── Turn 1
+           ├── Step 1
            │    ├── Model Request
            │    ├── Model Response
            │    ├── Tool Call
@@ -336,7 +336,7 @@ Image
            │    │    └── Execution
            │    └── Tool Result
            │
-           ├── Turn 2
+           ├── Step 2
            │    ├── Model Request
            │    └── Final Response
            │
@@ -497,7 +497,7 @@ The following components MUST provide Trace Instrumentation.
 |---|---|
 | Image Manager | Bootstrap, Shutdown, Live Update (RFC-0025) |
 | Bootstrap/Application Host | Runtime Instance Start, Ready, Drain, Stop, Shutdown |
-| Agent Runtime | Agent Run, Turn, Step |
+| Agent Runtime | Agent Run, Step |
 | Context Manager | Context Assembly, Snapshot |
 | Model Gateway | Model Request, Stream, Response |
 | Tool Runtime | Tool Invocation, Tool Result |
@@ -605,7 +605,7 @@ Controlled content snapshots may be stored only when the corresponding Trace Pol
 
 ### 5.5 Security Decision Instrumentation
 
-The Security Manager from RFC-0012 MUST output a correlatable Decision Record.
+The RFC-0023 Security Manager MUST output a correlatable authorization Decision Record.
 
 Recommended fields:
 
@@ -894,7 +894,7 @@ agent_runs_completed_total
 agent_runs_failed_total
 agent_runs_cancelled_total
 agent_run_duration_seconds
-agent_turns_total
+agent_steps_total
 agent_steps_total
 agent_handoffs_total
 agent_retries_total
@@ -1491,7 +1491,7 @@ It is recommended to record Tool Selection Accuracy, Argument Validity, Executio
 
 Efficiency metrics include:
 
-- Turns per Run.
+- Steps per Run.
 - Model Requests per Run.
 - Tool Calls per Run.
 - Retry Ratio.
@@ -1925,7 +1925,7 @@ For example:
 Recorded Model Response
           |
           v
-Reconstruct Agent State
+Reconstruct Run/Context State
           |
           v
 Recorded Tool Result
@@ -2454,7 +2454,6 @@ This RFC extends the Agent DSL of RFC-0014.
 
   (:targets
     :agent-run
-    :agent-turn
     :agent-step
     :model-request
     :tool-invocation)
@@ -2577,7 +2576,7 @@ The DSL MUST:
 
 ### 19.1 Storage Principles
 
-RFC-0015 defines persistence facts and event recovery mechanisms.
+RFC-0015 defines persistence storage and event-log primitives; RFC-0028 defines execution checkpoint/undo/recovery semantics.
 
 This RFC does not redefine Event Sourcing.
 
@@ -2603,7 +2602,7 @@ Trace and Event Log must remain separate:
 
 **Trace cannot be the sole source of truth for Agent Run recovery.**
 
-### 19.2 PostgreSQL Tables
+### 19.2 Default Provider Schema Example (PostgreSQL)
 
 Recommended tables:
 
@@ -2953,7 +2952,7 @@ Goal: Support a long-running production-grade Agent system.
 After RFC-0017 is implemented, it must satisfy at least the following acceptance criteria:
 
 1. Every Agent Run has a unique Trace ID.
-2. Every Turn and Step can be correlated to an Agent Run.
+2. Every Step can be correlated to an Agent Run.
 3. Model Requests and Responses can be correlated to the corresponding Span.
 4. Tool Calls can be correlated to the Model Response.
 5. Tool Authorization Decisions can be correlated to Tool Calls.
@@ -2994,21 +2993,22 @@ After RFC-0017 is implemented, it must satisfy at least the following acceptance
 
 | RFC | Integration |
 |---|---|
-| RFC-0001 | Runtime, Plugin, Event Bus, and infrastructure observability |
+| RFC-0001 | Runtime architecture overview; Event System/Event Bus contracts are RFC-0004 |
 | RFC-0006 | Model Gateway, Provider, Token Usage, and Streaming Trace |
-| RFC-0009 | Agent Run, Turn, Step, Context, Checkpoint, and Handoff |
+| RFC-0007 | Agent Run and Step lifecycle; Run Manager |
 | RFC-0008 | Plugin Packaging/Plugin Manager, Plugin Health, and Exporter Plugin; lifecycle semantics RFC-0003 |
 | RFC-0011 | Multi-Agent Trace, Task Coordination, and Collaboration Quality |
-| RFC-0012 | Security Decision, Execution Trace, Capability, and Audit |
+| RFC-0012 | Execution Backend/Profile and Execution Trace |
+| RFC-0023 | Identity, Authorization, auth-capability Decision, Delegation, Trust, Audit |
 | RFC-0013 | Memory Retrieval, Provenance, Memory Quality |
 | RFC-0014 | Observer, Metric, Evaluation, and Trace Policy DSL |
-| RFC-0015 | Event Log, Outbox, Checkpoint, Recovery, and Replay |
+| RFC-0015 | Event Log, Outbox, Checkpoint storage primitives, and Replay storage; RFC-0028 owns recovery semantics |
 | RFC-0016 | Development Environment, REPL, and Debugging |
 | RFC-0025 | Image Lifecycle, Live Programming, Runtime Introspection, and Update Observability |
 
 ### 24.1 Integration with RFC-0009
 
-The Agent Runtime MUST call the Observability API during the Run, Turn, and Step lifecycle.
+The Agent Runtime MUST call the Observability API during the RFC-0007 Run/Step lifecycle; RFC-0009 owns Agent Definition/Context/Host orchestration observability hooks.
 
 The built-in `:core/observability` plugin publishes the observability hooks
 service; trace backends and exporters are extension plugins. A particular Trace
@@ -3036,11 +3036,11 @@ They must follow the Definition Version and Activation mechanisms.
 
 Trace is diagnostic data, not an authoritative source for business state recovery.
 
-Replay must use the persisted events, Checkpoints, and state recovery mechanisms of RFC-0015.
+Replay must use persisted RFC-0015 events/checkpoints and RFC-0028 recovery semantics without repeating unknown external side effects.
 
 ### 24.6 Integration with RFC-0025 and RFC-0016
 
-Image lifecycle, Live Programming, Runtime Introspection, and controlled update behavior must follow RFC-0025 and produce observable records; plugin reload observability also follows RFC-0008.
+Image lifecycle, Live Programming, Runtime Introspection, and controlled update behavior must follow RFC-0025 and produce observable records; plugin reload observability also follows RFC-0008 packaging/Plugin Manager and RFC-0003 lifecycle semantics.
 
 The development environment and REPL defined by RFC-0016 SHOULD provide Trace Inspection and Evaluation query interfaces through RFC-0019 workbench contracts.
 

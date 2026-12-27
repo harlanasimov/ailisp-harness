@@ -8,8 +8,8 @@
 | Implementation | Baseline |
 | Category | Checkpoint / Undo / Recovery |
 | Version | 1.0.0 |
-| Depends On | RFC-0002, RFC-0003, RFC-0007, RFC-0009, RFC-0010, RFC-0015, RFC-0023, RFC-0024, RFC-0025, RFC-0026, RFC-0027 |
-| Related RFCs | None |
+| Depends On | RFC-0002, RFC-0003, RFC-0007, RFC-0009, RFC-0010, RFC-0012, RFC-0015, RFC-0023, RFC-0024, RFC-0025 |
+| Related RFCs | RFC-0001, RFC-0008, RFC-0014, RFC-0016, RFC-0018, RFC-0021, RFC-0026, RFC-0027, RFC-0029, RFC-0030 |
 | Project | AILisp Harness |
 
 ---
@@ -107,7 +107,7 @@ A checkpoint MAY capture the following state:
 | State Category | Examples |
 |---|---|
 | Execution State | Run status, execution position, pending operations. |
-| Agent State | Agent configuration and relevant working state. |
+| Run / Context State | Immutable Agent Definition references, Run state, and model Context Snapshot references. |
 | Context State | Variables, execution context, and references. |
 | Task State | Progress, dependencies, and completion status. |
 | Workspace State | Relevant files, versions, and resource references. |
@@ -253,7 +253,7 @@ The storage substrate SHOULD support:
 - Incremental or differential snapshot references where supported.
 - Retention policy evaluation owned by this RFC, with deletion executed through RFC-0015 retention hooks.
 - Version compatibility checks before restoration.
-- Access control and encryption through RFC-0012/RFC-0023 interfaces.
+- Access control and encryption through RFC-0023 authorization and RFC-0012 execution-isolation interfaces.
 
 Checkpoint payloads MAY reuse Artifact storage mechanisms defined in RFC-0010. Runtime Image snapshots MUST follow RFC-0025.
 
@@ -332,8 +332,8 @@ An implementation conforms to this RFC when:
 - **RFC-0010:** Defines Session, Workspace, Task, and Artifact.
 - **RFC-0015:** Defines the persistence substrate (repositories, event log/outbox/inbox, idempotency, leases, checkpoint payload/metadata storage, definition snapshots) consumed by this RFC; it does not own recovery semantics.
 - **RFC-0025:** Defines Lisp Image, Live Programming, and Runtime Introspection.
-- **RFC-0026:** Defines Self-Modification, Code Validation, and Recovery.
-- **RFC-0027:** Defines RLM and Recursive Inference Runtime.
+- **RFC-0026:** Defines Self-Modification, Code Validation, and Change Recovery (related; code-change recovery is distinct from execution recovery).
+- **RFC-0027:** Defines RLM and Recursive Inference Runtime (related; optional Inference State capture integration).
 
 This RFC owns execution checkpoint, undo, and recovery semantics. RFC-0015 owns durable storage and persistence primitives; RFC-0015 MUST NOT define a competing Recovery Manager or recovery lifecycle. RFC-0025 provides runtime Image capabilities, while this RFC defines when and how those capabilities participate in execution recovery.
 

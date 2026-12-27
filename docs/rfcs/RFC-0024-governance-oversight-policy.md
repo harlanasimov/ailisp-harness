@@ -8,8 +8,8 @@
 | Implementation | Baseline |
 | Category | Governance / Oversight / Policy |
 | Version | 0.1.0 |
-| Depends On | RFC-0008, RFC-0009, RFC-0012, RFC-0014, RFC-0015, RFC-0021, RFC-0023 |
-| Related RFCs | None |
+| Depends On | RFC-0003, RFC-0004, RFC-0005, RFC-0007, RFC-0008, RFC-0009, RFC-0010, RFC-0014, RFC-0015, RFC-0023 |
+| Related RFCs | RFC-0001, RFC-0006, RFC-0011, RFC-0013, RFC-0019, RFC-0021, RFC-0022, RFC-0025, RFC-0028 |
 | Created | 2026-12-22 |
 | Scope | Common Lisp-native Agent Harness |
 | Architecture | Modular Monolith implementation layers with All-Plugin Runtime composition |
@@ -1627,7 +1627,7 @@ RECONCILIATION_REQUIRED
 
 Operations that may cause duplicate side effects must not be retried automatically because of a timeout.
 
-This mechanism is consistent with the durable recovery mechanism in RFC-0015 and the `INDETERMINATE` execution semantics in RFC-0012.
+This mechanism is consistent with the execution recovery semantics owned by RFC-0028 (durable storage primitives RFC-0015) and the `INDETERMINATE` execution semantics of RFC-0012.
 
 ---
 
@@ -2104,7 +2104,7 @@ The DSL is only responsible for defining and validating governance objects; it d
 
 # 19. Persistence Model
 
-## 19.1 PostgreSQL Tables
+## 19.1 Default Provider Schema Example (PostgreSQL)
 
 It is recommended to add:
 
@@ -2496,7 +2496,7 @@ All tests are included in the unified testing system of RFC-0020.
 - Cross-Agent Approval
 - Capability and Approval Integration
 - Policy Update During Agent Run
-- Runtime Recovery During Approval
+- Execution/Workflow Recovery During Approval (RFC-0028)
 - Production Canary
 - Emergency Revocation
 - Budget Accounting
@@ -2519,7 +2519,7 @@ At a minimum, verify:
 11. Rollback cannot restore revoked Capabilities.
 12. Emergency Deny is unaffected by ordinary policy rollback.
 13. Runtime restarts cannot skip approval.
-14. Workflow recovery must revalidate critical governance conditions.
+14. Workflow recovery (RFC-0028) must revalidate critical governance conditions.
 15. Unknown side effects cannot automatically execute as low risk.
 16. An exhausted budget cannot be reset by restarting the Runtime.
 17. Human approval cannot replace identity and authorization checks.
@@ -2872,11 +2872,13 @@ The Governance DSL only declares rules; it does not directly execute policy publ
 
 ## AD-012: Single-Process All-Plugin Runtime First
 
-The first version uses SBCL, CLOS, and PostgreSQL to implement a single-process
-layered Modular Monolith composed at runtime through the bootstrap host and
+The first version uses SBCL, CLOS, and the persistence service/protocol
+(PostgreSQL as initial default provider) to implement a single-process layered
+Modular Monolith composed at runtime through the bootstrap host and
 service-driven All-Plugin tree, avoiding the premature introduction of
 standalone policy services, approval microservices, or complex event
-infrastructure.
+infrastructure. Governance modules depend only on persistence protocols and never
+connect directly to a database.
 
 ---
 

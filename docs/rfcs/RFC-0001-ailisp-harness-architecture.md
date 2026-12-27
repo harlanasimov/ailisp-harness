@@ -79,7 +79,7 @@ All model interactions MUST go through a normalized Model Gateway.
 
 Agent definitions MUST be independent of their execution instances.
 
-An Agent definition describes identity, configuration, capabilities, and policies. An Agent Instance represents a concrete execution context.
+An Agent Definition describes identity, configuration, capabilities, and immutable policy-bound versions (RFC-0009). Each execution is a Run (RFC-0007) with its own identity, Context, Scope, cancellation, limits, and outcome; there is no separate mutable Agent Instance state.
 
 ### G4. Multi-Agent Orchestration
 
@@ -95,7 +95,7 @@ The same Tool abstraction MAY be implemented using local Lisp functions, externa
 
 Important execution state MUST be recoverable after process termination.
 
-Persistent task state, Agent state, sessions, memory, and execution history MUST NOT depend exclusively on Lisp Image memory.
+Persistent Task/Session state, Run/Step execution state, memory, and execution history MUST NOT depend exclusively on Lisp Image memory.
 
 ### G7. Security and Governance
 

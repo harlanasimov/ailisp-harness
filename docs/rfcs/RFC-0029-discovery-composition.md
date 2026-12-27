@@ -114,7 +114,7 @@ It is a derived query index that consumes:
 - RFC-0008 plugin manifests/Plugin Manager metadata for provided capabilities, versions, permissions, and RFC-0003 lifecycle state.
 - Domain definition registries for capability declarations owned by Definitions where applicable.
 
-The Catalog MAY maintain search, filtering, and explainability metadata. It MUST NOT maintain authoritative service availability, plugin lifecycle, or composition state. Stale capability entries MUST be invalidated or filtered when RFC-0004 reports service unavailability/unregistration or RFC-0008 reports plugin deactivation/unload/failure.
+The Catalog MAY maintain search, filtering, and explainability metadata. It MUST NOT maintain authoritative service availability, plugin lifecycle, or composition state. Stale capability entries MUST be invalidated or filtered when RFC-0004 reports service unavailability/unregistration or RFC-0003/RFC-0008 report plugin deactivation/unload/failure.
 
 The Catalog MUST support:
 
@@ -177,10 +177,13 @@ Responsibilities are split as follows:
 | Concern | Sole Owner |
 |---|---|
 | Service availability, service lifecycle, service dependencies, service replacement | RFC-0004 Service Registry |
-| Plugin manifest, plugin lifecycle, dependency ordering, failure isolation | RFC-0008 Plugin Manager |
+| Plugin manifest/package, Plugin Manager, dependency ordering | RFC-0008 |
+| Plugin lifecycle semantics and failure isolation | RFC-0003 |
 | Profile, Bundle, Composition Manager, Composition Plan, Composition Lock Manifest, activation/deactivation, profile switching | RFC-0005 |
 | Capability contracts, catalog queries, capability resolution results | RFC-0029 |
-| Definition identity, versioning, activation contract | RFC-0014 or the owning domain RFC |
+| Definition DSL/model and validation | RFC-0014 |
+| Definition change/live-programming protocols and Runtime Introspection | RFC-0025 |
+| Definition Snapshot persistence | RFC-0015 |
 
 Capability discovery and resolution feed RFC-0005; they do not replace it. Composition planning and activation MUST use the RFC-0005 Composition Manager and produce the RFC-0005 Composition Plan and Composition Lock Manifest.
 
@@ -278,7 +281,7 @@ An implementation conforms to this RFC when:
 - **RFC-0023:** Defines Identity, Authorization, and Trust Management.
 - **RFC-0024:** Defines Governance, Human Oversight, and Policy Lifecycle Management.
 
-RFC-0029 is the generic lower capability metadata/discovery layer; RFC-0022 is an upper Agent-facing domain model that consumes it. RFC-0022 owns Skill/Tool/Provider domain registries and Marketplace distribution; RFC-0029 does not depend on RFC-0022 and does not define Skills, Tools, Tool Providers, Capability Bundles, or Marketplace. RFC-0004 owns service availability; RFC-0005 owns runtime composition and activation; RFC-0003 owns plugin lifecycle semantics; RFC-0008 owns plugin packaging/Plugin Manager; RFC-0012/RFC-0023/RFC-0024 own Effect/governance authorization. Neither RFC-0029 Capability Resolution nor RFC-0022 discovery grants execution permission.
+RFC-0029 is the generic lower capability metadata/discovery layer; RFC-0022 is an upper Agent-facing domain model that consumes it. RFC-0022 owns Skill/Tool/Provider domain registries and Marketplace distribution; RFC-0029 does not depend on RFC-0022 and does not define Skills, Tools, Tool Providers, Capability Bundles, or Marketplace. RFC-0004 owns service availability; RFC-0005 owns runtime composition and activation; RFC-0003 owns plugin lifecycle semantics; RFC-0008 owns plugin packaging/Plugin Manager; RFC-0003 owns the Effect pipeline; RFC-0023 owns authorization and auth-capability; RFC-0024 owns governance. Neither RFC-0029 Capability Resolution nor RFC-0022 discovery grants execution permission.
 
 ## 13. Final Principles
 

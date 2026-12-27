@@ -8,8 +8,8 @@
 | Implementation | Baseline |
 | Category | Persistence / Event Sourcing |
 | Version | 0.1.0 |
-| Depends On | RFC-0001, RFC-0006, RFC-0008, RFC-0009, RFC-0011, RFC-0012, RFC-0013, RFC-0014 |
-| Related RFCs | RFC-0007, RFC-0016, RFC-0025, RFC-0028 |
+| Depends On | RFC-0002, RFC-0003, RFC-0004, RFC-0005, RFC-0008 |
+| Related RFCs | RFC-0001, RFC-0006, RFC-0007, RFC-0009, RFC-0010, RFC-0011, RFC-0012, RFC-0013, RFC-0014, RFC-0016, RFC-0018, RFC-0021, RFC-0023, RFC-0024, RFC-0025, RFC-0028 |
 | Target Runtime | Common Lisp / SBCL |
 | Persistence | PostgreSQL (replaceable provider; not a Kernel dependency) |
 | Created | 2026-12-22 |
@@ -29,7 +29,7 @@ A Lisp Image may stop running due to process crashes, host restarts, database co
 
 This RFC establishes the following infrastructure:
 
-1. **Persistent State:** Persistence of runtime state such as Agents, Runs, Tasks, Turns, Steps, and Workflows.
+1. **Persistent State:** Persistence of runtime state such as Agent Definitions/Context references, Runs, Steps, Tasks, Sessions, Workspaces, Artifacts, and Workflows.
 2. **Event Log:** Immutable, auditable, and ordered event records.
 3. **Transactional Consistency:** Consistency between state changes, event records, and outbox records.
 4. **Checkpoint Storage Primitive:** Versioned, integrity-verifiable checkpoint payload/metadata storage and atomic metadata commit; semantic checkpointing belongs to RFC-0028.
@@ -52,7 +52,7 @@ This RFC does not require the entire system to fully adopt Event Sourcing; inste
 
 The system MUST support:
 
-- Persistence, state transitions, and durable records for Agent Runs, Tasks, Turns, Steps, and Tool Execution references.
+- Persistence, state transitions, and durable records for Agent Runs, Steps, Tasks, and Tool Execution references, plus RFC-0009/0010 references.
 - Reliable writes, ordered queries, bounded reads, and schema-versioned upcasting hooks for the Event Log.
 - Separation of responsibilities between the Event Bus and the Event Log.
 - Transactional consistency between State Mutation, Event Log append, and Outbox insert.
@@ -162,7 +162,7 @@ Different data types have different authoritative sources:
 |---|---|
 | Current Agent Run state | Agent Run State Table |
 | Current Task state | Task State Table |
-| Current Turn / Step state | Corresponding State Table |
+| Current Agent Step state | Corresponding State Table |
 | Committed business events | Event Log |
 | Events not yet delivered | Outbox |
 | Consumer processing records | Inbox |
@@ -236,35 +236,35 @@ The internal memory layout of arbitrary CLOS Objects must not be used directly a
 At minimum, the following must be persisted:
 
 - Runtime Instance / Runtime Epoch
-- Agent Definition Reference
-- Agent Instance
-- Agent Run
-- Agent Turn
-- Agent Step
-- Task
-- Workflow Run
-- Workflow Step
-- Handoff
+- Agent Definition Reference (immutable Definition/version snapshot; RFC-0009)
+- Agent Run (RFC-0007)
+- Agent Step (RFC-0007)
+- Task, Session, Workspace, Artifact references (RFC-0010)
+- Workflow Run / Workflow Step (RFC-0021)
+- Handoff (RFC-0009)
 - Tool Invocation
 - Execution Request
 - Execution Session Reference
 - Event
-- Checkpoint
+- Checkpoint (storage primitive; semantics RFC-0028)
 - Definition Snapshot
 - Recovery Attempt
 - Idempotency Record
 
-Agent Runtime objects defined by RFC-0009 must be associated with these persistent records through stable IDs.
+Agent Definition/Context objects (RFC-0009), Run/Step objects (RFC-0007),
+Task/Session/Workspace/Artifact objects (RFC-0010), and Workflow objects
+(RFC-0021) use stable IDs and persistence protocols; there is no persistent
+mutable instance or separate Turn entity in the target model.
 
 ---
 
-## 5. Database Schema
+## 5. Persistence Schema (Default Provider Example)
 
 ### 5.1 General Requirements
 
 The persistence backend is selected through the persistence service; PostgreSQL is the initial default provider and is not a Kernel dependency. Domain and capability modules depend only on persistence protocols and MUST NOT connect to a database directly.
 
-Table names use `snake_case`, primary keys uniformly use `id`, and time fields uniformly use `timestamptz`.
+The SQL layout below is an illustrative default-provider schema; logical persistence contracts are provider-neutral. Table names use `snake_case`, primary keys uniformly use `id`, and time fields are provider-mapped timestamp types (`timestamptz` in the PostgreSQL default provider).
 
 All important state tables SHOULD contain:
 
@@ -321,16 +321,18 @@ Lease is used to identify Runtime Ownership.
 
 Lease cannot replace Capability or Security Authorization.
 
-### 5.3 Agent Tables
+### 5.3 Agent Definition, Run and Step Tables
 
-#### agents
+#### agent_definitions (reference index)
+
+The canonical Agent Definition/version content is owned by RFC-0009 and stored through RFC-0015 Definition Snapshots; this table is only an index/reference record.
 
 ```sql
-CREATE TABLE agents (
+CREATE TABLE agent_definitions (
     id UUID PRIMARY KEY,
     definition_id UUID NOT NULL,
     definition_version TEXT NOT NULL,
-    status TEXT NOT NULL,
+    definition_snapshot_id UUID NOT NULL,
     metadata JSONB NOT NULL DEFAULT '{}',
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -343,12 +345,12 @@ CREATE TABLE agents (
 ```sql
 CREATE TABLE agent_runs (
     id UUID PRIMARY KEY,
-    agent_id UUID NOT NULL REFERENCES agents(id),
+    agent_definition_id UUID NOT NULL REFERENCES agent_definitions(id),
     runtime_id UUID NOT NULL REFERENCES runtime_instances(id),
     runtime_epoch BIGINT NOT NULL,
 
     status TEXT NOT NULL,
-    current_turn_id UUID,
+    current_step_id UUID,
     latest_checkpoint_id UUID,
 
     definition_snapshot_id UUID NOT NULL,
@@ -383,27 +385,9 @@ An Agent Run must bind:
 
 An Agent Run must not automatically change its execution semantics because the Agent Definition is updated.
 
-### 5.4 Agent Turn and Step
+### 5.4 Agent Execution Steps
 
-#### agent_turns
-
-```sql
-CREATE TABLE agent_turns (
-    id UUID PRIMARY KEY,
-    run_id UUID NOT NULL REFERENCES agent_runs(id),
-    sequence_no BIGINT NOT NULL,
-    status TEXT NOT NULL,
-    input_message_ref TEXT,
-    output_message_ref TEXT,
-    started_at TIMESTAMPTZ,
-    completed_at TIMESTAMPTZ,
-    error_code TEXT,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    version BIGINT NOT NULL DEFAULT 1,
-    UNIQUE(run_id, sequence_no)
-);
-```
+Agent execution progress is represented by Run-bound Steps (RFC-0007); there is no separate Turn entity in the target model.
 
 #### agent_steps
 
@@ -411,7 +395,6 @@ CREATE TABLE agent_turns (
 CREATE TABLE agent_steps (
     id UUID PRIMARY KEY,
     run_id UUID NOT NULL REFERENCES agent_runs(id),
-    turn_id UUID NOT NULL REFERENCES agent_turns(id),
     sequence_no BIGINT NOT NULL,
     step_type TEXT NOT NULL,
     status TEXT NOT NULL,
@@ -425,11 +408,13 @@ CREATE TABLE agent_steps (
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     version BIGINT NOT NULL DEFAULT 1,
-    UNIQUE(turn_id, sequence_no)
+    UNIQUE(run_id, sequence_no)
 );
 ```
 
-Message IR uses the normalized structure defined in RFC-0006.
+Message IR uses the normalized structure defined in RFC-0006. Model/tool
+invocation records reference their owning Run/Step; model calls and tool calls
+remain distinct invocation records.
 
 When a Message is persisted, its Schema Version must be stored.
 
@@ -474,7 +459,7 @@ CREATE TABLE tasks (
 );
 ```
 
-Task states are constrained by the lifecycles defined in RFC-0009 and RFC-0011.
+Task state/lifecycle is owned by RFC-0010 (Task domain); RFC-0011 coordinates Task Graph, assignment and scheduling. Persistence enforces valid state values through repository validation.
 
 The database must reject illegal state transitions, at least by enforcing validation at the Repository layer.
 
@@ -488,7 +473,7 @@ Stores the Workflow Definition Snapshot, status, inputs/outputs, and execution p
 
 Stores the stable identity, execution order, dependencies, and status of Workflow Steps.
 
-Workflow state and recovery semantics follow RFC-0011.
+Workflow state/lifecycle is owned by RFC-0021; execution recovery semantics are owned by RFC-0028; RFC-0015 owns only durable state/event/outbox storage.
 
 Workflow execution state cannot be kept solely in local variables or Closures of the Lisp Image.
 
@@ -525,7 +510,7 @@ The following data uses State + Event:
 
 - Agent Run
 - Task
-- Agent Turn
+- Agent Step
 - Agent Step
 - Workflow Run
 - Tool Invocation
@@ -695,10 +680,8 @@ Standard event types:
 - `agent.run.failed`
 - `agent.run.cancelled`
 
-**Turn and Step Events**
+**Step Events**
 
-- `agent.turn.started`
-- `agent.turn.completed`
 - `agent.step.started`
 - `agent.step.completed`
 - `agent.step.failed`
@@ -1487,7 +1470,7 @@ Persistence service exposes replay reads and outbox dispatch primitives
 Mark Runtime READY and accept new work according to bootstrap host policy
 ```
 
-Persistence MUST NOT own the recovery decision sequence or mark executions resumed; RFC-0028 does. The bootstrap host owns profile/plugin-tree boot and shutdown; plugin lifecycle follows RFC-0008. Persistence, event, scheduler, and recovery capabilities are services supplied by selected plugins rather than fixed initialization steps.
+Persistence MUST NOT own the recovery decision sequence or mark executions resumed; RFC-0028 does. The bootstrap host owns profile/plugin-tree boot and shutdown; plugin lifecycle semantics follow RFC-0003 and packaging/Plugin Manager implementation follows RFC-0008. Persistence, event, scheduler, and recovery capabilities are services supplied by selected plugins rather than fixed initialization steps.
 
 ### 15.3 Graceful Shutdown Hooks
 
@@ -1866,22 +1849,25 @@ Recovery decisions, recovery plans/operations/lifecycle, checkpoint selection/re
 
 | RFC | Integration |
 |---|---|
-| RFC-0001 | Runtime Lifecycle, Event Bus, Runtime Context |
+| RFC-0001 | Architecture overview; Event System/Event Bus contracts are RFC-0004 |
 | RFC-0006 | Message IR, Model Request/Response, Stream Event Protocol |
-| RFC-0007 | Agent Execution Runtime and Run Lifecycle |
-| RFC-0009 | Agent Run, Turn, Step, Context Snapshot, Checkpoint references, Handoff |
+| RFC-0007 | Agent Execution Runtime, Run/Step lifecycle, Context/Scope references |
 | RFC-0008 | Plugin Packaging/Plugin Manager, Plugin Version, Migration; lifecycle semantics RFC-0003 |
-| RFC-0011 | Multi-Agent Task, Workflow, Coordination, Handoff |
-| RFC-0012 | Execution Session, Security Audit, Capability, Reconciliation |
+| RFC-0009 | Agent Definition/Registry, Context Snapshot, Handoff references |
+| RFC-0010 | Session, Workspace, Task, Artifact ownership |
+| RFC-0011 | Multi-Agent coordination over RFC-0010 Task/RFC-0007 Run |
+| RFC-0012 | Execution Session, Execution Audit, Execution Profile |
 | RFC-0013 | Memory Record, Episode, Knowledge Graph, Consolidation |
-| RFC-0014 | Definition, Definition Snapshot, DSL, Live Programming |
+| RFC-0014 | Definition Model/DSL; Definition Snapshot storage via this RFC |
 | RFC-0016 | Development Environment and REPL integration |
+| RFC-0021 | Workflow execution semantics consuming this persistence substrate |
+| RFC-0023 | Identity, Authorization, Trust, Audit decision references |
 | RFC-0025 | Lisp Image lifecycle, Live Programming, Runtime Introspection |
 | RFC-0028 | Execution checkpoint/undo/recovery semantics consuming this persistence substrate |
 
-### 22.1 RFC-0007/RFC-0009
+### 22.1 RFC-0007/RFC-0009/RFC-0010
 
-The Agent Runtime no longer treats in-memory Agent Run state as the sole state. Runs, Turns, Steps, and checkpoint references are persisted through the Persistence Service. Recovery decisions and reconstruction semantics are owned by RFC-0028.
+The execution runtime no longer treats in-memory state as the sole state. Runs and Steps (RFC-0007), Agent Definition/Context references (RFC-0009), and Session/Workspace/Task/Artifact references (RFC-0010) are persisted through the Persistence Service. Recovery decisions and reconstruction semantics are owned by RFC-0028.
 
 ### 22.2 RFC-0008
 
@@ -2255,7 +2241,7 @@ Kafka, a standalone Event Store, or distributed microservices are not needed.
 
 Completion of the RFC-0015 implementation must satisfy:
 
-1. Agent Runs, Tasks, Turns, and Steps have persistent identities.
+1. Agent Runs/Steps, Tasks, and domain entity references have persistent identities.
 2. Run state, event records, and outbox records can be committed in the same transaction.
 3. The Event Log is append-only and supports ordered reads.
 4. Outbox can reliably recover delivery.

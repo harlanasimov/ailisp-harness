@@ -8,8 +8,8 @@
 | Implementation | Planned |
 | Category | Lisp Runtime / Governance |
 | Version | 1.0.0 |
-| Depends On | RFC-0002, RFC-0003, RFC-0007, RFC-0023, RFC-0024, RFC-0025 |
-| Related RFCs | None |
+| Depends On | RFC-0002, RFC-0003, RFC-0007, RFC-0008, RFC-0012, RFC-0014, RFC-0015, RFC-0023, RFC-0024, RFC-0025 |
+| Related RFCs | RFC-0016, RFC-0019, RFC-0028, RFC-0030 |
 | Project | AILisp Harness |
 
 ---
@@ -83,7 +83,7 @@ Self-modification is implemented above the Kernel through cooperating plugins.
 | Code Validator | Performs static, structural, and behavioral validation. |
 | Change Policy Engine | Evaluates permissions, risk, and approval requirements. |
 | Deployment Manager | Applies approved changes. |
-| Recovery Manager | Restores previous definitions or known-good runtime states. |
+| Change Recovery Manager | Restores previous definitions or known-good runtime states for managed changes; distinct from RFC-0028 execution Recovery Manager. |
 | Audit Manager | Records modification history and decisions. |
 
 These components MAY be implemented as independent plugins or composed into larger runtime services.
@@ -192,7 +192,7 @@ For multi-component changes, dependency ordering and activation boundaries MUST 
 
 Recovery MUST be designed before a production Change is applied.
 
-The Recovery Manager SHOULD support three complementary strategies:
+The Change Recovery Manager SHOULD support three complementary strategies (execution recovery semantics belong to RFC-0028):
 
 ### 9.1 Definition Recovery
 
@@ -315,10 +315,15 @@ An implementation conforms to this RFC when:
 
 - **RFC-0002:** Defines the Minimal Kernel and Runtime Architecture.
 - **RFC-0003:** Defines Plugin Lifecycle, Context, Scope, and Effects.
+- **RFC-0008:** Defines Plugin Packaging and Plugin Manager.
+- **RFC-0012:** Defines Execution Backend and Security Isolation.
+- **RFC-0014:** Defines Definition DSL and Definition Model.
+- **RFC-0015:** Defines Persistence substrate and Definition Snapshot storage.
 - **RFC-0023:** Defines Identity, Authorization, and Trust Management.
 - **RFC-0024:** Defines Governance, Human Oversight, and Policy Lifecycle Management.
 - **RFC-0007:** Defines Agent Execution Runtime and Run Lifecycle.
 - **RFC-0025:** Defines Lisp Image, Live Programming, and Runtime Introspection.
+- **RFC-0028:** Defines Execution Checkpoint, Undo, and Recovery semantics (Related; code-change recovery is distinct from execution recovery).
 
 This RFC builds upon RFC-0025 by defining how runtime evolution is validated, authorized, deployed, and recovered.
 

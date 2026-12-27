@@ -8,7 +8,7 @@
 | Implementation | Baseline |
 | Category | Testing / Simulation / Reliability |
 | Version | 0.1.0 |
-| Depends On | RFC-0007, RFC-0008, RFC-0009, RFC-0011, RFC-0012, RFC-0014, RFC-0015, RFC-0017, RFC-0018 |
+| Depends On | RFC-0007, RFC-0008, RFC-0009, RFC-0011, RFC-0012, RFC-0014, RFC-0015, RFC-0017, RFC-0018, RFC-0023, RFC-0028 |
 | Related RFCs | RFC-0001, RFC-0006, RFC-0013, RFC-0016, RFC-0019, RFC-0025 |
 | Target Runtime | Common Lisp / SBCL |
 | Object Model | CLOS |
@@ -1359,7 +1359,7 @@ It should be able to verify how the Agent handles stale, conflicting, and low-co
 The User Simulator supports:
 
 - Fixed Dialogue.
-- Multi-turn Dialogue.
+- Multi-step Dialogue.
 - Intent Changes.
 - Incomplete Input.
 - Ambiguous Input.
@@ -2333,7 +2333,7 @@ Quality Gate results should serve as auditable Activation Evidence.
 
 The testing system of RFC-0020 needs to store test definitions, execution records, and results.
 
-Recommended PostgreSQL Tables:
+Recommended Default Provider Schema Example (PostgreSQL):
 
 ```text
 test_suites
@@ -2378,7 +2378,7 @@ test_artifact_references
 | Test Result | Test Service |
 | Evaluation Result | RFC-0017 Evaluation Service |
 | Trace | RFC-0017 Observability |
-| Agent Run | RFC-0007 / RFC-0009 / RFC-0015 |
+| Agent Run | RFC-0007 lifecycle / RFC-0009 Agent Context / RFC-0015 storage |
 | Definition | RFC-0014 |
 | Fault Experiment | Fault Injection Service |
 | Execution Session | RFC-0012 |
@@ -2894,17 +2894,19 @@ After the implementation of RFC-0020 is complete, the following must be satisfie
 
 | RFC | Integration |
 |---|---|
-| RFC-0001 | Runtime Architecture, Event Bus, Dependency Management |
+| RFC-0001 | Runtime architecture overview; Event System contracts are RFC-0004 |
 | RFC-0006 | Model Provider Contract, Message IR, Stream Testing |
-| RFC-0009 | Agent Loop, State Machine, Context, Checkpoint |
+| RFC-0007 | Run/Step state machine and Run Manager contract |
 | RFC-0008 | Plugin Packaging/Plugin Manager Contract Testing; RFC-0003 Lifecycle Testing |
 | RFC-0011 | Multi-Agent Coordination, Handoff Testing |
-| RFC-0012 | Security Testing, Capability, Execution Isolation |
+| RFC-0012 | Security Testing and Execution Isolation; RFC-0023 owns identity/authorization/capability |
 | RFC-0013 | Memory Retrieval, Isolation, Consolidation Testing |
 | RFC-0014 | Definition Validation, DSL Testing, Activation Gate |
-| RFC-0015 | Persistence, Recovery, Idempotency, Replay |
+| RFC-0015 | Persistence storage primitives, Idempotency, Replay storage; RFC-0028 owns recovery semantics |
 | RFC-0016 | Development Environment, REPL, Runtime Debugging |
 | RFC-0025 | Image Lifecycle, Live Programming, Runtime Introspection |
+| RFC-0023 | Identity, Authorization, Capability, Trust security test contracts |
+| RFC-0028 | Execution checkpoint/undo/recovery test semantics |
 | RFC-0017 | Evaluation, Metrics, Trace, Quality Analysis |
 | RFC-0018 | Deployment, Failover, Worker, Production Validation |
 | RFC-0019 | Workbench, Test Explorer, Simulation Explorer, Test Debugging |

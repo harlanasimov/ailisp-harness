@@ -8,8 +8,8 @@
 | Implementation | Baseline |
 | Category | Execution Backend / Security Isolation |
 | Version | 0.1.0 |
-| Depends On | RFC-0001, RFC-0006, RFC-0008, RFC-0009, RFC-0011 |
-| Related RFCs | None |
+| Depends On | RFC-0001, RFC-0003, RFC-0004, RFC-0005, RFC-0006, RFC-0008, RFC-0009, RFC-0023 |
+| Related RFCs | RFC-0002, RFC-0007, RFC-0010, RFC-0011, RFC-0024, RFC-0028, RFC-0030 |
 | Target Runtime | Common Lisp / SBCL |
 | Object Model | CLOS |
 | Persistence | Persistence service/protocol (PostgreSQL is the initial default backend provider) |
@@ -37,12 +37,10 @@ The system must support the following execution environments:
 9. Controlled network access.
 10. File and Artifact exchange.
 
-It also defines:
+It also defines execution-side enforcement of RFC-0023 authorization and RFC-0024 governance decisions, plus:
 
-- Capability-based Authorization.
 - Execution Profile.
-- Security Principal.
-- Permission Boundary.
+- Permission/Isolation Boundary.
 - Filesystem Isolation.
 - Process Isolation.
 - Network Isolation.
@@ -55,7 +53,9 @@ It also defines:
 
 This RFC does not permit Agents or Tools to execute untrusted code in the SBCL Lisp Image by default.
 
-**Core Design Principle: Agents can request execution but cannot obtain execution permission on their own; Tools can initiate execution but cannot bypass the Security Manager; Backends can perform operations but cannot expand their own authorization scope.**
+**Ownership boundary:** RFC-0023 is the sole normative owner of identity, Principal, authentication, authorization decisions, `auth-capability` issuance/validation/delegation/revocation, Trust, Tenant, security policy decisions, and the Security Manager coordination entry point. RFC-0012 owns execution backends, execution requests/sessions, execution profiles, sandbox/resource/network/secret constraints, and execution audit; it consumes RFC-0023 authorization decisions and RFC-0024 governance decisions and MUST NOT define a second Capability Model, Authorization Engine, Policy Engine, or capability issuance API. RFC-0030 owns production isolation levels/providers.
+
+**Core Design Principle: Agents can request execution but cannot obtain execution permission on their own; Tools can initiate execution but cannot bypass the RFC-0023 Security Manager decision; Backends can perform operations but cannot expand their own authorization scope.**
 
 ---
 
@@ -69,7 +69,7 @@ The system must distinguish four roles:
 |---|---|
 | Agent | Decides what work needs to be done |
 | Tool Runtime | Converts requests into standardized Tool Executions |
-| Security Manager | Verifies identity, Capability, and Policy |
+| Security Manager (RFC-0023) | Verifies identity, `auth-capability`, and policy decisions; RFC-0012 enforces the decision at the execution boundary |
 | Execution Backend | Performs actual operations in a controlled environment |
 
 Execution flow:
@@ -176,9 +176,8 @@ This RFC defines:
 - Browser Backend.
 - Container Backend.
 - Remote Worker Backend.
-- Capability Model.
-- Authorization Engine.
-- Security Policy.
+- Execution-side authorization enforcement consuming RFC-0023.
+- Execution Policy constraints (consume RFC-0023/0024 decisions).
 - Filesystem Sandbox.
 - Network Policy.
 - Resource Limits.
@@ -199,6 +198,9 @@ This RFC defines:
 | Model Provider | RFC-0006 |
 | Memory | RFC-0013 |
 | Persistence Schema | RFC-0015 |
+| Identity, Authorization, Capability, and Policy Decisions | RFC-0023 |
+| Governance, Risk, and Human Approval | RFC-0024 |
+| Production Isolation Levels and Providers | RFC-0030 |
 | Agent DSL | RFC-0014 |
 | Specific container runtime implementation | Backend Adapter |
 | Full enterprise IAM system | Future Extension |
@@ -281,15 +283,15 @@ In particular, multiple untrusted Agents must not be placed in the same Lisp Ima
 
 ## 5.1 Architecture Overview
 
-In the All-Plugin Architecture (RFC-0008), Security Manager, Policy
-Engine, capability/approval services, Execution Service, and the usage ledger
-are provided by built-in core plugins and protected service contracts, while
-concrete execution backends are provider plugins. The diagram is a logical
-view of those service-provider domains, not a fixed in-runtime module
-construction path. Agents and tools resolve `:security-manager`,
-`:execution-service`, and `:execution` service contracts through the kernel;
-canonical RFC-0005 profile sections (`:configuration`, `:bundles`, `:plugins`)
-select the active plugins.
+In the All-Plugin Architecture (RFC-0008), the RFC-0023 Security Manager/
+authorization services, RFC-0024 governance/approval services, Execution
+Service, and the usage ledger are provided by built-in core plugins and
+protected service contracts, while concrete execution backends are provider
+plugins. The diagram is a logical view of those service-provider domains, not
+a fixed in-runtime module construction path. Agents and tools resolve
+`:security-manager` (RFC-0023), `:execution-service`, and `:execution` service
+contracts through the kernel; canonical RFC-0005 profile sections
+(`:configuration`, `:bundles`, `:plugins`) select the active plugins.
 
 ```text
                   AILisp Harness Runtime (bootstrap host + plugin tree)
@@ -302,11 +304,10 @@ select the active plugins.
                            |
                     Execution Service
                            |
-                    Security Manager
+              consumes RFC-0023 Security Manager
+              (Authorization + auth-capability)
                            |
-                    Policy Engine
-                           |
-                   Capability Registry
+              consumes RFC-0024 Governance/Approval
                            |
                     Execution Router
                            |
@@ -667,7 +668,7 @@ All Agents and Tools invoke these interfaces through the Execution Service.
 
 A Backend declaring a capability does not mean it automatically receives permission.
 
-The Security Manager must independently verify whether a request satisfies security requirements.
+The RFC-0023 Security Manager must independently verify whether a request satisfies authorization/security requirements; RFC-0012 enforces that decision at the execution boundary.
 
 ---
 
@@ -765,277 +766,62 @@ A running Execution Session should retain the Profile Version used when it was c
 
 ---
 
-# 10. Capability-based Security
+# 10. Execution Authorization Integration (RFC-0023)
 
-## 10.1 Capability Model
+RFC-0023 is the sole normative owner of Identity, Principal, Authentication, Authorization Engine, `auth-capability` issuance/validation/delegation/revocation, Trust, Tenant, security policy decisions, and the Security Manager coordination entry point. RFC-0012 MUST NOT define a second capability model, authorization engine, policy decision engine, or capability issuance API.
 
-A Capability is an authorization credential that allows a principal to perform a specific operation.
+## 10.1 Execution-side Authorization Boundary
 
-Recommended model:
+Execution Services and Backends MUST consume RFC-0023 security service contracts:
 
-```lisp
-(defstruct capability
-  id
-  issuer
-  subject
-  resource
-  actions
-  constraints
-  issued-at
-  expires-at
-  delegation-policy
-  revocation-id)
-```
+- Before dispatching an Execution Request to a Backend, the Execution Service MUST submit the request, Principal, Run/Task/Workspace references, and Execution Profile context to the RFC-0023 Security Manager authorization entry point.
+- `capability-token`, authorization decisions, and constraints are opaque RFC-0023 values/references; Lisp structs constructed by an Agent or Tool MUST NOT be trusted as authorization.
+- Default deny and least privilege apply: missing identity, unverifiable Tenant context, missing Capability, or unavailable authorization data MUST fail closed.
+- Execution Profile/isolation constraints may only narrow the authorized operation; they MUST NOT widen an RFC-0023 authorization decision.
+- Revocation and policy changes MUST be revalidated before new sensitive executions according to RFC-0023/RFC-0024.
 
-Example:
-
-```lisp
-(make-capability
- :id "cap-001"
- :issuer "security-manager"
- :subject "agent-research"
- :resource "filesystem:workspace/research"
- :actions '(:read :write)
- :constraints '(:max-bytes 10485760)
- :expires-at ...)
-```
-
-The actual implementation may use unforgeable internal Capability References or signed tokens.
-
-Lisp Structs constructed by an Agent itself must not be trusted directly.
-
-## 10.2 Capability Scope
-
-A Capability must be bound to:
-
-- Subject.
-- Resource.
-- Action.
-- Scope.
-- Constraints.
-- Expiration.
-- Issuer.
-- Delegation Policy.
-
-## 10.3 Capability Examples
-
-```text
-filesystem:read
-filesystem:write
-filesystem:list
-
-process:spawn
-process:terminate
-
-shell:execute
-
-network:connect
-network:http-request
-
-browser:navigate
-browser:interact
-
-container:create
-container:execute
-
-execution:cancel
-execution:inspect
-
-artifact:read
-artifact:write
-
-secret:request
-```
-
-Capabilities should be as fine-grained as possible.
-
-For example, `filesystem:read` must not automatically include arbitrary filesystem paths.
-
-## 10.4 Authorization Algorithm
+## 10.2 Execution Request Authorization Flow
 
 ```text
 Execution Request
        |
        v
-Authenticate Principal
+RFC-0023 Security Manager (identity, tenant, capability, delegation, policy)
+       |
+       +---- DENY / INDETERMINATE
+       |
+       +---- REQUIRE APPROVAL -> RFC-0024 Governance (may deny/narrow only)
        |
        v
-Resolve Capability
+Allowed with constraints/reference
        |
        v
-Validate Subject
+Execution Profile / Isolation enforcement (RFC-0012)
        |
        v
-Validate Resource
-       |
-       v
-Validate Action
-       |
-       v
-Validate Constraints
-       |
-       v
-Validate Expiration / Revocation
-       |
-       v
-Evaluate Security Policy
-       |
-       +---- Deny
-       |
-       v
-Authorize Execution
+Execution Backend
 ```
 
-API:
+The Execution Service MUST NOT expose a parallel `authorize-execution`/`issue-capability` API; authorization is obtained through RFC-0023 service contracts.
 
-```lisp
-(defgeneric authorize-execution
-    (security-manager principal request))
+## 10.3 Capability Delegation and Revocation
 
-(defgeneric validate-capability
-    (security-manager capability principal resource action))
+Capability delegation, intersection, revocation, and delegation-chain validation are owned by RFC-0023. RFC-0012 MUST reject execution requests whose delegated capability/authorization reference is expired, revoked, or outside the Execution Profile's permitted constraints. Revocation of an in-flight execution follows RFC-0023 plus RFC-0007 cancellation and RFC-0024 governance policy.
 
-(defgeneric revoke-capability
-    (security-manager capability-id))
+## 10.4 Execution Profiles versus Security Profiles
 
-(defgeneric delegate-capability
-    (security-manager capability target constraints))
-
-(defgeneric effective-capabilities
-    (security-manager principal))
-```
-
-## 10.5 Capability Delegation
-
-Effective permissions of a child Agent:
-
-```text
-Child Effective Capabilities
-    =
-Parent Effective Capabilities
-    INTERSECT
-Delegation Policy
-    INTERSECT
-Target Agent Policy
-    INTERSECT
-Runtime Security Policy
-```
-
-A child Agent must not obtain through delegation any permission that the source Agent itself has no authority to delegate.
-
-## 10.6 Capability Revocation
-
-The system must support:
-
-- Immediate Revocation.
-- Expiration.
-- Session-bound Capability.
-- Task-bound Capability.
-- Agent-bound Capability.
-
-For an already running Execution Session, the revocation policy must explicitly specify:
-
-- Prevent new executions.
-- Cancel existing executions.
-- Only prevent subsequent sensitive operations.
-
-Revocation of high-risk permissions should by default trigger security checks and necessary cancellation of related active executions.
+An Execution Profile (this RFC) declares concrete execution/isolation attributes and constraints (process/container/worker backend, filesystem/network policy, resource limits). It is not a replacement for RFC-0023 authorization policy, RFC-0024 governance policy, or RFC-0005 composition Profile. All three may apply; the most restrictive effective constraint wins.
 
 ---
 
-# 11. Security Policy Engine
+# 11. Governance and Human Approval Integration (RFC-0024)
 
-## 11.1 Policy Evaluation
+RFC-0024 owns Governance, Risk Classification, Human Oversight, Approval Policy, and Policy Lifecycle. RFC-0023 owns authorization decisions; RFC-0012 owns execution/isolation enforcement.
 
-Capabilities express what authorizations a principal holds.
-
-The Policy Engine determines whether the current operation is allowed.
-
-The two must not be merged into a single boolean field.
-
-Policy input:
-
-```text
-Principal
-Action
-Resource
-Execution Profile
-Task Context
-Runtime Context
-Capability Grants
-Risk Classification
-Environment Attributes
-```
-
-Policy output:
-
-```lisp
-(defstruct policy-decision
-  decision
-  reason
-  matched-rules
-  obligations
-  approval-required
-  audit-level)
-```
-
-Decision:
-
-```text
-:allow
-:deny
-:require-approval
-:allow-with-constraints
-```
-
-## 11.2 Policy API
-
-```lisp
-(defgeneric evaluate-policy
-    (engine principal action resource context))
-
-(defgeneric register-policy (engine policy))
-
-(defgeneric remove-policy (engine policy-id))
-
-(defgeneric explain-policy-decision
-    (engine decision))
-```
-
-## 11.3 Policy Precedence
-
-Precedence:
-
-1. Runtime Security Invariants.
-2. Tenant Security Policy.
-3. User Policy.
-4. Agent Policy.
-5. Task Policy.
-6. Execution Profile Policy.
-7. Tool Policy.
-
-Restrictive rules take precedence over permissive rules.
-
-Lower-layer Policies must not override mandatory deny rules in higher layers.
-
-## 11.4 Human Approval
-
-The following operations may require human approval:
-
-- Delete important files.
-- Overwrite project directories.
-- Access sensitive files.
-- Send sensitive data to external networks.
-- Publish code.
-- Deploy services.
-- Perform database writes.
-- Use high-cost cloud resources.
-- Use production credentials.
-- Perform irreversible external operations.
-
-Approval must be bound to specific operation parameters and an expiration time.
-
-Approval must be re-obtained when parameters change.
+- Execution authorization MUST be checked first through RFC-0023; governance MAY then deny, require approval, or narrow constraints, and MUST NEVER expand authorization.
+- Approval records and policy decisions are RFC-0024 contracts; an Execution Request MUST carry the approval/decision reference and revalidate it against concrete operation parameters, target resource, and definition/profile version.
+- RFC-0012 MUST NOT define a parallel Policy Engine or approval lifecycle. When governance is unavailable or ambiguous, execution fails closed.
+- Execution audit records must retain authorization decision references, approval references, Execution Profile, backend identity, and resource usage for RFC-0023/RFC-0024 audit correlation.
 
 ---
 
@@ -1140,7 +926,7 @@ At high security levels, an operating-system-provided relative path access mecha
     (filesystem workspace-id))
 ```
 
-All operations must pass through the Security Manager.
+All operations must pass through the RFC-0023 Security Manager authorization entry point.
 
 ## 12.5 Artifact Storage
 
@@ -2061,7 +1847,7 @@ Backend Plugins must declare:
 - Security Requirements.
 - Cleanup Guarantees.
 
-Backend Plugins must not bypass the Security Manager through ordinary Plugin Configuration.
+Backend Plugins must not bypass the RFC-0023 Security Manager through ordinary Plugin Configuration.
 
 Plugin loading and execution permissions should be managed separately.
 
@@ -2449,8 +2235,7 @@ Completion of RFC-0012 must satisfy:
 Implement:
 
 - Security Principal.
-- Capability Model.
-- Policy Engine.
+- Execution Authorization Integration (consumes RFC-0023 `auth-capability` and policy decisions; no duplicate Capability Model/Policy Engine).
 - Execution Request / Result.
 - Execution Profile.
 - Audit Event.
@@ -2578,12 +2363,12 @@ RFC-0003: Plugin Lifecycle   RFC-0006: Model Gateway
           +---------+----------+
                     |
                     v
-             Security Manager
+        RFC-0023 Security Manager
                     |
           +---------+----------+
           |         |          |
           v         v          v
-      Capability  Policy     Audit
+      auth-capability Policy Decision  Audit
 ```
 
 ---
@@ -2593,8 +2378,8 @@ RFC-0003: Plugin Lifecycle   RFC-0006: Model Gateway
 | Area | Decision |
 |---|---|
 | Execution Entry | Unified Execution Service |
-| Authorization | Capability-based |
-| Policy | Default Deny |
+| Execution Authorization | Delegated to RFC-0023; enforced at execution boundary |
+| Execution Policy | Default deny; consumes RFC-0023 authorization and RFC-0024 governance decisions |
 | Security Boundary | OS-enforced Isolation |
 | Trusted Internal Code | In-process permitted |
 | Untrusted Code | Outside Lisp Image |

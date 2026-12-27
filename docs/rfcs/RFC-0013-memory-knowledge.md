@@ -8,8 +8,8 @@
 | Implementation | Planned |
 | Category | Memory / Knowledge |
 | Version | 0.1.0 |
-| Depends On | RFC-0001, RFC-0006, RFC-0008, RFC-0009, RFC-0011, RFC-0012 |
-| Related RFCs | None |
+| Depends On | RFC-0003, RFC-0004, RFC-0005, RFC-0006, RFC-0008, RFC-0009, RFC-0011, RFC-0015, RFC-0023 |
+| Related RFCs | RFC-0001, RFC-0007, RFC-0010, RFC-0012, RFC-0014, RFC-0017, RFC-0019, RFC-0021, RFC-0025, RFC-0028 |
 | Target Runtime | Common Lisp / SBCL |
 | Object Model | CLOS |
 | Persistence | Persistence service/protocol (PostgreSQL is the initial default backend provider) |
@@ -23,7 +23,7 @@
 
 This document defines the unified Memory Architecture and Knowledge Management System for AILisp Harness.
 
-The Memory System provides Agents with the ability to store, retrieve, update, compress, associate, and forget information across Turns, Runs, Sessions, and even Runtimes.
+The Memory System provides Agents with the ability to store, retrieve, update, compress, associate, and forget information across Steps, Runs, Sessions, and even Runtimes.
 
 The system must support:
 
@@ -173,19 +173,19 @@ The Memory System is divided into seven logical layers:
 
 | Decision | Choice |
 |---|---|
-| Primary storage | PostgreSQL |
-| Metadata format | JSONB + Typed Columns |
+| Persistence storage | Persistence service/protocol; PostgreSQL initial default provider (replaceable) |
+| Metadata format | Persistence provider mapping (default provider may use JSONB + typed columns) |
 | Memory object model | CLOS |
 | Short-term memory | Runtime / Agent Run |
-| Long-term memory | PostgreSQL |
+| Long-term memory | Persistence service/protocol (default provider: PostgreSQL) |
 | Vector search | Pluggable adapter |
-| Full-text search | PostgreSQL FTS initially |
+| Full-text search | Provider/plugin implementation; initial default provider may use PostgreSQL FTS |
 | Knowledge graph | Relational graph model initially |
 | Blob storage | Pluggable Artifact Store |
 | Embedding | Model Gateway plugin |
 | Reranking | Model Gateway plugin |
 | Processing | Shared Scheduler |
-| Access control | RFC-0012 Security Manager |
+| Access control | RFC-0023 Security Manager (auth-capability/authorization) |
 | Multi-Agent sharing | RFC-0011 coordination + explicit Memory ACL |
 
 The initial version uses PostgreSQL as the default persistence backend provider; domain modules depend only on persistence protocols and do not connect directly to the database.
@@ -230,7 +230,7 @@ It primarily stores:
 
 - The current User Request.
 - The current Task.
-- The current Agent Turn.
+- The current Run/Step (RFC-0007).
 - Recent Tool Results.
 - The current execution plan.
 - The current context summary.
@@ -341,7 +341,7 @@ Procedural memory may contain:
 
 Procedural memory cannot automatically grant execution permission.
 
-Execution must still go through the Execution Service and Security Manager defined in RFC-0012.
+Execution must still go through the Execution Service (RFC-0012) and the RFC-0023 Security Manager authorization decisions.
 
 ### 4.5 Entity and Relational Knowledge
 
@@ -820,7 +820,7 @@ An Episode Event should retain:
 The Agent Runtime should generate an Episode Event when the following events occur:
 
 - Agent Run Started.
-- Agent Turn Completed.
+- Agent Step Completed.
 - Task Created.
 - Task Completed.
 - Tool Execution Completed.
@@ -1290,7 +1290,7 @@ Validation does not mean the fact has been externally verified.
 
 ### 9.9 Persistence and Indexing
 
-The persistence backend (PostgreSQL default provider) is the authoritative store through persistence protocols; domain modules MUST NOT connect directly to the database.
+The persistence service is the authoritative store through persistence protocols; PostgreSQL is the initial default backend provider and is replaceable; domain modules MUST NOT connect directly to a database.
 
 Index updates are handled through the Outbox Pattern.
 
@@ -1797,7 +1797,7 @@ Default policies:
 
 ### 13.3 Memory Access Control
 
-Memory Access Control must call the RFC-0012 Security Manager.
+Memory Access Control must call the RFC-0023 Security Manager for authorization decisions.
 
 Supported operations:
 
@@ -2426,7 +2426,7 @@ Event Payload should include:
 
 Unauthorized sensitive memory content must not be exposed in ordinary Event Payloads.
 
-The Event Bus and persistent Event Log are implemented according to the separation-of-responsibilities principle in RFC-0001.
+The Event Bus/Event System and persistent Event Log are implemented according to RFC-0004 (Event System) and RFC-0015 (persistent Event Log) separation.
 
 ---
 
@@ -2565,7 +2565,7 @@ Trace Context:
 - Runtime ID.
 - Agent ID.
 - Run ID.
-- Turn ID.
+- Step ID.
 - Task ID.
 - Memory Query ID.
 - Scope ID.
@@ -2940,7 +2940,7 @@ The initial implementation of RFC-0013 must at least satisfy:
 15. Can prevent unauthorized cross-Agent reads.
 16. Can prevent unauthorized cross-Tenant reads.
 17. Can provide retrieval results through the RFC-0009 Context Manager.
-18. Can integrate with the RFC-0012 Security Manager.
+18. Can integrate with the RFC-0023 Security Manager and RFC-0012 execution isolation.
 19. Deletion operations can handle original records, indexes, and derived memory.
 20. Index failure does not cause loss of the original memory.
 
@@ -2956,7 +2956,7 @@ Implement:
 - Memory Scope.
 - Provenance.
 - Memory Lifecycle.
-- PostgreSQL Persistence.
+- Persistence through RFC-0015 protocols (PostgreSQL initial default provider).
 - Core Memory API.
 - Versioning.
 - Basic ACL.
@@ -3107,12 +3107,13 @@ Particular attention must be paid to the unauthorized memory leakage rate, whose
 
 | RFC | Integration |
 |---|---|
-| RFC-0001 Architecture | Runtime, Event Bus, Persistence, Scheduler |
+| RFC-0001 Architecture | Runtime architecture overview |
 | RFC-0006 Model Gateway | Embedding, Summarization, Extraction, Reranking |
-| RFC-0009 Agent Runtime | Agent Context, Context Snapshot, Run, Turn, Checkpoint |
+| RFC-0009 Agent Runtime | Agent Context, Context Snapshot, Handoff; Run/Step lifecycle and Checkpoint references owned by RFC-0007/RFC-0028 |
 | RFC-0008 Plugin System | Memory Provider, Vector Store, Embedding Plugin |
 | RFC-0011 Multi-Agent | Agent Scope, Task Scope, Shared Memory, Delegation |
-| RFC-0012 Execution and Security | Capability, ACL, Secret Protection, Artifact Store |
+| RFC-0012 Execution and Security | Execution Backend/Profile, Secret Protection, Artifact Store |
+| RFC-0023 Identity and Authorization | Auth-capability, ACL, Tenant, Delegation, Audit |
 
 ### 27.1 RFC-0009 Integration
 
@@ -3165,7 +3166,7 @@ RFC-0013 establishes the following final principles:
 2. Working Memory and Long-term Memory must be separated.
 3. Episodic Memory stores experiences, Semantic Memory stores knowledge, and Procedural Memory stores methods.
 4. The Knowledge Graph is responsible for structured entities and relationships.
-5. The persistence service's default backend (PostgreSQL) is the initial authoritative store; domain modules depend only on persistence protocols.
+5. The persistence service is the authoritative durable store through persistence protocols; PostgreSQL is the initial replaceable default backend provider and domain modules depend only on persistence protocols.
 6. Vector Search, Embedding, Reranking, and Graph Storage all use a pluggable architecture.
 7. All long-term memory must have Provenance.
 8. Model inference cannot automatically become verified fact.

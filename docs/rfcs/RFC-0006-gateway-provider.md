@@ -9,7 +9,7 @@
 | Category | Model Gateway / Provider Protocol |
 | Version | 0.1.0 |
 | Depends On | RFC-0001, RFC-0002, RFC-0003, RFC-0004, RFC-0005, RFC-0008 |
-| Related RFCs | None |
+| Related RFCs | RFC-0007, RFC-0009, RFC-0016, RFC-0025 |
 | Target Runtime | Common Lisp / SBCL |
 | Persistence | Persistence service/protocol; PostgreSQL is the initial default backend provider (configuration and operational metadata; not required for every request) |
 | Created | 2026-12-22 |
@@ -2885,7 +2885,7 @@ The following RFCs SHOULD build on this specification:
 - **RFC-0012:** Execution Backend and Security.
 - **RFC-0013:** Memory and Retrieval Architecture.
 - **RFC-0014:** Lisp-native DSL.
-- **RFC-0015:** Persistence and Recovery.
+- **RFC-0015:** Persistence substrate; execution checkpoint/undo/recovery semantics are owned by RFC-0028.
 - **RFC-0016:** Development Environment and REPL Integration.
 - **RFC-0025:** Lisp Image, Live Programming and Runtime Introspection.
 - **RFC-0017:** Observability, Tracing, Evaluation and Agent Quality.

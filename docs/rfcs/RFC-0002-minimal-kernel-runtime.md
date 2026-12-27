@@ -270,72 +270,19 @@ Scope MUST:
 
 Scopes manage runtime resource lifetimes; they do not guarantee rollback of external side effects.
 
-## 11. Plugin Lifecycle
+## 11. Plugin Lifecycle (RFC-0003 Authority)
 
-Plugins are the primary units of runtime extension and capability composition.
+Plugin lifecycle states, legal transitions, operation semantics,
+dependency-ordered activation/deactivation, failure isolation/recovery, and
+lifecycle event semantics are owned exclusively by RFC-0003. RFC-0008 owns
+plugin packaging, manifest v2, and Plugin Manager implementation; the Kernel
+provides only the lifecycle mechanisms, Context/Scope/Effect primitives, and
+service/event hooks that those contracts consume.
 
-### 11.1 Lifecycle States
-
-Every plugin MUST follow a defined lifecycle:
-
-```text
-Discovered
-    |
-Registered
-    |
-Resolved
-    |
-Initialized
-    |
-Activated
-    |
-Deactivating
-    |
-Stopped
-    |
-Unloaded
-```
-
-A plugin MAY enter a Failed state from any lifecycle stage.
-
-### 11.2 Lifecycle Responsibilities
-
-| Stage | Responsibility |
-|---|---|
-| Discovered | Identify plugin metadata and entry point |
-| Registered | Register plugin identity and manifest |
-| Resolved | Validate dependencies and compatibility |
-| Initialized | Allocate resources and register services |
-| Activated | Make plugin capabilities available |
-| Deactivating | Stop accepting new work and begin shutdown |
-| Stopped | Complete execution shutdown and cleanup |
-| Unloaded | Release plugin-owned runtime registrations |
-
-### 11.3 Plugin Contract
-
-Every plugin MUST declare:
-
-- Unique plugin identifier.
-- Version and compatibility requirements.
-- Required and optional dependencies.
-- Initialization entry point.
-- Activation and shutdown hooks.
-- Services and events it provides or consumes.
-- Configuration requirements.
-- Required capabilities and permissions.
-
-### 11.4 Lifecycle Rules
-
-- Plugins MUST NOT activate before required dependencies are resolved.
-- Initialization failures MUST prevent activation.
-- Plugin activation MUST be controlled by the Kernel.
-- Plugin shutdown MUST stop new work before releasing resources.
-- Plugin-owned services, subscriptions, and resources MUST be cleaned up.
-- Dependency relationships MUST be respected during shutdown.
-- Failed plugins MUST NOT remain partially available without an explicit degraded-state policy.
-- Runtime plugin replacement MUST preserve consistency or fail safely.
-
-The Kernel MUST support dependency-aware lifecycle management and failure reporting.
+The Kernel MUST NOT define a parallel plugin state model, transition table, or
+Plugin Manager authority. Every plugin activation uses RFC-0003 lifecycle
+semantics, RFC-0008 packaging, RFC-0004 service/event contracts, and
+RFC-0005 composition; Kernel plugin mechanisms MUST remain capability-free.
 
 ## 12. Error Handling and Failure Isolation
 
@@ -364,7 +311,7 @@ At minimum, the runtime MUST allow policies to control:
 - Effect execution.
 - Resource acquisition.
 - Dynamic code execution.
-- Runtime modification.
+- Controlled modification of plugins, Definitions, and data above the Kernel; Kernel code and definitions remain immutable (RFC-0025/RFC-0026/RFC-0030).
 
 The Kernel MUST NOT treat Lisp package isolation, symbol visibility, or lexical scope as security boundaries.
 
@@ -382,7 +329,7 @@ The implementation SHOULD follow these rules:
 - Support SBCL development workflows, including compilation, debugging, and image-based execution.
 - Keep implementation-specific concurrency mechanisms behind stable runtime interfaces.
 
-Runtime introspection and dynamic redefinition MAY be supported, but MUST NOT bypass lifecycle, resource, or governance controls.
+Runtime introspection and dynamic redefinition MAY be supported above the Kernel, but MUST NOT redefine Kernel code/definitions and MUST NOT bypass RFC-0003 lifecycle, resource, governance, or RFC-0025/RFC-0026 change controls (ADR D46).
 
 ## 15. Acceptance Criteria
 

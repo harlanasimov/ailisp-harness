@@ -41,7 +41,7 @@ service-provider domains rather than hardwired runtime modules.
 | RFC-0005 | [RFC-0005](./RFC-0005-profiles-bundles.md) | Plugin Composition, Profiles and Bundles | Accepted | Refactored |
 | RFC-0006 | [RFC-0006](./RFC-0006-gateway-provider.md) | Model Gateway and Provider Protocol | Draft | Baseline |
 | RFC-0007 | [RFC-0007](./RFC-0007-agent-runtime-lifecycle.md) | Agent Execution Runtime and Run Lifecycle | Proposed | Baseline |
-| RFC-0008 | [RFC-0008](./RFC-0008-plugin-lifecycle.md) | Plugin Packaging and Lifecycle | Accepted | Refactored |
+| RFC-0008 | [RFC-0008](./RFC-0008-plugin-lifecycle.md) | Plugin Packaging and Plugin Manager | Accepted | Refactored |
 | RFC-0009 | [RFC-0009](./RFC-0009-runtime-context.md) | Agent Runtime and Context Management | Draft | Baseline |
 | RFC-0010 | [RFC-0010](./RFC-0010-session-workspace-task.md) | Session, Workspace, Task and Artifact Domain Model | Proposed | Baseline |
 | RFC-0011 | [RFC-0011](./RFC-0011-orchestration-coordination.md) | Multi-Agent Orchestration and Coordination | Draft | Baseline |
@@ -95,6 +95,7 @@ synchronization.
 - RFC numbering follows architecture and implementation dependency order; insert new RFCs in dependency order with a documented migration when renumbering is required.
 - RFC `Depends On` headers list only the contract RFCs directly consumed by that RFC's normative interfaces; background, integration, or later references belong in relationship sections or `Related RFCs`, not in the dependency list.
 - RFC-0003 is the sole plugin lifecycle semantics authority; RFC-0008 owns packaging, manifest v2, Plugin Manager implementation, and lifecycle entry points that consume RFC-0003.
+- Ownership boundaries follow ADR D52: RFC-0023 owns identity/authorization/auth-capability/Trust/Tenant and the Security Manager; RFC-0012 consumes those decisions for execution isolation; RFC-0024 owns governance; RFC-0030 owns isolation providers. RFC-0007 owns Run/Step lifecycle, RFC-0009 owns immutable Agent Definitions/Registry and Context, and RFC-0010 owns Session/Workspace/Task/Artifact; there is no mutable Agent Instance/Agent State or persistent Turn entity. RFC-0004 owns the sole Service Registry/Event System; RFC-0015 owns persistence storage primitives and RFC-0028 owns execution recovery semantics.
 - The frozen implementation baseline is RFC-0002, RFC-0003, RFC-0004, RFC-0005, and RFC-0008; implementation proceeds in dependency order: RFC-0007 Run execution substrate, then RFC-0009 Agent Runtime/Context, then RFC-0010 Session/Workspace/Task/Artifact domain layer. New Kernel mechanisms require an explicit ADR, at least two independent upper-layer consumers, and a versioned compatibility/migration plan (ADR D51).
 - RFCs retain consistent heading structure, section numbering, and fenced code blocks.
 - Code, diagrams, protocol fields, identifiers, and DSL examples remain unchanged.

@@ -8,8 +8,8 @@
 | Implementation | Baseline |
 | Category | Development Environment / REPL |
 | Version | 1.1.0 |
-| Depends On | RFC-0002, RFC-0005, RFC-0007, RFC-0008, RFC-0009, RFC-0012, RFC-0014, RFC-0015, RFC-0023, RFC-0024, RFC-0025 |
-| Related RFCs | RFC-0004, RFC-0017, RFC-0018, RFC-0019, RFC-0028, RFC-0030 |
+| Depends On | RFC-0002, RFC-0003, RFC-0004, RFC-0005, RFC-0007, RFC-0008, RFC-0009, RFC-0012, RFC-0014, RFC-0015, RFC-0023, RFC-0024, RFC-0025 |
+| Related RFCs | RFC-0017, RFC-0018, RFC-0019, RFC-0028, RFC-0030 |
 | Target Runtime | Common Lisp / SBCL |
 | Created | 2026-12-22 |
 | Architecture | Modular Monolith implementation layers with All-Plugin Runtime composition |
@@ -61,7 +61,7 @@ This RFC is not responsible for:
 - Lisp Image lifecycle, Image Manager, image metadata/compatibility, image bootstrap, image save/restore, or image-based recovery (RFC-0025).
 - Live Programming model, Definition live update, code live update, update objects, quiescence, atomic activation, or runtime change lifecycle (RFC-0025).
 - CLOS class evolution, Generic Function hot update, or MOP policy (RFC-0025).
-- Plugin manifests, plugin lifecycle, plugin dependency ordering, or hot reload lifecycle (RFC-0008).
+- Plugin manifests, plugin packaging/dependency resolution, or hot reload lifecycle (RFC-0008; lifecycle semantics RFC-0003).
 - Kernel code or Kernel definition modification; Kernel code and definitions are immutable in a running Image (ADR D46).
 - Definition DSL, versioning, and activation semantics (RFC-0014).
 - Agent Run state machine or Agent Runtime execution loops (RFC-0007/RFC-0009).

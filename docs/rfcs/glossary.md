@@ -68,7 +68,7 @@ Primary sources: RFC-0001, RFC-0008, RFC-0014, RFC-0016.
 | **Resource Owner** | The Scope/plugin ownership object responsible for cleanup ordering; replaces the legacy `effect-fiber` name and is not an execution Fiber. | RFC-0003 |
 | **Scope** | An ownership or access boundary for resources, memory, plugins, capabilities, or execution; use "range" only for a general range or extent. | RFC-0001, RFC-0008, RFC-0013, RFC-0023, RFC-0003 |
 | **Lifecycle** | An explicit set of states, transitions, hooks, and cleanup rules for a runtime-managed component; plugin lifecycle semantics are owned by RFC-0003. | RFC-0001, RFC-0003, RFC-0008, RFC-0016, RFC-0018 |
-| **Event Bus** | Process-local, best-effort runtime publish/subscribe transport for structured events; it is not a durable event source, while durable events use event-store/outbox plugins. | RFC-0001, RFC-0015, RFC-0004 |
+| **Event Bus** | Process-local, best-effort runtime publish/subscribe transport for structured events owned by the RFC-0004 Event System; it is not a durable event source, while durable events use RFC-0015 event-store/outbox plugins. | RFC-0004, RFC-0015 |
 | **Generic Function** | CLOS polymorphic dispatch point used as a stable extension interface. | RFC-0001 |
 | **CLOS / MOP** | Common Lisp Object System and Metaobject Protocol; primary object model and controlled introspection mechanism. | RFC-0001 |
 | **Macro** | Compile-time Lisp transformation used to build declarative DSLs. | RFC-0001, RFC-0014 |
@@ -134,28 +134,28 @@ Primary sources: RFC-0009, RFC-0011, RFC-0014, RFC-0021.
 
 | English | Definition | RFC |
 | --- | --- | --- |
-| **Agent** | An independent intelligent execution entity; an Agent is who performs work, while a Task is what work is done. | RFC-0009, RFC-0011 |
-| **Agent Definition** | Static declaration of agent identity, configuration, capabilities, and policies. | RFC-0009, RFC-0014 |
-| **Agent Session** | A persistent conversation and execution context spanning multiple turns/runs; distinct from the Session domain entity (RFC-0010). | RFC-0009, RFC-0010 |
+| **Agent** | Product concept configured by an immutable Agent Definition (RFC-0009) and executed as a bounded Run (RFC-0007); an Agent is who performs work, while a Task (RFC-0010) is what work is done. | RFC-0007, RFC-0009, RFC-0010, RFC-0011 |
+| **Agent Definition** | Immutable versioned declaration of agent identity, configuration, capabilities, and policies; changes happen through Definition change/live-programming protocols, never by mutating running Agent state. | RFC-0009, RFC-0014, RFC-0025 |
+| **Agent Session** | A persistent conversation and execution context spanning multiple Runs/Steps; distinct from the Session domain entity (RFC-0010). | RFC-0009, RFC-0010 |
 | **Agent Execution Context** | The per-run context containing messages, tools, budget, execution state, and correlation identifiers. | RFC-0009, RFC-0003 |
 | **Agent Runtime** | Runtime that executes bounded Agent Runs with explicit lifecycle, context management, cancellation, checkpoints, and recovery; Agent Definitions come from RFC-0009 `:agent-registry` and Run lifecycle from RFC-0007 `:run-manager`. | RFC-0007, RFC-0009 |
 | **Agent Loop** | Bounded loop of model steps, tool steps, and observations with stop conditions and budget enforcement. | RFC-0007, RFC-0009 |
 | **Run State Machine / Task State Machine** | Explicit state and transition models for a Run (RFC-0007) vs a Task (RFC-0010); keep Run and Task states separate. Agent Definitions are immutable registry records (RFC-0009), not a mutable Agent state machine. | RFC-0007, RFC-0010 |
-| **Turn / Step** | A Turn is one model invocation plus its tool handling; a Step is an individual model step or tool step inside a turn. | RFC-0009 |
-| **Agent Run** | A single execution of an agent for a task, composed of turns, steps, model calls, tool calls, and recovery points. | RFC-0009, RFC-0017, RFC-0007 |
+| **Execution Step / Step** | One model step or tool step inside a Run with explicit lifecycle/state; owned by RFC-0007. The legacy separate Turn entity is not part of the target model. | RFC-0007, RFC-0009 |
+| **Agent Run** | A single bounded execution of an immutable Agent Definition for a Task, composed of Execution Steps, model/tool calls, and recovery points; lifecycle owned by RFC-0007. | RFC-0007, RFC-0009, RFC-0017 |
 | **Conversation / Final Response** | Ordered message sequence maintained by the agent vs the result returned when the loop terminates. | RFC-0009 |
 | **Context Management** | Assembling, budgeting, compressing, and selecting context for model calls. | RFC-0009 |
 | **Context Window** | The usable context/token budget for a model call. | RFC-0009, RFC-0013 |
 | **Context Assembly** | Building model input from instructions, messages, tools, memory, and task state. | RFC-0009, RFC-0013 |
 | **Prompt** | Instructions and data presented to the model; prompts are not a security or governance boundary. | RFC-0009, RFC-0024 |
 | **Compaction** | Summarizing, pruning, or spilling context to fit budget while preserving essential state. | RFC-0009 |
-| **Budget** | Explicit limits on turns, tokens, time, cost, or execution resources. | RFC-0009, RFC-0012, RFC-0027 |
+| **Budget** | Explicit limits on steps, tokens, time, cost, or execution resources. | RFC-0007, RFC-0009, RFC-0012, RFC-0027 |
 | **Hook / Middleware** | Extension callback at defined execution points vs composable wrapper around execution operations. | RFC-0009, RFC-0014 |
 | **Handoff** | Explicit transfer of control and sufficient context between agents; distinct from Delegation. | RFC-0009, RFC-0011 |
 | **Delegation** | Entrusting a scoped task or subset of authority to another agent or subject; use Delegation consistently. | RFC-0011, RFC-0023 |
-| **Agent Registry / Agent Factory** | Registry of agent descriptors vs component that creates agent instances. | RFC-0011 |
+| **Agent Registry / Agent Factory** | Immutable Agent Definition registry (RFC-0009 `:agent-registry`) vs component that resolves definitions and creates Runs through RFC-0007 `:run-manager`; no separate mutable instance identity exists. | RFC-0009, RFC-0007 |
 | **Agent Descriptor / Agent Group** | Metadata describing an agent's role and constraints vs a group of agents with an explicit collaboration relationship. | RFC-0011 |
-| **Agent Supervisor** | Component managing agent operation, lifecycle, and failure recovery. | RFC-0011 |
+| **Agent Supervisor** | Component supervising active Runs/Run health and coordination recovery; Run lifecycle belongs to RFC-0007 and Task ownership to RFC-0010. | RFC-0007, RFC-0011 |
 | **Orchestrator** | Control component coordinating multiple agents and tasks. | RFC-0011 |
 | **Coordinator** | Role responsible for coordinating a specific collaborative task. | RFC-0011 |
 | **Multi-Agent Orchestration** | Coordination of multiple agents and tasks using explicit messages, tasks, groups, and control flow. | RFC-0011 |
@@ -190,18 +190,18 @@ Primary sources: RFC-0009, RFC-0012, RFC-0022.
 | **Tool Choice** | Model request policy controlling whether and how tools may be called. | RFC-0006 |
 | **Tool Registry** | RFC-0022 Agent-facing domain registry of available tool definitions; distinct from the RFC-0004 Service Registry and RFC-0029 generic Capability Catalog. | RFC-0009, RFC-0022 |
 | **Tool Execution Pipeline** | The runtime pipeline applying validation, authorization, approval, sandbox, retry, and output handling to tool execution. | RFC-0001, RFC-0012 |
-| **Tool Permission** | Declarative authorization requirements attached to a tool. | RFC-0012 |
-| **Permission** | An allowed operation or access granted by authorization and policy. | RFC-0012, RFC-0023 |
+| **Tool Permission** | Declarative authorization requirements attached to a tool; enforced through RFC-0023 authorization and RFC-0003 Effect governance, with RFC-0012 execution isolation. | RFC-0023, RFC-0003, RFC-0012 |
+| **Permission** | An allowed operation or access granted by RFC-0023 authorization and policy. | RFC-0023 |
 | **Approval** | An explicit authorization decision by a principal with authority for a specific request; it does not create a permanent permission. | RFC-0024 |
-| **Approval Policy** | Rules deciding when an action requires approval and what happens when no approval is available. | RFC-0012, RFC-0024 |
+| **Approval Policy** | Rules deciding when an action requires approval and what happens when no approval is available. | RFC-0024 |
 | **Risk Level** | Classification used to gate autonomy, approval, and execution controls. | RFC-0024 |
 | **Side Effect** | A mutation of external state caused by an operation. | RFC-0012, RFC-0015 |
-| **Security Manager** | Component enforcing identity, capability, policy, and execution security decisions. | RFC-0012 |
+| **Security Manager** | Sole RFC-0023 coordination entry point for identity, authorization, `auth-capability` issuance/validation/delegation/revocation, Trust, Tenant, and security policy decisions; RFC-0012/RFC-0030 enforce execution isolation decisions. | RFC-0023 |
 | **Threat Model** | Structured description of protected assets, threat actors, scenarios, and security boundaries. | RFC-0012 |
 | **Security Boundary** | A boundary enforced by OS, process, or isolation mechanisms rather than Lisp packages or dynamic bindings. | RFC-0012, RFC-0030 |
-| **Default Deny / Least Privilege** | Deny unless explicitly authorized vs grant only what the current task requires. | RFC-0012, RFC-0023 |
+| **Default Deny / Least Privilege** | Deny unless explicitly authorized vs grant only what the current task requires. | RFC-0023 |
 | **Fail Closed** | Deny or stop safely when security, authorization, or policy state cannot be verified. | RFC-0024 |
-| **Capability** | An authorized, scoped, non-forgeable credential or grant expressing allowed operations; use the qualified identifier `auth-capability` in code/cross-module prose and distinguish from Permission, Skill/Tool, and `runtime-capability` (RFC-0029). | RFC-0012, RFC-0022, RFC-0023, RFC-0029 |
+| **Capability** | An authorized, scoped, non-forgeable credential or grant expressing allowed operations, owned by RFC-0023; use the qualified identifier `auth-capability` in code/cross-module prose and distinguish from Permission, Skill/Tool, and `runtime-capability` metadata (RFC-0029). | RFC-0023, RFC-0022, RFC-0029 |
 | **Capability Scope** | The resource, action, time, and tenant limits bound to a capability. | RFC-0012 |
 | **Capability-based Security** | Security model in which possession of a valid scoped capability authorizes an operation. | RFC-0012 |
 | **Execution Service** | Control interface that validates and dispatches execution requests. | RFC-0012 |
@@ -245,8 +245,8 @@ Primary sources: RFC-0013, RFC-0015, RFC-0016.
 | **Optimistic Concurrency** | Concurrency control using version checks instead of long-held locks. | RFC-0015 |
 | **Idempotency Key** | A scoped key that makes repeated requests or deliveries safe. | RFC-0015 |
 | **Snapshot / Projection / Replay** | Persisted state copy vs read model derived from events or state vs re-processing recorded events to reproduce results. | RFC-0015 |
-| **Checkpoint** | A durable snapshot at a recovery boundary containing execution state and provenance; storage is owned by `ailh-persistence` while checkpoint policy/Recovery Plan/Recovery Operation coordination is owned by `ailh-recovery`; RFC-0028 distinguishes checkpointing from undo and recovery. | RFC-0015, RFC-0021, RFC-0028 |
-| **Recovery Manager** | Component that scans, decides, and executes recovery for unfinished work after restart; execution recovery policy/operations belong to `ailh-recovery` (RFC-0028), durable stores to `ailh-persistence` (RFC-0015), and runtime-change recovery to `ailh-change` (RFC-0026). | RFC-0028 |
+| **Checkpoint** | A durable snapshot at a recovery boundary containing execution state and provenance; storage primitives are owned by `ailh-persistence` (RFC-0015), while execution checkpoint policy/Recovery Plan/Recovery Operation semantics are owned by `ailh-recovery` (RFC-0028); RFC-0028 distinguishes checkpointing from undo and recovery. | RFC-0015, RFC-0028 |
+| **Recovery Manager** | Component in `ailh-recovery` (RFC-0028) that scans, decides, and executes execution recovery for unfinished work after restart; durable stores belong to `ailh-persistence` (RFC-0015), and code/runtime-change recovery uses the distinct Change Recovery Manager in `ailh-change` (RFC-0026). | RFC-0028 |
 | **Reconciliation** | Determining the real status of uncertain external side effects; required for indeterminate execution. | RFC-0015 |
 | **Image Manager / Image Bootstrap** | Component managing Lisp Image lifecycle vs controlled runtime initialization after image start; RFC-0025 is the sole normative owner of image/live-programming/introspection contracts implemented by `ailh-image`, distinct from deployment `image-artifact` in `ailh-operations` and from RFC-0016 development/REPL workflows. | RFC-0025 |
 | **Development Session** | A REPL or workbench session bound to an image, project, and workspace context. | RFC-0016, RFC-0019 |

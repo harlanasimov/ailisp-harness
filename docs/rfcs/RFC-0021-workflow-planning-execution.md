@@ -8,8 +8,8 @@
 | Implementation | Baseline |
 | Category | Workflow / Planning / Execution |
 | Version | 0.1.0 |
-| Depends On | RFC-0005, RFC-0008, RFC-0009, RFC-0011, RFC-0012, RFC-0014, RFC-0015, RFC-0017 |
-| Related RFCs | RFC-0001, RFC-0006, RFC-0013, RFC-0016, RFC-0018, RFC-0019, RFC-0020, RFC-0025 |
+| Depends On | RFC-0005, RFC-0007, RFC-0008, RFC-0009, RFC-0010, RFC-0011, RFC-0014, RFC-0015, RFC-0017, RFC-0023, RFC-0028 |
+| Related RFCs | RFC-0001, RFC-0006, RFC-0012, RFC-0013, RFC-0016, RFC-0018, RFC-0019, RFC-0020, RFC-0024, RFC-0025 |
 | Target Runtime | Common Lisp / SBCL |
 | Object Model | CLOS |
 | Persistence | Persistence service/protocol (PostgreSQL is the initial default backend provider) |
@@ -22,7 +22,7 @@
 
 This document defines the Agent Workflow, Planning, and Durable Execution system of the AILisp Harness.
 
-Agent Runtime (RFC-0009) is responsible for the execution loop of a single Agent Run; Multi-Agent Orchestration (RFC-0011) is responsible for coordination among multiple Agents; Persistence and Recovery (RFC-0015) is responsible for persisted state, event recording, and recovery mechanisms.
+Agent Execution Runtime (RFC-0007) owns bounded Run lifecycle and RFC-0009 owns the Agent Definition/Context/default loop above it; Multi-Agent Orchestration (RFC-0011) coordinates multiple Agents; RFC-0010 owns Task/Session/Workspace/Artifact domains; RFC-0015 owns persistence storage and event recording; RFC-0028 owns execution checkpoint/undo/recovery semantics.
 
 However, complex tasks typically span multiple Agent Runs, Tool Invocations, external systems, human approvals, and long time windows. A single Agent Loop or a simple task queue is insufficient to manage these tasks reliably.
 
@@ -60,7 +60,7 @@ Core principle:
 
 ## 2.1 A Single Agent Run Is Not Equivalent to a Complex Task
 
-The Agent Run defined in RFC-0009 is suitable for executing a relatively complete Agent task.
+The Agent Run defined by RFC-0007 is suitable for executing a relatively complete Agent task (with Agent-level context/default loop from RFC-0009).
 
 However, a complex task may contain:
 
@@ -165,7 +165,7 @@ This RFC does not attempt to:
 1. Replace the Agent Loop of RFC-0009.
 2. Replace the Multi-Agent Coordination of RFC-0011.
 3. Redefine the persistence and event log protocols of RFC-0015.
-4. Redefine the Security Manager of RFC-0012.
+4. Redefine the Security Manager of RFC-0023 or governance policy lifecycle of RFC-0024.
 5. Provide a complete general-purpose BPMN implementation.
 6. Mandate the introduction of Temporal, Cadence, or another external Workflow Engine.
 7. Promise exactly-once execution for all external side effects.
@@ -256,7 +256,7 @@ Relationship between Task and Workflow Step:
 - One Task may be associated with multiple Agent Runs, for example when it is reassigned after a failure.
 - One Workflow may contain multiple Tasks.
 
-The business state of a Task follows the definitions in RFC-0009 and RFC-0015.
+The business state and lifecycle of a Task are owned by RFC-0010; durable storage follows RFC-0015.
 
 ## 4.6 Durable Execution
 
@@ -401,7 +401,7 @@ The Workflow Engine MUST be responsible for:
 - Handling human approval.
 - Persisting execution state.
 
-The Workflow Engine MUST NOT bypass the Security Manager of RFC-0012.
+The Workflow Engine MUST NOT bypass the RFC-0023 Security Manager or RFC-0024 governance policies.
 
 ---
 
@@ -706,7 +706,7 @@ A Checkpoint MUST be able to associate:
 - Outstanding Approval Requests.
 - Recovery Metadata.
 
-A Checkpoint is not a separate source of truth that replaces the RFC-0015 Event Log.
+A Checkpoint is not a separate source of truth that replaces the RFC-0015 Event Log; checkpoint/undo/recovery semantics are owned by RFC-0028.
 
 ---
 
@@ -1007,7 +1007,7 @@ Risk assessment MUST consider at least:
 - Dependency Reliability.
 - Recovery Complexity.
 
-Risk assessment results are used for approval policies and do not directly replace RFC-0012 Policy Decisions.
+Risk assessment results are used by RFC-0024 approval/governance policies and do not directly replace RFC-0023 authorization policy decisions.
 
 ---
 
@@ -1732,7 +1732,7 @@ Approval is not equivalent to Capability.
 
 An approval only indicates that a principal has expressed consent for a specific operation.
 
-Actual execution MUST still go through the Security Manager and Policy Evaluation of RFC-0012.
+Actual execution MUST still go through RFC-0023 authorization decisions (and RFC-0024 governance when required); RFC-0012 governs execution isolation and RFC-0028 governs recovery.
 
 An approval MUST NOT expand the authorization scope of the current Principal, nor replace Capability Validation.
 
@@ -2103,7 +2103,7 @@ A Worker may execute tasks with a short lifecycle and release resources once it 
 
 ## 17.1 Recovery Principles
 
-Workflow Recovery MUST follow the persistence and recovery model of RFC-0015.
+Workflow Recovery MUST persist through RFC-0015 and follow the execution checkpoint/recovery semantics of RFC-0028.
 
 Core principles:
 
@@ -2388,7 +2388,7 @@ State that needs to be retained MUST be persisted or held through controlled ext
 
 The Workflow Engine does not constitute a security authorization system.
 
-All sensitive operations MUST go through RFC-0012.
+All sensitive operations MUST go through RFC-0023 authorization (and RFC-0024 governance when required).
 
 ```text
 Planner
@@ -2422,7 +2422,7 @@ Every Workflow MUST record:
 - Tenant.
 - Workflow Ownership.
 
-The permissions of child Agents and Workers MUST follow the Delegation rules of RFC-0012.
+The permissions of child Agents and Workers MUST follow the Delegation rules of RFC-0023 (with execution isolation from RFC-0012/RFC-0030).
 
 ## 20.3 Capability Propagation
 
@@ -2579,7 +2579,7 @@ These events SHOULD be persisted and published through the Event Log and Outbox 
 
 # 22. Persistence Model
 
-## 22.1 PostgreSQL Schema
+## 22.1 Default Provider Schema Example (PostgreSQL)
 
 Recommended:
 
@@ -2631,12 +2631,12 @@ workflow_recovery_records
 | Plan | Planning Service |
 | Step Instance | Workflow Service |
 | Activity | Workflow Activity Manager |
-| Agent Run | RFC-0009 / RFC-0015 |
-| Task | RFC-0009 / RFC-0015 |
+| Agent Run | RFC-0007 lifecycle / RFC-0015 storage |
+| Task | RFC-0010 domain / RFC-0015 storage |
 | Event Log | RFC-0015 |
-| Checkpoint | RFC-0015 / Workflow Service |
+| Checkpoint | RFC-0015 storage primitives / RFC-0028 semantics |
 | Approval | Approval Manager |
-| Capability | RFC-0012 |
+| Capability | RFC-0023 auth-capability |
 | Memory | RFC-0013 |
 | Trace | RFC-0017 |
 | Test Result | RFC-0020 |
@@ -3130,7 +3130,7 @@ Displays:
 - Error.
 - Retry History.
 
-Sensitive information MUST follow the permission and redaction rules of RFC-0012.
+Sensitive information MUST follow the permission rules of RFC-0023/RFC-0024 and execution redaction/isolation rules of RFC-0012/RFC-0017.
 
 ## 25.5 Human Approval Console
 
@@ -3478,7 +3478,7 @@ Once the RFC-0021 implementation is complete, at least the following MUST be sat
 45. Support Fault Injection.
 46. Support Workflow Explorer.
 47. Support Workflow Recovery Console.
-48. All sensitive operations follow RFC-0012.
+48. All sensitive operations follow RFC-0023 authorization and RFC-0024 governance (and RFC-0012 execution isolation).
 49. Workflow State and Event Log follow RFC-0015.
 50. Do not present Exactly-once Execution as an unproven system guarantee.
 
@@ -3488,15 +3488,18 @@ Once the RFC-0021 implementation is complete, at least the following MUST be sat
 
 | RFC | Integration |
 |---|---|
-| RFC-0001 | Runtime, Scheduler, Event Bus, Service Architecture |
+| RFC-0001 | Runtime architecture overview; Event System is RFC-0004 |
 | RFC-0006 | Model Gateway, Message IR, Planner Model Calls |
-| RFC-0009 | Agent Runtime, Agent Run, Context, Checkpoint |
-| RFC-0008 | Workflow Engine, Activity, Planner Plugin |
+| RFC-0007 | Agent Run/Step lifecycle and Run Manager boundaries |
+| RFC-0008 | Plugin Packaging/Plugin Manager for workflow/activity/planner plugins |
+| RFC-0010 | Task/Session/Workspace/Artifact domain entities consumed by workflow |
+| RFC-0023 | Identity, Authorization, auth-capability, Approval Security decisions |
+| RFC-0028 | Execution checkpoint/undo/recovery semantics |
 | RFC-0011 | Multi-Agent Coordination, Task Delegation, Handoff |
-| RFC-0012 | Capability, Policy, Execution Profile, Approval Security |
+| RFC-0012 | Execution Backend, Execution Profile, and isolation behavior |
 | RFC-0013 | Planning Context, Memory Retrieval, Knowledge |
 | RFC-0014 | Workflow DSL, Definition Registry, Versioning |
-| RFC-0015 | Durable State, Event Log, Checkpoint, Recovery, Outbox |
+| RFC-0015 | Durable State, Event Log, Checkpoint storage primitives, Outbox |
 | RFC-0016 | Development Environment and REPL Integration |
 | RFC-0025 | Lisp Image, Live Programming, Runtime Introspection |
 | RFC-0017 | Workflow Trace, Metrics, Evaluation |
@@ -3523,9 +3526,9 @@ RFC-0021 finalizes:
 11. **Persistent Timer and Signal**: Waits and timed tasks MUST NOT depend on in-process state.
 12. **Compensation over False Rollback**: Cross-system side effects use explicit compensation rather than assuming rollback is possible.
 13. **Immutable History**: Plan Revisions MUST NOT modify historical execution facts.
-14. **Security by Construction**: Workflows MUST NOT bypass RFC-0012.
+14. **Security by Construction**: Workflows MUST NOT bypass RFC-0023 authorization, RFC-0024 governance, or RFC-0012 execution isolation.
 15. **Recovery First**: Durable Execution MUST be designed from the perspective of failure recovery, not only the normal execution path.
-16. **Single-Image Plugin Tree First**: Implement a single-node PostgreSQL durable Workflow Engine as built-in core plugin services first, then gradually extend to multiple Workers; no independent distributed workflow platform is required initially.
+16. **Single-Image Plugin Tree First**: Implement a single-node durable Workflow Engine backed by the RFC-0015 persistence service (PostgreSQL initial default provider) as built-in core plugin services first, then gradually extend to multiple Workers; no independent distributed workflow platform is required initially.
 17. **Workbench Integration**: Workflow planning, execution, approval, and recovery are unified into the RFC-0019 Workbench.
 18. **Testing Integration**: All critical execution paths MUST be verifiable through RFC-0020 simulation and fault injection.
 19. **All-Plugin Composition**: Workflow, scheduler, approval, and orchestration capabilities compose through the bootstrap host, kernel service contracts, and profile plugin rows; provider/persistence plugins are replaceable extension plugins.

@@ -1,9 +1,9 @@
-# RFC-0008: Plugin Packaging and Lifecycle
+# RFC-0008: Plugin Packaging and Plugin Manager
 
 | Field | Value |
 | --- | --- |
 | RFC | 0008 |
-| Title | Plugin Packaging and Lifecycle |
+| Title | Plugin Packaging and Plugin Manager |
 | Status | Accepted |
 | Implementation | Refactored |
 | Category | Plugin Packaging / Plugin Manager |
@@ -131,7 +131,7 @@ manager APIs.
 | Agent Runtime and context management | RFC-0007, RFC-0009 |
 | Session/Workspace/Task/Artifact domains | RFC-0010 |
 | Execution isolation and providers | RFC-0012, RFC-0030 |
-| Persistence and recovery | RFC-0015, RFC-0028 |
+| Persistence and recovery | RFC-0015 storage substrate; RFC-0028 execution recovery semantics |
 | Tool/skill/workflow business contracts | RFC-0021, RFC-0022 |
 
 This RFC defines how capabilities are packaged and managed by the Plugin
@@ -882,7 +882,7 @@ pass.
 | RFC-0007 | Run lifecycle owned by `:run-manager` core plugin |
 | RFC-0010 | Session/Workspace/Task/Artifact domain ownership |
 | RFC-0012, RFC-0030 | Execution backend and isolation provider boundaries |
-| RFC-0015, RFC-0028 | Persistence and recovery boundaries |
+| RFC-0015, RFC-0028 | Persistence substrate (RFC-0015) and execution recovery semantics (RFC-0028) boundaries |
 | RFC-0021, RFC-0022 | Workflow, tools, and skills capabilities packaged as plugins |
 
 This RFC is the unified extension infrastructure; other RFCs own their business

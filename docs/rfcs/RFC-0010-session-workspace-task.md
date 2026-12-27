@@ -9,7 +9,7 @@
 | Category | Agent Runtime |
 | Version | 1.0.0 |
 | Depends On | RFC-0002, RFC-0003, RFC-0004, RFC-0005, RFC-0007 |
-| Related RFCs | RFC-0013, RFC-0014, RFC-0022, RFC-0023, RFC-0024 |
+| Related RFCs | RFC-0009, RFC-0013, RFC-0014, RFC-0022, RFC-0023, RFC-0024 |
 
 ---
 
@@ -374,6 +374,7 @@ The implementation is compliant when:
 
 | RFC | Relationship |
 |---|---|
+| RFC-0009 | Defines Agent Runtime, Agent Definition/Registry, Context, and Handoff; consumes Task/Session/Workspace/Artifact IDs from this RFC |
 | RFC-0013 | Defines Memory Architecture and Knowledge Management |
 | RFC-0014 | Defines Lisp-native domain and Agent DSL |
 | RFC-0022 | Defines Skills, Tools, and Capability Discovery |

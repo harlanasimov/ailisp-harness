@@ -8,8 +8,8 @@
 | Implementation | Baseline |
 | Category | Agent Runtime / Context |
 | Version | 0.1.0 |
-| Depends On | RFC-0001, RFC-0002, RFC-0003, RFC-0004, RFC-0005, RFC-0006, RFC-0007, RFC-0008, RFC-0010 |
-| Related RFCs | RFC-0011, RFC-0012, RFC-0014, RFC-0015, RFC-0021, RFC-0022, RFC-0028, RFC-0030 |
+| Depends On | RFC-0001, RFC-0002, RFC-0003, RFC-0004, RFC-0005, RFC-0006, RFC-0007, RFC-0008 |
+| Related RFCs | RFC-0010, RFC-0011, RFC-0012, RFC-0014, RFC-0015, RFC-0021, RFC-0022, RFC-0028, RFC-0030 |
 | Target Runtime | Common Lisp / SBCL |
 | Object Model | CLOS |
 | Persistence | Persistence service/backend plugins (RFC-0015/RFC-0028) |
@@ -60,7 +60,7 @@ The Agent Runtime MUST provide:
 - A default Agent Loop orchestration strategy implementing the RFC-0007 Agent Loop contract.
 - Model Gateway integration and streaming response consumption.
 - Tool-call orchestration and authorization integration through guarded Effects.
-- Multi-turn reasoning, continuation, and termination decisions within Run limits.
+- Multi-step reasoning, continuation, and termination decisions within Run limits.
 - Agent-to-Agent handoff/delegation contracts.
 - Cooperation with RFC-0007 Run cancellation, suspension, limits, and finalization.
 - Checkpoint/recovery record boundaries, structured conditions, and observability.
@@ -329,7 +329,7 @@ Manager (RFC-0007) and MUST NOT observe later definition mutations.
 # 9. Task and Domain Boundary (RFC-0010)
 
 Task, Session, Workspace, and Artifact lifecycle, storage, and ownership belong
-to RFC-0010. This RFC's Agent Runtime MAY reference Task/Session/Workspace ids
+to RFC-0010. RFC-0010 is implementation-sequenced after this RFC in the stable baseline gate (ADR D51); at this boundary RFC-0009 references Task/Session/Workspace IDs as opaque stable identifiers. This RFC's Agent Runtime MAY reference Task/Session/Workspace ids
 in Run requests/metadata and pass them through Run/correlation context, but MUST
 NOT own their state transitions or mutate their records. A Task may spawn
 multiple Runs; a Run failure does not automatically fail a Task; Task completion
@@ -618,7 +618,7 @@ The loop returns a termination/continuation decision for Run Manager:
 - accepted final response -> `:completed` candidate;
 - Run cancellation -> `:cancelled`;
 - deadline expiry -> `:timed-out`;
-- turn/step/model/tool/token/cost/output/child limit violation ->
+- step/model/tool/token/cost/output/child limit violation ->
   `:failed` with `:limit-exceeded`;
 - context-window/impossible assembly failure -> `:failed` with
   `:context-limit` unless bounded compaction resolves it;

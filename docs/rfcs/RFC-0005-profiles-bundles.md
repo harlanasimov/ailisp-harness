@@ -223,7 +223,7 @@ The lock manifest enables reproducible deployments and runtime diagnostics.
 
 ## 7. Runtime Activation and Updates
 
-The Composition Manager MUST coordinate with the Plugin Manager defined in RFC-0003. It is invoked by the bootstrap/application host inside a host-owned Runtime instance; composition resolution/activation is not a Runtime instance lifecycle owner and does not create Kernel lifecycle APIs.
+The Composition Manager MUST coordinate with the Plugin Manager implemented by RFC-0008 using lifecycle semantics owned by RFC-0003. It is invoked by the bootstrap/application host inside a host-owned Runtime instance; composition resolution/activation is not a Runtime instance lifecycle owner and does not create Kernel lifecycle APIs.
 
 ### 7.1 Activation
 

@@ -8,8 +8,8 @@
 | Implementation | Baseline |
 | Category | Orchestration / Coordination |
 | Version | 0.1.0 |
-| Depends On | RFC-0001, RFC-0006, RFC-0008, RFC-0009 |
-| Related RFCs | None |
+| Depends On | RFC-0003, RFC-0004, RFC-0005, RFC-0007, RFC-0008, RFC-0009, RFC-0010, RFC-0015, RFC-0023, RFC-0028 |
+| Related RFCs | RFC-0001, RFC-0006, RFC-0012, RFC-0014, RFC-0021, RFC-0024 |
 | Target Runtime | Common Lisp / SBCL |
 | Object Model | CLOS |
 | Persistence | Persistence service/protocol (PostgreSQL is the initial default backend provider) |
@@ -25,7 +25,7 @@ The goal is to enable multiple Agents to run independently within a shared Runti
 
 The system must support:
 
-1. Multi-Agent instance management.
+1. Management of multiple Agent Definitions and concurrent Runs.
 2. Agent registration and discovery.
 3. Agent identity, role, and capability description.
 4. Shared Runtime and independent Agent Context.
@@ -56,7 +56,7 @@ Multiple Agents share infrastructure:
 - Tool Registry.
 - Memory Service.
 - Execution Backend.
-- Event Bus.
+- Event System (RFC-0004).
 - Scheduler.
 - Persistence.
 - Security Manager.
@@ -65,9 +65,8 @@ Multiple Agents share infrastructure:
 However, each Agent maintains an independent:
 
 - Agent Definition.
-- Agent Instance.
-- Agent Context.
-- Agent Run.
+- Agent Definition (immutable, RFC-0009).
+- Agent Context / Run (RFC-0007/RFC-0009).
 - Capabilities.
 - Working Memory.
 - Conversation History.
@@ -204,14 +203,20 @@ This RFC defines:
 
 | Area | Specification |
 |---|---|
-| Single-Agent lifecycle and Agent Loop | RFC-0009 |
-| Plugin Packaging and Lifecycle | RFC-0008 |
+| Single-Agent Run lifecycle and Run Manager | RFC-0007 |
+| Agent Definition/Registry, Agent Loop, Context Management | RFC-0009 |
+| Task entity and Task lifecycle/state machine | RFC-0010 |
+| Plugin Packaging/Plugin Manager | RFC-0008 |
+| Plugin lifecycle semantics | RFC-0003 |
 | Model Provider and Message IR | RFC-0006 |
-| Tool execution and permissions | Tool Runtime / RFC-0012 |
+| Tool execution pipeline | RFC-0003 / RFC-0022 |
+| Identity, Authorization, Capability, Trust | RFC-0023 |
 | Memory data model | RFC-0013 |
-| Execution Backend security isolation | RFC-0012 |
+| Execution Backend and isolation behavior | RFC-0012 |
 | DSL and macros | RFC-0014 |
-| Persistence and recovery | RFC-0015 |
+| Persistence storage substrate | RFC-0015 |
+| Execution checkpoint/undo/recovery semantics | RFC-0028 |
+| Event System and Service Registry | RFC-0004 |
 
 This RFC defines the Multi-Agent collaboration layer and does not reimplement the single-Agent Runtime.
 
@@ -222,7 +227,7 @@ This RFC defines the Multi-Agent collaboration layer and does not reimplement th
 | Term | Definition |
 |---|---|
 | Agent | An independent intelligent execution entity |
-| Agent Instance | A running instance of an Agent Definition |
+| Agent Run | One bounded execution of an immutable Agent Definition (RFC-0007); no mutable Agent Instance is part of the target model |
 | Agent Group | A set of Agents with an explicit collaboration relationship |
 | Agent Supervisor | A component that manages Agent operation and failure recovery |
 | Orchestrator | A control component responsible for coordinating multiple Agents and Tasks |
@@ -390,36 +395,27 @@ A Descriptor is the basis for discovering and selecting Agents and does not cont
     :initform (make-hash-table :test #'equal)
     :reader agent-registry-definitions)
 
-   (instances
-    :initform (make-hash-table :test #'equal)
-    :reader agent-registry-instances)
-
    (lock
     :initform (bt:make-lock "agent-registry")
     :reader agent-registry-lock)))
 ```
 
-Core interfaces:
+Core interfaces for the orchestration-facing view of `:agent-registry` (the authoritative immutable Definition registry contract is RFC-0009):
 
 ```lisp
 (defgeneric register-agent-definition (registry definition))
 
-(defgeneric unregister-agent-definition (registry agent-type))
+(defgeneric unregister-agent-definition (registry agent-id version))
 
-(defgeneric register-agent-instance (registry instance))
-
-(defgeneric unregister-agent-instance (registry agent-id))
-
-(defgeneric find-agent-definition (registry agent-type))
-
-(defgeneric find-agent-instance (registry agent-id))
+(defgeneric find-agent-definition (registry agent-id &key version))
 
 (defgeneric discover-agents (registry
                              &key capabilities task-type availability))
 
-(defgeneric list-agent-instances (registry
-                                  &key state group-id))
+(defgeneric list-agent-definitions (registry &key capability status))
 ```
+
+Active execution discovery MUST query RFC-0007 `:run-manager`; RFC-0011 MUST NOT keep a second mutable instance registry or mutable Agent State.
 
 The target contract boundary is: `:agent-registry` owns immutable Agent Definitions and lookup/selection metadata, `:agent-loop` owns the replaceable execution strategy, and `:run-manager` owns bounded Run state and transitions. Orchestration may keep lightweight participant/instance references bound to Run IDs, but MUST NOT duplicate Run lifecycle state or recreate the retired `:agent-manager` authority.
 
@@ -429,8 +425,8 @@ Agent Selection determines the target Agent based on the following factors:
 
 1. Task Type.
 2. Required Capabilities.
-3. Agent Availability.
-4. Agent State.
+3. Agent Definition/Participant availability (RFC-0009).
+4. Active Run state and load queried through RFC-0007 `:run-manager` (no mutable Agent State).
 5. Current Load.
 6. Resource Requirements.
 7. Execution Budget.
@@ -529,128 +525,33 @@ The Group's lifecycle control over its Agents must be explicitly determined by G
 
 ---
 
-# 8. Task Model
+# 8. Task Coordination Model
 
-Task is the most important collaboration abstraction in the Multi-Agent system.
+## 8.1 Task Entity Ownership (RFC-0010)
 
-## 8.1 Task Object
+The Task entity, identity, lifecycle/state machine, dependencies, completion
+criteria, and Session/Workspace/Artifact associations are owned by RFC-0010
+(`ailh-task`). RFC-0011 MUST NOT define a parallel `agent-task` class, Task
+state machine, or Task table; Multi-Agent coordination operates on RFC-0010
+Task IDs through the Task domain service.
 
-```lisp
-(defclass agent-task ()
-  ((id
-    :initarg :id
-    :reader task-id)
+RFC-0011 adds only coordination-level concepts on top of RFC-0010:
 
-   (type
-    :initarg :type
-    :reader task-type)
+- Task Graph / Task DAG over Task IDs.
+- Task Assignment (Task ID + Agent Definition ID + Run/Scope intent).
+- Decomposition plans and validation.
+- Scheduling/priority/availability policy.
+- Coordination strategies and result aggregation.
 
-   (description
-    :initarg :description
-    :reader task-description)
+The legacy `agent-task`/Task state-machine definitions are removed; the
+canonical Task state model and `transition-task-state` belong to RFC-0010.
 
-   (input
-    :initarg :input
-    :accessor task-input)
+## 8.2 Task Assignment and Ownership
 
-   (output
-    :initform nil
-    :accessor task-output)
-
-   (status
-    :initform :created
-    :accessor task-status)
-
-   (parent-task-id
-    :initarg :parent-task-id
-    :initform nil
-    :reader task-parent-id)
-
-   (dependencies
-    :initarg :dependencies
-    :initform nil
-    :accessor task-dependencies)
-
-   (assigned-agent-id
-    :initform nil
-    :accessor task-assigned-agent-id)
-
-   (priority
-    :initarg :priority
-    :initform 0
-    :accessor task-priority)
-
-   (deadline
-    :initarg :deadline
-    :initform nil
-    :accessor task-deadline)
-
-   (budget
-    :initarg :budget
-    :accessor task-budget)
-
-   (retry-policy
-    :initarg :retry-policy
-    :accessor task-retry-policy)
-
-   (result
-    :initform nil
-    :accessor task-result)
-
-   (error
-    :initform nil
-    :accessor task-error)))
-```
-
-## 8.2 Task State Machine
-
-```text
-CREATED
-   |
-   v
-QUEUED
-   |
-   v
-ASSIGNED
-   |
-   v
-RUNNING
-   |
-   +------> WAITING
-   |           |
-   |           v
-   +-------- RUNNING
-   |
-   v
-COMPLETED
-
-Additional terminal states:
-FAILED
-CANCELLED
-REJECTED
-```
-
-Valid transitions:
-
-| From | To |
-|---|---|
-| CREATED | QUEUED |
-| CREATED | REJECTED |
-| QUEUED | ASSIGNED |
-| QUEUED | CANCELLED |
-| ASSIGNED | RUNNING |
-| ASSIGNED | QUEUED |
-| RUNNING | WAITING |
-| RUNNING | COMPLETED |
-| RUNNING | FAILED |
-| RUNNING | CANCELLED |
-| WAITING | RUNNING |
-| WAITING | FAILED |
-| WAITING | CANCELLED |
-
-All state transitions must go through the unified `transition-task-state`.
-
-An illegal state transition must signal a Condition.
+A Task Assignment binds an RFC-0010 Task to an RFC-0009 Agent Definition and a
+RFC-0007 Run through `:run-manager`; it MUST NOT mutate an Agent Instance.
+Task ownership/lease records are persisted through RFC-0015 and coordinated by
+RFC-0011/RFC-0028 recovery boundaries.
 
 ## 8.3 Task Hierarchy
 
@@ -1038,7 +939,7 @@ Broadcast and Multicast must be restricted by permissions and message scope; bro
 
 The initial version does not require an independent message server.
 
-It can be implemented based on the RFC-0001 Event Bus plus a durable message/event-store plugin over persistence protocols (PostgreSQL default provider):
+It can be implemented based on the RFC-0004 Event System plus a durable message/event-store plugin over RFC-0015 persistence protocols (PostgreSQL initial default provider):
 
 ```text
 Agent A
@@ -1047,7 +948,7 @@ Agent A
 Message Router
    |
    v
-Message Store / Event Bus
+Message Store / RFC-0004 Event System
    |
    v
 Message Router
@@ -1122,34 +1023,18 @@ Agent B Result
 Resume Agent A (if requested)
 ```
 
-## 13.3 Handoff Contract
+## 13.3 Handoff Coordination Request
 
-```lisp
-(defstruct agent-handoff-contract
-  source-agent-id
-  target-agent-id
-  source-run-id
-  target-task-id
-  purpose
-  input
-  input-schema
-  output-schema
-  context-references
-  capability-grants
-  deadline
-  budget
-  idempotency-key)
-```
+The handoff transfer object and validation/acceptance/timeout contract are owned
+by RFC-0009. RFC-0011 supplies only coordination metadata around that contract:
+source/target Agent Definition references, orchestration policy, group/context
+references, and target selection. RFC-0011 MUST NOT define a second handoff
+transfer struct or lifecycle.
 
-The following must be obeyed:
-
-- Pass only the information necessary to accomplish the objective.
-- Do not copy the entire Agent Context by default.
-- Do not pass Secrets by default.
-- Do not automatically inherit all Capabilities of the source Agent.
-- The target Agent must undergo permission verification again.
-- Handoff must have explicit acceptance, rejection, and timeout semantics.
-- Resuming the parent Run must be based on a Checkpoint.
+Handoff orchestration MUST preserve RFC-0023 authorization/delegation checks,
+RFC-0007 Run creation/suspension, and RFC-0028 checkpoint/recovery boundaries;
+context transfer MUST pass only permitted references and MUST NOT copy Secrets
+or broaden capabilities.
 
 ## 13.4 Handoff vs Delegation
 
@@ -1461,7 +1346,7 @@ Three kinds of Context must be distinguished:
 
 **Private Agent Context**
 
-Belongs only to a specific Agent Instance.
+Belongs only to a specific Agent Definition/Context or Run as appropriate.
 
 **Task Context**
 
@@ -1665,7 +1550,7 @@ Exceeding the maximum depth must reject further delegation or require explicit p
 
 ## 19.1 Agent Identity
 
-Each Agent Instance must have an independent identity.
+Each Agent Definition (RFC-0009) and Run (RFC-0007) has an independent identity; there is no separate mutable Agent Instance identity.
 
 It must include at least:
 
@@ -1793,11 +1678,12 @@ The risk of duplicate side effects is reduced through Idempotency, Deduplication
 
 Agent Messages, Task Transitions, and Coordination Events may use an Append-only Event Log.
 
-However, not all internal Agent state is required to use Event Sourcing.
+However, not all internal Run/Task state is required to use Event Sourcing; the
+authoritative Task state machine is RFC-0010 and Run state is RFC-0007.
 
 The initial version may use:
 
-- Persistence Current State Records (PostgreSQL default provider).
+- Persistence Current State Records through RFC-0015 persistence protocols (PostgreSQL initial default provider).
 - Append-only Lifecycle Event Tables.
 - Checkpoint Snapshots.
 - Outbox / Inbox.
@@ -1813,13 +1699,17 @@ It will be extended later based on actual recovery requirements.
 ```lisp
 (register-agent-definition registry definition)
 
-(register-agent-instance registry instance)
+(find-agent-definition registry agent-id :version version)
 
 (discover-agents registry
                  :capabilities '(:research :web-search))
 
-(find-agent-instance registry agent-id)
+(run-manager-create-run manager request context)
 ```
+
+`find-agent-definition` and `discover-agents` consume immutable definitions via
+RFC-0009 `:agent-registry`; execution creates Runs through RFC-0007
+`:run-manager`. There is no `register-agent-instance` API.
 
 ## 21.2 Group API
 
@@ -1900,7 +1790,7 @@ It will be extended later based on actual recovery requirements.
                :policy policy)
 ```
 
-The Checkpoint, state transition, and recovery of the actual Handoff are executed by the Agent Runtime interfaces of RFC-0009.
+The Handoff transfer contract, state transitions, and recovery boundaries are owned by RFC-0009 (handoff transfer) and RFC-0007/RFC-0028 (Runs/checkpoints); RFC-0011 owns only orchestration policy, target selection, and group/coordination context around that contract.
 
 ---
 
@@ -2259,7 +2149,7 @@ multi-agent.protocol
        +---- orchestration
 ```
 
-The Multi-Agent modules depend on the Agent Runtime Protocol of RFC-0009.
+The Multi-Agent modules consume RFC-0009 Agent Definition/Context contracts and RFC-0007 Run contracts.
 
 RFC-0009 must not depend in reverse on the Multi-Agent Orchestration implementation.
 
@@ -2275,7 +2165,7 @@ Recommended for the initial version:
 - Bordeaux-Threads.
 - Shared Scheduler.
 - PostgreSQL.
-- RFC-0001 Event Bus.
+- RFC-0004 Event System.
 - In-process Message Router.
 
 There is no need to introduce an independent messaging cluster at the start.
@@ -2323,7 +2213,7 @@ Must test:
 - Agent Discovery.
 - Capability Matching.
 - Group Membership.
-- Task State Machine.
+- Task coordination state mapping over RFC-0010 Tasks.
 - Task Graph.
 - Cycle Detection.
 - Dependency Readiness.
@@ -2398,8 +2288,8 @@ Performance targets should be determined based on real benchmarks after implemen
 
 The completed implementation of RFC-0011 must satisfy:
 
-1. Multiple Agent Instances can share the Runtime.
-2. Each Agent has an independent Context and Run.
+1. Multiple Agent Definitions and concurrent Runs can share the Runtime.
+2. Each Run has an independent Context/Scope/Run state; Agent Definitions remain immutable.
 3. Agent Registry and Capability Discovery are supported.
 4. Static and Dynamic Agent Groups are supported.
 5. Task creation, decomposition, and assignment are supported.
@@ -2421,7 +2311,8 @@ The completed implementation of RFC-0011 must satisfy:
 21. Complete Trace and Event Observability are supported.
 22. No dependency on a specific Model Provider.
 23. No dependency on a specific Message Broker.
-24. Agents are not allowed to collaborate by directly modifying the internal state of other Agents.
+24. Agents are not allowed to collaborate by directly modifying the internal state of other Agents or Runs.
+25. No mutable Agent Instance/Agent State registry or duplicate Task state machine is exposed; Task lifecycle is RFC-0010 and Run lifecycle is RFC-0007.
 
 ---
 
@@ -2451,8 +2342,7 @@ Multiple independent Agents can be created and run within a single Runtime.
 
 Implement:
 
-- Task Model.
-- Task State Machine.
+- Task Coordination Model over RFC-0010 Task.
 - Task DAG.
 - Task Scheduler.
 - Task Assignment.
@@ -2517,22 +2407,22 @@ Cross-process and remote Agent collaboration is supported.
 | Area | Decision |
 |---|---|
 | Runtime | Shared Runtime |
-| Agent State | Independent Agent Instance |
+| Agent Definition / Run State | Immutable RFC-0009 Agent Definition; Run lifecycle owned RFC-0007; no mutable Agent State |
 | Execution | Independent Agent Run |
-| Task Management | Explicit Task Model |
+| Task Management | RFC-0010 Task domain + RFC-0011 coordination model |
 | Task Dependencies | DAG |
 | Coordination | Strategy Pattern |
-| Agent Discovery | Capability-based Registry |
+| Agent Discovery | RFC-0009 Agent Definition Registry + capability/policy selection |
 | Scheduling | Shared Scheduler |
 | Communication | Structured Message Protocol |
 | Message Delivery | At-least-once + Idempotency |
-| Handoff | RFC-0009 Handoff Contract |
+| Handoff | RFC-0009 handoff transfer contract; RFC-0011 orchestration policy |
 | Shared Context | Versioned Artifacts |
 | Aggregation | Pluggable Aggregator |
 | Supervision | Agent Supervisor |
 | Security | Capability Delegation |
-| Persistence | Persistence service/protocol (PostgreSQL default provider) |
-| Event System | RFC-0001 Event Bus |
+| Persistence | RFC-0015 persistence service/protocol (PostgreSQL initial default provider) |
+| Event System | RFC-0004 Event System/Dispatcher |
 | Runtime Composition | All-Plugin Architecture: bootstrap host + service-driven plugin tree |
 | Initial Deployment | In-process bootstrap host + service-driven All-Plugin tree |
 | Future Deployment | Distributed Agent Workers |

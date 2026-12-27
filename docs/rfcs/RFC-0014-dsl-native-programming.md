@@ -8,8 +8,8 @@
 | Implementation | Baseline |
 | Category | DSL / Programming Model |
 | Version | 0.1.0 |
-| Depends On | RFC-0005, RFC-0006, RFC-0007, RFC-0008, RFC-0009, RFC-0011, RFC-0012, RFC-0013 |
-| Related RFCs | None |
+| Depends On | RFC-0003, RFC-0004, RFC-0005, RFC-0006, RFC-0007, RFC-0008, RFC-0009, RFC-0012, RFC-0015, RFC-0023 |
+| Related RFCs | RFC-0001, RFC-0010, RFC-0011, RFC-0013, RFC-0016, RFC-0019, RFC-0021, RFC-0022, RFC-0024, RFC-0025 |
 | Target Runtime | Common Lisp / SBCL |
 | Object Model | CLOS |
 | Created | 2026-12-22 |
@@ -42,7 +42,7 @@ The system must support:
 12. REPL-driven interactive development.
 13. CLOS, MOP, and Generic Function extension mechanisms.
 14. Conditions, Restarts, and composable error recovery mechanisms.
-15. Live Programming and safe dynamic definition updates.
+15. Definition validation/metadata consumed by RFC-0025 Live Programming and safe dynamic Definition update contracts.
 16. Static validation, version management, and auditing for DSLs.
 
 This RFC does not aim to reinvent a separate language on top of Common Lisp.
@@ -876,7 +876,7 @@ Tool Handlers must not bypass the Tool Runtime to call Backends directly.
 (validate-tool-input tool arguments)
 ```
 
-Actual invocation must pass authorization checks by the RFC-0012 Security Manager.
+Actual invocation must pass authorization checks by the RFC-0023 Security Manager; execution isolation follows RFC-0012.
 
 ---
 
@@ -999,7 +999,7 @@ For Conditions that may execute arbitrary code, their trust level must be made e
 
 ### 9.6 Workflow Runtime
 
-Workflow Definitions are executed by the RFC-0011 Orchestration Runtime.
+Workflow Definitions are executed by the RFC-0021 Workflow Engine; RFC-0011 consumes Tasks/Runs for multi-agent coordination.
 
 RFC-0014 only defines the declaration syntax and compilation interface.
 
@@ -1082,7 +1082,7 @@ Security restrictions follow:
 
 Policy DSL is only a declarative expression of policy.
 
-Final authorization is enforced by the RFC-0012 Security Manager.
+Final authorization is enforced by the RFC-0023 Security Manager.
 
 ### 10.4 Policy Compilation
 
@@ -1144,7 +1144,7 @@ A Plugin Definition must contain:
 - Configuration Schema.
 - Metadata.
 
-Plugin Lifecycle is still managed by RFC-0008.
+Plugin lifecycle semantics are managed by RFC-0003; plugin packaging/manifest/Plugin Manager implementation is owned by RFC-0008.
 
 The DSL must not initialize plugins during macro expansion.
 
@@ -1231,7 +1231,7 @@ Simply deleting the Plugin Registry Entry cannot be treated as the plugin having
   (:detect-conflicts t))
 ```
 
-All Memory DSLs must remain consistent with the Memory Object Model and Memory API of RFC-0013.
+All Memory DSLs must remain consistent with the Memory Object Model and Memory API of RFC-0013 (related capability integration).
 
 ---
 
@@ -1272,7 +1272,7 @@ Execution Profile cannot directly grant execution permission.
 
 It only describes execution environment constraints available for evaluation by the Security Manager.
 
-Final authorization must comply with RFC-0012.
+Final authorization must comply with RFC-0023 (and governance with RFC-0024).
 
 Modifying an Execution Profile to bypass Capability, Approval, or Runtime Policy is forbidden.
 
@@ -1356,7 +1356,7 @@ These strategies are declaration-level orchestration choices; concrete execution
 
 Team DSL does not automatically grant all Agents access to each other's private memory.
 
-Shared memory must be authorized through RFC-0013 Scopes and RFC-0012 Capabilities.
+Shared memory must be authorized through RFC-0013 Scopes and RFC-0023 auth-capabilities.
 
 ### 15.4 Team Definition Object
 
@@ -1682,213 +1682,26 @@ Restarts allow callers to participate in recovery, but they cannot bypass mandat
 
 ---
 
-## 20. Live Programming and Dynamic Definition Updates
+## 20. Live Programming and Dynamic Definition Updates (RFC-0025 Boundary)
 
-### 20.1 Goals
+Live Programming, Definition change protocols, atomic activation, quiescence, rollback, and runtime change lifecycles are owned exclusively by RFC-0025. RFC-0014 MUST NOT define a parallel transactional update algorithm, change lifecycle, or live-update policy.
 
-AILisp Harness must make full use of Common Lisp's dynamic programming capabilities.
+RFC-0014 provides only the DSL side:
 
-Developers should be able to:
+- Macros expand declaratively into Definition Model objects and validation metadata without executing external side effects.
+- Definition identity, versioning, dependency references, and immutable snapshots follow RFC-0014's Definition Model and RFC-0015 Definition Snapshot storage.
+- Runtime updates, activation, redefinition, and rollback MUST call RFC-0025 public change/introspection APIs; existing Runs keep their pinned Definition Snapshot and are not silently rebound.
 
-- Create Agents in the REPL.
-- Modify Tool Handlers.
-- Update Workflows.
-- Modify Policies.
-- Reload Plugins.
-- Inspect Definitions.
-- Run unit tests.
-- Create new Agent Definitions and start new Runs.
-- Update updatable components without restarting the entire Runtime.
+A Definition change that affects running executions is handled by RFC-0025 plus RFC-0007 Run cancellation/limits and RFC-0024 governance; the DSL MUST NOT bypass those contracts.
 
-### 20.2 Dynamic Definition API
+## 21. Definition Persistence Boundary (RFC-0015)
 
-```lisp
-(define-agent research-agent
-  ...)
+Definition persistence is owned by RFC-0015 persistence protocols and Definition Snapshot storage. RFC-0014 owns the Definition Model, validation, expansion, and registry-facing definition metadata; it MUST NOT define a second persistence schema, database table layout, or storage lifecycle.
 
-(update-definition
-  'research-agent
-  new-definition)
-
-(validate-definition
-  'research-agent)
-
-(activate-definition
-  'research-agent)
-
-(rollback-definition
-  'research-agent
-  :version "1.0.0")
-```
-
-### 20.3 Transactional Update
-
-Dynamic updates must follow this process:
-
-```text
-Create New Definition
-        |
-Validate Syntax
-        |
-Compile New Version
-        |
-Resolve Dependencies
-        |
-Validate Security
-        |
-Prepare Runtime Resources
-        |
-Atomic Activation
-        |
-Retain Previous Version
-        |
-Rollback if Necessary
-```
-
-The currently available version must not be disrupted before activation.
-
-### 20.4 Run Snapshot
-
-Every Agent Run must bind:
-
-- Agent Definition ID.
-- Agent Definition Version.
-- Tool Definition Versions.
-- Workflow Definition Version.
-- Policy Version.
-- Model Configuration Version.
-- Memory Configuration Version.
-
-After a Run starts, these definitions must not be silently replaced.
-
-If a definition's usage permission needs to be revoked, it should be handled through Runtime Cancellation, Security Revocation, or the corresponding control flow, rather than assuming the old Definition Snapshot can continue executing.
-
-### 20.5 Safe Live Update
-
-Allowed updates:
-
-- Agent Definitions that are not running.
-- Workflows that are not executing.
-- Non-security-sensitive Prompts.
-- Tool Descriptions.
-- Compatible Model Configurations.
-- Non-security-sensitive Memory Retrieval Configurations.
-
-Content requiring additional approval or prohibited from hot updates:
-
-- Security Policy.
-- Execution Profile.
-- Capability Definition.
-- Secret Provider.
-- Running external execution environments.
-- Incompatible Tool Schemas.
-
-### 20.6 Live Programming Isolation
-
-The REPL itself has the ability to execute arbitrary Common Lisp code.
-
-Therefore:
-
-- A trusted development REPL may have elevated privileges.
-- A production Runtime should not expose an unrestricted REPL by default.
-- A remote REPL must pass authentication and authorization.
-- Untrusted user code must not execute in the production Lisp Image.
-- Package Namespaces must not be treated as a security sandbox.
-
----
-
-## 21. Definition Persistence
-
-### 21.1 Source of Truth
-
-The authoritative sources of Definitions fall into two categories:
-
-**Source-Controlled Definitions**
-
-Common Lisp source files stored in a Git repository.
-
-**Runtime-Managed Definitions**
-
-Definitions dynamically created through management APIs, the REPL, or controlled interfaces.
-
-Both must enter the unified Definition Registry.
-
-### 21.2 Persistence Model
-
-It is recommended that the persistence service store through its configured backend (PostgreSQL default provider):
-
-```text
-definitions
-  id
-  name
-  kind
-  package_name
-  current_version
-  status
-  source_hash
-  source_reference
-  metadata
-  created_at
-  updated_at
-
-definition_versions
-  id
-  definition_id
-  version
-  normalized_form
-  compiled_artifact_reference
-  source_hash
-  dependencies
-  validation_result
-  created_at
-
-definition_dependencies
-  definition_id
-  dependency_id
-  version_constraint
-  dependency_type
-
-definition_activations
-  id
-  definition_id
-  version
-  runtime_id
-  activated_at
-  activated_by
-  status
-```
-
-### 21.3 Source Persistence
-
-The system can store:
-
-- Original DSL Source.
-- Normalized Definition.
-- Source Hash.
-- Compiled Artifact Reference.
-- Definition Metadata.
-
-Reliance solely on serialized CLOS objects as a long-term persistence format should be avoided.
-
-CLOS Instance Layout may change across code versions.
-
-Long-term persistence should use stable Schemas and DTOs.
-
-### 21.4 Reproducibility
-
-Definitions should support:
-
-- Git Commit Reference.
-- Source Hash.
-- ASDF System Version.
-- Plugin Version.
-- Dependency Lock.
-- Compiler Version.
-- Definition Version.
-
-The goal is to be able to reconstruct the Definition Environment used by a given Agent Run.
-
----
+- Source-controlled Definitions remain in version control and are loaded through ASDF/Definition Registry contracts.
+- Runtime-managed Definitions are persisted through RFC-0015 repositories/Definition Snapshot storage as immutable versioned records.
+- Definition identity/version/hash references are recorded so Runs (RFC-0007) can pin immutable snapshots and RFC-0025 can manage controlled change activation.
+- Persistence provider selection, migrations, transactions, and provider-specific schemas belong to RFC-0015; PostgreSQL is the initial default provider, not a DSL dependency.
 
 ## 22. DSL Validation and Type Checking
 
@@ -2196,7 +2009,7 @@ The initial implementation of RFC-0014 must at least satisfy:
 15. Active Runs use immutable Definition Snapshots.
 16. Definitions can be inspected and debugged through the REPL.
 17. The DSL can integrate with the direct contract RFCs declared in its dependency header.
-18. Untrusted code cannot bypass RFC-0012 through the DSL.
+18. Untrusted code cannot bypass RFC-0012 execution isolation or RFC-0023 authorization through the DSL.
 19. Security Policies and Capabilities are not allowed to bypass authorization through ordinary DSL updates.
 20. Failed Definition updates can be rolled back.
 
@@ -2451,19 +2264,15 @@ Implementation:
 Goal: Declare a complete multi-Agent runtime composition through layered
 profiles selecting plugin bundles and plugin rows.
 
-### Phase 6: Live Programming
+### Phase 6: Live Programming Integration (RFC-0025 Boundary)
 
-Implementation:
+Implementation (DSL-side only; activation/rollback lifecycle is owned by RFC-0025):
 
-- REPL Commands.
-- Definition Introspection.
-- Dynamic Reload.
-- Atomic Activation.
-- Rollback.
-- Source Mapping.
-- Development Tooling.
+- Definition validation support for RFC-0025 change APIs.
+- Definition introspection/source-mapping metadata hooks consumed by RFC-0025.
+- DSL fixtures for RFC-0025 activation/rollback and development tooling.
 
-Goal: Create a Lisp-native Interactive Agent Development Environment.
+Goal: Provide Lisp-native Definition metadata to RFC-0025 without duplicating Live Programming lifecycle or update algorithms.
 
 ### Phase 7: Advanced MOP Integration
 
@@ -2495,9 +2304,9 @@ RFC-0014 ultimately establishes:
 10. Macro Expansion, Compile Time, Load Time, and Runtime must be clearly separated.
 11. Definitions must support version management and dependency validation.
 12. Agent Runs must bind immutable Definition Snapshots.
-13. Live Programming must support validation, atomic activation, and rollback.
+13. Live Programming validation, atomic activation, and rollback are owned by RFC-0025; the DSL only produces/validates Definition objects consumed by RFC-0025 change APIs.
 14. MOP is an optional enhancement capability and should not become a mandatory dependency of the initial version.
-15. The DSL cannot bypass the RFC-0012 Security Manager.
+15. The DSL cannot bypass the RFC-0023 Security Manager or RFC-0012 execution isolation.
 16. Untrusted code cannot obtain default execution permission in the Lisp Image.
 17. The concrete behavior of Runtime, Agent, Memory, and Execution is still defined by their respective RFCs.
 18. Developers must be able to inspect, debug, and modify the Harness through the REPL.

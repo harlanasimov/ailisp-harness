@@ -8,8 +8,8 @@
 | Implementation | Baseline |
 | Category | Runtime Isolation / Security |
 | Version | 1.0.0 |
-| Depends On | RFC-0002, RFC-0003, RFC-0005, RFC-0007, RFC-0010, RFC-0012, RFC-0023, RFC-0024, RFC-0025, RFC-0026, RFC-0028, RFC-0029 |
-| Related RFCs | None |
+| Depends On | RFC-0002, RFC-0003, RFC-0005, RFC-0007, RFC-0008, RFC-0010, RFC-0012, RFC-0023, RFC-0024, RFC-0025, RFC-0028, RFC-0029 |
+| Related RFCs | RFC-0001, RFC-0004, RFC-0009, RFC-0011, RFC-0014, RFC-0016, RFC-0018, RFC-0019, RFC-0026 |
 | Project | AILisp Harness |
 
 ---
@@ -32,6 +32,8 @@ The architecture addresses:
 - Runtime compromise containment and recovery.
 
 **Common Lisp provides a programmable runtime, but the operating system and external isolation mechanisms provide the actual security boundaries.**
+
+**Ownership boundary:** RFC-0023 is the sole owner of Identity, Authorization, `auth-capability` issuance/validation/delegation/revocation, Trust, Tenant, and the Security Manager entry point; RFC-0012 owns execution backends/profiles and execution isolation; RFC-0024 owns governance, risk, approval, and policy lifecycle; RFC-0025 owns Image/Live Programming; RFC-0026 owns governed change validation/deployment; RFC-0028 owns execution recovery semantics. RFC-0030 owns production trust boundaries, isolation levels 0-4, provider trust, and isolation-provider contracts; it MUST NOT define a parallel authorization engine, capability issuance/revocation API, or policy lifecycle.
 
 ## 2. Design Principles
 
@@ -162,9 +164,7 @@ Protected resources include:
 - Runtime services and capabilities.
 - Dynamic code execution.
 
-The runtime SHOULD use capability-based access control with scoped permissions.
-
-Permissions SHOULD specify:
+The runtime MUST use `auth-capability` and authorization decisions issued/validated solely by RFC-0023; RFC-0030 isolation providers enforce the resulting constraints and MUST NOT issue or revoke `auth-capability` values themselves. Permissions SHOULD specify:
 
 - Principal identity.
 - Target resource.
@@ -267,41 +267,32 @@ On a security incident, the runtime SHOULD support:
 6. Restoring a known-good runtime or plugin version.
 7. Revalidating the environment before returning to service.
 
-Recovery MUST follow RFC-0026 and RFC-0028.
+Execution recovery MUST follow RFC-0028; code/runtime-change recovery follows RFC-0026 where applicable.
 
 Restoring an older runtime Image MUST NOT automatically restore revoked credentials or outdated security permissions.
 
 ## 13. Common Lisp API Requirements
 
-AILisp Harness SHOULD expose a Lisp-native security management interface.
+AILisp Harness SHOULD expose a Lisp-native production-isolation management interface. Identity, authorization, capability issuance/revocation, trust, and governance APIs belong exclusively to RFC-0023/RFC-0024 and MUST NOT be redefined here.
 
-Conceptual interfaces:
+Conceptual isolation interfaces:
 
 ```lisp
-(define-security-policy ...)
-(define-trust-policy ...)
 (define-isolation-profile ...)
-
-(authorize-operation ...)
-(check-permission ...)
-(resolve-execution-identity ...)
-(grant-capability ...)
-(revoke-capability ...)
 
 (create-isolated-execution ...)
 (get-isolation-status ...)
 (enforce-resource-limits ...)
 (terminate-isolated-execution ...)
 
-(inspect-security-event ...)
-(report-security-incident ...)
+(inspect-isolation-event ...)
+(report-isolation-incident ...)
 (isolate-plugin ...)
-(revoke-execution-credentials ...)
 ```
 
 These interfaces describe architectural capabilities, not mandatory function signatures.
 
-The APIs MUST delegate actual security enforcement to trusted runtime components and OS-level isolation providers where required.
+Isolation APIs MUST consume RFC-0023 authorization/trust references and RFC-0024 governance decisions, and delegate actual enforcement to trusted runtime components and OS-level isolation providers where required.
 
 ## 14. Acceptance Criteria
 
@@ -320,17 +311,19 @@ An implementation conforms to this RFC when:
 
 ## 15. Relationship to Other RFCs
 
-- **RFC-0023:** Defines Identity, Authorization, and Trust Management.
+- **RFC-0023:** Sole owner of Identity, Authorization, `auth-capability`, Trust, Tenant, and Security Manager.
 - **RFC-0024:** Defines Governance, Human Oversight, and Policy Lifecycle Management.
 - **RFC-0002:** Defines the Minimal Kernel and Runtime Architecture.
 - **RFC-0003:** Defines Plugin Lifecycle, Context, Scope, and Effects.
 - **RFC-0005:** Defines Plugin Composition, Profiles, and Bundles.
 - **RFC-0007:** Defines Agent Execution Runtime and Run Lifecycle.
+- **RFC-0008:** Defines Plugin Packaging and Plugin Manager (manifest/trust declarations).
 - **RFC-0010:** Defines Session, Workspace, Task, and Artifact.
+- **RFC-0012:** Defines Execution Backend and execution security/isolation behavior; RFC-0030 adds production isolation levels/providers.
 - **RFC-0025:** Defines Lisp Image Lifecycle, Live Programming, and Runtime Introspection.
-- **RFC-0026:** Defines Self-Modification, Code Validation, and Recovery.
+- **RFC-0026:** Defines Self-Modification, Code Validation, and Change Recovery (Related).
 - **RFC-0028:** Defines Execution Checkpoint, Undo, and Recovery.
-- **RFC-0029:** Defines Capability Discovery and Resolution.
+- **RFC-0029:** Defines Capability Discovery and Resolution (discovery never grants authorization).
 
 This RFC establishes the production security boundaries within which all AILisp Harness runtime capabilities operate.
 

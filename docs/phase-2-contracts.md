@@ -17,9 +17,13 @@ these interfaces directly and must not preserve legacy Run, domain, gateway,
 execution, persistence, workflow, tool, or skill compatibility surfaces.
 
 RFC-0003 is the sole plugin lifecycle semantics owner; RFC-0008 owns plugin
-packaging, manifest v2, and Plugin Manager implementation. The frozen
-Kernel/Plugin/Service/Event/Composition baseline and Kernel change gate are
-recorded in ADR D51.
+packaging, manifest v2, and Plugin Manager implementation. RFC-0023 owns
+identity/authorization/auth-capability/Trust/Tenant and the Security Manager;
+RFC-0007 owns Run/Step lifecycle, RFC-0009 owns immutable Agent
+Definitions/Registry and Context, and RFC-0010 owns Session/Workspace/Task/
+Artifact. The frozen Kernel/Plugin/Service/Event/Composition baseline and
+Kernel change gate are recorded in ADR D51; cross-RFC ownership, dependency
+order, and terminology normalization are recorded in ADR D52.
 
 Every Phase 2 capability follows these rules:
 
@@ -838,7 +842,7 @@ to `:failed` and retried. Large stdout/stderr/artifacts are stored through
 `execution-backend-registry` holds backend descriptors keyed by backend id;
 provider plugins register backend resources through their Scope and remove them
 on stop. A backend's declared capabilities are inputs to verification, not
-permission: `:execution-service` requires the Security Manager's authorization
+permission: :execution-service` requires the RFC-0023 Security Manager's authorization
 decision and a backend whose certified isolation capability is at least the
 Execution Profile's required level. It must never silently downgrade an
 isolation level. Backends never evaluate authorization/policy and never bypass
@@ -892,8 +896,10 @@ backend, isolation provider/level, and outcome metadata.
 
 `ailh-isolation` owns the provider registry and profiles; provider plugins
 implement enforcement outside the Lisp runtime (OS process/sandbox/container/
-VM providers). Security Manager owns authorization/policy; `ailh-isolation`
-never grants permission and `ailh-security` never launches enforcement.
+VM providers). The RFC-0023 Security Manager owns authorization/policy and
+`auth-capability`; `ailh-isolation` never grants permission and `ailh-security`
+never launches enforcement. RFC-0012 consumes RFC-0023 authorization and
+RFC-0024 governance decisions; RFC-0030 exposes no capability issuance API.
 Untrusted code/plugins require the level dictated by trust/risk policy; missing
 or unverified enforcement fails closed. Tenant separation covers persistent
 storage and external integrations, not just memory objects. Events include

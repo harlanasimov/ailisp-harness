@@ -8,8 +8,8 @@
 | Implementation | Baseline |
 | Category | Skills / Tools / Marketplace |
 | Version | 0.2.0 |
-| Depends On | RFC-0003, RFC-0004, RFC-0005, RFC-0008, RFC-0009, RFC-0012, RFC-0013, RFC-0014, RFC-0015, RFC-0021, RFC-0023, RFC-0029 |
-| Related RFCs | RFC-0001, RFC-0006, RFC-0011, RFC-0016, RFC-0017, RFC-0018, RFC-0019, RFC-0020, RFC-0025 |
+| Depends On | RFC-0003, RFC-0004, RFC-0005, RFC-0008, RFC-0009, RFC-0012, RFC-0014, RFC-0015, RFC-0021, RFC-0023, RFC-0029 |
+| Related RFCs | RFC-0001, RFC-0006, RFC-0011, RFC-0013, RFC-0016, RFC-0017, RFC-0018, RFC-0019, RFC-0020, RFC-0025, RFC-0028 |
 | Target Runtime | Common Lisp / SBCL |
 | Object Model | CLOS |
 | Persistence | Persistence service/protocol (PostgreSQL is the initial default backend provider) |
@@ -28,13 +28,15 @@ These capabilities include:
 
 - Tools: executable operation interfaces.
 - Skills: reusable knowledge and operational specifications describing how to complete a class of tasks.
-- Capability: the scope of operations a Principal is permitted to perform.
+- Capability (`auth-capability`): the authorized scope of operations a Principal is permitted to perform (RFC-0023; execution constraints RFC-0012); distinct from Runtime Capability metadata (RFC-0029).
 - Skill Packages: installable, versionable, distributable software packages of Skills.
 - Tool Providers: local modules, plugins, or remote services that provide Tool implementations.
 - Capability Bundles: composed and validated collections of capabilities.
 - Marketplace: the mechanism for discovering, publishing, installing, updating, and distributing capabilities.
 
-**Ownership boundary:** RFC-0022 owns the Agent-facing Skills, Tools, Tool Providers, Skill Packages, Capability Bundles, and Marketplace domain model. Generic runtime capability metadata, catalog queries, and provider candidate resolution are owned by RFC-0029. RFC-0004 is the sole Service Registry and Event System; RFC-0005 is the sole Profile/Bundle/Composition Manager, Composition Plan, Composition Lock Manifest, and activation authority; RFC-0008 owns plugin packaging, manifests, and Plugin Manager implementation; RFC-0003 owns plugin lifecycle semantics and the Effect pipeline/Scope/Context contracts; RFC-0012/RFC-0023/RFC-0024 own authorization, identity, and governance. RFC-0022 MUST NOT create a second generic capability registry, service registry, plugin lifecycle, runtime composition manager, or execution authorization path. Runtime composition and provider activation use RFC-0005, RFC-0008 packaging/Plugin Manager, and RFC-0003 lifecycle semantics; invocation uses RFC-0003 Effects and the RFC-0012/RFC-0023 authorization path.
+**Ownership boundary:** RFC-0022 owns the Agent-facing Skills, Tools, Tool Providers, Skill Packages, Capability Bundles, and Marketplace domain model. Generic runtime capability metadata, catalog queries, and provider candidate resolution are owned by RFC-0029. RFC-0004 is the sole Service Registry and Event System; RFC-0005 is the sole Profile/Bundle/Composition Manager, Composition Plan, Composition Lock Manifest, and activation authority; RFC-0008 owns plugin packaging, manifests, and Plugin Manager implementation; RFC-0003 owns plugin lifecycle semantics and the Effect pipeline/Scope/Context contracts; RFC-0023 owns authorization, identity, and trust; RFC-0024 owns governance; RFC-0012 owns execution isolation. RFC-0022 MUST NOT create a second generic capability registry, service registry, plugin lifecycle, runtime composition manager, or execution authorization path. Runtime composition and provider activation use RFC-0005, RFC-0008 packaging/Plugin Manager, and RFC-0003 lifecycle semantics; invocation uses RFC-0003 Effects and the RFC-0023 authorization path; RFC-0012 enforces execution isolation.
+
+Numbering note: RFC-0022 consumes RFC-0029's generic capability contract even though RFC-0029 has a higher number; no cycle is introduced because RFC-0029 does not depend on RFC-0022.
 
 This RFC establishes a unified capability management system that addresses the following questions:
 
@@ -190,11 +192,11 @@ RFC-0022 must implement:
 
 This RFC is not responsible for:
 
-- Replacing the Security Manager or authorization path of RFC-0012/RFC-0023.
+- Replacing the RFC-0023 Security Manager/authorization path or RFC-0012 execution isolation.
 - Replacing the Effect pipeline, Scope, or governance contracts of RFC-0003/RFC-0024.
 - Replacing the Service Registry or Event System of RFC-0004.
 - Replacing the Profile/Bundle/Composition Manager, Composition Plan, or Composition Lock Manifest of RFC-0005.
-- Replacing the Plugin Lifecycle of RFC-0008.
+- Replacing RFC-0003 Plugin Lifecycle semantics or RFC-0008 plugin packaging/Plugin Manager.
 - Replacing the generic Capability Catalog/Query/Resolution of RFC-0029.
 - Replacing the Definition Registry of RFC-0014.
 - Replacing the Workflow Engine of RFC-0021.
@@ -311,7 +313,7 @@ Capability:
     - expires-at: ...
 ```
 
-Authorization Capability must follow RFC-0012/RFC-0023. This is distinct from a Runtime Capability contract or catalog entry owned by RFC-0029. Skills and Tools may declare required permissions, but must not grant permissions themselves or create runtime capability metadata.
+Authorization Capability (`auth-capability`) must follow RFC-0023; execution constraints follow RFC-0012. This is distinct from a Runtime Capability contract or catalog entry owned by RFC-0029. Skills and Tools may declare required permissions, but must not grant permissions themselves or create runtime capability metadata.
 
 ## 4.4 Tool Provider
 
@@ -404,7 +406,7 @@ The Marketplace is responsible for:
 
 The Marketplace is not responsible for:
 
-- Replacing the Security Manager or RFC-0012/RFC-0023 authorization.
+- Replacing the RFC-0023 Security Manager/authorization or RFC-0012 execution isolation.
 - Replacing the RFC-0004 Service Registry/Event System, RFC-0029 Capability Catalog, or RFC-0005 Composition Manager.
 - Registering runtime services or plugin lifecycle entries.
 - Guaranteeing that all publishers are trustworthy.
@@ -429,7 +431,7 @@ candidate resolution are owned by RFC-0029 and derived from RFC-0004 Service
 Registry, RFC-0008 plugin manifest/packaging metadata, RFC-0003 lifecycle state, and domain definition registries;
 RFC-0022 MUST NOT define a second generic Capability Registry, Service Registry,
 or provider resolver. Runtime plugin/provider composition uses RFC-0005
-Composition Manager; execution authorization remains RFC-0012/RFC-0023 and
+Composition Manager; authorization remains RFC-0023 and execution isolation remains RFC-0012, while
 invocation passes through the RFC-0003 Effect pipeline/governance.
 
 ## 5.1 Architecture Overview
@@ -500,7 +502,7 @@ The initial implementation should adopt a Local-first architecture:
 - Tool Registry and Tool Executor are provided by the local
   `:core/tool-registry` and `:core/tool-executor` core plugin services.
 - Authorization Capability handling is provided through
-  `:core/security-manager` service contracts and core plugin scopes (RFC-0012/RFC-0023).
+  `:core/security-manager` service contracts and core plugin scopes (RFC-0023 authorization; RFC-0012 execution isolation).
 - Generic runtime capability metadata/catalog queries and provider candidate
   resolution are provided through RFC-0029 over RFC-0004/RFC-0008 metadata;
   runtime provider composition/activation is provided by the RFC-0005
@@ -905,7 +907,7 @@ Provider Types:
 
 # 9. Tool Discovery Architecture
 
-**Ownership boundary:** Tool Discovery in RFC-0022 is Agent-facing domain discovery over Skill/Tool/Tool Provider registries and Marketplace metadata. Generic runtime capability contracts, catalog queries, and provider candidate resolution belong to RFC-0029; service availability and plugin lifecycle come from RFC-0004/RFC-0008; runtime plugin/provider composition and activation belong to RFC-0005. Discovery returns candidate domain definitions and feasibility metadata only; it never grants authorization or bypasses RFC-0003 Effect/governance.
+**Ownership boundary:** Tool Discovery in RFC-0022 is Agent-facing domain discovery over Skill/Tool/Tool Provider registries and Marketplace metadata. Generic runtime capability contracts, catalog queries, and provider candidate resolution belong to RFC-0029; service availability comes from RFC-0004, plugin packaging comes from RFC-0008, and plugin lifecycle semantics come from RFC-0003; runtime plugin/provider composition and activation belong to RFC-0005. Discovery returns candidate domain definitions and feasibility metadata only; it never grants authorization or bypasses RFC-0003 Effect/governance.
 
 ## 9.1 Discovery Goals
 
@@ -968,7 +970,7 @@ Rank Candidates
 Return Domain Discovery Results
       |
       v
-RFC-0003 Effect Pipeline + RFC-0012/RFC-0023 Authorization at Invocation
+RFC-0003 Effect Pipeline + RFC-0023 Authorization at Invocation
 ```
 
 Important rule:
@@ -1332,9 +1334,9 @@ Composition results must preserve the version and content Hash. They are domain 
 
 This RFC does not create a second authorization system or a second runtime capability registry.
 
-RFC-0012/RFC-0023 are the authorization authority; RFC-0003 defines the guarded Effect pipeline and Scope/governance boundaries. RFC-0004 is the sole Service Registry; RFC-0005 is the sole runtime composition authority; RFC-0003 owns plugin lifecycle semantics; RFC-0008 owns plugin packaging/Plugin Manager; RFC-0029 owns generic capability metadata/catalog/query/resolution.
+RFC-0023 owns the authorization authority; RFC-0012 owns execution isolation; RFC-0003 defines the guarded Effect pipeline and Scope/governance boundaries. RFC-0004 is the sole Service Registry; RFC-0005 is the sole runtime composition authority; RFC-0003 owns plugin lifecycle semantics; RFC-0008 owns plugin packaging/Plugin Manager; RFC-0029 owns generic capability metadata/catalog/query/resolution.
 
-Skills, Tools, and Bundles may only declare permission requirements; they cannot create authorization, runtime permissions, or service registrations on their own. Execution always routes through RFC-0003 Effects and RFC-0012/RFC-0023 authorization.
+Skills, Tools, and Bundles may only declare permission requirements; they cannot create authorization, runtime permissions, or service registrations on their own. Execution always routes through RFC-0003 Effects, RFC-0023 authorization, and RFC-0012 execution isolation.
 
 ## 12.2 Permission Declaration
 
@@ -1391,7 +1393,7 @@ Authorization Feasibility Analysis compares:
 - Execution Profile.
 - Runtime Policy.
 
-It only provides feasibility analysis and is distinct from RFC-0029 generic capability/provider resolution. Final authorization is determined by the Security Manager through RFC-0012/RFC-0023.
+It only provides feasibility analysis and is distinct from RFC-0029 generic capability/provider resolution. Final authorization is determined by the RFC-0023 Security Manager.
 
 ## 12.5 Least Privilege
 
@@ -1665,7 +1667,7 @@ Binding must consider:
 
 ## 14.3 Provider Selection
 
-When multiple Tool Providers exist for the same Tool, the following domain binding policies may be used. Generic provider capability candidate resolution belongs to RFC-0029; runtime plugin/provider composition and activation belong to RFC-0005/RFC-0008; Tool invocation still requires RFC-0003 Effect handling and RFC-0012/RFC-0023 authorization.
+When multiple Tool Providers exist for the same Tool, the following domain binding policies may be used. Generic provider capability candidate resolution belongs to RFC-0029; runtime plugin/provider composition and activation belong to RFC-0005/RFC-0008; Tool invocation still requires RFC-0003 Effect handling, RFC-0023 authorization, and RFC-0012 execution isolation.
 
 - Static Binding.
 - Preferred Provider.
@@ -2830,7 +2832,7 @@ Restarts must not:
 
 # 24. Persistence Model
 
-## 24.1 PostgreSQL Tables
+## 24.1 Default Provider Schema Example (PostgreSQL)
 
 Recommended:
 
@@ -3470,7 +3472,7 @@ Once RFC-0022 is implemented, at least the following must be satisfied:
 54. Support execution history tracing.
 55. Support isolated execution of third-party Executable Skills.
 56. Skill/Tool discovery delegates generic runtime capability metadata/provider candidate resolution to RFC-0029; runtime plugin/provider composition uses RFC-0005; no second Service/Capability Registry exists.
-57. Tool and Skill invocation routes through the RFC-0003 Effect pipeline and RFC-0012/RFC-0023 authorization; discovery never grants authorization.
+57. Tool and Skill invocation routes through the RFC-0003 Effect pipeline, RFC-0023 authorization, and RFC-0012 execution isolation; discovery never grants authorization.
 
 ---
 
@@ -3487,10 +3489,11 @@ Once RFC-0022 is implemented, at least the following must be satisfied:
 | RFC-0009 | Agent Runtime, Context Assembly, Tool Invocation |
 | RFC-0008 | Plugin Packaging and Plugin Manager; RFC-0003 Provider Lifecycle Semantics |
 | RFC-0011 | Multi-Agent Capability Sharing and Delegation |
-| RFC-0012 | Capability Authorization, Execution Security, Trust Boundaries |
+| RFC-0012 | Execution Backend, Execution Isolation, Trust Boundaries |
+| RFC-0023 | Identity, Authorization, auth-capability, Trust |
 | RFC-0013 | Skill Semantic Retrieval, Knowledge, Memory |
 | RFC-0014 | Skill/Tool/Bundle Definition, DSL, Versioning |
-| RFC-0015 | Package State, Installation Events, Audit, Recovery |
+| RFC-0015 | Package State, Installation Events, Audit, and Package persistence; recovery semantics are RFC-0028 |
 | RFC-0016 | Development Environment, REPL, ASDF Loading Workflows |
 | RFC-0025 | Live Programming, Definition/Image Runtime Change |
 | RFC-0017 | Skill/Tool Evaluation, Quality Metrics |
@@ -3498,6 +3501,7 @@ Once RFC-0022 is implemented, at least the following must be satisfied:
 | RFC-0019 | Skill Explorer, Tool Explorer, Marketplace Workbench |
 | RFC-0020 | Package Tests, Contract Tests, Security Tests |
 | RFC-0021 | Workflow References, Dynamic Planning, Activity Binding |
+| RFC-0028 | Execution checkpoint/undo/recovery integration (Related) |
 
 ---
 

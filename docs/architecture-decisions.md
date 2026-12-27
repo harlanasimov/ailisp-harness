@@ -489,16 +489,21 @@ replaying model/tool side effects.
 
 ## D43 — Separate execution backend selection from isolation enforcement
 
-RFC-0012/0030 split responsibilities: `ailh-security` makes authorization and
-policy decisions; `ailh-isolation` defines isolation levels 0–4, profiles, and
-provider contracts and verifies external enforcement; `ailh-execution-core`
+RFC-0023 owns identity/authorization/auth-capability/Trust/Tenant and the
+Security Manager coordination entry point; its implementation is split between
+`ailh-security` (authorization/policy/capability/audit pipeline) and
+`ailh-identity` (identity/authentication/tenant/trust records), with
+`ailh-security` never importing `ailh-identity`. RFC-0012 owns execution
+backends/requests/sessions/profiles and consumes RFC-0023 decisions plus
+RFC-0024 governance; `ailh-isolation` defines isolation levels 0–4, profiles,
+and provider contracts and verifies external enforcement; `ailh-execution-core`
 defines execution request/result/session/profile/state-machine and the
 `:execution-service`/backend registry contracts; `ailh-execution-adapters`
 implement concrete backends and never evaluate authorization or import
 `ailh-tools`. Execution Service accepts only `:execution/submit` Effects,
-authorizes through Security Manager, selects a backend whose certified
-isolation capability is at least the profile requirement, opens an isolation
-session through a registered provider, and never downgrades isolation. Remote
+authorizes through the RFC-0023 Security Manager, selects a backend whose
+certified isolation capability is at least the profile requirement, opens an
+isolation session through a registered provider, and never downgrades isolation. Remote
 worker placement is orthogonal to isolation level: a remote backend must still
 meet the required enforced level. Missing or unverified enforcement fails
 closed; unknown external outcomes become `:indeterminate` and are never
@@ -602,7 +607,8 @@ and MUST NOT define a second generic Capability Registry, Service Registry, or
 provider resolver. Both reuse RFC-0004 Service Registry, RFC-0005 Composition
 Manager (sole runtime Composition Plan/Lock/activation authority), RFC-0008
 plugin lifecycle, and RFC-0003 Effect/governance boundaries. Authorization
-remains RFC-0012/RFC-0023/RFC-0024; neither discovery nor Capability Resolution
+remains owned by RFC-0023 (with RFC-0024 governance and RFC-0012 execution
+isolation consuming its decisions); neither discovery nor Capability Resolution
 grants execution permission or creates a second authorization path. Enforced by
 RFC dependency declarations, documentation guards, and architecture tests.
 
@@ -632,3 +638,45 @@ through stable plugin, service, and Effect contracts. Any new Kernel mechanism
 requires an explicit ADR, at least two independent upper-layer consumers, and a
 versioned compatibility/migration plan. Enforced by RFC documentation and
 architecture guards.
+
+
+## D52 — Repair cross-RFC ownership, dependency order, and legacy terminology
+
+A full RFC-0000–RFC-0030 consistency review found overlapping/legacy ownership
+surfaces; this ADR records the normative consolidation:
+
+- **Security/authorization:** RFC-0023 is the sole owner of identity,
+  Principal, authentication, authorization decisions, `auth-capability`
+  issuance/validation/delegation/revocation, Trust, Tenant, security policy
+  decisions, and the Security Manager coordination entry point. RFC-0012 owns
+  execution backends/isolation and consumes RFC-0023/RFC-0024 decisions;
+  RFC-0024 owns governance/risk/approval/policy lifecycle; RFC-0030 owns
+  isolation levels/providers/trust boundaries and exposes no authorization or
+  capability issuance API.
+- **Agent/Run/Task:** RFC-0007 owns bounded Run and Execution Step lifecycle
+  plus `:run-manager`; RFC-0009 owns immutable Agent Definitions,
+  `:agent-registry`, Context, default Agent Loop, and Handoff; RFC-0010 owns
+  Session/Workspace/Task/Artifact including Task state. No mutable Agent
+  Instance, Agent State machine, persistent Turn entity, or duplicate Task
+  state machine is part of the target model.
+- **Recovery and lifecycle:** RFC-0015 owns persistence storage primitives
+  only; RFC-0028 owns execution checkpoint/undo/recovery semantics; RFC-0026
+  uses a distinct Change Recovery Manager for code/runtime-change recovery.
+  RFC-0003 remains the sole plugin lifecycle semantics authority and RFC-0008
+  owns packaging/manifest v2/Plugin Manager implementation.
+- **Events and providers:** RFC-0004 is the sole Service Registry and Event
+  System/Event Bus authority; PostgreSQL remains a replaceable initial default
+  persistence provider behind RFC-0015 protocols, never a Kernel dependency.
+- **Dependency order:** RFC `Depends On` fields list direct contract RFCs only
+  and form an acyclic graph; implementation order freezes RFC-0002–0005 +
+  RFC-0008 first, then RFC-0007 Run/Step substrate, RFC-0009 Agent
+  Runtime/Context, and RFC-0010 domain layer, with all later RFCs integrating
+  through plugin/service/Effect contracts. RFC-0009 no longer depends on
+  RFC-0010; RFC-0024/0028/0030 do not depend on Planned RFC-0026/0027; and
+  cross-domain recovery/live-programming references point to the sole owner.
+
+Enforced by RFC metadata/dependency tests, documentation ownership guards, and
+architecture tests that reject duplicate security/capability APIs, legacy
+Agent Instance/Agent State/Turn target terminology, stale RFC-0015 recovery
+ownership, RFC-0001 Event Bus ownership, duplicate plugin lifecycle models, and
+non-acyclic or coarse dependency declarations.

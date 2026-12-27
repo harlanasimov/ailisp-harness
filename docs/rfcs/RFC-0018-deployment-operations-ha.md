@@ -8,8 +8,8 @@
 | Implementation | Baseline |
 | Category | Deployment / Operations / HA |
 | Version | 0.1.0 |
-| Depends On | RFC-0005, RFC-0008, RFC-0012, RFC-0015, RFC-0017, RFC-0025, RFC-0028 |
-| Related RFCs | RFC-0001, RFC-0002, RFC-0006, RFC-0009, RFC-0011, RFC-0013, RFC-0014, RFC-0016 |
+| Depends On | RFC-0002, RFC-0005, RFC-0007, RFC-0008, RFC-0009, RFC-0010, RFC-0012, RFC-0015, RFC-0016, RFC-0017, RFC-0025, RFC-0028 |
+| Related RFCs | RFC-0001, RFC-0006, RFC-0011, RFC-0013, RFC-0014, RFC-0019, RFC-0024 |
 | Target Runtime | Common Lisp / SBCL |
 | Persistence | PostgreSQL (replaceable provider; not a Kernel dependency) |
 | Created | 2026-12-22 |
@@ -1337,7 +1337,7 @@ PostgreSQL is the initial default backend provider for the persistence service, 
 - Runtime State.
 - Agent Run.
 - Task.
-- Turn.
+- Step.
 - Step.
 - Event Log.
 - Checkpoint.
@@ -1474,7 +1474,7 @@ After restoring the database, the following must be executed:
 
 ### 14.1 Recovery Principles
 
-Agent Run recovery must follow RFC-0009, RFC-0015, and RFC-0028; RFC-0018 integrates it into the deployment/fault-handling process.
+Agent Run recovery must follow RFC-0007 (Run lifecycle), RFC-0015 (persistence storage primitives), and RFC-0028 (execution recovery semantics); RFC-0009 Agent Runtime/Context consumes recovery results. RFC-0018 integrates it into the deployment/fault-handling process.
 
 This RFC is responsible for integrating it into the deployment fault-handling process.
 
@@ -2673,13 +2673,13 @@ Objective: Establish a complete production operations system.
 | RFC-0001 | Image, Runtime instance, Kernel, Plugin, and host lifecycle relationship |
 | RFC-0002 | Kernel mechanisms and kernel start/stop only; no Runtime Manager, lease, scheduler, or worker-registry primitives |
 | RFC-0006 | Model Provider Failover, Rate Limit, and Gateway Health |
-| RFC-0009 | Agent Run, Task, Checkpoint, and Recovery |
+| RFC-0007 | Agent Run lifecycle and Run Manager; recovery boundary consumes RFC-0028 |
 | RFC-0008 | Plugin Packaging/Plugin Manager, Version, Compatibility; lifecycle semantics RFC-0003 |
 | RFC-0011 | Multi-Agent Task Ownership and Coordination |
 | RFC-0012 | Worker Isolation, Security Policy, and Execution Reconciliation |
 | RFC-0013 | Memory Persistence, Index Recovery, and Data Consistency |
 | RFC-0014 | Definition Version, Activation, and Rollback |
-| RFC-0015 | Event Log, Outbox, Checkpoint, Recovery, and Idempotency |
+| RFC-0015 | Event Log, Outbox, Checkpoint storage primitives, and Idempotency; recovery semantics owned by RFC-0028 |
 | RFC-0025 | Image Lifecycle, Live Programming, Runtime Introspection, and Controlled Updates |
 | RFC-0016 | Development Environment, Development Sessions, and Production REPL |
 | RFC-0017 | Logs, Metrics, Traces, Evaluation, SLO, and Regression Detection |

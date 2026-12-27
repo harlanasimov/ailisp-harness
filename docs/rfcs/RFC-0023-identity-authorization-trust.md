@@ -8,8 +8,8 @@
 | Implementation | Baseline |
 | Category | Identity / Authorization / Trust |
 | Version | 0.1.0 |
-| Depends On | RFC-0008, RFC-0009, RFC-0011, RFC-0012, RFC-0013, RFC-0014, RFC-0015 |
-| Related RFCs | None |
+| Depends On | RFC-0002, RFC-0003, RFC-0004, RFC-0005, RFC-0008, RFC-0009, RFC-0010, RFC-0015 |
+| Related RFCs | RFC-0001, RFC-0006, RFC-0007, RFC-0011, RFC-0012, RFC-0013, RFC-0014, RFC-0016, RFC-0017, RFC-0019, RFC-0020, RFC-0021, RFC-0022, RFC-0025, RFC-0029, RFC-0030 |
 | Created | 2026-12-22 |
 | Scope | Common Lisp-native Agent Harness |
 | Architecture | Modular Monolith implementation layers with All-Plugin Runtime composition |
@@ -52,6 +52,8 @@ Core principle:
 > Identity proves who the subject is; authorization determines what the subject can do; trust determines under what conditions the system accepts the subject and its behavior; and delegation determines how permissions are transferred in a constrained manner between subjects.
 
 An Agent cannot declare its own identity, create permissions, elevate its trust level, or expand its delegation scope.
+
+**Ownership boundary:** RFC-0023 is the sole normative owner of identity, Principal, authentication, authorization decisions, `auth-capability` issuance/validation/delegation/revocation, Tenant, Trust, security policy decisions, and the Security Manager coordination entry point. RFC-0012 owns execution backends/profiles/isolation and consumes RFC-0023 authorization decisions and `auth-capability` contracts; RFC-0024 owns governance, risk, human approval, and policy lifecycle; RFC-0030 owns production isolation levels and providers. RFC-0012 and RFC-0030 MUST NOT define a second authorization engine, capability issuance API, or capability model.
 
 ---
 
@@ -160,12 +162,12 @@ Establish a unified Identity and Trust Plane:
 This RFC does not redefine:
 
 - Agent Loop and Agent lifecycle: RFC-0009.
-- Plugin installation and lifecycle: RFC-0008.
+- Plugin packaging and Plugin Manager implementation: RFC-0008; plugin lifecycle semantics: RFC-0003.
 - Multi-Agent orchestration and collaboration protocols: RFC-0011.
 - Execution Sandbox and execution isolation: RFC-0012.
 - Memory data model: RFC-0013.
 - Definition DSL: RFC-0014.
-- Persistence and event recovery: RFC-0015.
+- Persistence storage substrate: RFC-0015; execution checkpoint/undo/recovery semantics: RFC-0028.
 - Workflow execution semantics: RFC-0021.
 - Skill and Tool Marketplace: RFC-0022.
 
@@ -575,39 +577,37 @@ Principal is a core object of the authorization system.
 
 ## 6.5 Agent Identity
 
-Each Agent Definition and Agent Instance must have an independent identity concept.
+Each Agent Definition (RFC-0009) and execution Run (RFC-0007) must have an independent identity concept; there is no separate mutable runtime instance identity in the target security model.
 
 ```text
-Agent Definition
+Agent Definition (RFC-0009)
       |
       v
-Agent Identity
+Agent Definition Identity
       |
       v
-Agent Instance
+Agent Run Identity (RFC-0007)
       |
       v
-Agent Run
+Security Context
 ```
 
 The following must be distinguished:
 
-- Agent Definition Identity: The logical identity of an Agent definition.
-- Agent Instance Identity: The identity of a running instance.
-- Agent Run Identity: The identity context of a specific execution.
+- Agent Definition Identity: The logical identity and immutable version references of an Agent definition.
+- Agent Run Identity: The identity context of one bounded execution and its security bindings.
 
 An Agent Run must be bound to:
 
-- Agent Identity
-- Agent Instance
+- Agent Definition Identity and immutable Definition version/snapshot
 - Runtime Identity
-- Tenant
+- Tenant Context
 - Original Principal
-- Delegation Chain
-- Effective Capability
-- Definition Version
+- Current Principal and Delegation Chain
+- Effective `auth-capability`
+- Policy Snapshot and Security Context Version
 
-After an Agent restarts, a new Instance Identity can be created, but the original Agent's logical identity should not be automatically lost.
+After an execution ends, a new Run identity can be created without changing the Agent Definition identity; the Definition's logical identity and historical audit records remain intact.
 
 ## 6.6 Identity Credentials
 
@@ -892,7 +892,7 @@ The Authorization Engine adopts a compositional authorization model:
 
 Not all scenarios are required to use complex graph databases.
 
-In the initial phase, use CLOS Policy Objects and PostgreSQL; introduce specialized indexes or graph storage only when relationships become complex.
+In the initial phase, use CLOS Policy Objects and the persistence service/protocol (PostgreSQL is the initial default provider); introduce specialized indexes or graph storage only when relationships become complex.
 
 ## 9.2 Authorization Request
 
@@ -1825,9 +1825,8 @@ Agent Identity should be decoupled from the Agent Definition Lifecycle.
 For example:
 
 - An Agent Definition can update its version.
-- An Agent Instance can stop and restart.
-- An Agent Run can end.
-- The Agent Identity can remain unchanged.
+- A Run can end and a new Run can start for the same Agent Definition version or a new version.
+- Agent Definition identity remains unchanged across Runs and restarts.
 
 Deleting an Agent does not mean that its historical audit records and identity references must be deleted.
 
@@ -2350,7 +2349,9 @@ The identity and package trust of Marketplace Publishers must also be verified b
 
 # 20. Persistence Model
 
-## 20.1 PostgreSQL Tables
+## 20.1 Default Provider Schema Example (PostgreSQL)
+
+The schema below is an illustrative persistence-provider layout; identity/security modules depend only on RFC-0015 persistence protocols and never connect directly to PostgreSQL.
 
 It is recommended to create the following tables:
 
@@ -3076,7 +3077,7 @@ The first implementation of RFC-0023 must pass at least the following acceptance
 | # | Acceptance Criterion |
 |---:|---|
 | 1 | All Agents have a stable Identity |
-| 2 | Agent Instance and Agent Definition identities are separated |
+| 2 | Agent Definition and Run identities are separated |
 | 3 | Agent Run is bound to Principal Context |
 | 4 | Runtime has an independent Workload Identity |
 | 5 | Identity and Principal are separated |
@@ -3237,11 +3238,13 @@ Common Lisp Packages, CLOS objects, dynamic variables, and Runtime Contexts cann
 
 ## AD-012: Start with a Single-Process All-Plugin Runtime
 
-The first version uses SBCL + CLOS + PostgreSQL to implement a single-process
+The first version uses SBCL + CLOS + the persistence service/protocol
+(PostgreSQL as the initial default provider) to implement a single-process
 layered Modular Monolith composed at runtime through the bootstrap host and
 service-driven All-Plugin tree, without introducing independent IAM
 microservices, specialized graph databases, or complex distributed policy
-systems.
+systems. Domain/security modules depend only on persistence protocols and never
+connect directly to a database.
 
 ---
 

@@ -8,8 +8,8 @@
 | Implementation | Planned |
 | Category | Recursive Inference Runtime |
 | Version | 1.0.0 |
-| Depends On | RFC-0002, RFC-0003, RFC-0004, RFC-0006, RFC-0007, RFC-0009, RFC-0010, RFC-0012, RFC-0023, RFC-0024, RFC-0026 |
-| Related RFCs | RFC-0013 |
+| Depends On | RFC-0002, RFC-0003, RFC-0004, RFC-0006, RFC-0007, RFC-0009, RFC-0010, RFC-0012, RFC-0023, RFC-0024 |
+| Related RFCs | RFC-0013, RFC-0015, RFC-0026, RFC-0028 |
 | Project | AILisp Harness |
 
 ---
@@ -206,14 +206,14 @@ The runtime MUST preserve provenance so that final outputs can be traced to thei
 
 ## 10. Execution Isolation and Governance
 
-RLM execution MUST integrate with RFC-0023, RFC-0024, RFC-0003, and RFC-0026.
+RLM execution MUST integrate with RFC-0023, RFC-0024, RFC-0003, RFC-0012, and RFC-0030; any Definition/plugin/evaluation change that requires dynamic modification MUST use the governed RFC-0025/RFC-0026 change paths when enabled.
 
 Requirements:
 
 1. Recursive model calls MUST use authorized Model Adapters.
 2. Context operations MUST enforce resource-level access control.
 3. Tool execution MUST pass through the Effect and governance pipeline.
-4. Dynamic Lisp evaluation MUST follow RFC-0026.
+4. Dynamic Lisp evaluation MUST execute only behind RFC-0012/RFC-0030 isolation/authorization boundaries; changing Definitions or plugins MUST follow RFC-0025/RFC-0026 governed change paths.
 5. Child inferences MUST inherit applicable identity, trust, and policy constraints.
 6. Recursive execution MUST NOT bypass approval requirements through delegation.
 7. Untrusted code MUST execute within appropriate OS-level isolation.
@@ -290,7 +290,7 @@ An implementation conforms to this RFC when:
 - **RFC-0004:** Defines Service Registry and Event System.
 - **RFC-0007:** Defines Agent Execution Runtime and Run Lifecycle.
 - **RFC-0010:** Defines Session, Workspace, Task, and Artifact.
-- **RFC-0026:** Defines Self-Modification, Code Validation, and Recovery.
+- **RFC-0026:** Defines Self-Modification, Code Validation, and Change Recovery (Related; any self-modification path is opt-in and governed).
 
 An Agent Run MAY invoke one or more Inferences. An Inference MAY contain recursive child inferences, but MUST remain an independent execution domain with its own lifecycle and budgets.
 

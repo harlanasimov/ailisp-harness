@@ -8,8 +8,8 @@
 | Implementation | Baseline |
 | Category | Developer Experience / Debugging / Workbench |
 | Version | 0.1.0 |
-| Depends On | RFC-0006, RFC-0007, RFC-0008, RFC-0009, RFC-0012, RFC-0013, RFC-0014, RFC-0015, RFC-0016, RFC-0017, RFC-0018, RFC-0025 |
-| Related RFCs | RFC-0001, RFC-0011 |
+| Depends On | RFC-0006, RFC-0007, RFC-0008, RFC-0009, RFC-0010, RFC-0012, RFC-0014, RFC-0015, RFC-0016, RFC-0017, RFC-0018, RFC-0023, RFC-0025, RFC-0028 |
+| Related RFCs | RFC-0001, RFC-0011, RFC-0013, RFC-0020 |
 | Target Runtime | Common Lisp / SBCL |
 | Object Model | CLOS |
 | Persistence | Persistence service/protocol (PostgreSQL is the initial default backend provider) |
@@ -29,7 +29,7 @@ The Workbench is not merely a graphical management interface; it is the unified 
 It needs to integrate the following capabilities:
 
 1. **Unified REPL**: A unified interactive development entry point supporting runtime inspection, object inspection, definition loading, code compilation, and controlled dynamic modification.
-2. **Trace Explorer**: Browse the complete execution chain of Agent Run, Turn, Step, Model Request, Tool Call, Memory Retrieval, Execution, and Handoff.
+2. **Trace Explorer**: Browse the complete execution chain of Agent Run, Step, Model Request, Tool Call, Memory Retrieval, Execution, and Handoff.
 3. **Agent Inspector**: Inspect Agent Definitions, Agent Runs, Context Snapshots, current Run state, execution budget, and resource usage in real time.
 4. **Interactive Debugger**: Support breakpoints, stepping, variable inspection, Condition/Restart inspection, thread inspection, and controlled state modification.
 5. **Definition Studio**: Support editing, expansion, validation, compilation, version management, and activation of Agent, Tool, Workflow, Policy, Plugin, Memory, and Runtime Definitions.
@@ -49,7 +49,7 @@ The Workbench must follow the responsibility boundaries of the existing RFCs:
 - RFC-0012 is responsible for execution security and permission isolation.
 - RFC-0013 is responsible for the Memory Architecture.
 - RFC-0014 is responsible for the Definition DSL.
-- RFC-0015 is responsible for Persistence, Event Sourcing, and Recovery.
+- RFC-0015 is responsible for the Persistence and Event Sourcing substrate; RFC-0028 is responsible for execution checkpoint, undo, and recovery semantics.
 - RFC-0025 is responsible for the Lisp Image Lifecycle, Live Programming, and Runtime Introspection.
 - RFC-0016 is responsible for Development Environment and REPL Integration.
 - RFC-0017 is responsible for Observability, Tracing, and Evaluation.
@@ -161,7 +161,7 @@ All development tools should center on a unified object model:
 - Runtime.
 - Agent.
 - Agent Run.
-- Agent Turn.
+- Agent Execution Step.
 - Agent Step.
 - Context Snapshot.
 - Definition.
@@ -721,7 +721,7 @@ Agent Definition (RFC-0009 :agent-registry)
 Agent Run (RFC-0007 :run-manager)
       |
       v
-Agent Turn
+Agent Step
       |
       v
 Agent Step
@@ -758,10 +758,6 @@ Agent Result
     :initarg :definition-version
     :reader inspection-definition-version)
 
-   (current-turn
-    :initarg :current-turn
-    :reader inspection-current-turn)
-
    (current-step
     :initarg :current-step
     :reader inspection-current-step)
@@ -792,9 +788,6 @@ Agent Result
 (defgeneric inspect-agent-run
     (run-id))
 
-(defgeneric inspect-agent-turn
-    (turn-id))
-
 (defgeneric inspect-agent-step
     (step-id))
 
@@ -811,7 +804,6 @@ Agent Result
 Inspector MUST display:
 
 - Run State (RFC-0007).
-- Current Turn.
 - Current Step.
 - Definition Version.
 - Model Provider.
@@ -859,7 +851,6 @@ Inspector SHOULD support event-driven refresh.
 Subscription sources:
 
 - Run State Transition.
-- Turn Started / Completed.
 - Step Started / Completed.
 - Model Request / Response.
 - Tool Invocation.
@@ -891,9 +882,7 @@ Image
        |
        +-- Agent Run
             |
-            +-- Turn
-                 |
-                 +-- Step
+            +-- Execution Step
                       |
                       +-- Context Assembly
                       |
@@ -1674,7 +1663,7 @@ Supports:
 
 `tool-preview-policy` can only represent a policy pre-check result and does not constitute final execution authorization.
 
-Real Tool Invocation MUST go through the RFC-0012 Security Manager.
+Real Tool Invocation MUST go through the RFC-0023 Security Manager and the guarded Tool Executor/Effect pipeline.
 
 ## 13.4 Tool Invocation History
 
@@ -2116,7 +2105,7 @@ Displays:
 
 The Workbench cannot by itself mark an `INDETERMINATE` Execution as successful.
 
-All Recovery Actions must go through the Recovery Manager of RFC-0015 and RFC-0018.
+All Recovery Actions must go through the Recovery Manager of RFC-0028 and the operations coordination of RFC-0018; RFC-0015 provides storage primitives only.
 
 ## 16.6 Deployment View
 
@@ -2268,7 +2257,7 @@ The Workbench must not directly write Security State.
 
 The Workbench must allow Plugins to extend it with new development tools and views.
 
-The extension mechanism should be consistent with the Plugin Packaging and Lifecycle of RFC-0008.
+The extension mechanism should be consistent with RFC-0008 Plugin Packaging/Plugin Manager and RFC-0003 Plugin Lifecycle semantics.
 
 ## 19.2 Extension Types
 
@@ -2456,7 +2445,7 @@ It should preferentially store:
 
 Business facts remain managed by their owning subsystems.
 
-Suggested PostgreSQL Tables:
+Suggested Default Provider Schema Example (PostgreSQL):
 
 ```text
 workbench_projects
@@ -3116,7 +3105,7 @@ After the implementation of RFC-0019 is complete, at least the following must be
 29. Support Evaluation Regression Reports.
 30. Support Plugin Extensions.
 31. Production is read-only by default.
-32. All administrative operations pass through RFC-0012 authorization.
+32. All administrative operations pass through RFC-0023 authorization and RFC-0024 governance.
 33. All important administrative operations generate Audit Records.
 34. The Workbench does not directly modify the authoritative state of other subsystems.
 35. The Workbench can be used through the REPL and CLI without starting the Web UI.
@@ -3127,15 +3116,16 @@ After the implementation of RFC-0019 is complete, at least the following must be
 
 | RFC | Integration |
 |---|---|
-| RFC-0001 | Core Architecture, Runtime Context, Event Bus |
+| RFC-0001 | Core Architecture overview; Event System is RFC-0004 |
 | RFC-0006 | Message IR, Model Gateway, Stream Event |
-| RFC-0009 | Agent Runtime, Agent Run, Context Snapshot, Handoff |
+| RFC-0009 | Agent Runtime, Agent Definition/Registry, Context Snapshot, Handoff |
 | RFC-0008 | Plugin Packaging/Plugin Manager and Workbench Extensions; lifecycle semantics RFC-0003 |
 | RFC-0011 | Multi-Agent Inspection, Task Coordination |
-| RFC-0012 | Security Manager, Capability, Execution Profile |
+| RFC-0012 | Execution Profile and execution isolation |
+| RFC-0023 | Security Manager, auth-capability, Identity, Authorization, Trust |
 | RFC-0013 | Memory Explorer, Retrieval Debugging |
 | RFC-0014 | Definition Studio, DSL, Macro Expansion |
-| RFC-0015 | Event Explorer, Persistence, Replay, Recovery |
+| RFC-0015 | Event Explorer, Persistence substrate, Replay storage; RFC-0028 owns recovery semantics |
 | RFC-0016 | REPL, Development Environment, Development Sessions, Debugger |
 | RFC-0025 | Image Lifecycle, Live Programming, Runtime Introspection |
 | RFC-0017 | Trace Explorer, Evaluation, Metrics |
@@ -3157,7 +3147,7 @@ This RFC finalizes the following architectural decisions:
 6. **Replay Separation**: Historical inspection, simulated replay, and true re-execution must be strictly distinguished.
 7. **Definition Studio**: Fully follows the Definition Model, DSL, and Lifecycle of RFC-0014.
 8. **Model Playground**: Fully follows the Message IR and Stream Event Protocol of RFC-0006.
-9. **Tool Explorer**: All real Tool Invocations must still go through RFC-0012.
+9. **Tool Explorer**: All real Tool Invocations must still go through the guarded Tool Executor/Effect pipeline and RFC-0023 authorization (execution isolation RFC-0012).
 10. **Memory Explorer**: Fully follows the Memory Model and Access Control of RFC-0013.
 11. **Evaluation Workbench**: Fully follows the Evaluation Model of RFC-0017.
 12. **Runtime Console**: Fully follows the Image/Live Programming contracts of RFC-0025, development workflow contracts of RFC-0016, and Runtime/Worker/Deployment Lifecycle of RFC-0018.
