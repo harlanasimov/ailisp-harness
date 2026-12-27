@@ -511,3 +511,28 @@
           (is (not (search banned text))
               "~A still uses legacy plugin lifecycle state ~A"
               relative banned))))))
+
+(test rfc-plugin-lifecycle-and-agent-contracts-are-current
+  (let ((rfc-0011 (%r0-read-file "docs/rfcs/RFC-0011-orchestration-coordination.md"))
+        (rfc-0012 (%r0-read-file "docs/rfcs/RFC-0012-execution-isolation.md"))
+        (rfc-0013 (%r0-read-file "docs/rfcs/RFC-0013-memory-knowledge.md")))
+    (is (search "Plugin Lifecycle (RFC-0008):" rfc-0012))
+    (dolist (state '("DISCOVERED" "REGISTERED" "RESOLVED" "INITIALIZED"
+                     "ACTIVATED" "DEACTIVATING" "STOPPED" "UNLOADED"))
+      (is (search state rfc-0012)
+          "RFC-0012 backend plugin lifecycle must use canonical state ~A" state))
+    (is (search "### 17.4 Plugin Lifecycle" rfc-0013))
+    (dolist (state '("Discovered" "Registered" "Resolved" "Initialized"
+                     "Activated" "Deactivating" "Stopped" "Unloaded" "Failed"))
+      (is (search state rfc-0013)
+          "RFC-0013 memory plugin lifecycle must use canonical state ~A" state))
+    (is (search ":core/agent-registry" rfc-0011))
+    (is (search ":core/run-manager" rfc-0011))
+    (is (search ":core/agent-loop" rfc-0011))
+    (is (not (search ":core/agent-manager" rfc-0011))
+        "RFC-0011 must not reference the retired :core/agent-manager contract")
+    (dolist (entry (%r0-all-rfc-texts))
+      (is (not (search "INSTALLED" (cdr entry)))
+          "RFC ~A still uses legacy plugin lifecycle state INSTALLED" (car entry))
+      (is (not (search ":core/agent-manager" (cdr entry)))
+          "RFC ~A still references retired :core/agent-manager" (car entry)))))

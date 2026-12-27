@@ -249,12 +249,14 @@ The following must be distinguished:
 
 In the All-Plugin Architecture (RFC-0008), the Multi-Agent Runtime
 components below are service-provider domains composed as built-in core plugins
-in the bootstrap-host plugin tree, not hardwired modules. `:core/agent-registry`,
-`:core/agent-loop`, `:core/agent-manager`, `:core/skills`, `:core/workflow`,
+in the bootstrap-host plugin tree, not hardwired modules. `:core/agent-registry`
+(immutable Agent Definitions), `:core/agent-loop` (replaceable execution loop),
+`:core/run-manager` (bounded Run lifecycle), `:core/skills`, `:core/workflow`,
 `:core/orchestration-scheduler`, `:core/subagent-manager`, and
 `:core/orchestration` publish kernel service contracts consumed through scoped
 lookups. Consumers MUST depend on those service contracts, not concrete
-implementation classes.
+implementation classes. The legacy agent-manager core plugin/contract is
+retired under the RFC-0007/RFC-0009 target contracts.
 
 ## 5.1 Main Components
 
@@ -290,11 +292,11 @@ The Multi-Agent Runtime consists of the following components:
 
 ### Agent Registry
 
-Manages Agent Definition, Agent Instance, Agent Capability, and Agent Availability.
+Manages immutable Agent Definitions, lookup, and Agent Capability/Availability metadata through `:agent-registry`; bounded Run lifecycle is owned by `:run-manager` (RFC-0007).
 
 ### Agent Factory
 
-Creates Agent Instances from Agent Definitions.
+Resolves Agent Definitions from `:agent-registry` and delegates execution creation to `:agent-loop`/`:run-manager` contracts.
 
 ### Task Coordinator
 
@@ -310,7 +312,7 @@ Responsible for message delivery, routing, correlation, and reliability.
 
 ### Agent Supervisor
 
-Responsible for Agent health status, run monitoring, exception recovery, and lifecycle management.
+Responsible for Agent health status, run monitoring, exception recovery, and lifecycle coordination through `:run-manager` and orchestration contracts.
 
 ### Orchestrator
 
@@ -318,7 +320,7 @@ Responsible for controlling the entire multi-Agent collaboration flow.
 
 ### Agent Runtime
 
-The actual execution engine of each Agent, defined by RFC-0009.
+The execution runtime of Agent Runs, defined by RFC-0007 and RFC-0009.
 
 ---
 
@@ -411,6 +413,8 @@ Core interfaces:
 (defgeneric list-agent-instances (registry
                                   &key state group-id))
 ```
+
+The target contract boundary is: `:agent-registry` owns immutable Agent Definitions and lookup/selection metadata, `:agent-loop` owns the replaceable execution strategy, and `:run-manager` owns bounded Run state and transitions. Orchestration may keep lightweight participant/instance references bound to Run IDs, but MUST NOT duplicate Run lifecycle state or recreate the retired `:agent-manager` authority.
 
 ## 6.3 Agent Selection
 
