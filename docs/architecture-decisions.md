@@ -586,3 +586,22 @@ Runtime Lease/Fencing durable records belong to RFC-0015 `ailh-persistence`. Lea
 Persistence is accessed only through RFC-0015 persistence protocols and service contracts. PostgreSQL is the initial default backend provider selected through plugin/profile composition; it may be replaced by another persistence backend without changing the Kernel or domain contracts.
 
 The Kernel MUST NOT depend on PostgreSQL or any database driver. Domain and capability modules depend only on persistence protocols/services and MUST NOT connect to a database directly. Durable events are stored and delivered through event-store/outbox core plugin services; the in-memory Event Bus remains process-local, best-effort, and is never the durable event source. PostgreSQL HA, backup, migrations, and operational procedures are provider-specific deployment concerns, not Kernel or domain requirements.
+
+## D50 — Split Agent-facing capability domain from generic capability discovery
+
+RFC-0022 is the single owner of the Agent-facing Skills, Tools, Tool Providers,
+Skill Packages, Capability Bundles, and Marketplace domain model, including its
+domain registries and distribution/packaging rules. RFC-0029 is the generic
+lower-layer capability metadata, Capability Catalog, query, and provider
+candidate resolution contract; it consumes RFC-0004 Service Registry, RFC-0008
+plugin lifecycle metadata, and domain definition registries without defining a
+Skill/Tool/Marketplace domain model or domain registry.
+
+RFC-0022 consumes RFC-0029 for generic capability queries/provider candidates
+and MUST NOT define a second generic Capability Registry, Service Registry, or
+provider resolver. Both reuse RFC-0004 Service Registry, RFC-0005 Composition
+Manager (sole runtime Composition Plan/Lock/activation authority), RFC-0008
+plugin lifecycle, and RFC-0003 Effect/governance boundaries. Authorization
+remains RFC-0012/RFC-0023/RFC-0024; neither discovery nor Capability Resolution
+grants execution permission or creates a second authorization path. Enforced by
+RFC dependency declarations, documentation guards, and architecture tests.

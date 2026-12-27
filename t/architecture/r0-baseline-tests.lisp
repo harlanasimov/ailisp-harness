@@ -383,6 +383,44 @@
     (is (search "| RFC-0029 | Capability discovery and resolution |"
                 roadmap))))
 
+(test rfc-capability-domain-and-catalog-ownership-are-separated
+  (let ((rfc-0022 (%r0-read-file "docs/rfcs/RFC-0022-skills-tool-marketplace.md"))
+        (rfc-0029 (%r0-read-file "docs/rfcs/RFC-0029-discovery-composition.md"))
+        (decisions (%r0-read-file "docs/architecture-decisions.md"))
+        (glossary (%r0-read-file "docs/rfcs/glossary.md"))
+        (module-map (%r0-read-file "docs/future-module-map.md")))
+    (is (search "RFC-0022 owns the Agent-facing Skills" rfc-0022))
+    (is (search "Generic runtime capability metadata, catalog queries, and provider candidate resolution are owned by RFC-0029"
+                rfc-0022))
+    (is (search "RFC-0004 is the sole Service Registry and Event System" rfc-0022))
+    (is (search "RFC-0005 is the sole Profile/Bundle/Composition Manager" rfc-0022))
+    (is (search "RFC-0008 owns plugin manifests and lifecycle" rfc-0022))
+    (is (search "RFC-0003 owns the Effect pipeline" rfc-0022))
+    (is (search "MUST NOT create a second generic capability registry" rfc-0022))
+    (is (search "Agent-facing Skill Capability Bundle" rfc-0022))
+    (is (search "Authorization Capability (`auth-capability`)" rfc-0022))
+    (is (search "Authorization Feasibility Analysis" rfc-0022))
+    (is (search "**RFC-0022** owns the Agent-facing Skills, Tools, Tool Providers" rfc-0029))
+    (is (search "RFC-0029 does not depend on RFC-0022" rfc-0029))
+    (let* ((file (find 29 (%r0-rfc-pathnames) :key #'%r0-rfc-number))
+           (deps (remove-duplicates
+                  (loop for line in (%r0-rfc-dependency-lines file)
+                        append (%r0-rfc-numbers-in-line line)))))
+      (is (not (member 22 deps))
+          "RFC-0029 is the lower generic capability layer and must not depend on RFC-0022"))
+    (dolist (banned '("| Composition Engine |"
+                      "## 22.4 Composition Engine"
+                      "## 12.4 Capability Resolution"
+                      "| Capability Registry  Bundle Registry |"))
+      (is (not (search banned rfc-0022))
+          "RFC-0022 must not duplicate RFC-0029/RFC-0005 capability/composition ownership: ~A"
+          banned))
+    (is (search "## D50 — Split Agent-facing capability domain from generic capability discovery"
+                decisions))
+    (is (search "RFC-0022 Agent-facing installable skill distribution unit" glossary))
+    (is (search "generic capability metadata/catalog/query/resolution comes from RFC-0029"
+                module-map))))
+
 (test runtime-lifecycle-ownership-is-host-owned
   (let ((rfc-0001 (%r0-read-file "docs/rfcs/RFC-0001-ailisp-harness-architecture.md"))
         (rfc-0002 (%r0-read-file "docs/rfcs/RFC-0002-minimal-kernel-runtime.md"))
@@ -574,7 +612,7 @@
                     (19 . (6 7 8 9 12 13 14 15 16 17 18 25))
                     (20 . (7 8 9 11 12 14 15 17 18))
                     (21 . (5 8 9 11 12 14 15 17))
-                    (22 . (8 9 12 13 14 15 21 23))
+                    (22 . (3 4 5 8 9 12 13 14 15 21 23 29))
                     (23 . (8 9 11 12 13 14 15))
                     (24 . (8 9 12 14 15 21 23)))))
     (dolist (entry expected)

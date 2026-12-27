@@ -3,8 +3,8 @@
 - **Project:** AILisp Harness
 - **Status:** Proposed
 - **Category:** Core Architecture
-- **Version:** 1.1
-- **Depends On:** RFC-0002, RFC-0003, RFC-0004, RFC-0005, RFC-0008, RFC-0022, RFC-0023, RFC-0024
+- **Version:** 1.2
+- **Depends On:** RFC-0002, RFC-0003, RFC-0004, RFC-0005, RFC-0008, RFC-0023, RFC-0024
 
 ## 1. Abstract
 
@@ -18,8 +18,11 @@ Single ownership is explicit:
 - **RFC-0008** is the sole plugin manifest and lifecycle contract.
 - **RFC-0005** is the sole authority for Profiles, Bundles, Composition Manager, Composition Plan, Composition Lock Manifest, and composition activation/deactivation.
 - **RFC-0029** defines only the plugin-layer Capability Catalog, capability queries, and provider resolution. It MUST NOT create a second Kernel Registry, Service Registry, plugin lifecycle, composition lifecycle, Composition Plan, or Composition Lock Manifest.
+- **RFC-0022** owns the Agent-facing Skills, Tools, Tool Providers, Skill Packages, Capability Bundles, and Marketplace domain model. RFC-0029 supplies generic capability metadata/catalog/query/resolution consumed by RFC-0022 and other upper layers; it MUST NOT define a parallel Skill/Tool/Provider/Marketplace domain model or domain registry.
 
-The Capability Catalog is a derived query index over authoritative metadata from RFC-0004, RFC-0008, and domain definition registries. Resolution returns explainable candidate provider selections; composition and activation decisions flow through RFC-0005.
+The Capability Catalog is a derived query index over authoritative metadata from RFC-0004, RFC-0008, and domain definition registries (including the RFC-0022 Skill/Tool/Provider domain registries). Resolution returns explainable candidate provider selections; composition and activation decisions flow through RFC-0005.
+
+Both RFC-0022 and RFC-0029 reuse the RFC-0004 Service Registry, RFC-0005 Composition Manager, RFC-0008 plugin lifecycle, and RFC-0003 Effect/governance boundaries; neither creates a second runtime registry or execution authorization path.
 
 **Capability discovery answers what the runtime can do and which providers may satisfy a query; RFC-0005 determines how the runtime is composed and activated.**
 
@@ -253,6 +256,7 @@ An implementation conforms to this RFC when:
 9. Provider changes and failures are observable through RFC-0004 events, and stale capabilities are not reported as available.
 10. Capability invocation follows RFC-0003/RFC-0024 governance and Effect mechanisms.
 11. Capability catalog, query, and resolution operate independently of the Kernel.
+12. Agent-facing Skills, Tools, Tool Providers, Capability Bundles, and Marketplace remain owned by RFC-0022; RFC-0029 does not replace those domain registries or models.
 
 ## 12. Relationship to Other RFCs
 
@@ -262,11 +266,11 @@ An implementation conforms to this RFC when:
 - **RFC-0005:** Defines the sole Profile, Bundle, Composition Manager, Composition Plan, and Composition Lock Manifest authority.
 - **RFC-0008:** Defines Plugin Packaging and Lifecycle metadata consumed by the catalog.
 - **RFC-0014:** Defines Lisp-native DSL and Definition versioning where capabilities are declared by Definitions.
-- **RFC-0022:** Defines Agent Skills, Tool Discovery, and Capability Marketplace.
+- **RFC-0022:** Defines the upper-layer Agent-facing Skills, Tools, Tool Providers, Skill Packages, Capability Bundles, and Marketplace domain model; it consumes RFC-0029 generic capability metadata/catalog/resolution.
 - **RFC-0023:** Defines Identity, Authorization, and Trust Management.
 - **RFC-0024:** Defines Governance, Human Oversight, and Policy Lifecycle Management.
 
-RFC-0022 defines how Agent-facing Skills and Tools use discoverable capabilities. RFC-0004 owns service availability. RFC-0005 owns composition and activation. Neither Capability nor Capability Resolution replaces those domain-specific models.
+RFC-0029 is the generic lower capability metadata/discovery layer; RFC-0022 is an upper Agent-facing domain model that consumes it. RFC-0022 owns Skill/Tool/Provider domain registries and Marketplace distribution; RFC-0029 does not depend on RFC-0022 and does not define Skills, Tools, Tool Providers, Capability Bundles, or Marketplace. RFC-0004 owns service availability; RFC-0005 owns runtime composition and activation; RFC-0008 owns plugin lifecycle; RFC-0003/RFC-0012/RFC-0023/RFC-0024 own Effect/governance authorization. Neither RFC-0029 Capability Resolution nor RFC-0022 discovery grants execution permission.
 
 ## 13. Final Principles
 

@@ -62,7 +62,7 @@ service-provider domains rather than hardwired runtime modules.
 | RFC-0026 | [RFC-0026](./RFC-0026-self-modification.md) | Self-Modification, Code Validation and Recovery | Proposed |
 | RFC-0027 | [RFC-0027](./RFC-0027-RLM-recursive-runtime.md) | RLM and Recursive Inference Runtime | Proposed |
 | RFC-0028 | [RFC-0028](./RFC-0028-checkpoint-undo-recovery.md) | Execution Checkpoint, Undo and Recovery | Proposed |
-| RFC-0029 | [RFC-0029](./RFC-0029-discovery-composition.md) | Capability Discovery and Resolution | Proposed |
+| RFC-0029 | [RFC-0029](./RFC-0029-discovery-composition.md) | Generic Capability Catalog, Query and Provider Resolution | Proposed |
 | RFC-0030 | [RFC-0030](./RFC-0030-runtime-isolation.md) | Production Runtime Isolation and Security Boundaries | Proposed |
 
 ## Conventions

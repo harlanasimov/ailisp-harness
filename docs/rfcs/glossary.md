@@ -188,7 +188,7 @@ Primary sources: RFC-0009, RFC-0012, RFC-0022.
 | **Tool Runtime** | Runtime layer that executes and governs tools independently of specific execution backends. | RFC-0001, RFC-0009 |
 | **Tool Definition / Tool Call / Tool Result** | Schema and metadata vs structured invocation vs structured output or error. | RFC-0006, RFC-0009, RFC-0022 |
 | **Tool Choice** | Model request policy controlling whether and how tools may be called. | RFC-0006 |
-| **Tool Registry** | Registry of available tool definitions. | RFC-0009 |
+| **Tool Registry** | RFC-0022 Agent-facing domain registry of available tool definitions; distinct from the RFC-0004 Service Registry and RFC-0029 generic Capability Catalog. | RFC-0009, RFC-0022 |
 | **Tool Execution Pipeline** | The runtime pipeline applying validation, authorization, approval, sandbox, retry, and output handling to tool execution. | RFC-0001, RFC-0012 |
 | **Tool Permission** | Declarative authorization requirements attached to a tool. | RFC-0012 |
 | **Permission** | An allowed operation or access granted by authorization and policy. | RFC-0012, RFC-0023 |
@@ -296,10 +296,10 @@ Primary sources: RFC-0022, RFC-0023, RFC-0024.
 | English | Definition | RFC |
 | --- | --- | --- |
 | **Skill** | Reusable task knowledge and behavior guidance describing how to accomplish a class of tasks; not the same as a Tool. | RFC-0022 |
-| **Skill Package / Capability Bundle** | An installable, versioned skill distribution unit vs a composed, verified capability set (qualified identifier `skill-bundle`); not the same as a Runtime Composition Bundle (RFC-0005) or `auth-capability`. | RFC-0022, RFC-0005 |
+| **Skill Package / Capability Bundle** | RFC-0022 Agent-facing installable skill distribution unit vs composed skill capability set (qualified identifier `skill-bundle`); owned domain model distinct from the RFC-0005 Runtime Composition Bundle/Composition Plan/Lock, RFC-0029 generic Capability Catalog, and `auth-capability`. | RFC-0022, RFC-0005, RFC-0029 |
 | **Tool Provider** | A local module, plugin, or remote service that implements Tool definitions. | RFC-0022 |
 | **Marketplace** | Discovery, publication, installation, update, and distribution mechanism for capabilities. | RFC-0022 |
-| **Tool Discovery / Capability Selection** | Finding available tools vs selecting suitable skills/tools for a task context. | RFC-0022 |
+| **Tool Discovery / Capability Selection** | RFC-0022 Agent-facing discovery of available domain tools vs selecting suitable skills/tools for a task context; generic runtime capability discovery/provider resolution belongs to RFC-0029. | RFC-0022, RFC-0029 |
 | **Identity** | A record uniquely identifying an entity; identity alone grants no permission. | RFC-0023 |
 | **Principal** | A security subject recognized by the authorization system and participating in decisions. | RFC-0023 |
 | **Subject / Actor** | The Principal on whose behalf a request is made vs the Principal directly performing an operation; they may differ. | RFC-0023 |
@@ -351,7 +351,7 @@ Primary sources: RFC-0002, RFC-0003, RFC-0004, RFC-0005, RFC-0029.
 | **Configuration Precedence** | Ordered resolution: Plugin Defaults → Bundle Configuration → Profile Configuration → Environment Configuration → Explicit Runtime Overrides; higher priority may override unless restricted or immutable, and secrets are never exposed. | RFC-0005 |
 | **Runtime Capability** | A declared, discoverable unit of runtime functionality with a Capability Contract, independent of provider identity; distinct from an authorization Capability (RFC-0023). | RFC-0029 |
 | **Capability Contract** | Machine-readable interface, version, schemas, required dependencies, permissions, provider identity, and lifecycle/availability information for a Runtime Capability. | RFC-0029 |
-| **Capability Provider / Capability Catalog** | A plugin/service/definition implementing a Capability Contract vs the RFC-0029 plugin-layer derived query index over RFC-0004 service state and RFC-0008 plugin metadata; it is not a second lower Service Registry or composition authority. | RFC-0029 |
+| **Capability Provider / Capability Catalog** | A plugin/service/definition implementing a Capability Contract vs the RFC-0029 generic plugin-layer derived query index over RFC-0004 service state, RFC-0008 plugin metadata, and domain definition registries; it is not a second lower Service Registry, composition authority, or replacement for RFC-0022 Skill/Tool/Marketplace domain registries. | RFC-0029, RFC-0022 |
 | **Capability Discovery / Capability Resolution** | Structured queries distinguishing declared, available, compatible, and authorized capabilities vs selection of a compatible provider for a consumer query; discovery never grants invocation permission. | RFC-0029 |
 
 ### 3.9 Agent Runs, Domain Entities, Recursive Inference, and Recovery

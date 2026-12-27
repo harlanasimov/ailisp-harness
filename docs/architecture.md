@@ -494,7 +494,7 @@ security boundaries.
 | RFC-0026 | Governed self-modification, validation pipeline, deployment, rollback/recovery | future `ailh-change` over `ailh-image`, `ailh-security`, `ailh-governance`, and `ailh-persistence` |
 | RFC-0027 | RLM / recursive inference runtime, programmable context environment, inference budgets/traces | future `ailh-inference` |
 | RFC-0028 | Execution checkpoint, undo/compensation, recovery plans, execution journal | `ailh-persistence`, `ailh-session`, target `ailh-agent-runtime`; future `ailh-recovery` |
-| RFC-0029 | Capability contracts, discovery/resolution, runtime composition plans | `ailh-kernel` service registry plus future `ailh-capability` |
+| RFC-0029 | Generic capability contracts, plugin-layer capability catalog/query/resolution; results feed RFC-0005 composition plans/locks; no composition lifecycle | RFC-0004 Service Registry/RFC-0008 metadata plus future `ailh-capability` |
 | RFC-0030 | Production runtime isolation, trust boundaries, capability permissions, incident recovery | `ailh-security`, `ailh-execution-core`/`ailh-execution-adapters`; future `ailh-isolation` |
 
 Future owner modules, layer assignments, allowed dependencies, and forbidden
