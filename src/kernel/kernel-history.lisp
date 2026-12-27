@@ -67,6 +67,74 @@ Pairs are returned in chronological order."
      :data record)
     record))
 
+(defparameter +lifecycle-runtime-event-types+
+  '((:discovered . :plugin/discovered)
+    (:registered . :plugin/registered)
+    (:resolved . :plugin/resolved)
+    (:initialized . :plugin/initialized)
+    (:activated . :plugin/activated)
+    (:started . :plugin/started)
+    (:deactivating . :plugin/deactivating)
+    (:stopped . :plugin/stopped)
+    (:unloaded . :plugin/unloaded)
+    (:failed . :plugin/failed)
+    (:activation-blocked . :plugin/activation-blocked)
+    (:waiting . :plugin/waiting)
+    (:degraded . :plugin/degraded)
+    (:recovered . :plugin/recovered)
+    (:upgraded . :plugin/upgraded)
+    (:replaced . :plugin/replaced)
+    (:health-changed . :plugin/health-changed)
+    (:unregistered . :plugin/unregistered))
+  "Map lifecycle observer event types to dispatched runtime event types.")
+
+(defun %lifecycle-runtime-event-type (type)
+  "Return the runtime event type keyword for lifecycle event TYPE."
+  (or (cdr (assoc type +lifecycle-runtime-event-types+ :test #'eq))
+      (intern (format nil "PLUGIN/~A" (symbol-name type)) :keyword)))
+
+(defun %lifecycle-runtime-event-data (type plugin condition data)
+  "Build the validated payload plist for a lifecycle runtime event."
+  (list :plugin-id (plugin-id plugin)
+        :plugin-version (plugin-version plugin)
+        :state type
+        :from-state (getf data :from-state)
+        :to-state (getf data :to-state)
+        :operation (getf data :operation)
+        :condition condition
+        :data (copy-tree data)))
+
+(defun %publish-lifecycle-runtime-event (kernel type plugin condition data)
+  "Publish lifecycle event TYPE through KERNEL's Event Dispatcher.
+
+Publication failures are isolated and reported through diagnostics so lifecycle
+progress cannot be disrupted by event authorization or observer errors."
+  (let ((plugin-id (plugin-id plugin)))
+    (handler-case
+        (dispatch-event
+         (kernel-event-bus kernel)
+         (make-runtime-event
+          (%lifecycle-runtime-event-type type)
+          :data (%lifecycle-runtime-event-data type plugin condition data)
+          :source :kernel
+          :kernel kernel
+          :correlation-id
+          (context-correlation-id (kernel-context kernel)))
+         :mode :emit
+         :kernel kernel
+         :diagnostics-context (kernel-context kernel))
+      (error (publish-error)
+        (diagnostics-emit
+         (kernel-context kernel) :warn
+         (format nil "Lifecycle event ~S publication for plugin ~S failed: ~A"
+                 type plugin-id publish-error)
+         :data (list :event-type type
+                     :runtime-event-type
+                     (%lifecycle-runtime-event-type type)
+                     :plugin-id plugin-id
+                     :condition publish-error))))
+    nil))
+
 (defun %emit-event (kernel type plugin &key condition data)
   "Emit a lifecycle EVENT to observers and diagnostics for KERNEL.
 
@@ -103,4 +171,5 @@ diagnostics; they never interrupt kernel lifecycle operations."
                       :data (list :event-type type
                                   :plugin-id plugin-id
                                   :condition condition))
+    (%publish-lifecycle-runtime-event kernel type plugin condition data)
     event))

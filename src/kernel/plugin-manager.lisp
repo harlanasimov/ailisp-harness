@@ -194,6 +194,32 @@
           (typep (getf entry :condition) 'scope-cleanup-timeout))
         errors))
 
+(defun %plugin-manager-cancel-event-handler-fibers (kernel plugin deadline timeout)
+  "Cancel and join active event-handler fibers owned by PLUGIN.
+
+Returns (VALUES CANCELLED-P REMAINING-FIBERS)."
+  (let ((plugin-id (plugin-id plugin))
+        (fibers '()))
+    (dolist (fiber (fiber-supervisor-fibers (kernel-fiber-supervisor kernel)))
+      (when (and (eq (getf (fiber-metadata fiber) :listener-owner) plugin-id)
+                 (not (fiber-completed-p fiber)))
+        (setf fibers (append fibers (list fiber)))))
+    (dolist (fiber fibers)
+      (fiber-cancel fiber
+                    (format nil "Plugin ~S deactivated." plugin-id)))
+    (let ((remaining '()))
+      (dolist (fiber fibers)
+        (handler-case
+            (progn
+              (fiber-join fiber
+                          :timeout (%remaining-shutdown-timeout deadline timeout)
+                          :signal-errors nil)
+              (unless (fiber-completed-p fiber)
+                (setf remaining (append remaining (list fiber)))))
+          (error ()
+            (setf remaining (append remaining (list fiber))))))
+      (values (null remaining) remaining))))
+
 (defun %call-with-plugin-timeout (plugin operation timeout thunk)
   (%validate-shutdown-timeout plugin operation timeout)
   (cond
@@ -646,34 +672,47 @@ the condition is re-signaled."
   (let* ((kernel (plugin-manager-kernel manager))
          (context (kernel-context kernel)))
     (%plugin-mark-owned-services-unavailable kernel plugin)
-    (multiple-value-bind (effect-drained-p effect-remaining)
-        (%plugin-manager-drain-effects
-         kernel plugin (%remaining-shutdown-timeout deadline timeout))
-      (unless effect-drained-p
+    (multiple-value-bind (event-handlers-cancelled-p remaining-event-handlers)
+        (%plugin-manager-cancel-event-handler-fibers
+         kernel plugin deadline timeout)
+      (unless event-handlers-cancelled-p
         (diagnostics-emit
          context :error
-         (format nil "Plugin ~S still had ~D active Effect~:P during deactivation."
-                 (plugin-id plugin) (length effect-remaining))
+         (format nil "Plugin ~S still had ~D active event handler fiber~:P during deactivation."
+                 (plugin-id plugin) (length remaining-event-handlers))
          :data (list :plugin-id (plugin-id plugin)
-                     :remaining-effects effect-remaining)))
-      (let* ((disposal-errors
-               (%dispose-plugin-scope
-                kernel (plugin-id plugin)
-                :timeout (%remaining-shutdown-timeout deadline timeout)))
-             (cleanup-timeout-p (%scope-cleanup-timeout-p disposal-errors)))
-        (when disposal-errors
+                     :remaining-handlers
+                     (mapcar #'fiber-id remaining-event-handlers))))
+      (multiple-value-bind (effect-drained-p effect-remaining)
+          (%plugin-manager-drain-effects
+           kernel plugin (%remaining-shutdown-timeout deadline timeout))
+        (unless effect-drained-p
           (diagnostics-emit
            context :error
-           (format nil "Plugin ~S scope disposal reported ~D error~:P."
-                   (plugin-id plugin) (length disposal-errors))
+           (format nil "Plugin ~S still had ~D active Effect~:P during deactivation."
+                   (plugin-id plugin) (length effect-remaining))
            :data (list :plugin-id (plugin-id plugin)
-                       :errors disposal-errors)))
-        (when (or cleanup-timeout-p (not effect-drained-p))
-          (error 'plugin-shutdown-timeout
-                 :plugin plugin
-                 :operation operation
-                 :timeout-seconds timeout))
-        plugin))))
+                       :remaining-effects effect-remaining)))
+        (let* ((disposal-errors
+                 (%dispose-plugin-scope
+                  kernel (plugin-id plugin)
+                  :timeout (%remaining-shutdown-timeout deadline timeout)))
+               (cleanup-timeout-p (%scope-cleanup-timeout-p disposal-errors)))
+          (when disposal-errors
+            (diagnostics-emit
+             context :error
+             (format nil "Plugin ~S scope disposal reported ~D error~:P."
+                     (plugin-id plugin) (length disposal-errors))
+             :data (list :plugin-id (plugin-id plugin)
+                         :errors disposal-errors)))
+          (when (or cleanup-timeout-p
+                    (not effect-drained-p)
+                    (not event-handlers-cancelled-p))
+            (error 'plugin-shutdown-timeout
+                   :plugin plugin
+                   :operation operation
+                   :timeout-seconds timeout))
+          plugin)))))
 
 (defmethod plugin-manager-deactivate ((manager plugin-manager) plugin-id
                                       &key (timeout +default-shutdown-timeout+))
@@ -736,40 +775,53 @@ error is re-signaled without disposing resources."
                                    :reason condition))
           (error condition))))
     (%plugin-mark-owned-services-unavailable kernel plugin)
-    (multiple-value-bind (effect-drained-p effect-remaining)
-        (%plugin-manager-drain-effects
-         kernel plugin
-         (%remaining-shutdown-timeout deadline timeout))
-      (unless effect-drained-p
+    (multiple-value-bind (event-handlers-cancelled-p remaining-event-handlers)
+        (%plugin-manager-cancel-event-handler-fibers
+         kernel plugin deadline timeout)
+      (unless event-handlers-cancelled-p
         (diagnostics-emit
          context :error
-         (format nil "Plugin ~S still had ~D active Effect~:P during stop."
-                 (plugin-id plugin) (length effect-remaining))
+         (format nil "Plugin ~S still had ~D active event handler fiber~:P during stop."
+                 (plugin-id plugin) (length remaining-event-handlers))
          :data (list :plugin-id (plugin-id plugin)
-                     :remaining-effects effect-remaining)))
-      (let* ((disposal-errors
-               (%dispose-plugin-scope
-                kernel (plugin-id plugin)
-                :timeout (%remaining-shutdown-timeout deadline timeout)))
-             (cleanup-timeout-p (%scope-cleanup-timeout-p disposal-errors)))
-        (unless (eq (plugin-state plugin) :stopped)
-          (transition-plugin-state plugin :stopped :operation operation))
-        (setf (%plugin-failure-condition plugin) nil)
-        (%clear-plugin-optional-degraded-state kernel (plugin-id plugin))
-        (when disposal-errors
-          (diagnostics-emit context :error
-                            (format nil "Plugin ~S scope disposal reported ~D error~:P."
-                                    (plugin-id plugin) (length disposal-errors))
-                            :data (list :plugin-id (plugin-id plugin)
-                                        :errors disposal-errors)))
-        (setf (%kernel-start-order kernel)
-              (remove plugin (%kernel-start-order kernel) :test #'eq))
-        (when (or cleanup-timeout-p (not effect-drained-p))
-          (error 'plugin-shutdown-timeout
-                 :plugin plugin
-                 :operation operation
-                 :timeout-seconds timeout))
-        plugin))))
+                     :remaining-handlers
+                     (mapcar #'fiber-id remaining-event-handlers))))
+      (multiple-value-bind (effect-drained-p effect-remaining)
+          (%plugin-manager-drain-effects
+           kernel plugin
+           (%remaining-shutdown-timeout deadline timeout))
+        (unless effect-drained-p
+          (diagnostics-emit
+           context :error
+           (format nil "Plugin ~S still had ~D active Effect~:P during stop."
+                   (plugin-id plugin) (length effect-remaining))
+           :data (list :plugin-id (plugin-id plugin)
+                       :remaining-effects effect-remaining)))
+        (let* ((disposal-errors
+                 (%dispose-plugin-scope
+                  kernel (plugin-id plugin)
+                  :timeout (%remaining-shutdown-timeout deadline timeout)))
+               (cleanup-timeout-p (%scope-cleanup-timeout-p disposal-errors)))
+          (unless (eq (plugin-state plugin) :stopped)
+            (transition-plugin-state plugin :stopped :operation operation))
+          (setf (%plugin-failure-condition plugin) nil)
+          (%clear-plugin-optional-degraded-state kernel (plugin-id plugin))
+          (when disposal-errors
+            (diagnostics-emit context :error
+                              (format nil "Plugin ~S scope disposal reported ~D error~:P."
+                                      (plugin-id plugin) (length disposal-errors))
+                              :data (list :plugin-id (plugin-id plugin)
+                                          :errors disposal-errors)))
+          (setf (%kernel-start-order kernel)
+                (remove plugin (%kernel-start-order kernel) :test #'eq))
+          (when (or cleanup-timeout-p
+                    (not effect-drained-p)
+                    (not event-handlers-cancelled-p))
+            (error 'plugin-shutdown-timeout
+                   :plugin plugin
+                   :operation operation
+                   :timeout-seconds timeout))
+          plugin)))))
 
 (defmethod plugin-manager-stop ((manager plugin-manager) plugin-id
                                 &key (timeout +default-shutdown-timeout+))

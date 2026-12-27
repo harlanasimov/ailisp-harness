@@ -432,23 +432,36 @@ Runtime events carry an immutable identifier, type, version, source,
 creation timestamp, optional correlation/causation identifiers, and
 property-list payload. Event contracts registered through `ailh-event-catalog`
 in the kernel `event-contract-registry` validate dispatch mode and payload
-schema before listeners run. Subscriptions support priority ordering,
-`once`, scope/owner lifecycle cleanup, and optional function or property-list
-filters. Dispatch modes are `:emit`, `:cascade`, `:parallel`, `:serial`,
-`:bail`, and `:async`. `:parallel` and `:async` run each listener in a managed
-Kernel Fiber with a child Context/Scope and inherited cancellation; the
-execution Context is available via `event-context-execution-context`, and
-listener authorization is rechecked at the worker boundary. Listener failures
-are isolated, recorded in the dispatch context, and reported through injected
-diagnostics without being silently discarded. `:async` returns immediately and
-`event-context-wait` joins the fibers (optionally under a shared `:timeout`)
-and merges results and errors deterministically in listener order;
-`event-context-cancel` cancels pending listener fibers. Timed-out or cancelled
-listener fibers are cancelled and recorded as listener errors. In-memory delivery semantics are explicitly process-local,
-best-effort, non-durable across process termination, potentially duplicating
-delivery under async execution or retry, and without global ordering
-guarantees; durable delivery, replay, and cross-process messaging belong to
-dedicated plugins.
+schema before listeners run. Plugin lifecycle observer events are also
+published through the Event Dispatcher as `:plugin/<state>` typed events
+(`:plugin/registered`, `:plugin/activated`, `:plugin/deactivating`,
+`:plugin/stopped`, `:plugin/failed`, `:plugin/activation-blocked`,
+`:plugin/degraded`, `:plugin/recovered`, `:plugin/upgraded`, and related
+types) with validated payloads carrying plugin id/version, state, transition
+fields, operation, and condition. Lifecycle publication failures are isolated
+and reported through diagnostics so observability cannot interrupt lifecycle
+progress; lifecycle observers remain supported. Subscriptions support priority
+ordering, `once`, scope/owner lifecycle cleanup, and optional function or
+property-list filters. Listeners owned by a plugin in `:deactivating`,
+`:stopped`, `:unloaded`, or `:failed` state are ineligible for dispatch; service
+resolution is likewise refused while the owning plugin is deactivating or
+inactive, and plugin deactivation cancels active owned event-handler fibers
+before releasing resources. Dispatch modes are `:emit`, `:cascade`,
+`:parallel`, `:serial`, `:bail`, and `:async`. `:parallel` and `:async` run each
+listener in a managed Kernel Fiber with a child Context/Scope and inherited
+cancellation; the execution Context is available via
+`event-context-execution-context`, and listener authorization is rechecked at
+the worker boundary. Listener failures are isolated, recorded in the dispatch
+context, and reported through injected diagnostics without being silently
+discarded. `:async` returns immediately and `event-context-wait` joins the
+fibers (optionally under a shared `:timeout`) and merges results and errors
+deterministically in listener order; `event-context-cancel` cancels pending
+listener fibers. Timed-out or cancelled listener fibers are cancelled and
+recorded as listener errors. In-memory delivery semantics are explicitly
+process-local, best-effort, non-durable across process termination, potentially
+duplicating delivery under async execution or retry, and without global
+ordering guarantees; durable delivery, replay, and cross-process messaging
+belong to dedicated plugins.
 
 ### Shared registries and conformance
 
@@ -506,7 +519,7 @@ security boundaries.
 | RFC-0002 | Minimal kernel and kernel mechanisms only (kernel start/stop, context, service registry, event dispatcher, fibers, effects, scopes, plugin lifecycle); no Runtime Manager, leases, scheduler, or worker-registry orchestration | `ailh-kernel`, `ailh-platform`, foundation contracts |
 | RFC-0003 | Sole plugin lifecycle semantics authority (states, transitions, operations, dependency ordering, failure/recovery), plus context, scope, resource ownership, and effect-handler pipeline | `ailh-kernel` plugin manager lifecycle/scopes/controls, `ailh-boot` activation transaction; R1 uses `resource-owner`/`scope-resource` for cleanup and Effect/Effect Handler/Effect Pipeline for controlled operations; R2 implements the canonical discover-to-unload lifecycle state machine and semantics; RFC-0008 owns manifest/packaging declarations |
 | RFC-0008 | Plugin packaging, manifest v2, Plugin Manager APIs/implementation, and lifecycle entry points consuming RFC-0003 semantics | `ailh-kernel` manifest/plugin-manager/loader, `ailh-boot` core catalog and plugin tree, `ailh-management` plugin store; R2 manifest v2 plus Plugin Manager discover/register/resolve/initialize/activate/deactivate/stop/unload/restart/recover implementation over RFC-0003 lifecycle |
-| RFC-0004 | Service registry lifecycle/replacement and typed event dispatch/delivery semantics | `ailh-kernel` registry/event bus, `ailh-event-catalog`; R3 implements explicit service states/dependency constraints/consumer-impact replacement, event metadata/filters/async dispatch/failure isolation/authorization, and explicit in-memory delivery semantics |
+| RFC-0004 | Service registry lifecycle/replacement and typed event dispatch/delivery semantics | `ailh-kernel` registry/event bus, `ailh-event-catalog`; R3 implements explicit service states/dependency constraints/consumer-impact replacement, event metadata/filters/async dispatch/failure isolation/authorization, lifecycle-event dispatch with registered contracts, owner-lifecycle service/event gating, handler-fiber cancellation during deactivation, and explicit in-memory delivery semantics |
 | RFC-0005 | Plugin composition, profiles, bundles, configuration precedence, lock manifests, profile switching | `ailh-boot` (composition/lock/profile switching), `ailh-config`, narrow `ailh-management`; R4 implements Bundle/Profile/Composition/Plan/Lock models, deterministic recursive bundle resolution, fixed five-tier precedence, governed resolution, life-cycle activation/deactivation, diff-based profile switching with active-execution protection and rollback, and schema-version 1 lock manifests; `ailh-services` is the runtime-config consumer and canonical profile-file facade |
 | RFC-0007 | Agent Run/Step lifecycle, Run Manager, replaceable Agent Loop boundary, limits, run events | `ailh-agent-protocol`; baseline `ailh-agent`/`ailh-agent-lifecycle`, target `ailh-agent-runtime` |
 | RFC-0009 | Immutable Agent Definition/Registry, Context management/default Agent Loop, Handoff transfer; consumes RFC-0007 Run lifecycle; no mutable Agent Instance/Agent State | `ailh-agent-protocol`, `ailh-context`, `ailh-context-bridge`, target `ailh-agent-runtime` |
@@ -696,12 +709,16 @@ reasons; optional-service degradation stays Activated and is reported through
 health plus degraded/recovered events.
 
 `plugin-manager-deactivate` runs deactivate hooks, marks plugin-owned services
-unavailable, drains/cancels in-flight Effects, and disposes the plugin Scope so
-owning resources, subscriptions, and listeners are released while the observed
-state moves to `:deactivating`. A deactivate hook failure rolls the plugin back
-to `:activated` without resource cleanup; `plugin-manager-stop` reuses the
-deactivation transition before its final stop hook and scope disposal, keeping
-timeout rollback behavior intact.
+unavailable, cancels active owned event-handler fibers, drains/cancels
+in-flight Effects, and disposes the plugin Scope so owning resources,
+subscriptions, and listeners are released while the observed state moves to
+`:deactivating`. Service resolution and event dispatch for the owning plugin are
+already refused while the state is `:deactivating`, so deactivation hooks
+cannot observe new plugin-owned work; a deactivate hook failure rolls the
+plugin back to `:activated` with service and subscription access restored
+without resource cleanup. `plugin-manager-stop` reuses the deactivation
+transition before its final stop hook and scope disposal, keeping timeout
+rollback behavior intact.
 
 ### Composition, profiles, and bundles (R4)
 

@@ -65,8 +65,11 @@ stops and restarts affected required/optional service consumers around the
 provider swap; declared injections are tracked by kernel service handles that
 resolve live provider values and report provider identity/generation. Kernel lifecycle observer event types are
 `:registered`, `:initialized`, `:waiting`, `:started`, `:degraded`,
-`:stopped`, `:failed`, and `:unregistered`. The reference plugin additionally
-emits `:hello/greet`; see its `plugin.sexp` and README.
+`:stopped`, `:failed`, and `:unregistered`. The same lifecycle transitions are
+published through the RFC-0004 Event Dispatcher as typed `:plugin/<state>`
+events (such as `:plugin/registered`, `:plugin/activated`, `:plugin/stopped`,
+`:plugin/failed`) with bootstrap event-catalog payload contracts. The reference
+plugin additionally emits `:hello/greet`; see its `plugin.sexp` and README.
 
 ## 2. Finalized service contracts
 

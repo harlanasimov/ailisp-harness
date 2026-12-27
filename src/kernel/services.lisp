@@ -4,6 +4,7 @@
                 %enforce-protected-service-provision))
 
 (declaim (ftype (function (t t &rest t) t) kernel-authorize))
+(declaim (ftype (function (t t) (or null t)) kernel-find-plugin))
 
 ;;; Active plugin scope bindings (bound dynamically by the kernel lifecycle)
 
@@ -368,6 +369,23 @@ AVAILABLE must be greater than or equal to REQUIRED."
           (max (format nil "<=~A" max))
           (t "1.0")))))
 
+(defun %service-owner-plugin-inactive-p (registry definition)
+  "Return true when DEFINITION's owning plugin is deactivating or inactive."
+  (let ((kernel (%service-registry-kernel registry))
+        (owner (service-definition-owner definition)))
+    (when (and kernel owner)
+      (let ((plugin (kernel-find-plugin kernel owner)))
+        (and plugin
+             (member (plugin-state plugin)
+                     '(:deactivating :stopped :unloaded :failed)
+                     :test #'eq))))))
+
+(defun %service-definition-resolvable-p (registry definition)
+  "Return true when DEFINITION is AVAILABLE and its owner permits access."
+  (and definition
+       (service-definition-available-p definition)
+       (not (%service-owner-plugin-inactive-p registry definition))))
+
 (defun %find-service-dependency-cycle (registry id &optional (path '()))
   (if (member id path :test #'eq)
       (append (reverse path) (list id))
@@ -391,10 +409,13 @@ AVAILABLE must be greater than or equal to REQUIRED."
                :service-id service-id
                :dependency dependency-id))
       (when (and require-available
-                 (not (service-definition-available-p dependency)))
+                 (not (%service-definition-resolvable-p registry dependency)))
         (error 'service-unavailable
                :service-id dependency-id
-               :state (service-definition-state dependency)))
+               :state (if (%service-owner-plugin-inactive-p
+                           registry dependency)
+                          :unavailable
+                          (service-definition-state dependency))))
       (let ((available-version
               (service-definition-contract-version dependency)))
         (unless (%service-dependency-constraint-p available-version declaration)
@@ -478,7 +499,7 @@ AVAILABLE must be greater than or equal to REQUIRED."
   "Return true when local service ID exists and is AVAILABLE."
   (check-type registry service-registry)
   (let ((definition (service-registry-find registry id)))
-    (and definition (service-definition-available-p definition))))
+    (%service-definition-resolvable-p registry definition)))
 
 (defun service-available-p (registry id)
   "Alias for SERVICE-REGISTRY-AVAILABLE-P."
@@ -844,10 +865,12 @@ SERVICE-HAS-DEPENDENTS unless FORCE is true."
       (error 'missing-service-dependency
              :service-id parent
              :dependency dependency))
-    (unless (service-definition-available-p definition)
+    (unless (%service-definition-resolvable-p registry definition)
       (error 'service-unavailable
              :service-id dependency
-             :state (service-definition-state definition)))
+             :state (if (%service-owner-plugin-inactive-p registry definition)
+                        :unavailable
+                        (service-definition-state definition))))
     (let ((actual-version (service-definition-contract-version definition)))
       (unless (%service-dependency-constraint-p actual-version declaration)
         (error 'service-compatibility-error
@@ -876,10 +899,12 @@ cycle tracking."
   (let ((definition (service-registry-find registry id)))
     (unless definition
       (error 'unknown-service :service-id id))
-    (unless (service-definition-available-p definition)
+    (unless (%service-definition-resolvable-p registry definition)
       (error 'service-unavailable
              :service-id id
-             :state (service-definition-state definition)))
+             :state (if (%service-owner-plugin-inactive-p registry definition)
+                        :unavailable
+                        (service-definition-state definition))))
     (%service-registry-authorize registry :resolve id
                                  :owner (service-definition-owner definition)
                                  :context context)
@@ -912,8 +937,8 @@ cycle tracking."
                    (cons
                     dependency
                     (when (and dependency-definition
-                               (service-definition-available-p
-                                dependency-definition))
+                               (%service-definition-resolvable-p
+                                registry dependency-definition))
                       (%resolve-service-dependency
                        registry declaration id next-stack context)))))
            (values-by-id (append required-values optional-values))

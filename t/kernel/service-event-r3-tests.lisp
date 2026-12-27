@@ -2,6 +2,45 @@
 
 (in-suite :ailh-service-event)
 
+(defclass r4-probe-plugin (plugin)
+  ((on-activate :initarg :on-activate
+                :initform nil
+                :accessor r4-probe-on-activate)
+   (on-deactivate :initarg :on-deactivate
+                  :initform nil
+                  :accessor r4-probe-on-deactivate)
+   (listener-calls :initform 0
+                   :accessor r4-probe-listener-calls)))
+
+(defun make-r4-probe-plugin (id service-id event-type)
+  (make-instance 'r4-probe-plugin
+                 :id id
+                 :version "1.0.0"
+                 :on-activate
+                 (lambda (plugin context)
+                   (declare (ignore context))
+                   (plugin-provide-service service-id
+                                           :value :ready
+                                           :contract-version "1.0")
+                   (plugin-listen-event
+                    event-type
+                    (lambda (event-context)
+                      (declare (ignore event-context))
+                      (incf (r4-probe-listener-calls plugin))
+                      :handled)))))
+
+(defmethod plugin-activate ((plugin r4-probe-plugin) context)
+  (let ((callback (r4-probe-on-activate plugin)))
+    (when callback
+      (funcall callback plugin context)))
+  plugin)
+
+(defmethod plugin-deactivate ((plugin r4-probe-plugin) context)
+  (let ((callback (r4-probe-on-deactivate plugin)))
+    (when callback
+      (funcall callback plugin context)))
+  plugin)
+
 ;;; R3 — Service Registry lifecycle, replacement and Event System semantics
 
 (test r3-service-lifecycle-states-and-transitions
@@ -1168,3 +1207,112 @@
         (service-registry-unregister registry :missing)
       (is (null removed))
       (is (null impact)))))
+
+(test r4-plugin-deactivation-blocks-service-resolution-and-event-dispatch
+  (let* ((kernel (make-kernel))
+         (manager (kernel-plugin-manager kernel))
+         (registry (kernel-service-registry kernel))
+         (service-id :r4/window-service)
+         (event-type :r4/window-event)
+         (plugin (make-r4-probe-plugin :r4-window service-id event-type)))
+    (kernel-register-plugin kernel plugin)
+    (kernel-start kernel)
+    (is (eq :ready (service-registry-resolve registry service-id)))
+    (kernel-dispatch-event kernel event-type :data '(:probe 1))
+    (is (= 1 (r4-probe-listener-calls plugin)))
+    (let ((resolution-error nil)
+          (calls-during nil))
+      (setf (r4-probe-on-deactivate plugin)
+            (lambda (probe-plugin context)
+              (declare (ignore context))
+              (handler-case
+                  (service-registry-resolve registry service-id)
+                (service-unavailable (condition)
+                  (setf resolution-error condition)))
+              (kernel-dispatch-event kernel event-type :data '(:probe 2))
+              (setf calls-during (r4-probe-listener-calls probe-plugin))))
+      (is (eq plugin (plugin-manager-deactivate manager :r4-window
+                                                :timeout 2)))
+      (is (typep resolution-error 'service-unavailable))
+      (is (eq :unavailable (service-unavailable-state resolution-error)))
+      (is (= 1 calls-during))
+      (is (not (service-registry-available-p registry service-id)))
+      (is (null (service-registry-find registry service-id)))
+      (is (= 0 (length (kernel-event-listeners kernel :type event-type))))
+      (ignore-errors (kernel-stop kernel)))))
+
+(test r4-plugin-deactivation-failure-restores-service-and-subscription-access
+  (let* ((kernel (make-kernel))
+         (manager (kernel-plugin-manager kernel))
+         (registry (kernel-service-registry kernel))
+         (service-id :r4/rollback-service)
+         (event-type :r4/rollback-event)
+         (plugin (make-r4-probe-plugin :r4-rollback service-id event-type)))
+    (kernel-register-plugin kernel plugin)
+    (kernel-start kernel)
+    (let ((resolution-error nil))
+      (setf (r4-probe-on-deactivate plugin)
+            (lambda (probe-plugin context)
+              (declare (ignore probe-plugin context))
+              (handler-case
+                  (service-registry-resolve registry service-id)
+                (service-unavailable (condition)
+                  (setf resolution-error condition)))
+              (error "Synthetic deactivation failure.")))
+      (signals error
+        (plugin-manager-deactivate manager :r4-rollback :timeout 2))
+      (is (eq :activated (plugin-state plugin)))
+      (is (typep resolution-error 'service-unavailable))
+      (is (eq :ready (service-registry-resolve registry service-id)))
+      (kernel-dispatch-event kernel event-type :data '(:probe t))
+      (is (= 1 (r4-probe-listener-calls plugin))))
+    (ignore-errors (kernel-stop kernel))))
+
+(test r4-plugin-deactivation-cancels-active-async-event-handlers
+  (let ((platform (default-native-platform)))
+    (when (platform-threading-supported-p platform)
+      (with-platform (platform)
+        (let* ((kernel (make-kernel))
+               (manager (kernel-plugin-manager kernel))
+               (started nil)
+               (finished nil)
+               (handler-fiber nil)
+               (plugin
+                 (make-instance 'r4-probe-plugin
+                                :id :r4-async
+                                :version "1.0.0"
+                                :on-activate
+                                (lambda (plugin context)
+                                  (declare (ignore plugin context))
+                                  (plugin-listen-event
+                                   :r4/async-handler
+                                   (lambda (event-context)
+                                     (setf started t
+                                           handler-fiber (current-fiber))
+                                     (loop repeat 1000
+                                           until (context-cancelled-p
+                                                  (event-context-execution-context
+                                                   event-context))
+                                           do (sleep 0.005))
+                                     (setf finished t)
+                                     :done))))))
+          (unwind-protect
+               (progn
+                 (kernel-register-plugin kernel plugin)
+                 (kernel-start kernel)
+                 (let ((context
+                         (kernel-dispatch-event kernel :r4/async-handler
+                                                :mode :async)))
+                   (loop repeat 200 until started do (sleep 0.005))
+                   (is-true started)
+                   (is (not (null handler-fiber)))
+                   (is (fiber-running-p handler-fiber))
+                   (is (eq plugin (plugin-manager-deactivate
+                                   manager :r4-async :timeout 2)))
+                   (is (fiber-completed-p handler-fiber))
+                   (is (not (fiber-running-p handler-fiber)))
+                   (is-true finished)
+                   (event-context-wait context :timeout 1)))
+            (ignore-errors
+              (when (member (kernel-state kernel) '(:created :running))
+                (kernel-stop kernel)))))))))

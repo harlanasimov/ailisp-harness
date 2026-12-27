@@ -13,9 +13,9 @@ Regenerate with `./scripts/contract-matrix.sh --write`; verify with `--check`.
 | Inventory contracts | 56 |
 | Core-catalog contract entries | 51 |
 | Protected contracts | 21 |
-| Event descriptors | 29 |
-| Key events | 12 |
-| Schema-bearing descriptors | 12 |
+| Event descriptors | 47 |
+| Key events | 30 |
+| Schema-bearing descriptors | 30 |
 | Generated issues | 0 |
 
 ## 2. Service contract matrix
@@ -106,6 +106,24 @@ Dispatch modes declared: `:cascade`, `:emit`.
 | `:kernel/service-unavailable` | 1 | `:kernel-event` | `:kernel` | yes | `:emit` | yes | — | schema + dispatch mode + payload |
 | `:message` | 1 | `:session-event` | `:agent` | no | — | — | encode/decode | descriptor presence |
 | `:permission` | 1 | `:session-event` | `:agent` | yes | — | yes | encode/decode | schema + dispatch mode + payload |
+| `:plugin/activated` | 1 | `:kernel-event` | `:kernel` | yes | `:emit` | yes | — | schema + dispatch mode + payload |
+| `:plugin/activation-blocked` | 1 | `:kernel-event` | `:kernel` | yes | `:emit` | yes | — | schema + dispatch mode + payload |
+| `:plugin/deactivating` | 1 | `:kernel-event` | `:kernel` | yes | `:emit` | yes | — | schema + dispatch mode + payload |
+| `:plugin/degraded` | 1 | `:kernel-event` | `:kernel` | yes | `:emit` | yes | — | schema + dispatch mode + payload |
+| `:plugin/discovered` | 1 | `:kernel-event` | `:kernel` | yes | `:emit` | yes | — | schema + dispatch mode + payload |
+| `:plugin/failed` | 1 | `:kernel-event` | `:kernel` | yes | `:emit` | yes | — | schema + dispatch mode + payload |
+| `:plugin/health-changed` | 1 | `:kernel-event` | `:kernel` | yes | `:emit` | yes | — | schema + dispatch mode + payload |
+| `:plugin/initialized` | 1 | `:kernel-event` | `:kernel` | yes | `:emit` | yes | — | schema + dispatch mode + payload |
+| `:plugin/recovered` | 1 | `:kernel-event` | `:kernel` | yes | `:emit` | yes | — | schema + dispatch mode + payload |
+| `:plugin/registered` | 1 | `:kernel-event` | `:kernel` | yes | `:emit` | yes | — | schema + dispatch mode + payload |
+| `:plugin/replaced` | 1 | `:kernel-event` | `:kernel` | yes | `:emit` | yes | — | schema + dispatch mode + payload |
+| `:plugin/resolved` | 1 | `:kernel-event` | `:kernel` | yes | `:emit` | yes | — | schema + dispatch mode + payload |
+| `:plugin/started` | 1 | `:kernel-event` | `:kernel` | yes | `:emit` | yes | — | schema + dispatch mode + payload |
+| `:plugin/stopped` | 1 | `:kernel-event` | `:kernel` | yes | `:emit` | yes | — | schema + dispatch mode + payload |
+| `:plugin/unloaded` | 1 | `:kernel-event` | `:kernel` | yes | `:emit` | yes | — | schema + dispatch mode + payload |
+| `:plugin/unregistered` | 1 | `:kernel-event` | `:kernel` | yes | `:emit` | yes | — | schema + dispatch mode + payload |
+| `:plugin/upgraded` | 1 | `:kernel-event` | `:kernel` | yes | `:emit` | yes | — | schema + dispatch mode + payload |
+| `:plugin/waiting` | 1 | `:kernel-event` | `:kernel` | yes | `:emit` | yes | — | schema + dispatch mode + payload |
 | `:retry` | 1 | `:session-event` | `:agent` | no | — | — | encode/decode | descriptor presence |
 | `:sandbox` | 1 | `:session-event` | `:agent` | yes | — | yes | encode/decode | schema + dispatch mode + payload |
 | `:security/approval` | 1 | `:kernel-event` | `:security` | yes | `:cascade` | yes | — | schema + dispatch mode + payload |
@@ -137,7 +155,7 @@ Dispatch modes declared: `:cascade`, `:emit`.
 - owner/category: :kernel / :kernel-event
 - dispatch mode: `:emit`
 - codec: —
-- payload schema: (PLIST ALLOW-UNKNOWN-P T FIELDS ((SERVICE-ID KEYWORD REQUIRED-P T) (CONTRACT-VERSION (OR STRING NULL) REQUIRED-P T) (OWNER (OR KEYWORD NULL) REQUIRED-P T)))
+- payload schema: (PLIST ALLOW-UNKNOWN-P T FIELDS ((SERVICE-ID KEYWORD REQUIRED-P T) (CONTRACT-VERSION (OR STRING NULL) REQUIRED-P T) (OWNER (OR KEYWORD NULL) REQUIRED-P T) (STATE (OR KEYWORD NULL) REQUIRED-P NIL)))
 
 ### `:kernel/service-rebound`
 
@@ -153,7 +171,7 @@ Dispatch modes declared: `:cascade`, `:emit`.
 - owner/category: :kernel / :kernel-event
 - dispatch mode: `:emit`
 - codec: —
-- payload schema: (PLIST ALLOW-UNKNOWN-P T FIELDS ((SERVICE-ID KEYWORD REQUIRED-P T) (CONTRACT-VERSION (OR STRING NULL) REQUIRED-P T) (OWNER (OR KEYWORD NULL) REQUIRED-P T)))
+- payload schema: (PLIST ALLOW-UNKNOWN-P T FIELDS ((SERVICE-ID KEYWORD REQUIRED-P T) (CONTRACT-VERSION (OR STRING NULL) REQUIRED-P T) (OWNER (OR KEYWORD NULL) REQUIRED-P T) (STATE (OR KEYWORD NULL) REQUIRED-P NIL)))
 
 ### `:permission`
 
@@ -162,6 +180,150 @@ Dispatch modes declared: `:cascade`, `:emit`.
 - dispatch mode: — (codec event)
 - codec: encode/decode
 - payload schema: (PLIST TAG PERMISSION ALLOW-UNKNOWN-P T FIELDS ((TOOL-CALL-ID STRING REQUIRED-P T) (TOOL-ID SYMBOL REQUIRED-P T) (ARGUMENTS LIST REQUIRED-P T) (PERMISSION-SUMMARY LIST REQUIRED-P T) (OUTCOME (ENUM ALLOWED DENIED NIL) REQUIRED-P T)))
+
+### `:plugin/activated`
+
+- version: 1
+- owner/category: :kernel / :kernel-event
+- dispatch mode: `:emit`
+- codec: —
+- payload schema: (PLIST ALLOW-UNKNOWN-P T FIELDS ((PLUGIN-ID KEYWORD REQUIRED-P T) (PLUGIN-VERSION (OR STRING NULL) REQUIRED-P T) (STATE KEYWORD REQUIRED-P T) (FROM-STATE (OR KEYWORD NULL) REQUIRED-P NIL) (TO-STATE (OR KEYWORD NULL) REQUIRED-P NIL) (OPERATION (OR SYMBOL NULL) REQUIRED-P NIL) (CONDITION ANY REQUIRED-P NIL) (REASON ANY REQUIRED-P NIL) (DATA ANY REQUIRED-P NIL)))
+
+### `:plugin/activation-blocked`
+
+- version: 1
+- owner/category: :kernel / :kernel-event
+- dispatch mode: `:emit`
+- codec: —
+- payload schema: (PLIST ALLOW-UNKNOWN-P T FIELDS ((PLUGIN-ID KEYWORD REQUIRED-P T) (PLUGIN-VERSION (OR STRING NULL) REQUIRED-P T) (STATE KEYWORD REQUIRED-P T) (FROM-STATE (OR KEYWORD NULL) REQUIRED-P NIL) (TO-STATE (OR KEYWORD NULL) REQUIRED-P NIL) (OPERATION (OR SYMBOL NULL) REQUIRED-P NIL) (CONDITION ANY REQUIRED-P NIL) (REASON ANY REQUIRED-P NIL) (DATA ANY REQUIRED-P NIL)))
+
+### `:plugin/deactivating`
+
+- version: 1
+- owner/category: :kernel / :kernel-event
+- dispatch mode: `:emit`
+- codec: —
+- payload schema: (PLIST ALLOW-UNKNOWN-P T FIELDS ((PLUGIN-ID KEYWORD REQUIRED-P T) (PLUGIN-VERSION (OR STRING NULL) REQUIRED-P T) (STATE KEYWORD REQUIRED-P T) (FROM-STATE (OR KEYWORD NULL) REQUIRED-P NIL) (TO-STATE (OR KEYWORD NULL) REQUIRED-P NIL) (OPERATION (OR SYMBOL NULL) REQUIRED-P NIL) (CONDITION ANY REQUIRED-P NIL) (REASON ANY REQUIRED-P NIL) (DATA ANY REQUIRED-P NIL)))
+
+### `:plugin/degraded`
+
+- version: 1
+- owner/category: :kernel / :kernel-event
+- dispatch mode: `:emit`
+- codec: —
+- payload schema: (PLIST ALLOW-UNKNOWN-P T FIELDS ((PLUGIN-ID KEYWORD REQUIRED-P T) (PLUGIN-VERSION (OR STRING NULL) REQUIRED-P T) (STATE KEYWORD REQUIRED-P T) (FROM-STATE (OR KEYWORD NULL) REQUIRED-P NIL) (TO-STATE (OR KEYWORD NULL) REQUIRED-P NIL) (OPERATION (OR SYMBOL NULL) REQUIRED-P NIL) (CONDITION ANY REQUIRED-P NIL) (REASON ANY REQUIRED-P NIL) (DATA ANY REQUIRED-P NIL)))
+
+### `:plugin/discovered`
+
+- version: 1
+- owner/category: :kernel / :kernel-event
+- dispatch mode: `:emit`
+- codec: —
+- payload schema: (PLIST ALLOW-UNKNOWN-P T FIELDS ((PLUGIN-ID KEYWORD REQUIRED-P T) (PLUGIN-VERSION (OR STRING NULL) REQUIRED-P T) (STATE KEYWORD REQUIRED-P T) (FROM-STATE (OR KEYWORD NULL) REQUIRED-P NIL) (TO-STATE (OR KEYWORD NULL) REQUIRED-P NIL) (OPERATION (OR SYMBOL NULL) REQUIRED-P NIL) (CONDITION ANY REQUIRED-P NIL) (REASON ANY REQUIRED-P NIL) (DATA ANY REQUIRED-P NIL)))
+
+### `:plugin/failed`
+
+- version: 1
+- owner/category: :kernel / :kernel-event
+- dispatch mode: `:emit`
+- codec: —
+- payload schema: (PLIST ALLOW-UNKNOWN-P T FIELDS ((PLUGIN-ID KEYWORD REQUIRED-P T) (PLUGIN-VERSION (OR STRING NULL) REQUIRED-P T) (STATE KEYWORD REQUIRED-P T) (FROM-STATE (OR KEYWORD NULL) REQUIRED-P NIL) (TO-STATE (OR KEYWORD NULL) REQUIRED-P NIL) (OPERATION (OR SYMBOL NULL) REQUIRED-P NIL) (CONDITION ANY REQUIRED-P NIL) (REASON ANY REQUIRED-P NIL) (DATA ANY REQUIRED-P NIL)))
+
+### `:plugin/health-changed`
+
+- version: 1
+- owner/category: :kernel / :kernel-event
+- dispatch mode: `:emit`
+- codec: —
+- payload schema: (PLIST ALLOW-UNKNOWN-P T FIELDS ((PLUGIN-ID KEYWORD REQUIRED-P T) (PLUGIN-VERSION (OR STRING NULL) REQUIRED-P T) (STATE KEYWORD REQUIRED-P T) (FROM-STATE (OR KEYWORD NULL) REQUIRED-P NIL) (TO-STATE (OR KEYWORD NULL) REQUIRED-P NIL) (OPERATION (OR SYMBOL NULL) REQUIRED-P NIL) (CONDITION ANY REQUIRED-P NIL) (REASON ANY REQUIRED-P NIL) (DATA ANY REQUIRED-P NIL)))
+
+### `:plugin/initialized`
+
+- version: 1
+- owner/category: :kernel / :kernel-event
+- dispatch mode: `:emit`
+- codec: —
+- payload schema: (PLIST ALLOW-UNKNOWN-P T FIELDS ((PLUGIN-ID KEYWORD REQUIRED-P T) (PLUGIN-VERSION (OR STRING NULL) REQUIRED-P T) (STATE KEYWORD REQUIRED-P T) (FROM-STATE (OR KEYWORD NULL) REQUIRED-P NIL) (TO-STATE (OR KEYWORD NULL) REQUIRED-P NIL) (OPERATION (OR SYMBOL NULL) REQUIRED-P NIL) (CONDITION ANY REQUIRED-P NIL) (REASON ANY REQUIRED-P NIL) (DATA ANY REQUIRED-P NIL)))
+
+### `:plugin/recovered`
+
+- version: 1
+- owner/category: :kernel / :kernel-event
+- dispatch mode: `:emit`
+- codec: —
+- payload schema: (PLIST ALLOW-UNKNOWN-P T FIELDS ((PLUGIN-ID KEYWORD REQUIRED-P T) (PLUGIN-VERSION (OR STRING NULL) REQUIRED-P T) (STATE KEYWORD REQUIRED-P T) (FROM-STATE (OR KEYWORD NULL) REQUIRED-P NIL) (TO-STATE (OR KEYWORD NULL) REQUIRED-P NIL) (OPERATION (OR SYMBOL NULL) REQUIRED-P NIL) (CONDITION ANY REQUIRED-P NIL) (REASON ANY REQUIRED-P NIL) (DATA ANY REQUIRED-P NIL)))
+
+### `:plugin/registered`
+
+- version: 1
+- owner/category: :kernel / :kernel-event
+- dispatch mode: `:emit`
+- codec: —
+- payload schema: (PLIST ALLOW-UNKNOWN-P T FIELDS ((PLUGIN-ID KEYWORD REQUIRED-P T) (PLUGIN-VERSION (OR STRING NULL) REQUIRED-P T) (STATE KEYWORD REQUIRED-P T) (FROM-STATE (OR KEYWORD NULL) REQUIRED-P NIL) (TO-STATE (OR KEYWORD NULL) REQUIRED-P NIL) (OPERATION (OR SYMBOL NULL) REQUIRED-P NIL) (CONDITION ANY REQUIRED-P NIL) (REASON ANY REQUIRED-P NIL) (DATA ANY REQUIRED-P NIL)))
+
+### `:plugin/replaced`
+
+- version: 1
+- owner/category: :kernel / :kernel-event
+- dispatch mode: `:emit`
+- codec: —
+- payload schema: (PLIST ALLOW-UNKNOWN-P T FIELDS ((PLUGIN-ID KEYWORD REQUIRED-P T) (PLUGIN-VERSION (OR STRING NULL) REQUIRED-P T) (STATE KEYWORD REQUIRED-P T) (FROM-STATE (OR KEYWORD NULL) REQUIRED-P NIL) (TO-STATE (OR KEYWORD NULL) REQUIRED-P NIL) (OPERATION (OR SYMBOL NULL) REQUIRED-P NIL) (CONDITION ANY REQUIRED-P NIL) (REASON ANY REQUIRED-P NIL) (DATA ANY REQUIRED-P NIL)))
+
+### `:plugin/resolved`
+
+- version: 1
+- owner/category: :kernel / :kernel-event
+- dispatch mode: `:emit`
+- codec: —
+- payload schema: (PLIST ALLOW-UNKNOWN-P T FIELDS ((PLUGIN-ID KEYWORD REQUIRED-P T) (PLUGIN-VERSION (OR STRING NULL) REQUIRED-P T) (STATE KEYWORD REQUIRED-P T) (FROM-STATE (OR KEYWORD NULL) REQUIRED-P NIL) (TO-STATE (OR KEYWORD NULL) REQUIRED-P NIL) (OPERATION (OR SYMBOL NULL) REQUIRED-P NIL) (CONDITION ANY REQUIRED-P NIL) (REASON ANY REQUIRED-P NIL) (DATA ANY REQUIRED-P NIL)))
+
+### `:plugin/started`
+
+- version: 1
+- owner/category: :kernel / :kernel-event
+- dispatch mode: `:emit`
+- codec: —
+- payload schema: (PLIST ALLOW-UNKNOWN-P T FIELDS ((PLUGIN-ID KEYWORD REQUIRED-P T) (PLUGIN-VERSION (OR STRING NULL) REQUIRED-P T) (STATE KEYWORD REQUIRED-P T) (FROM-STATE (OR KEYWORD NULL) REQUIRED-P NIL) (TO-STATE (OR KEYWORD NULL) REQUIRED-P NIL) (OPERATION (OR SYMBOL NULL) REQUIRED-P NIL) (CONDITION ANY REQUIRED-P NIL) (REASON ANY REQUIRED-P NIL) (DATA ANY REQUIRED-P NIL)))
+
+### `:plugin/stopped`
+
+- version: 1
+- owner/category: :kernel / :kernel-event
+- dispatch mode: `:emit`
+- codec: —
+- payload schema: (PLIST ALLOW-UNKNOWN-P T FIELDS ((PLUGIN-ID KEYWORD REQUIRED-P T) (PLUGIN-VERSION (OR STRING NULL) REQUIRED-P T) (STATE KEYWORD REQUIRED-P T) (FROM-STATE (OR KEYWORD NULL) REQUIRED-P NIL) (TO-STATE (OR KEYWORD NULL) REQUIRED-P NIL) (OPERATION (OR SYMBOL NULL) REQUIRED-P NIL) (CONDITION ANY REQUIRED-P NIL) (REASON ANY REQUIRED-P NIL) (DATA ANY REQUIRED-P NIL)))
+
+### `:plugin/unloaded`
+
+- version: 1
+- owner/category: :kernel / :kernel-event
+- dispatch mode: `:emit`
+- codec: —
+- payload schema: (PLIST ALLOW-UNKNOWN-P T FIELDS ((PLUGIN-ID KEYWORD REQUIRED-P T) (PLUGIN-VERSION (OR STRING NULL) REQUIRED-P T) (STATE KEYWORD REQUIRED-P T) (FROM-STATE (OR KEYWORD NULL) REQUIRED-P NIL) (TO-STATE (OR KEYWORD NULL) REQUIRED-P NIL) (OPERATION (OR SYMBOL NULL) REQUIRED-P NIL) (CONDITION ANY REQUIRED-P NIL) (REASON ANY REQUIRED-P NIL) (DATA ANY REQUIRED-P NIL)))
+
+### `:plugin/unregistered`
+
+- version: 1
+- owner/category: :kernel / :kernel-event
+- dispatch mode: `:emit`
+- codec: —
+- payload schema: (PLIST ALLOW-UNKNOWN-P T FIELDS ((PLUGIN-ID KEYWORD REQUIRED-P T) (PLUGIN-VERSION (OR STRING NULL) REQUIRED-P T) (STATE KEYWORD REQUIRED-P T) (FROM-STATE (OR KEYWORD NULL) REQUIRED-P NIL) (TO-STATE (OR KEYWORD NULL) REQUIRED-P NIL) (OPERATION (OR SYMBOL NULL) REQUIRED-P NIL) (CONDITION ANY REQUIRED-P NIL) (REASON ANY REQUIRED-P NIL) (DATA ANY REQUIRED-P NIL)))
+
+### `:plugin/upgraded`
+
+- version: 1
+- owner/category: :kernel / :kernel-event
+- dispatch mode: `:emit`
+- codec: —
+- payload schema: (PLIST ALLOW-UNKNOWN-P T FIELDS ((PLUGIN-ID KEYWORD REQUIRED-P T) (PLUGIN-VERSION (OR STRING NULL) REQUIRED-P T) (STATE KEYWORD REQUIRED-P T) (FROM-STATE (OR KEYWORD NULL) REQUIRED-P NIL) (TO-STATE (OR KEYWORD NULL) REQUIRED-P NIL) (OPERATION (OR SYMBOL NULL) REQUIRED-P NIL) (CONDITION ANY REQUIRED-P NIL) (REASON ANY REQUIRED-P NIL) (DATA ANY REQUIRED-P NIL)))
+
+### `:plugin/waiting`
+
+- version: 1
+- owner/category: :kernel / :kernel-event
+- dispatch mode: `:emit`
+- codec: —
+- payload schema: (PLIST ALLOW-UNKNOWN-P T FIELDS ((PLUGIN-ID KEYWORD REQUIRED-P T) (PLUGIN-VERSION (OR STRING NULL) REQUIRED-P T) (STATE KEYWORD REQUIRED-P T) (FROM-STATE (OR KEYWORD NULL) REQUIRED-P NIL) (TO-STATE (OR KEYWORD NULL) REQUIRED-P NIL) (OPERATION (OR SYMBOL NULL) REQUIRED-P NIL) (CONDITION ANY REQUIRED-P NIL) (REASON ANY REQUIRED-P NIL) (DATA ANY REQUIRED-P NIL)))
 
 ### `:sandbox`
 

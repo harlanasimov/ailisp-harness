@@ -1,6 +1,7 @@
 (in-package #:ailh-kernel)
 
 (declaim (ftype (function (t t &rest t) t) kernel-authorize))
+(declaim (ftype (function (t t) (or null t)) kernel-find-plugin))
 (declaim (ftype (function (t t) t) %event-bus-register-active-context
                 %event-bus-unregister-active-context))
 
@@ -563,6 +564,18 @@ SCOPE or its descendants, and the returned effect is attached to SCOPE."
       (and (= (event-listener-priority left) (event-listener-priority right))
            (< (%event-listener-sequence left) (%event-listener-sequence right)))))
 
+(defun %event-listener-owner-active-p (registry listener)
+  "Return true when LISTENER's owning plugin is not deactivating or inactive."
+  (let ((kernel (%event-bus-kernel registry))
+        (owner (event-listener-owner listener)))
+    (if (or (null kernel) (null owner))
+        t
+        (let ((plugin (kernel-find-plugin kernel owner)))
+          (or (null plugin)
+              (not (member (plugin-state plugin)
+                           '(:deactivating :stopped :unloaded :failed)
+                           :test #'eq)))))))
+
 (defun event-bus-listeners (registry &key type scope event)
   "Return eligible listeners for TYPE/SCOPE/EVENT sorted by priority then registration order.
 
@@ -580,7 +593,8 @@ filters are evaluated against it."
          (eligible
            (remove-if-not
             (lambda (listener)
-              (and (or (null type) (eq (event-listener-type listener) type))
+              (and (%event-listener-owner-active-p registry listener)
+                   (or (null type) (eq (event-listener-type listener) type))
                    (let ((listener-scope (event-listener-scope listener)))
                      (or (null listener-scope)
                          (and scope (scope-ancestor-p listener-scope scope))))

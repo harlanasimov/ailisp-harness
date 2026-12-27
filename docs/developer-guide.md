@@ -286,9 +286,17 @@ Existing shared contracts are the attachment points for future modules:
   governance at subscription, publication, and worker execution boundaries.
   In-memory delivery is process-local, best-effort, non-durable, may duplicate
   under async/retry, and has no global ordering; use a dedicated plugin for
-  durable delivery. Security policy, approval, and tool question interception
-  chains use injected event buses and `:security/policy`,
-  `:security/approval`, and `:tool/question` cascade events.
+  durable delivery. Plugin lifecycle observer events are also dispatched as
+  `:plugin/<state>` typed events (for example `:plugin/registered`,
+  `:plugin/activated`, `:plugin/deactivating`, `:plugin/stopped`,
+  `:plugin/failed`) through the Event Dispatcher, with bootstrap event-catalog
+  contracts validating payload schemas and `:emit` mode; publication failures
+  are isolated and diagnosed without interrupting lifecycle operations. Event
+  dispatch skips listeners whose owning plugin is deactivating or inactive, and
+  service resolution refuses definitions owned by deactivating/inactive
+  plugins. Security policy, approval, and tool question interception chains use
+  injected event buses and `:security/policy`, `:security/approval`, and
+  `:tool/question` cascade events.
 - Service definitions carry contract/interface, implementation, version,
   owner, lifecycle state, required/optional dependency declarations with
   version constraints, configuration, and metadata. Only `Available` services
@@ -324,9 +332,11 @@ Existing shared contracts are the attachment points for future modules:
   `effect-pipeline-drain`, expose
   `current-effect-cancellation-token` to handlers, reject Effects for
   deactivated/unactivated owning plugins, and are drained on plugin
-  deactivation/stop and Kernel stop. When no Context is supplied or dynamically
-  present, `submit-effect` runs the Effect in a pipeline-owned fallback Context
-  and disposes it before returning.
+  deactivation/stop and Kernel stop. Plugin deactivation/stop also cancels and
+  joins managed event-handler fibers owned by the stopping plugin under the
+  bounded shutdown timeout. When no Context is supplied or dynamically present,
+  `submit-effect` runs the Effect in a pipeline-owned fallback Context and
+  disposes it before returning.
   Effects classify side effects with `effect-side-effect` (default `:external`,
   optional `:pure`); handlers declare `:retry-policy` exposed by
   `effect-handler-retry-policy`; `effect-retry-eligible-p` gates retries to

@@ -85,3 +85,77 @@
                  (and (eq bad (car pair))
                       (typep (cdr pair) 'error)))
                (kernel-observer-errors kernel)))))
+
+(test lifecycle-events-publish-through-event-dispatcher
+  (let* ((observer (make-recording-observer))
+         (kernel (make-kernel :observers (list observer)))
+         (plugin (make-recording-plugin :alpha))
+         (dispatched '()))
+    (dolist (type '(:plugin/registered :plugin/resolved :plugin/initialized
+                    :plugin/activated :plugin/deactivating :plugin/stopped))
+      (event-bus-register
+       (kernel-event-bus kernel) type
+       (lambda (context)
+         (push (event-context-event context) dispatched))))
+    (kernel-register-plugin kernel plugin)
+    (kernel-start kernel)
+    (kernel-stop kernel)
+    (setf dispatched (nreverse dispatched))
+    (is (equal '(:plugin/registered :plugin/resolved :plugin/initialized
+                 :plugin/activated :plugin/deactivating :plugin/stopped)
+               (mapcar #'runtime-event-type dispatched)))
+    (is (= 6 (length (recording-observer-events observer))))
+    (let ((registered (first dispatched)))
+      (is (not (null (runtime-event-id registered))))
+      (is (realp (runtime-event-timestamp registered)))
+      (is (= 1 (runtime-event-version registered)))
+      (is (eq :kernel (runtime-event-source registered)))
+      (is (eq kernel (runtime-event-kernel registered)))
+      (let ((data (runtime-event-data registered)))
+        (is (eq :alpha (getf data :plugin-id)))
+        (is (stringp (getf data :plugin-version)))
+        (is (eq :registered (getf data :state)))
+        (is (eq :discovered (getf data :from-state)))
+        (is (eq :registered (getf data :to-state)))
+        (is (not (null (getf data :operation))))
+        (is (null (getf data :condition)))))))
+
+(test lifecycle-event-contracts-validate-runtime-payloads
+  (let ((kernel (make-kernel)))
+    (dolist (type '(:plugin/registered :plugin/activated :plugin/failed))
+      (is (not (null (find-event-contract
+                      (kernel-event-contract-registry kernel) type)))))
+    (signals invalid-event-payload
+      (kernel-emit-event kernel :plugin/activated
+                         :data '(:plugin-id "not-a-keyword"
+                                 :plugin-version "1.0.0"
+                                 :state :activated)))
+    (signals invalid-event-payload
+      (kernel-emit-event kernel :plugin/activated
+                         :data '(:plugin-id :demo
+                                 :plugin-version "1.0.0")))
+    (signals event-contract-violation
+      (dispatch-event
+       (kernel-event-bus kernel)
+       (make-runtime-event :plugin/activated
+                           :data '(:plugin-id :demo
+                                   :plugin-version "1.0.0"
+                                   :state :activated))
+       :mode :serial))))
+
+(test lifecycle-event-publication-failures-are-isolated
+  (let* ((kernel (make-kernel
+                  :authorize (lambda (request)
+                               (values (not (eq :publish
+                                                (getf request :operation)))
+                                       "publish denied"))))
+         (sink (make-recording-diagnostics))
+         (plugin (make-recording-plugin :alpha)))
+    (setf (context-diagnostics-sink (kernel-context kernel)) sink)
+    (is (eq plugin (kernel-register-plugin kernel plugin)))
+    (is (eq :registered (plugin-state plugin)))
+    (is (some (lambda (entry)
+                (and (eq :warn (getf entry :level))
+                     (search "publication"
+                             (getf entry :message))))
+              (recording-diagnostics-entries sink)))))
