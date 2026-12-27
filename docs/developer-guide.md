@@ -323,7 +323,10 @@ Existing shared contracts are the attachment points for future modules:
   `effect-pipeline-active-effects`, support `effect-pipeline-cancel` /
   `effect-pipeline-drain`, expose
   `current-effect-cancellation-token` to handlers, reject Effects for
-  deactivated/unactivated owning plugins, and are drained on plugin/Kernel stop.
+  deactivated/unactivated owning plugins, and are drained on plugin
+  deactivation/stop and Kernel stop. When no Context is supplied or dynamically
+  present, `submit-effect` runs the Effect in a pipeline-owned fallback Context
+  and disposes it before returning.
   Effects classify side effects with `effect-side-effect` (default `:external`,
   optional `:pure`); handlers declare `:retry-policy` exposed by
   `effect-handler-retry-policy`; `effect-retry-eligible-p` gates retries to

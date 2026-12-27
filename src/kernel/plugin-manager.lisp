@@ -591,17 +591,104 @@ resolution errors."
 
 ;;; Deactivate / Stop / Unload
 
+(defun %plugin-deactivate-transition (manager plugin operation timeout)
+  "Transition PLUGIN from ACTIVATED to DEACTIVATING and run its deactivate hook.
+
+On hook or timeout failure PLUGIN's prior state and history are restored and
+the condition is re-signaled."
+  (let* ((kernel (plugin-manager-kernel manager))
+         (context (kernel-context kernel))
+         (previous-state (plugin-state plugin))
+         (previous-history (plugin-state-history plugin)))
+    (transition-plugin-state plugin :deactivating :operation operation)
+    (handler-case
+        (progn
+          (%with-plugin-lifecycle (kernel plugin)
+            (%call-with-plugin-timeout
+             plugin operation timeout
+             (lambda ()
+               (%invoke-plugin-lifecycle plugin :deactivate context))))
+          plugin)
+      (error (condition)
+        (setf (%plugin-state-slot plugin) previous-state
+              (%plugin-state-history-slot plugin) previous-history)
+        (setf (%plugin-failure-condition plugin) condition)
+        (%emit-event kernel :failed plugin
+                     :condition condition
+                     :data (list :from-state :deactivating
+                                 :operation operation
+                                 :reason condition))
+        (error condition)))))
+
+(defun %plugin-mark-owned-services-unavailable (kernel plugin)
+  "Mark AVAILABLE services owned by PLUGIN unavailable during deactivation."
+  (let ((registry (kernel-service-registry kernel)))
+    (dolist (service-id (service-registry-ids registry))
+      (let ((definition (service-registry-find registry service-id)))
+        (when (and definition
+                   (eq (service-definition-owner definition) (plugin-id plugin))
+                   (eq (service-definition-state definition) :available))
+          (handler-case
+              (service-registry-deactivate registry service-id)
+            (error (condition)
+              (diagnostics-emit
+               (kernel-context kernel) :error
+               (format nil "Plugin ~S service ~S could not be marked unavailable: ~A"
+                       (plugin-id plugin) service-id condition)
+               :data (list :plugin-id (plugin-id plugin)
+                           :service-id service-id
+                           :condition condition))))))))
+  nil)
+
+(defun %plugin-manager-deactivate-cleanup
+    (manager plugin deadline timeout operation)
+  "Drain Effects, release resources, and remove registrations during deactivation."
+  (let* ((kernel (plugin-manager-kernel manager))
+         (context (kernel-context kernel)))
+    (%plugin-mark-owned-services-unavailable kernel plugin)
+    (multiple-value-bind (effect-drained-p effect-remaining)
+        (%plugin-manager-drain-effects
+         kernel plugin (%remaining-shutdown-timeout deadline timeout))
+      (unless effect-drained-p
+        (diagnostics-emit
+         context :error
+         (format nil "Plugin ~S still had ~D active Effect~:P during deactivation."
+                 (plugin-id plugin) (length effect-remaining))
+         :data (list :plugin-id (plugin-id plugin)
+                     :remaining-effects effect-remaining)))
+      (let* ((disposal-errors
+               (%dispose-plugin-scope
+                kernel (plugin-id plugin)
+                :timeout (%remaining-shutdown-timeout deadline timeout)))
+             (cleanup-timeout-p (%scope-cleanup-timeout-p disposal-errors)))
+        (when disposal-errors
+          (diagnostics-emit
+           context :error
+           (format nil "Plugin ~S scope disposal reported ~D error~:P."
+                   (plugin-id plugin) (length disposal-errors))
+           :data (list :plugin-id (plugin-id plugin)
+                       :errors disposal-errors)))
+        (when (or cleanup-timeout-p (not effect-drained-p))
+          (error 'plugin-shutdown-timeout
+                 :plugin plugin
+                 :operation operation
+                 :timeout-seconds timeout))
+        plugin))))
+
 (defmethod plugin-manager-deactivate ((manager plugin-manager) plugin-id
                                       &key (timeout +default-shutdown-timeout+))
   "Deactivate PLUGIN-ID and transition it to DEACTIVATING.
 
-If the deactivate hook or timeout fails, PLUGIN is restored to its prior
-ACTIVATED state and the error is re-signaled without disposing resources."
+Deactivation stops new plugin-owned work, marks owned services unavailable,
+cancels/drains active Effects, releases plugin-owned resources, and removes
+services/subscriptions/registrations through Scope disposal. If the deactivate
+hook or timeout fails, PLUGIN is restored to its prior ACTIVATED state and the
+error is re-signaled without disposing resources."
   (let ((lock-plugin (%plugin-manager-require-instance manager plugin-id)))
     (%with-plugin-operation-lock (manager (plugin-id lock-plugin))
       (let* ((kernel (plugin-manager-kernel manager))
              (plugin (%plugin-manager-require-instance manager plugin-id))
-             (context (kernel-context kernel)))
+             (deadline nil))
         (%validate-shutdown-timeout plugin 'plugin-manager-deactivate timeout)
         (%ensure-kernel-state kernel '(:created :running) 'plugin-manager-deactivate)
         (when (eq (plugin-state plugin) :deactivating)
@@ -612,28 +699,13 @@ ACTIVATED state and the error is re-signaled without disposing resources."
                  :from-state (plugin-state plugin)
                  :to-state :deactivating
                  :operation 'plugin-manager-deactivate))
-        (let ((previous-state (plugin-state plugin))
-              (previous-history (plugin-state-history plugin)))
-          (transition-plugin-state plugin :deactivating
-                                   :operation 'plugin-manager-deactivate)
-          (handler-case
-              (progn
-                (%with-plugin-lifecycle (kernel plugin)
-                  (%call-with-plugin-timeout
-                   plugin 'plugin-manager-deactivate timeout
-                   (lambda ()
-                     (%invoke-plugin-lifecycle plugin :deactivate context))))
-                plugin)
-            (error (condition)
-              (setf (%plugin-state-slot plugin) previous-state
-                    (%plugin-state-history-slot plugin) previous-history)
-              (setf (%plugin-failure-condition plugin) condition)
-              (%emit-event kernel :failed plugin
-                           :condition condition
-                           :data (list :from-state :deactivating
-                                       :operation 'plugin-manager-deactivate
-                                       :reason condition))
-              (error condition))))))))
+        (%plugin-manager-ensure-no-dependents kernel plugin :active-only t)
+        (setf deadline (%shutdown-deadline timeout))
+        (%plugin-deactivate-transition
+         manager plugin 'plugin-manager-deactivate
+         (%remaining-shutdown-timeout deadline timeout))
+        (%plugin-manager-deactivate-cleanup
+         manager plugin deadline timeout 'plugin-manager-deactivate)))))
 
 (defun %plugin-manager-stop-hook-and-scope (manager plugin operation timeout)
   (%validate-shutdown-timeout plugin operation timeout)
@@ -643,9 +715,9 @@ ACTIVATED state and the error is re-signaled without disposing resources."
          (initial-history (plugin-state-history plugin))
          (deadline (%shutdown-deadline timeout)))
     (when (eq initial-state :activated)
-      (plugin-manager-deactivate
-       manager (plugin-id plugin)
-       :timeout (%remaining-shutdown-timeout deadline timeout)))
+      (%plugin-deactivate-transition
+       manager plugin 'plugin-manager-deactivate
+       (%remaining-shutdown-timeout deadline timeout)))
     (when (member (plugin-state plugin) '(:deactivating :initialized))
       (handler-case
           (%with-plugin-lifecycle (kernel plugin)
@@ -663,6 +735,7 @@ ACTIVATED state and the error is re-signaled without disposing resources."
                                    :operation operation
                                    :reason condition))
           (error condition))))
+    (%plugin-mark-owned-services-unavailable kernel plugin)
     (multiple-value-bind (effect-drained-p effect-remaining)
         (%plugin-manager-drain-effects
          kernel plugin

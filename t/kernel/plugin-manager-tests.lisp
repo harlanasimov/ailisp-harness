@@ -98,6 +98,38 @@
   (declare (ignore context))
   (pm-test-plugin-health plugin))
 
+(defclass pm-deactivation-plugin (plugin)
+  ((resource-cleaned :initform nil
+                     :accessor pm-deactivation-resource-cleaned)
+   (listener-calls :initform 0
+                   :accessor pm-deactivation-listener-calls)
+   (fail-deactivate-p :initarg :fail-deactivate-p
+                      :initform nil
+                      :accessor pm-deactivation-fail-p)))
+
+(defmethod plugin-activate ((plugin pm-deactivation-plugin) context)
+  (declare (ignore context))
+  (plugin-register-resource
+   (lambda ()
+     (setf (pm-deactivation-resource-cleaned plugin) t))
+   :description "deactivation probe resource")
+  (plugin-provide-service :pm/deactivation-service
+                          :value :ready
+                          :contract-version "1.0")
+  (plugin-listen-event
+   :pm/deactivation-event
+   (lambda (event-context)
+     (declare (ignore event-context))
+     (incf (pm-deactivation-listener-calls plugin))
+     :handled))
+  plugin)
+
+(defmethod plugin-deactivate ((plugin pm-deactivation-plugin) context)
+  (declare (ignore context))
+  (when (pm-deactivation-fail-p plugin)
+    (error "Synthetic deactivate failure for ~S." (plugin-id plugin)))
+  plugin)
+
 (test plugin-manager-lifecycle-operations-and-state-history
   (let* ((kernel (make-kernel))
          (manager (ailh-kernel:kernel-plugin-manager kernel))
@@ -146,6 +178,66 @@
                  :deactivating :stopped :resolved :initialized :activated
                  :deactivating :stopped :unloaded)
                (ailh-kernel:plugin-state-history plugin)))))
+
+(test plugin-manager-deactivate-cleans-services-subscriptions-and-resources
+  (let* ((kernel (make-kernel))
+         (manager (ailh-kernel:kernel-plugin-manager kernel))
+         (registry (kernel-service-registry kernel))
+         (plugin (make-instance 'pm-deactivation-plugin
+                                :id :deact-probe
+                                :version "1.0.0")))
+    (ailh-kernel:plugin-manager-register manager plugin)
+    (kernel-start kernel)
+    (is (eq :activated (plugin-state plugin)))
+    (is (eq :available
+            (service-definition-state
+             (service-registry-find registry :pm/deactivation-service))))
+    (is (= 1 (length (kernel-event-listeners
+                      kernel :type :pm/deactivation-event))))
+    (kernel-dispatch-event kernel :pm/deactivation-event
+                           :data '(:probe t))
+    (is (= 1 (pm-deactivation-listener-calls plugin)))
+    (is (eq plugin (ailh-kernel:plugin-manager-deactivate manager :deact-probe)))
+    (is (eq :deactivating (plugin-state plugin)))
+    (is (pm-deactivation-resource-cleaned plugin))
+    (is (null (kernel-plugin-scope kernel :deact-probe)))
+    (is (null (service-registry-find registry :pm/deactivation-service)))
+    (is (null (kernel-event-listeners
+               kernel :type :pm/deactivation-event)))
+    (kernel-dispatch-event kernel :pm/deactivation-event
+                           :data '(:probe t))
+    (is (= 1 (pm-deactivation-listener-calls plugin)))
+    (is (eq plugin (ailh-kernel:plugin-manager-stop manager :deact-probe)))
+    (is (eq :stopped (plugin-state plugin)))
+    (ignore-errors (kernel-stop kernel))))
+
+(test plugin-manager-deactivate-hook-failure-preserves-resources
+  (let* ((kernel (make-kernel))
+         (manager (ailh-kernel:kernel-plugin-manager kernel))
+         (registry (kernel-service-registry kernel))
+         (plugin (make-instance 'pm-deactivation-plugin
+                                :id :deact-fail
+                                :version "1.0.0")))
+    (ailh-kernel:plugin-manager-register manager plugin)
+    (kernel-start kernel)
+    (setf (pm-deactivation-fail-p plugin) t)
+    (signals error
+      (ailh-kernel:plugin-manager-deactivate manager :deact-fail))
+    (is (eq :activated (plugin-state plugin)))
+    (is (eq :available
+            (service-definition-state
+             (service-registry-find registry :pm/deactivation-service))))
+    (is (= 1 (length (kernel-event-listeners
+                      kernel :type :pm/deactivation-event))))
+    (is (not (pm-deactivation-resource-cleaned plugin)))
+    (is (not (null (kernel-plugin-scope kernel :deact-fail))))
+    (setf (pm-deactivation-fail-p plugin) nil)
+    (is (eq plugin
+            (ailh-kernel:plugin-manager-deactivate manager :deact-fail)))
+    (is (eq :deactivating (plugin-state plugin)))
+    (is (pm-deactivation-resource-cleaned plugin))
+    (is (null (service-registry-find registry :pm/deactivation-service)))
+    (ignore-errors (kernel-stop kernel))))
 
 (test plugin-manager-rejects-skipped-transitions-and-removed-states
   (let* ((kernel (make-kernel))
@@ -235,6 +327,9 @@
                (kernel-snapshot-start-order (make-kernel-snapshot kernel))))
     (signals ailh-kernel:plugin-has-dependents
       (ailh-kernel:plugin-manager-stop manager :provider))
+    (is (eq :activated (plugin-state provider)))
+    (signals ailh-kernel:plugin-has-dependents
+      (ailh-kernel:plugin-manager-deactivate manager :provider))
     (is (eq :activated (plugin-state provider)))
     (setf (fill-pointer log) 0)
     (kernel-stop kernel)

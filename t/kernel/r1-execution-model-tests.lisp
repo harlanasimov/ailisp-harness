@@ -251,6 +251,24 @@
         (is (= 1 (length audit-sink-records)))
         (is (eq :succeeded (getf (first audit-sink-records) :status)))))))
 
+(test r1-effect-submit-disposes-pipeline-owned-fallback-context
+  (with-platform ((make-fake-platform))
+    (let* ((pipeline (make-effect-pipeline))
+           (seen-context nil)
+           (handler (make-effect-handler
+                     :r1/fallback-context
+                     (lambda (effect context)
+                       (declare (ignore effect))
+                       (setf seen-context context)
+                       :ok))))
+      (effect-pipeline-register-handler pipeline handler)
+      (let ((result (submit-effect
+                     pipeline (make-effect :r1/fallback-context))))
+        (is (eq :succeeded (effect-result-status result)))
+        (is (typep seen-context 'context))
+        (is (eq seen-context (effect-result-context result)))
+        (is (context-disposed-p seen-context))))))
+
 (test r1-effect-pipeline-outcomes-policy-auth-missing-handler-and-failures
   (with-platform ((make-fake-platform))
     (let* ((context (make-context :trace-id "trace-outcomes"))
@@ -635,6 +653,8 @@
               (is (eq :effect-owner
                       (getf (effect-result-audit-record denied) :plugin-id))))
             (is (= 1 calls))
+            (is (= 0 (effect-pipeline-active-effect-count
+                      (kernel-effect-pipeline kernel))))
             (is (eq plugin
                     (plugin-manager-stop manager :effect-owner :timeout 2)))
             (is (eq :stopped (plugin-state plugin)))

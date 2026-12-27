@@ -353,7 +353,7 @@
                 #:event-context-execution-context #:event-context-stop #:event-context-async-p #:event-context-pending-p #:event-context-wait #:event-context-cancel #:event-listener #:event-listener-priority
                 #:event-listener-filter #:event-listener-effect #:event-bus-authorizer #:event-bus-unregister #:unsubscribe-event
                 #:make-event-bus #:event-bus-register #:event-bus-listeners
-                #:event-bus-listener-count #:event-bus-contract-registry #:dispatch-event #:kernel-dispatch-event
+                #:event-bus-listener-count #:event-bus-contract-registry #:dispatch-event #:kernel-dispatch-event #:kernel-event-listeners
                 #:kernel-emit-event #:kernel-publish-event #:+event-dispatch-modes+
                 #:event-authorization-denied #:event-authorization-denied-event-type
                 #:event-authorization-denied-operation #:event-authorization-denied-reason

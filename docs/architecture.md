@@ -683,16 +683,25 @@ conditions; state history and lifecycle events are observable.
 Dependency resolution validates required dependencies, version bounds, Kernel
 compatibility, and required services before initialization/activation, detects
 cycles, and produces deterministic ordering. Kernel startup activates
-dependencies first; stopping is dependency-aware and rejects stopping a plugin
-with active dependents unless dependents are stopped first. Shutdown supports
-bounded timeouts through `ailh-platform`; shutdown-stop failures roll back the
-plugin to its active state and emit a failure observation while callers apply
-policy-driven resource cleanup. Failed initialization/activation/unload
-isolates the failure, cleans plugin-owned scopes, and leaves other plugins
-usable; `plugin-manager-recover` and transactional replacement provide
-controlled recovery. A blocked plugin with unavailable required services
-remains Resolved with structured waiting reasons; optional-service degradation
-stays Activated and is reported through health plus degraded/recovered events.
+dependencies first; stopping and deactivation are dependency-aware and reject
+a plugin with active dependents unless dependents are stopped first. Shutdown
+supports bounded timeouts through `ailh-platform`; shutdown-stop failures roll
+back the plugin to its active state and emit a failure observation while
+callers apply policy-driven resource cleanup. Failed
+initialization/activation/unload isolates the failure, cleans plugin-owned
+scopes, and leaves other plugins usable; `plugin-manager-recover` and
+transactional replacement provide controlled recovery. A blocked plugin with
+unavailable required services remains Resolved with structured waiting
+reasons; optional-service degradation stays Activated and is reported through
+health plus degraded/recovered events.
+
+`plugin-manager-deactivate` runs deactivate hooks, marks plugin-owned services
+unavailable, drains/cancels in-flight Effects, and disposes the plugin Scope so
+owning resources, subscriptions, and listeners are released while the observed
+state moves to `:deactivating`. A deactivate hook failure rolls the plugin back
+to `:activated` without resource cleanup; `plugin-manager-stop` reuses the
+deactivation transition before its final stop hook and scope disposal, keeping
+timeout rollback behavior intact.
 
 ### Composition, profiles, and bundles (R4)
 

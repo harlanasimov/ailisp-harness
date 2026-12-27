@@ -790,16 +790,21 @@ and records an audit/trace record with the Effect's owner and final status.
 Construction alone never executes the Effect."
   (check-type pipeline effect-pipeline)
   (check-type effect effect)
-  (let* ((effective-context
-           (or context
-               (effect-context effect)
-               *current-context*
-               (and *current-fiber* (fiber-context *current-fiber*))
-               (and *current-kernel* (kernel-context *current-kernel*))
-               (make-context)))
-         (effective-scope
-           (or (effect-scope effect)
-               (context-active-scope effective-context)))
+  (let* ((explicit-context (or context (effect-context effect)))
+         (inherited-context (or *current-context*
+                                (and *current-fiber*
+                                     (fiber-context *current-fiber*))
+                                (and *current-kernel*
+                                     (kernel-context *current-kernel*))))
+         (owned-context-p (and (null explicit-context)
+                               (null inherited-context)))
+         (effective-context (or explicit-context
+                                inherited-context
+                                (make-context))))
+    (unwind-protect
+        (let* ((effective-scope
+                 (or (effect-scope effect)
+                     (context-active-scope effective-context)))
          (effective-plugin-id
            (%effect-owner-plugin-id effective-context effective-scope))
          (plugin-denial
@@ -821,18 +826,18 @@ Construction alone never executes the Effect."
                                             :effect effect
                                             :reason "context-disposed")
                  :reason "context-disposed"))
-        ((and effective-scope (scope-disposed-p effective-scope))
-         (finish :denied
-                 :condition (make-condition 'effect-denied
-                                            :effect effect
-                                            :reason "scope-disposed")
-                 :reason "scope-disposed"))
         ((not (null plugin-denial))
          (finish :denied
                  :condition (make-condition 'effect-denied
                                             :effect effect
                                             :reason plugin-denial)
                  :reason plugin-denial))
+        ((and effective-scope (scope-disposed-p effective-scope))
+         (finish :denied
+                 :condition (make-condition 'effect-denied
+                                            :effect effect
+                                            :reason "scope-disposed")
+                 :reason "scope-disposed"))
         ((and token (ailh-platform:cancellation-token-cancelled-p token))
          (finish :cancelled
                  :condition (make-condition
@@ -976,4 +981,6 @@ Construction alone never executes the Effect."
                                                     :condition condition
                                                     :reason "handler-failed"
                                                     :handler handler)))))
-                                (%effect-unregister-active pipeline execution))))))))))))))))
+                                (%effect-unregister-active pipeline execution)))))))))))))))
+          (when owned-context-p
+            (context-dispose effective-context)))))
