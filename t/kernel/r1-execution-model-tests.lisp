@@ -1,0 +1,338 @@
+(in-package #:ailh-tests)
+
+(in-suite :ailh-kernel-v2)
+
+;;; R1a — Fiber / Supervisor / Cancellation
+
+(test r1-kernel-starts-and-stops-without-business-plugins
+  (let ((kernel (make-kernel)))
+    (is (eq :created (kernel-state kernel)))
+    (is (null (kernel-plugins kernel)))
+    (is (typep (kernel-fiber-supervisor kernel) 'fiber-supervisor))
+    (is (typep (kernel-effect-pipeline kernel) 'effect-pipeline))
+    (is (eq kernel (kernel-start kernel)))
+    (is (kernel-running-p kernel))
+    (is (eq kernel (kernel-stop kernel)))
+    (is (eq :stopped (kernel-state kernel)))))
+
+(test r1-fiber-parent-child-context-scope-cancellation-and-cleanup
+  (with-platform ((make-fake-platform))
+    (let* ((cleanup-log '())
+           (supervisor (make-fiber-supervisor :id :fiber-test-supervisor))
+           (parent (make-fiber
+                    :id "fiber-parent"
+                    :name "parent"
+                    :supervisor supervisor
+                    :metadata (list :role :parent)
+                    :function (lambda ()
+                                (let* ((self (current-fiber))
+                                       (ctx (fiber-context self))
+                                       (scope (fiber-scope self)))
+                                  (is (string= "fiber-parent" (fiber-id self)))
+                                  (is (eq scope (context-active-scope ctx)))
+                                  (scope-register-cleanup
+                                   scope (lambda () (push :parent-cleanup cleanup-log))))
+                                :parent-result)))
+           (child-context (make-context :parent (fiber-context parent)
+                                        :trace-id "child-trace"))
+           (child (make-fiber
+                   :parent parent
+                   :id "fiber-child"
+                   :context child-context
+                   :metadata (list :role :child)
+                   :function (lambda ()
+                               (let* ((self (current-fiber))
+                                      (scope (fiber-scope self)))
+                                 (is (string= "fiber-child" (fiber-id self)))
+                                 (scope-register-cleanup
+                                  scope (lambda () (push :child-cleanup cleanup-log))))
+                               :child-result))))
+      (is (eq parent (fiber-parent child)))
+      (is (equal (list child) (fiber-children parent)))
+      (is (eq supervisor (fiber-supervisor child)))
+      (is (string= "fiber-parent" (context-execution-id (fiber-context parent))))
+      (is (string= "child-trace" (context-trace-id (fiber-context child))))
+      (is (string= "fiber-child" (context-execution-id (fiber-context child))))
+      (is (eq (fiber-scope parent)
+              (scope-parent (fiber-scope child))))
+      (is (eq (fiber-scope child)
+              (context-active-scope (fiber-context child))))
+      (is (stringp (scope-id (fiber-scope child))))
+      (let ((metadata (fiber-execution-metadata child)))
+        (is (string= "fiber-child" (getf metadata :fiber-id)))
+        (is (string= "fiber-parent" (getf metadata :parent-id)))
+        (is (eq :fiber-test-supervisor (getf metadata :supervisor-id)))
+        (is (string= "fiber-child" (getf metadata :execution-id)))
+        (is (string= "child-trace" (getf metadata :trace-id)))
+        (is (equal '(:role :child) (getf metadata :metadata))))
+      (is (eq child (fiber-start child)))
+      (is (eq :child-result (fiber-join child)))
+      (is (fiber-completed-p child))
+      (is (null (fiber-condition child)))
+      (is (scope-disposed-p (fiber-scope child)))
+      (is (equal '(:child-cleanup) cleanup-log))
+      (is (eq parent (fiber-start parent)))
+      (is (eq :parent-result (fiber-join parent)))
+      (is (scope-disposed-p (fiber-scope parent)))
+      (is (equal '(:parent-cleanup :child-cleanup) cleanup-log))
+      (is (null (fiber-supervisor-failures supervisor))))))
+
+(test r1-fiber-failure-reports-to-supervisor
+  (with-platform ((make-fake-platform))
+    (let* ((reports '())
+           (supervisor (make-fiber-supervisor
+                        :id :failing-supervisor
+                        :on-failure (lambda (report) (push report reports))))
+           (fiber (make-fiber
+                   :id "failing-fiber"
+                   :supervisor supervisor
+                   :function (lambda () (error "synthetic fiber failure")))))
+      (is (eq fiber (fiber-start fiber)))
+      (is (eq :failed (fiber-status fiber)))
+      (is (fiber-failed-p fiber))
+      (is (typep (fiber-condition fiber) 'simple-error))
+      (signals simple-error (fiber-join fiber))
+      (is (null (fiber-join fiber :signal-errors nil)))
+      (is (= 1 (length reports)))
+      (is (string= "failing-fiber" (getf (first reports) :fiber-id)))
+      (is (typep (getf (first reports) :condition) 'simple-error))
+      (is (= 1 (length (fiber-supervisor-failures supervisor))))
+      (fiber-supervisor-clear-failures supervisor)
+      (is (null (fiber-supervisor-failures supervisor))))))
+
+(test r1-fiber-cancellation-propagates-to-children
+  (with-platform ((make-fake-platform))
+    (let* ((supervisor (make-fiber-supervisor :id :cancel-supervisor))
+           (parent (make-fiber
+                    :id "cancel-parent"
+                    :supervisor supervisor
+                    :function (lambda () :never-started)))
+           (child (make-fiber :parent parent
+                              :id "cancel-child"
+                              :function (lambda () :never-started))))
+      (is (not (fiber-cancelled-p parent)))
+      (is (not (fiber-cancelled-p child)))
+      (is (eq parent (fiber-cancel parent "stop tree")))
+      (is (fiber-cancelled-p parent))
+      (is (fiber-cancelled-p child))
+      (is (string= "stop tree"
+                   (cancellation-token-reason
+                    (fiber-cancellation-token child))))
+      (is (eq :cancelled (fiber-status parent)))
+      (is (eq :cancelled (fiber-status child)))
+      (signals fiber-cancelled (fiber-join parent))
+      (is (null (fiber-join child :signal-errors nil)))
+      (is (scope-disposed-p (fiber-scope parent)))
+      (is (scope-disposed-p (fiber-scope child))))))
+
+(test r1-native-fiber-cancellation-in-flight
+  (let ((platform (default-native-platform)))
+    (when (platform-threading-supported-p platform)
+      (with-platform (platform)
+        (let* ((supervisor (make-fiber-supervisor :id :native-cancel-supervisor))
+               (fiber (make-fiber
+                       :id "native-fiber"
+                       :supervisor supervisor
+                       :function (lambda ()
+                                   (loop while (not (fiber-cancelled-p
+                                                     (current-fiber)))
+                                         do (platform-sleep 0.01))
+                                   :finished))))
+          (fiber-start fiber)
+          (platform-sleep 0.05)
+          (fiber-cancel fiber "native cancel")
+          (fiber-join fiber :timeout 2 :signal-errors nil)
+          (is (fiber-cancelled-p fiber))
+          (is (eq :cancelled (fiber-status fiber)))
+          (is (null (fiber-supervisor-failures supervisor))))))))
+
+(test r1-platform-fiber-default-implementation
+  (let ((platform (make-fake-platform)))
+    (with-platform (platform)
+      (let* ((completed nil)
+             (fiber (make-platform-fiber
+                     platform
+                     (lambda () :platform-result)
+                     :id "platform-fiber-test"
+                     :on-complete (lambda (fiber status result error)
+                                    (declare (ignore fiber error))
+                                    (setf completed (list status result))))))
+        (is (eq :created (platform-fiber-status fiber)))
+        (platform-fiber-start fiber)
+        (is (eq :completed (platform-fiber-status fiber)))
+        (is (eq :platform-result (platform-fiber-result fiber)))
+        (is (equal '(:completed :platform-result) completed))
+        (is (null (platform-fiber-error fiber)))))))
+
+;;; R1b — Scope resources, cancellation, deterministic cleanup
+
+(test r1-scope-identity-status-cancellation-and-cleanup-failures
+  (let* ((root (make-scope :name :r1-root))
+         (child (scope-child root :name :r1-child))
+         (grandchild (scope-child child :name :r1-grandchild))
+         (log '()))
+    (is (stringp (scope-id root)))
+    (is (not (string= (scope-id root) (scope-id child))))
+    (is (eq :active (scope-status root)))
+    (is (eq :active (scope-status child)))
+    (is (not (scope-cancelled-p root)))
+    (is (eq root (scope-cancel root "scope cancel")))
+    (is (scope-cancelled-p root))
+    (is (scope-cancelled-p child))
+    (is (scope-cancelled-p grandchild))
+    (is (string= "scope cancel"
+                 (cancellation-token-reason
+                  (scope-cancellation-token grandchild))))
+    (scope-register-cleanup child (lambda () (push :child-first log)))
+    (scope-register-cleanup child (lambda ()
+                                  (push :child-failing log)
+                                  (error "cleanup failed")))
+    (scope-register-cleanup child (lambda () (push :child-last log)))
+    (scope-register-cleanup grandchild (lambda () (push :grandchild log)))
+    (let ((errors (scope-dispose root :signal-errors nil)))
+      (is (= 1 (length errors)))
+      (is (typep (getf (first errors) :resource) 'scope-resource))
+      (is (typep (getf (first errors) :condition) 'simple-error))
+      (is (equal '(:grandchild :child-last :child-failing :child-first)
+                 (reverse log))))
+    (is (eq :closed (scope-status root)))
+    (is (eq :closed (scope-status child)))
+    (is (eq :closed (scope-status grandchild)))
+    (is (scope-disposed-p root))
+    (is (null (scope-owned-resources child :include-disposed nil)))))
+
+;;; R1c — Controlled Effect pipeline
+
+(test r1-effect-construction-handler-pipeline-and-audit
+  (with-platform ((make-fake-platform))
+    (let* ((handler-calls 0)
+           (audit-sink-records '())
+           (context (make-context :runtime-id "runtime-effect"
+                                  :execution-id "exec-effect"
+                                  :trace-id "trace-effect"
+                                  :correlation-id "corr-effect"))
+           (pipeline (make-effect-pipeline
+                      :authorization-checker
+                      (lambda (effect context)
+                        (declare (ignore effect context))
+                        (values t nil))
+                      :audit-sink (lambda (record)
+                                    (push record audit-sink-records))))
+           (handler (make-effect-handler
+                     :r1/echo
+                     (lambda (effect context)
+                       (incf handler-calls)
+                       (list :payload (effect-payload effect)
+                             :context-id (context-id context)))))
+           (effect (make-effect :r1/echo
+                                :payload '(:value 42)
+                                :context context
+                                :scope (context-active-scope context)
+                                :metadata '(:actor :test))))
+      (effect-pipeline-register-handler pipeline handler)
+      (is (= 0 handler-calls) "constructing an Effect must not execute it")
+      (is (eq handler (effect-pipeline-handler pipeline :r1/echo)))
+      (is (= 1 (length (effect-pipeline-handlers pipeline))))
+      (let* ((result (submit-effect pipeline effect))
+             (record (effect-result-audit-record result)))
+        (is (= 1 handler-calls))
+        (is (eq :succeeded (effect-result-status result)))
+        (is (effect-result-succeeded-p result))
+        (is (eq effect (effect-result-effect result)))
+        (is (equal (list :payload '(:value 42) :context-id (context-id context))
+                   (effect-result-value result)))
+        (is (string= "trace-effect" (getf record :trace-id)))
+        (is (string= "corr-effect" (getf record :correlation-id)))
+        (is (equal "trace-effect"
+                   (context-trace-id (effect-result-context result))))
+        (is (string= "effect" (subseq (effect-id effect) 0 6)))
+        (is (equal '(:actor :test) (effect-metadata effect)))
+        (is (= 1 (length (effect-pipeline-audit-records pipeline))))
+        (is (= 1 (length audit-sink-records)))
+        (is (eq :succeeded (getf (first audit-sink-records) :status)))))))
+
+(test r1-effect-pipeline-outcomes-policy-auth-missing-handler-and-failures
+  (with-platform ((make-fake-platform))
+    (let* ((context (make-context :trace-id "trace-outcomes"))
+           (pipeline (make-effect-pipeline))
+           (unknown (make-effect :r1/missing :context context)))
+      (let ((result (submit-effect pipeline unknown)))
+        (is (eq :no-handler (effect-result-status result)))
+        (is (typep (effect-result-condition result) 'unknown-effect-handler))
+        (is (string= "no-handler" (getf (effect-result-audit-record result) :reason))))
+      (let* ((denied-pipeline
+               (make-effect-pipeline
+                :policy-checker (lambda (effect context)
+                                  (declare (ignore effect context))
+                                  (values nil "blocked by policy"))))
+             (effect (make-effect :r1/test :context context))
+             (result (submit-effect denied-pipeline effect)))
+        (is (eq :denied (effect-result-status result)))
+        (is (typep (effect-result-condition result) 'effect-denied))
+        (is (string= "blocked by policy"
+                     (effect-denied-reason (effect-result-condition result)))))
+      (let* ((unauthorized-pipeline
+               (make-effect-pipeline
+                :authorization-checker (lambda (effect context)
+                                         (declare (ignore effect context))
+                                         (values nil "not allowed"))))
+             (result (submit-effect unauthorized-pipeline
+                                    (make-effect :r1/test :context context))))
+        (is (eq :unauthorized (effect-result-status result)))
+        (is (typep (effect-result-condition result) 'effect-unauthorized)))
+      (effect-pipeline-register-handler
+       pipeline
+       (make-effect-handler :r1/error
+                            (lambda (effect context)
+                              (declare (ignore effect context))
+                              (error "handler failure"))))
+      (let ((result (submit-effect pipeline (make-effect :r1/error :context context))))
+        (is (eq :failed (effect-result-status result)))
+        (is (typep (effect-result-condition result) 'simple-error))))))
+
+(test r1-effect-pipeline-cancellation-deadline-and-reserved-contracts
+  (with-platform ((make-fake-platform))
+    (let* ((context (make-context))
+           (called-p nil)
+           (pipeline (make-effect-pipeline)))
+      (effect-pipeline-register-handler
+       pipeline
+       (make-effect-handler :r1/cancel
+                            (lambda (effect context)
+                              (declare (ignore effect context))
+                              (setf called-p t))))
+      (let* ((token (make-cancellation-token))
+             (effect (make-effect :r1/cancel
+                                  :context context
+                                  :cancellation-token token)))
+        (cancel-cancellation-token token "stop effect")
+        (let ((result (submit-effect pipeline effect)))
+          (is (eq :cancelled (effect-result-status result)))
+          (is (typep (effect-result-condition result) 'effect-cancelled))
+          (is (not called-p))))
+      (let ((result (submit-effect pipeline
+                                   (make-effect :r1/cancel
+                                                :context context
+                                                :deadline 0))))
+        (is (eq :timed-out (effect-result-status result)))
+        (is (typep (effect-result-condition result) 'effect-timeout))
+        (is (not called-p)))
+      (let ((service-effect (make-service-call-effect :demo/service
+                                                      :operation :call
+                                                      :payload '(:arg 1)
+                                                      :context context))
+            (event-effect (make-event-publish-effect :demo/event
+                                                     :payload '(:value 2)
+                                                     :context context))
+            (tool-effect (make-tool-execution-effect :demo/tool
+                                                     :arguments '(:x 1)
+                                                     :context context)))
+        (is (eq +effect-type-service-call+ (effect-type service-effect)))
+        (is (eq +effect-type-event-publish+ (effect-type event-effect)))
+        (is (eq +effect-type-tool-execute+ (effect-type tool-effect)))
+        (is (equal :demo/service
+                   (getf (effect-payload service-effect) :service-id)))
+        (is (equal :demo/event
+                   (getf (effect-payload event-effect) :event-type)))
+        (is (equal :demo/tool
+                   (getf (effect-payload tool-effect) :tool-id)))))))

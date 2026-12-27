@@ -16,11 +16,11 @@
                 #:plugin-health
                 #:make-config-spec
                 #:plugin-config-value
-                #:plugin-register-effect
+                #:plugin-register-resource
                 #:plugin-provide-service
-                #:current-effect-fiber
-                #:make-effect
-                #:own-effect-in-current-fiber
+                #:current-resource-owner
+                #:make-scope-resource
+                #:own-resource-in-current-owner
                 #:diagnostics-emit
                 #:current-plugin-scope
                 #:scope

@@ -284,7 +284,7 @@
   (let ((registry (%mcp-manager-registry manager))
         (executor (%mcp-manager-executor manager))
         (scope (%mcp-manager-tool-scope manager))
-        (fiber-owned-p (not (null (ailh-kernel:current-effect-fiber)))))
+        (fiber-owned-p (not (null (ailh-kernel:current-resource-owner)))))
     (unless (and registry executor)
       (error 'invalid-integration-config
              :reason "MCP manager tools require :REGISTRY and :EXECUTOR from MCP-MANAGER-START."))
@@ -300,7 +300,7 @@
         (error (condition)
           (when (and scope registration)
             (ailh-kernel:with-cleanup-errors-ignored
-             (effect-dispose registration)))
+             (scope-resource-dispose registration)))
           (error condition)))
       (setf (gethash tool-id (%mcp-manager-tools-table manager))
             (list :server-id server-id
@@ -309,7 +309,7 @@
                   :remote-tool remote-tool
                   :definition definition
                   :permission permission
-                  :scope-effect (and scope registration)
+                  :scope-register-cleanup (and scope registration)
                   :fiber-owned-p fiber-owned-p)))
     (setf (%mcp-manager-tool-order manager)
           (append (%mcp-manager-tool-order manager) (list tool-id)))
@@ -619,7 +619,7 @@
       (unless (prompt-registry-find registry name)
         (let* ((scope (%mcp-manager-prompt-scope manager))
                (fiber-owned-p
-                 (and scope (not (null (ailh-kernel:current-effect-fiber)))))
+                 (and scope (not (null (ailh-kernel:current-resource-owner)))))
                (registration (if scope
                                  (prompt-registry-register registry section
                                                            :scope scope)
@@ -628,7 +628,7 @@
                 (append (%mcp-manager-instruction-records manager)
                         (list (list :server-id server-id
                                     :name name
-                                    :scope-effect (and scope registration)
+                                    :scope-register-cleanup (and scope registration)
                                     :fiber-owned-p fiber-owned-p)))))))
     instructions))
 
@@ -762,10 +762,10 @@ in diagnostics rather than aborting other servers."
     (maphash (lambda (tool-id entry)
                (unless (and (getf entry :fiber-owned-p)
                             (not force-cleanup-p))
-                 (let ((scope-effect (getf entry :scope-effect)))
-                   (when scope-effect
+                 (let ((scope-register-cleanup (getf entry :scope-register-cleanup)))
+                   (when scope-register-cleanup
                      (ailh-kernel:with-cleanup-errors-ignored
-                      (effect-dispose scope-effect)))
+                      (scope-resource-dispose scope-register-cleanup)))
                    (when registry
                      (ailh-kernel:with-cleanup-errors-ignored
                       (tool-registry-remove registry tool-id)))
@@ -784,13 +784,13 @@ in diagnostics rather than aborting other servers."
   (dolist (record (%mcp-manager-instruction-records manager))
     (unless (and (getf record :fiber-owned-p)
                  (not force-cleanup-p))
-      (let ((scope-effect (getf record :scope-effect))
+      (let ((scope-register-cleanup (getf record :scope-register-cleanup))
             (registry (%mcp-manager-prompt-registry manager))
             (name (getf record :name)))
         (cond
-          (scope-effect
+          (scope-register-cleanup
            (ailh-kernel:with-cleanup-errors-ignored
-            (effect-dispose scope-effect)))
+            (scope-resource-dispose scope-register-cleanup)))
           (registry
            (ailh-kernel:with-cleanup-errors-ignored
             (prompt-registry-retire registry name
@@ -801,7 +801,7 @@ in diagnostics rather than aborting other servers."
 (defun mcp-manager-close (manager &key (force-cleanup-p nil))
   "Close all active MCP clients managed by MANAGER and remove installed tools.
 
-Installations owned by an active effect fiber are left for scope disposal
+Installations owned by an active resource owner are left for scope disposal
 unless FORCE-CLEANUP-P is true (used by explicit runtime reloads)."
   (check-type manager mcp-manager)
   (%with-mcp-manager-lock (manager)

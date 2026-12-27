@@ -223,7 +223,8 @@
       "src/agent/lifecycle/registry.lisp"
       "src/agent/lifecycle/run.lisp"
       "src/boot/bootstrap.lisp"
-      "src/kernel/context.lisp"
+      "src/kernel/fiber.lisp"
+      "src/kernel/effect-pipeline.lisp"
       "src/kernel/isolation.lisp"
       "src/kernel/kernel.lisp"
       "src/kernel/scopes.lisp"
@@ -349,7 +350,7 @@
     (is (equal allowed actual)
         "direct constructor sites must match the reviewed allowlist; unexpected=~S stale=~S"
         unexpected stale)
-    (is (= 60 (length actual)))
+    (is (= 61 (length actual)))
     ;; Seeded scan sanity: a new direct constructor call is detected, while
     ;; definitions, quoted symbols, function designators, strings, and nested
     ;; bindings are handled without false positives/negatives.

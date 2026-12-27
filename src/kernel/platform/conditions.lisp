@@ -18,7 +18,16 @@
   (:documentation "Signaled when a bounded platform operation exceeds its timeout."))
 
 (define-condition platform-cancelled (platform-error)
-  ()
+  ((token :initarg :token
+          :initform nil
+          :reader platform-cancelled-token)
+   (cancellation-reason :initarg :cancellation-reason
+                        :initform nil
+                        :reader platform-cancelled-reason))
+  (:report (lambda (condition stream)
+             (format stream "Operation was cancelled~@[ (~A)~]."
+                     (or (platform-cancelled-reason condition)
+                         (platform-error-reason condition)))))
   (:documentation "Signaled when an operation observes cancellation."))
 
 (define-condition platform-unavailable (platform-error)

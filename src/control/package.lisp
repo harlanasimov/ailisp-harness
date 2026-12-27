@@ -17,7 +17,7 @@
                 #:kernel-snapshot-state
                 #:kernel-snapshot-plugins
                 #:kernel-snapshot-start-order
-                #:kernel-snapshot-context-keys
+                #:kernel-snapshot-context-metadata
                 #:kernel-snapshot-plugin-states
                 #:kernel-snapshot-service-graph
                 #:kernel-snapshot-scoped-contributions
@@ -32,7 +32,7 @@
                 #:plugin-info-waiting-reasons
                 #:plugin-info-degraded-reasons
                 #:plugin-info-service-providers
-                #:plugin-info-owned-effects
+                #:plugin-info-owned-resources
                 #:plugin-info-config
                 #:plugin-info-class-name
                 #:kernel-config
@@ -53,7 +53,7 @@
                 #:plugin-transaction-status
                 #:plugin-transaction-condition
                 #:plugin-transaction-rollback-errors
-                #:plugin-transaction-owned-effects
+                #:plugin-transaction-owned-resources
                 #:ailisp-harness-runtime-info)
   (:import-from #:ailh-tools
                 #:+tool-approval-provider-service-contract-version+

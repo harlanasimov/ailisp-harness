@@ -29,10 +29,10 @@
                 #:bootstrap-host-plugin-composition)
   (:import-from #:ailh-kernel
                 #:+ailisp-harness-version+ #:context #:make-context
-                #:context-get #:context-set
+                #:context-execution-id
                 #:make-service-registry #:service-registry-register
                 #:service-registry-resolve #:service-registry-find
-                #:effect-dispose #:make-scope #:scope-service-registry
+                #:scope-resource-dispose #:make-scope #:scope-service-registry
                 #:scope-provide-service #:scope-dispose)
   (:import-from #:ailh-context
                 #:make-prompt-section-registry #:make-prompt-section
@@ -540,8 +540,8 @@
                             collect (intern (format nil "BENCH/SERVICE-~D" index)
                                             :keyword)))
          (first-id (first service-ids))
-         (effects '())
-         (first-effect nil)
+         (resources '())
+         (first-resource nil)
          (factory-calls 0)
          (lookup-count 0)
          (result-values nil))
@@ -549,18 +549,18 @@
          (progn
            (loop for id in service-ids
                  for value from 0
-                 do (let ((effect (service-registry-register
-                                   root id :value value)))
-                      (push effect effects)
+                 do (let ((resource (service-registry-register
+                                     root id :value value)))
+                      (push resource resources)
                       (when (eq id first-id)
-                        (setf first-effect effect))))
+                        (setf first-resource resource))))
            (push (service-registry-register
                   root :bench/singleton
                   :factory (lambda (deps context)
                              (declare (ignore deps context))
                              (incf factory-calls)
                              :singleton))
-                 effects)
+                 resources)
            (scope-provide-service child-scope first-id :value :override)
            (let ((start (get-internal-real-time)))
              (dotimes (cycle cycles)
@@ -596,11 +596,11 @@
                (setf child-scope nil)
                (unless (eql 0 (service-registry-resolve child first-id))
                  (error "Service override disposal did not restore parent value."))
-               (effect-dispose first-effect)
-               (setf first-effect nil)
+               (scope-resource-dispose first-resource)
+               (setf first-resource nil)
                (push (service-registry-register
                       root first-id :value :replaced)
-                     effects)
+                     resources)
                (unless (eq :replaced (service-registry-resolve child first-id))
                  (error "Parent service replacement was not observed by scoped lookup."))
                (setf result-values
@@ -615,11 +615,11 @@
         (ignore-errors (scope-dispose child-scope :signal-errors nil)))
       (when root-scope
         (ignore-errors (scope-dispose root-scope :signal-errors nil)))
-      (dolist (effect effects)
-        (ignore-errors (effect-dispose effect))))))
+      (dolist (resource resources)
+        (ignore-errors (scope-resource-dispose resource))))))
 
 (defun run-prompt-assembly-workload (cycles)
-  (let* ((context (make-context))
+  (let* ((context (make-context :execution-id "stable"))
          (iterations (* cycles 20))
          (sections
            (append
@@ -636,12 +636,11 @@
               :cacheable-p nil
               :content (lambda (ctx)
                          (format nil "state=~A"
-                                 (context-get ctx :benchmark-state "unset")))))))
+                                 (or (context-execution-id ctx) "unset")))))))
          (registry (make-prompt-section-registry :sections sections))
          (initial-digest nil)
          (last-digest nil)
          (text-bytes 0))
-    (context-set context :benchmark-state "stable")
     (let ((start (get-internal-real-time)))
       (dotimes (index iterations)
         (let* ((snapshot (render-prompt-snapshot registry context))

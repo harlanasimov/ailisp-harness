@@ -77,7 +77,7 @@
         :waiting-reasons (copy-tree (plugin-info-waiting-reasons info))
         :degraded-reasons (copy-tree (plugin-info-degraded-reasons info))
         :service-providers (copy-tree (plugin-info-service-providers info))
-        :owned-effects (copy-tree (plugin-info-owned-effects info))
+        :owned-resources (copy-tree (plugin-info-owned-resources info))
         :class-name (prin1-to-string (plugin-info-class-name info))
         :config (copy-tree (plugin-info-config info))))
 
@@ -131,7 +131,7 @@ NIL. Selecting an unknown kernel signals UNKNOWN-CONTROL-ENTRY."
         (list :id actual-id
               :state (kernel-snapshot-state snapshot)
               :start-order (copy-list (kernel-snapshot-start-order snapshot))
-              :context-keys (copy-list (kernel-snapshot-context-keys snapshot))
+              :context-metadata (copy-tree (kernel-snapshot-context-metadata snapshot))
               :plugins (mapcar #'%plugin-info-data
                                (kernel-snapshot-plugins snapshot))
               :plugin-states
@@ -209,8 +209,8 @@ unknown kernel signals UNKNOWN-CONTROL-ENTRY."
                       :condition (plugin-transaction-condition transaction)
                       :rollback-errors
                       (copy-list (plugin-transaction-rollback-errors transaction))
-                      :owned-effects
-                      (copy-tree (plugin-transaction-owned-effects transaction))))
+                      :owned-resources
+                      (copy-tree (plugin-transaction-owned-resources transaction))))
               (kernel-transactions kernel)))))
 
 ;;; Session data
@@ -343,11 +343,11 @@ When AGENT-ID is NIL the first registered agent is selected."
   "Render a readable kernel and plugin summary string for Emacs buffers."
   (let ((data (kernel-data plane kernel-id)))
     (with-output-to-string (stream)
-      (format stream "Kernel ~S~%  state: ~S~%  start order: ~{~S~^, ~}~%  context keys: ~{~S~^, ~}~%  plugins (~D):~%"
+      (format stream "Kernel ~S~%  state: ~S~%  start order: ~{~S~^, ~}~%  context: ~{~S~^, ~}~%  plugins (~D):~%"
               (getf data :id)
               (getf data :state)
               (getf data :start-order)
-              (getf data :context-keys)
+              (getf data :context-metadata)
               (length (getf data :plugins)))
       (let ((plugins (getf data :plugins)))
         (if (null plugins)
@@ -403,9 +403,9 @@ When AGENT-ID is NIL the first registered agent is selected."
             (when (getf plugin :service-providers)
               (format stream "  service providers: ~S~%"
                       (getf plugin :service-providers)))
-            (when (getf plugin :owned-effects)
+            (when (getf plugin :owned-resources)
               (format stream "  owned effects: ~S~%"
-                      (getf plugin :owned-effects))))))))
+                      (getf plugin :owned-resources))))))))
 
 (defun %control-render-config-schema-entry-p (entry)
   (and (listp entry) (getf entry :key)))
@@ -488,7 +488,7 @@ When AGENT-ID is NIL the first registered agent is selected."
       (if (null data)
           (format stream "  (none)~%")
           (dolist (transaction data)
-            (format stream "  ~S ~S status=~S condition=~S rollback-errors=~D owned-effects=~D~%"
+            (format stream "  ~S ~S status=~S condition=~S rollback-errors=~D owned-resources=~D~%"
                     (getf transaction :operation)
                     (getf transaction :plugin-id)
                     (getf transaction :status)
@@ -496,7 +496,7 @@ When AGENT-ID is NIL the first registered agent is selected."
                         (princ-to-string (getf transaction :condition))
                         :none)
                     (length (getf transaction :rollback-errors))
-                    (length (getf transaction :owned-effects))))))))
+                    (length (getf transaction :owned-resources))))))))
 
 (defun render-sessions (&optional plane store-id)
   "Render a readable session list string for Emacs buffers."

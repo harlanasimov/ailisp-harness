@@ -293,9 +293,8 @@
       (is (= 1 code))
       (is (search "context-key-bypasses-service-registry" output))
       (is (search "ailh-kernel/diagnostics" output))
-      (is (search "src/kernel/diagnostics.lisp" output))
       (is (string= "" error-output)))
-    ;; Direct diagnostics key access inside the kernel implementation is allowed.
+    ;; Legacy context key access is rejected even inside kernel source files.
     (%all-plugin-boundary-write-file
      directory "src/ailh-runtime/plugin.lisp"
      "(in-package #:ailh-runtime)
@@ -309,8 +308,9 @@
 ")
     (multiple-value-bind (code output error-output)
         (%run-all-plugin-boundary-check (list (namestring directory)))
-      (is (= 0 code))
-      (is (search "Violations: none" output))
+      (is (= 1 code))
+      (is (search "context-key-bypasses-service-registry" output))
+      (is (search "src/kernel/diagnostics.lisp" output))
       (is (string= "" error-output)))))
 
 (test all-plugin-boundary-guard-rejects-service-contract-implementation-edge

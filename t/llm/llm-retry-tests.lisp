@@ -214,7 +214,7 @@
          (sleeps (make-sleep-log)))
     (install-provider-registry context registry)
     (install-default-model-gateway context)
-    (context-set context +diagnostics-context-key+ diagnostics)
+    (setf (context-diagnostics-sink context) diagnostics)
     (let ((response
             (complete-with-context
              context :fake (make-test-request)

@@ -37,18 +37,22 @@
     (is (equal '((:id :provider :min-version "1.0.0"))
                (plugin-info-version-requirements info)))))
 
-(test kernel-snapshot-captures-state-plugins-and-context-keys
-  (let* ((context (make-context))
+(test kernel-snapshot-captures-state-plugins-and-context-metadata
+  (let* ((context (make-context :runtime-id "runtime-snapshot"
+                                :execution-id "exec-snapshot"
+                                :trace-id "trace-snapshot"))
          (kernel (make-kernel :context context))
          (provider (make-recording-plugin :provider))
          (consumer (make-recording-plugin :consumer :depends-on '(:provider))))
-    (context-set context :zeta 1)
-    (context-set context :alpha 2)
     (kernel-register-plugin kernel consumer)
     (kernel-register-plugin kernel provider)
     (let ((created (make-kernel-snapshot kernel)))
       (is (eq :created (kernel-snapshot-state created)))
-      (is (equal '(:alpha :zeta) (kernel-snapshot-context-keys created)))
+      (let ((metadata (kernel-snapshot-context-metadata created)))
+        (is (string= "runtime-snapshot" (getf metadata :runtime-id)))
+        (is (string= "exec-snapshot" (getf metadata :execution-id)))
+        (is (string= "trace-snapshot" (getf metadata :trace-id)))
+        (is (stringp (getf metadata :id))))
       (is (equal '(:consumer :provider)
                  (mapcar #'plugin-info-id
                          (kernel-snapshot-plugins created))))

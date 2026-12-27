@@ -13,16 +13,18 @@
       (and (stringp key) (plusp (length key)))))
 
 (defstruct (scope-entry
-            (:constructor %make-scope-entry (namespace id value owner token effect)))
+            (:constructor %make-scope-entry (namespace id value owner token resource)))
   namespace
   id
   value
   owner
   token
-  effect)
+  resource)
 
 (defclass scope ()
-  ((name :initarg :name
+  ((id :initarg :id
+       :reader scope-id)
+   (name :initarg :name
          :reader scope-name)
    (parent :initarg :parent
            :initform nil
@@ -33,8 +35,8 @@
                   :reader %scope-contributions)
    (contribution-order :initform '()
                         :accessor %scope-contribution-order)
-   (effects :initform '()
-            :accessor %scope-effects)
+   (resources :initform '()
+              :accessor %scope-resources)
    (context :initarg :context
             :initform nil
             :reader scope-context)
@@ -56,18 +58,20 @@
    (isolated-p :initarg :isolated
                :initform nil
                :reader %scope-isolated-p)
+   (cancellation-token :initarg :cancellation-token
+                       :accessor scope-cancellation-token)
+   (status :initform :active
+           :accessor %scope-status-slot)
    (lock :initform (make-lock :name "kernel-scope")
-         :reader %scope-lock)
-   (disposed-p :initform nil
-               :accessor %scope-disposed-p))
-  (:documentation "Lifetime and contribution scope with parent inheritance and LIFO disposal.
+         :reader %scope-lock))
+  (:documentation "Lifetime and resource-ownership scope with deterministic cleanup.
 
-A scope owns reversible registrations (contributions/effects), optional child
-context and service-registry overlays, and child scopes. An isolated scope is a
-strict lookup boundary: contribution lookups stop at it and do not fall back to
-its parent scope. Disposing a scope disposes children first, then runs effects
-in reverse registration order, disposes owned context/overlay definitions,
-clears contributions, and is idempotent."))
+A scope has a unique identity, parent link, lifecycle status (:ACTIVE,
+:CLOSING, :CLOSED), cancellation token linked to its parent scope, resource
+records with cleanup handlers, optional child context and service-registry
+overlays, and child scopes. Disposing a scope cancels its token, disposes
+children first, then runs resources in reverse registration order, disposes
+owned context/overlay definitions, and isolates cleanup failures."))
 
 (defun scope-entry-key (namespace id)
   (list namespace id))
@@ -160,8 +164,12 @@ contract registry overlays are also isolated."
                (context-bind-event-contract-registry
                 resolved-context resolved-contract-registry))
              (make-instance 'scope
+                            :id (%next-object-id "scope")
                             :name name
                             :parent parent
+                            :cancellation-token
+                            (ailh-platform:make-cancellation-token
+                             :parent (and parent (scope-cancellation-token parent)))
                             :context resolved-context
                             :context-owned-p context-owned-p
                             :service-registry resolved-registry
@@ -190,11 +198,26 @@ contract registry overlays are also isolated."
   (unless (%scope-isolated-p scope)
     (scope-parent scope)))
 
-(defun scope-disposed-p (scope)
-  "Return true when SCOPE has been disposed."
+(defun scope-status (scope)
+  "Return SCOPE's lifecycle status: :ACTIVE, :CLOSING, or :CLOSED."
   (check-type scope scope)
   (with-lock ((%scope-lock scope))
-    (%scope-disposed-p scope)))
+    (%scope-status-slot scope)))
+
+(defun scope-disposed-p (scope)
+  "Return true when SCOPE is closing or closed."
+  (check-type scope scope)
+  (with-lock ((%scope-lock scope))
+    (not (eq (%scope-status-slot scope) :active))))
+
+(defun scope-closing-p (scope)
+  "Return true while SCOPE is closing."
+  (check-type scope scope)
+  (with-lock ((%scope-lock scope))
+    (eq (%scope-status-slot scope) :closing)))
+
+(defun %scope-disposed-p (scope)
+  (not (eq (%scope-status-slot scope) :active)))
 
 (defun %require-live-scope (scope operation)
   (check-type scope scope)
@@ -202,6 +225,21 @@ contract registry overlays are also isolated."
     (when (%scope-disposed-p scope)
       (error 'scope-disposed :scope scope :operation operation)))
   scope)
+
+(defun scope-cancel (scope &optional reason)
+  "Cancel SCOPE's cancellation token and propagate to child scopes."
+  (check-type scope scope)
+  (%require-live-scope scope 'scope-cancel)
+  (ailh-platform:cancel-cancellation-token
+   (scope-cancellation-token scope)
+   (or reason "Scope was cancelled."))
+  scope)
+
+(defun scope-cancelled-p (scope)
+  "Return true when SCOPE has been cancelled."
+  (check-type scope scope)
+  (ailh-platform:cancellation-token-cancelled-p
+   (scope-cancellation-token scope)))
 
 (defun scope-children (scope)
   "Return SCOPE's direct child scopes in creation order."
@@ -217,122 +255,122 @@ contract registry overlays are also isolated."
         while current
         thereis (eq current ancestor)))
 
-(defun %scope-add-effect-locked (scope effect)
-  (unless (member effect (%scope-effects scope) :test #'eq)
-    (setf (%scope-effects scope)
-          (append (%scope-effects scope) (list effect))))
-  effect)
+(defun %scope-add-resource-locked (scope resource)
+  (unless (member resource (%scope-resources scope) :test #'eq)
+    (setf (%scope-resources scope)
+          (append (%scope-resources scope) (list resource))))
+  resource)
 
-(defun scope-add-effect (scope effect)
-  "Attach EFFECT to SCOPE for disposal and return EFFECT."
-  (check-type effect effect)
+(defun scope-add-resource (scope resource)
+  "Attach RESOURCE to SCOPE for disposal and return RESOURCE."
+  (check-type resource scope-resource)
   (with-lock ((%scope-lock scope))
     (when (%scope-disposed-p scope)
-      (error 'scope-disposed :scope scope :operation 'scope-add-effect))
-    (%scope-add-effect-locked scope effect)))
+      (error 'scope-disposed :scope scope :operation 'scope-add-resource))
+    (%scope-add-resource-locked scope resource)))
 
-(defun scope-effect (scope function &key description owner)
-  "Create an effect from FUNCTION, attach it to SCOPE, and return the effect."
-  (scope-add-effect scope (make-effect function
-                                       :description description
-                                       :owner owner)))
+(defun scope-register-cleanup (scope function &key description owner)
+  "Create a scope resource from cleanup FUNCTION, attach it to SCOPE, and return it."
+  (scope-add-resource scope (make-scope-resource function
+                                                 :description description
+                                                 :owner owner)))
 
-(defun scope-owned-effects (scope &key (include-disposed t))
-  "Return a copy of the effects attached to SCOPE in registration order.
+(defun scope-owned-resources (scope &key (include-disposed t))
+  "Return a copy of the resources attached to SCOPE in registration order.
 
-When INCLUDE-DISPOSED is NIL, omit effects that have already been disposed or
+When INCLUDE-DISPOSED is NIL, omit resources that have already been disposed or
 failed during disposal."
   (check-type scope scope)
   (let ((effects (with-lock ((%scope-lock scope))
-                   (copy-list (%scope-effects scope)))))
+                   (copy-list (%scope-resources scope)))))
     (if include-disposed
         effects
-        (remove-if #'effect-disposed-p effects))))
+        (remove-if #'scope-resource-disposed-p effects))))
 
-(defun scope-effect-summaries (scope &key (include-disposed t))
-  "Return detached EFFECT-SUMMARY plists for SCOPE's owned effects."
+(defun scope-resource-summaries (scope &key (include-disposed t))
+  "Return detached resource-summary plists for SCOPE's owned resources."
   (check-type scope scope)
-  (mapcar #'effect-summary
-          (scope-owned-effects scope :include-disposed include-disposed)))
+  (mapcar #'scope-resource-summary
+          (scope-owned-resources scope :include-disposed include-disposed)))
 
-(defclass effect-fiber ()
+(defclass resource-owner ()
   ((id :initarg :id
        :initform nil
-       :reader effect-fiber-id)
+       :reader resource-owner-id)
    (scope :initarg :scope
-          :reader effect-fiber-scope)
+          :reader resource-owner-scope)
    (parent :initarg :parent
            :initform nil
-           :reader effect-fiber-parent)
+           :reader resource-owner-parent)
    (kind :initarg :kind
          :initform :custom
-         :reader effect-fiber-kind)
+         :reader resource-owner-kind)
    (metadata :initarg :metadata
              :initform nil
-             :reader effect-fiber-metadata))
-  (:documentation "Ownership fiber routing reversible registrations to a scope.
+             :reader resource-owner-metadata))
+  (:documentation "Resource owner routing reversible registrations to a scope.
 
-A fiber is a dynamic ownership identity; the underlying SCOPE stores effects
-and disposes them in reverse registration order. Plugin lifecycle bindings use
-one fiber per active plugin scope so context, service, event, tool, and
-permission registrations share the same ownership path."))
+A resource owner is a dynamic ownership identity; the underlying SCOPE stores
+scope resources and disposes them in reverse registration order. Plugin
+lifecycle bindings use one owner per active plugin scope so service, event,
+tool, and permission registrations share the same ownership path."))
 
-(defun make-effect-fiber (&key id scope parent (kind :custom) metadata)
-  "Create and return an EFFECT-FIBER owning registrations in SCOPE.
+(defun make-resource-owner (&key id scope parent (kind :custom) metadata)
+  "Create and return a RESOURCE-OWNER owning registrations in SCOPE.
 
 ID is optional owner metadata (typically a plugin id). KIND defaults to
-:CUSTOM; plugin lifecycles bind :PLUGIN fibers."
+:CUSTOM; plugin lifecycles bind :PLUGIN resource owners."
   (check-type scope scope)
-  (check-type parent (or null effect-fiber))
+  (check-type parent (or null resource-owner))
   (check-type kind symbol)
   (when id
     (unless (%valid-scope-key-p id)
       (error 'invalid-scope
-             :reason (format nil "Effect fiber id must be NIL, a symbol, or a non-empty string, got ~S."
+             :reason (format nil "Resource owner id must be NIL, a symbol, or a non-empty string, got ~S."
                              id))))
-  (%require-live-scope scope 'make-effect-fiber)
-  (make-instance 'effect-fiber
+  (%require-live-scope scope 'make-resource-owner)
+  (make-instance 'resource-owner
                  :id id
                  :scope scope
                  :parent parent
                  :kind kind
                  :metadata metadata))
 
-(defmethod effect-fiber-own ((fiber effect-fiber) (effect effect)
-                             &key exclude-scope)
+(defmethod resource-owner-own ((owner resource-owner) (resource scope-resource)
+                               &key exclude-scope)
   (check-type exclude-scope (or null scope))
-  (when (and (null (effect-owner effect))
-             (effect-fiber-id fiber))
-    (setf (%effect-owner effect) (effect-fiber-id fiber)))
+  (when (and (null (scope-resource-owner resource))
+             (resource-owner-id owner))
+    (setf (%scope-resource-owner resource) (resource-owner-id owner)))
   (unless (and exclude-scope
-               (eq exclude-scope (effect-fiber-scope fiber)))
-    (scope-add-effect (effect-fiber-scope fiber) effect))
-  effect)
+               (eq exclude-scope (resource-owner-scope owner)))
+    (scope-add-resource (resource-owner-scope owner) resource))
+  resource)
 
-(defmacro with-effect-fiber ((var scope &key id parent (kind :custom))
+(defmacro with-resource-owner ((var scope &key id parent (kind :custom))
                              &body body)
-  "Execute BODY with VAR bound to an effect fiber over SCOPE.
+  "Execute BODY with VAR bound to a resource owner over SCOPE.
 
-Registrations performed in BODY attach their reversible effects to SCOPE.
-The fiber itself does not dispose SCOPE; the scope owner remains responsible
+Registrations performed in BODY attach their reversible resources to SCOPE.
+The owner itself does not dispose SCOPE; the scope owner remains responsible
 for disposal."
-  `(let* ((,var (make-effect-fiber :scope ,scope
+  `(let* ((,var (make-resource-owner :scope ,scope
                                    :id ,id
                                    :parent ,parent
                                    :kind ,kind))
-          (*current-effect-fiber* ,var))
+          (*current-resource-owner* ,var))
      ,@body))
 
 (defun scope-register (scope namespace id value &key owner replace
-                                                   (own-effect-p t))
+                                                   (own-resource-p t))
   "Register VALUE as contribution ID in NAMESPACE within SCOPE.
 
 Returns an EFFECT whose disposal removes the contribution (if it is still
 current). Replacing an existing contribution keeps its order position; the
 previous contribution's disposer becomes a no-op. Signals
 DUPLICATE-SCOPE-CONTRIBUTION when the id already exists unless REPLACE is true.
-When OWN-EFFECT-P is true and an effect fiber with a different scope is active,
-the returned effect is also owned by that fiber."
+When OWN-RESOURCE-P is true and a resource owner with a different scope is
+active, the returned resource is also owned by that owner."
   (check-type scope scope)
   (unless (and namespace (symbolp namespace))
     (error 'invalid-scope
@@ -349,7 +387,7 @@ the returned effect is also owned by that fiber."
                              owner))))
   (let ((key (scope-entry-key namespace id))
         (token (list :scope-token))
-        (effect nil))
+        (resource nil))
     (with-lock ((%scope-lock scope))
       (when (%scope-disposed-p scope)
         (error 'scope-disposed :scope scope :operation 'scope-register))
@@ -357,23 +395,23 @@ the returned effect is also owned by that fiber."
              (existing (gethash key table)))
         (when (and existing (not replace))
           (error 'duplicate-scope-contribution :namespace namespace :id id))
-        (let* ((new-effect
-                 (make-effect
+        (let* ((new-resource
+                 (make-scope-resource
                   (lambda ()
                     (%remove-scope-entry-by-token scope namespace id token))
                   :description (format nil "scope contribution ~S/~S" namespace id)
                   :owner owner))
                (entry (%make-scope-entry namespace id value owner token
-                                         new-effect)))
+                                         new-resource)))
           (setf (gethash key table) entry)
           (unless existing
             (setf (%scope-contribution-order scope)
                   (append (%scope-contribution-order scope) (list key))))
-          (%scope-add-effect-locked scope new-effect)
-          (setf effect new-effect))))
-    (when (and own-effect-p effect)
-      (own-effect-in-current-fiber effect :exclude-scope scope))
-    effect))
+          (%scope-add-resource-locked scope new-resource)
+          (setf resource new-resource))))
+    (when (and own-resource-p resource)
+      (own-resource-in-current-owner resource :exclude-scope scope))
+    resource))
 
 (defun scope-find (scope namespace id)
   "Look up contribution ID in NAMESPACE from SCOPE or its ancestors.
@@ -424,7 +462,7 @@ Returns true when a contribution was removed, NIL otherwise."
                  (gethash (scope-entry-key namespace id)
                           (%scope-contributions scope)))))
     (if entry
-        (not (null (effect-dispose (slot-value entry 'effect))))
+        (not (null (scope-resource-dispose (slot-value entry 'resource))))
         nil)))
 
 (defun %scope-chain (scope)
@@ -557,7 +595,7 @@ already visible through inheritance remain live and are never snapshotted."
                        :reason validation-error)))
             (scope-register target-scope namespace (car entry) (cdr entry)
                             :owner :scope-view
-                            :own-effect-p nil)))))
+                            :own-resource-p nil)))))
     entries))
 
 (defun scope-child (parent &key (name :child) (isolated nil))
@@ -581,12 +619,12 @@ service registry. Returns the effective SERVICE-DEFINITION."
   (let ((registry (or (scope-service-registry target-scope)
                       (error 'invalid-scope
                              :reason "Scope has no service registry overlay.")))
-        (effect nil))
+        (resource nil))
     (%require-live-scope target-scope 'scope-provide-service)
     (when *current-kernel*
       (%enforce-protected-service-provision *current-kernel* id contract-version
                                             *current-plugin-id*))
-    (setf effect
+    (setf resource
           (apply #'service-registry-register
                  registry id
                  (append (list :dependencies dependencies
@@ -595,21 +633,21 @@ service registry. Returns the effective SERVICE-DEFINITION."
                                :scope scope
                                :owner owner
                                :contract-version contract-version
-                               :own-effect-p nil)
+                               :own-resource-p nil)
                          (when value-supplied-p (list :value value)))))
     (handler-case
-        (scope-add-effect target-scope effect)
+        (scope-add-resource target-scope resource)
       (error (condition)
-        (effect-dispose effect)
+        (scope-resource-dispose resource)
         (error condition)))
-    (own-effect-in-current-fiber effect :exclude-scope target-scope)
+    (own-resource-in-current-owner resource :exclude-scope target-scope)
     (or (%service-registry-local-definition registry id)
         (service-registry-find registry id))))
 
 (defun %collect-scope-disposal-errors (scope)
   (let ((errors '())
         (children '())
-        (effects '())
+        (resources '())
         (context nil)
         (dispose-context-p nil)
         (registry nil)
@@ -618,11 +656,11 @@ service registry. Returns the effective SERVICE-DEFINITION."
         (dispose-contract-registry-p nil)
         (parent nil))
     (with-lock ((%scope-lock scope))
-      (when (%scope-disposed-p scope)
+      (unless (eq (%scope-status-slot scope) :active)
         (return-from %collect-scope-disposal-errors '()))
-      (setf (%scope-disposed-p scope) t
+      (setf (%scope-status-slot scope) :closing
             children (reverse (copy-list (%scope-children scope)))
-            effects (reverse (copy-list (%scope-effects scope)))
+            resources (reverse (copy-list (%scope-resources scope)))
             context (scope-context scope)
             dispose-context-p (%scope-context-owned-p scope)
             registry (scope-service-registry scope)
@@ -632,7 +670,7 @@ service registry. Returns the effective SERVICE-DEFINITION."
             (%scope-event-contract-registry-owned-p scope)
             parent (scope-parent scope)
             (%scope-children scope) '()
-            (%scope-effects scope) '()
+            (%scope-resources scope) '()
             (%scope-contribution-order scope) '())
       (clrhash (%scope-contributions scope)))
     (dolist (child children)
@@ -642,12 +680,16 @@ service registry. Returns the effective SERVICE-DEFINITION."
         (error (condition)
           (setf errors (append errors
                                (list (list :scope child :condition condition)))))))
-    (dolist (effect effects)
+    (ailh-platform:cancel-cancellation-token
+     (scope-cancellation-token scope)
+     "Scope was disposed.")
+    (dolist (resource resources)
       (handler-case
-          (effect-dispose effect)
+          (scope-resource-dispose resource)
         (error (condition)
           (setf errors (append errors
-                               (list (list :effect effect :condition condition)))))))
+                               (list (list :resource resource
+                                           :condition condition)))))))
     (when (and context dispose-context-p)
       (handler-case
           (context-dispose context)
@@ -676,6 +718,8 @@ service registry. Returns the effective SERVICE-DEFINITION."
         (unless (%scope-disposed-p parent)
           (setf (%scope-children parent)
                 (remove scope (%scope-children parent) :test #'eq)))))
+    (with-lock ((%scope-lock scope))
+      (setf (%scope-status-slot scope) :closed))
     errors))
 
 (defun scope-dispose (scope &key (signal-errors t))
@@ -684,7 +728,7 @@ service registry. Returns the effective SERVICE-DEFINITION."
 Children are disposed in reverse creation order before this scope's effects,
 which run in reverse registration order. Owned child context and local service
 overlay definitions are also disposed. Returns the list of collected error
-plists (:SCOPE/:EFFECT/:CONTEXT/:SERVICE-REGISTRY :CONDITION). When
+plists (:SCOPE/:RESOURCE/:CONTEXT/:SERVICE-REGISTRY :CONDITION). When
 SIGNAL-ERRORS is true and errors occurred, signals SCOPE-DISPOSAL-ERROR after
 all disposers ran."
   (check-type scope scope)

@@ -141,7 +141,7 @@ context, and owns cleanup/health/diagnostics."))
           (model-gateway-plugin-provider-registry plugin) registry
           (model-gateway-plugin-gateway plugin) gateway)
     (when (not reuse-p)
-      (plugin-register-effect
+      (plugin-register-resource
        (lambda ()
          (when (not (eq (gateway-state gateway) :closed))
            (handler-case

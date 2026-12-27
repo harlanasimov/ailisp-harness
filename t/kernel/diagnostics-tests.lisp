@@ -12,7 +12,7 @@
 (test recording-diagnostics-captures-entries
   (let* ((context (make-context))
          (sink (make-recording-diagnostics)))
-    (is (eq sink (context-set context +diagnostics-context-key+ sink)))
+    (is (eq sink (setf (context-diagnostics-sink context) sink)))
     (is (diagnostics-emit context :info "hello" :data (list :x 1)))
     (is (diagnostics-emit context :warn "careful"))
     (let ((entries (recording-diagnostics-entries sink)))
@@ -27,13 +27,13 @@
 (test missing-diagnostics-sink-is-ignored
   (let ((context (make-context)))
     (is (null (diagnostics-emit context :info "no sink")))
-    (is (not (context-has-p context +diagnostics-context-key+)))))
+    (is (null (context-diagnostics-sink context)))))
 
 (test context-diagnostics-sink-helper
   (let* ((context (make-context))
          (sink (make-recording-diagnostics)))
     (is (null (context-diagnostics-sink context)))
-    (context-set context +diagnostics-context-key+ sink)
+    (setf (context-diagnostics-sink context) sink)
     (is (eq sink (context-diagnostics-sink context)))))
 
 (test stream-diagnostics-formats-message
@@ -51,8 +51,8 @@
 
 (test failing-diagnostics-sink-is-isolated
   (let ((context (make-context)))
-    (context-set context +diagnostics-context-key+
-                 (make-instance 'failing-diagnostics))
+    (setf (context-diagnostics-sink context)
+          (make-instance 'failing-diagnostics))
     (is (null (diagnostics-emit context :error "boom")))))
 
 (test diagnostics-validates-level
@@ -64,7 +64,7 @@
          (sink (make-recording-diagnostics))
          (kernel (make-kernel :context context))
          (plugin (make-recording-plugin :alpha)))
-    (context-set context +diagnostics-context-key+ sink)
+    (setf (context-diagnostics-sink context) sink)
     (kernel-register-plugin kernel plugin)
     (kernel-start kernel)
     (kernel-stop kernel)
@@ -81,7 +81,7 @@
          (sink (make-recording-diagnostics))
          (kernel (make-kernel :context context))
          (plugin (make-recording-plugin :alpha :fail-on :start)))
-    (context-set context +diagnostics-context-key+ sink)
+    (setf (context-diagnostics-sink context) sink)
     (kernel-register-plugin kernel plugin)
     (signals error (kernel-start kernel))
     (let ((entries (recording-diagnostics-entries sink)))

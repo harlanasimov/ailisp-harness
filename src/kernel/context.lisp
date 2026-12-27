@@ -1,13 +1,50 @@
 (in-package #:ailh-kernel)
 
+(defparameter *runtime-object-id-counter* 0)
+(defparameter *runtime-object-id-lock* (make-lock :name "runtime-object-id"))
+
+(defun %next-object-id (prefix &optional explicit)
+  "Return EXPLICIT when supplied, otherwise a fresh monotonic object ID."
+  (or explicit
+      (with-lock (*runtime-object-id-lock*)
+        (format nil "~A-~D"
+                (string-downcase (string prefix))
+                (incf *runtime-object-id-counter*)))))
+
 (defclass context ()
-  ((parent :initarg :parent
+  ((id :initarg :id
+       :reader context-id)
+   (runtime-id :initarg :runtime-id
+               :initform nil
+               :accessor context-runtime-id)
+   (execution-id :initarg :execution-id
+                 :initform nil
+                 :accessor context-execution-id)
+   (parent :initarg :parent
            :initform nil
            :reader context-parent)
    (children :initform '()
              :accessor %context-children)
-   (services :initform (make-hash-table :test #'eq)
-             :reader %context-services)
+   (plugin-id :initarg :plugin-id
+              :initform nil
+              :accessor context-plugin-id)
+   (active-scope :initarg :active-scope
+                 :initform nil
+                 :accessor context-active-scope)
+   (cancellation-token :initarg :cancellation-token
+                       :accessor context-cancellation-token)
+   (trace-id :initarg :trace-id
+             :initform nil
+             :accessor context-trace-id)
+   (correlation-id :initarg :correlation-id
+                   :initform nil
+                   :accessor context-correlation-id)
+   (span-id :initarg :span-id
+            :initform nil
+            :accessor context-span-id)
+   (diagnostics-sink :initarg :diagnostics-sink
+                     :initform nil
+                     :accessor context-diagnostics-sink)
    (service-registry :initarg :service-registry
                      :initform nil
                      :accessor %context-local-service-registry)
@@ -21,19 +58,41 @@
                :accessor %context-disposed-p)
    (lock :initform (make-lock :name "kernel-context")
          :reader %context-lock))
-  (:documentation "Dependency-injection container mapping non-nil symbol keys to values.
+  (:documentation "Structured execution context with explicit identity and metadata.
 
-A context may have a parent. Child lookups search the context and then its
-ancestors; local entries override parent values and removing them reveals the
-parent value again. An isolated context is a strict lookup boundary and does not
-fall back to its parent for keys or service-registry bindings. Contexts own
-child contexts and dispose them deterministically."))
+A Context carries runtime identity, execution identity, parent link, plugin
+identity, active Scope, cancellation token, trace/correlation metadata, and
+optional diagnostics sink. Services are resolved only through the bound service
+registry; Context is never an arbitrary key/value dependency-injection store.
+Child contexts inherit metadata unless explicitly supplied and form a strict
+isolation boundary when ISOLATED is true."))
 
-(defun make-context (&key parent (isolated nil))
-  "Create and return an empty context, optionally inheriting from PARENT.
+(defun %normalize-context-token (value)
+  (cond
+    ((null value) nil)
+    ((typep value 'ailh-platform:cancellation-token) value)
+    (t (error 'invalid-context-metadata
+              :field :cancellation-token
+              :value value))))
 
-When ISOLATED is true, CONTEXT remains linked to PARENT for ownership and
-disposal but performs no parent fallback for key or service-registry lookups."
+(defun make-context (&key parent
+                          id
+                          runtime-id
+                          execution-id
+                          plugin-id
+                          active-scope
+                          cancellation-token
+                          trace-id
+                          correlation-id
+                          span-id
+                          diagnostics-sink
+                          (isolated nil))
+  "Create and return a structured execution CONTEXT.
+
+When PARENT is supplied, metadata is inherited unless explicitly supplied; the
+child receives a cancellation token linked to the parent's token. ISOLATED
+makes the context a strict boundary for service-registry and event-contract
+lookups while preserving explicit metadata propagation."
   (check-type parent (or null context))
   (check-type isolated boolean)
   (when parent
@@ -42,7 +101,49 @@ disposal but performs no parent fallback for key or service-registry lookups."
         (error 'context-disposed
                :context parent
                :operation 'make-context))))
-  (let ((context (make-instance 'context :parent parent :isolated isolated)))
+  (let* ((inherit-parent-p (and parent (not isolated)))
+         (resolved-runtime-id (or runtime-id
+                                  (and inherit-parent-p
+                                       (context-runtime-id parent))))
+         (resolved-execution-id (or execution-id
+                                    (and inherit-parent-p
+                                         (context-execution-id parent))))
+         (resolved-plugin-id (or plugin-id
+                                 (and inherit-parent-p
+                                      (context-plugin-id parent))))
+         (resolved-active-scope (or active-scope
+                                    (and inherit-parent-p
+                                         (context-active-scope parent))))
+         (resolved-trace-id (or trace-id
+                                (and inherit-parent-p
+                                     (context-trace-id parent))))
+         (resolved-correlation-id (or correlation-id
+                                       (and inherit-parent-p
+                                            (context-correlation-id parent))))
+         (resolved-span-id (or span-id
+                               (and inherit-parent-p
+                                    (context-span-id parent))))
+         (resolved-diagnostics-sink (or diagnostics-sink
+                                        (and inherit-parent-p
+                                             (context-diagnostics-sink parent))))
+         (parent-token (and parent (context-cancellation-token parent)))
+         (resolved-token
+           (cond
+             (cancellation-token (%normalize-context-token cancellation-token))
+             (t (ailh-platform:make-cancellation-token :parent parent-token))))
+         (context (make-instance 'context
+                                 :id (%next-object-id "context" id)
+                                 :runtime-id resolved-runtime-id
+                                 :execution-id resolved-execution-id
+                                 :parent parent
+                                 :plugin-id resolved-plugin-id
+                                 :active-scope resolved-active-scope
+                                 :cancellation-token resolved-token
+                                 :trace-id resolved-trace-id
+                                 :correlation-id resolved-correlation-id
+                                 :span-id resolved-span-id
+                                 :diagnostics-sink resolved-diagnostics-sink
+                                 :isolated isolated)))
     (when parent
       (with-lock ((%context-lock parent))
         (when (%context-disposed-p parent)
@@ -53,19 +154,19 @@ disposal but performs no parent fallback for key or service-registry lookups."
               (append (%context-children parent) (list context)))))
     context))
 
+(defun %context-lookup-parent (context)
+  (unless (%context-isolated-p context)
+    (context-parent context)))
+
 (defun context-isolated-p (context)
   "Return true when CONTEXT is a strict isolation boundary."
   (check-type context context)
   (with-lock ((%context-lock context))
     (%context-isolated-p context)))
 
-(defun context-child (parent &key (isolated nil))
-  "Create and attach a child context to PARENT."
-  (make-context :parent parent :isolated isolated))
-
-(defun %context-lookup-parent (context)
-  (unless (%context-isolated-p context)
-    (context-parent context)))
+(defun context-child (parent &rest initargs)
+  "Create and attach a child context to PARENT using INITARGS."
+  (apply #'make-context :parent parent initargs))
 
 (defun context-children (context)
   "Return CONTEXT's direct child contexts in creation order."
@@ -87,132 +188,93 @@ disposal but performs no parent fallback for key or service-registry lookups."
   (with-lock ((%context-lock context))
     (%context-disposed-p context)))
 
-(defun %check-context-key (key)
-  (check-type key (and symbol (not null))))
-
-(defun %context-chain (context)
-  "Return CONTEXT's lookup chain ordered from isolation root to CONTEXT."
-  (let ((chain '()))
-    (loop for current = context then (context-parent current)
-          while current
-          do (push current chain)
-             (when (%context-isolated-p current)
-               (return)))
-    chain))
-
 (defun %context-live-p (context operation)
   (when (%context-disposed-p context)
     (error 'context-disposed :context context :operation operation)))
 
-(defun %context-set-raw (context key value &optional (operation 'context-set))
+(defun context-trace-metadata (context)
+  "Return CONTEXT's detached trace/correlation metadata plist."
   (check-type context context)
-  (%check-context-key key)
-  (with-lock ((%context-lock context))
-    (%context-live-p context operation)
-    (setf (gethash key (%context-services context)) value)))
+  (list :trace-id (context-trace-id context)
+        :correlation-id (context-correlation-id context)
+        :span-id (context-span-id context)))
 
-(defun context-set (context key value)
-  "Associate VALUE with KEY locally in CONTEXT and return VALUE.
-
-When an effect fiber is active, a reversible effect is registered on it so
-stopping the owning plugin restores the previous local value (or removes the
-key when it was absent)."
+(defun context-cancel (context &optional reason)
+  "Cancel CONTEXT's cancellation token and return CONTEXT."
   (check-type context context)
-  (%check-context-key key)
-  (let ((previous-value nil)
-        (previous-present-p nil))
-    (with-lock ((%context-lock context))
-      (%context-live-p context 'context-set)
-      (multiple-value-setq (previous-value previous-present-p)
-        (gethash key (%context-services context)))
-      (setf (gethash key (%context-services context)) value))
-    (when *current-effect-fiber*
-      (let ((effect
-              (make-effect
-               (lambda ()
-                 (with-lock ((%context-lock context))
-                   (when (not (%context-disposed-p context))
-                     (multiple-value-bind (current-value current-present-p)
-                         (gethash key (%context-services context))
-                       (when (and current-present-p (eq current-value value))
-                         (if previous-present-p
-                             (setf (gethash key (%context-services context))
-                                   previous-value)
-                             (remhash key (%context-services context))))))))
-               :description (format nil "context key ~S" key))))
-        (own-effect-in-current-fiber effect)))
-    value))
+  (when (context-disposed-p context)
+    (error 'context-disposed :context context :operation 'context-cancel))
+  (ailh-platform:cancel-cancellation-token
+   (context-cancellation-token context)
+   reason)
+  context)
 
-(defun context-get (context key &optional (default nil default-supplied-p))
-  "Return the value associated with KEY in CONTEXT or its ancestors.
-
-Local entries override ancestors. If KEY is absent and DEFAULT was supplied,
-return DEFAULT. Otherwise signal MISSING-CONTEXT-ENTRY."
+(defun context-cancelled-p (context)
+  "Return true when CONTEXT's cancellation token is cancelled."
   (check-type context context)
-  (%check-context-key key)
-  (loop for current = context then (%context-lookup-parent current)
-        while current
-        do (multiple-value-bind (value present-p)
-               (with-lock ((%context-lock current))
-                 (%context-live-p current 'context-get)
-                 (gethash key (%context-services current)))
-             (when present-p
-               (return-from context-get value))))
-  (if default-supplied-p
-      default
-      (error 'missing-context-entry :key key)))
+  (ailh-platform:cancellation-token-cancelled-p
+   (context-cancellation-token context)))
 
-(defun context-remove (context key)
-  "Remove local KEY from CONTEXT, returning true when removed.
-
-A parent entry with the same key remains visible after local removal."
+(defun context-metadata (context)
+  "Return a detached structured metadata plist for CONTEXT."
   (check-type context context)
-  (%check-context-key key)
-  (with-lock ((%context-lock context))
-    (%context-live-p context 'context-remove)
-    (remhash key (%context-services context))))
+  (list :id (context-id context)
+        :runtime-id (context-runtime-id context)
+        :execution-id (context-execution-id context)
+        :plugin-id (context-plugin-id context)
+        :active-scope (context-active-scope context)
+        :cancelled-p (context-cancelled-p context)
+        :trace-id (context-trace-id context)
+        :correlation-id (context-correlation-id context)
+        :span-id (context-span-id context)))
 
-(defun context-has-p (context key)
-  "Return true when CONTEXT or an ancestor contains KEY."
+(defun %context-metadata-snapshot (context)
+  (list :runtime-id (context-runtime-id context)
+        :execution-id (context-execution-id context)
+        :plugin-id (context-plugin-id context)
+        :active-scope (context-active-scope context)
+        :cancellation-token (context-cancellation-token context)
+        :trace-id (context-trace-id context)
+        :correlation-id (context-correlation-id context)
+        :span-id (context-span-id context)
+        :diagnostics-sink (context-diagnostics-sink context)))
+
+(defun %snapshot-context (context)
+  "Return a detached structured metadata snapshot of CONTEXT."
   (check-type context context)
-  (%check-context-key key)
-  (loop for current = context then (%context-lookup-parent current)
-        while current
-        do (when (with-lock ((%context-lock current))
-                  (%context-live-p current 'context-has-p)
-                  (multiple-value-bind (value present-p)
-                      (gethash key (%context-services current))
-                    (declare (ignore value))
-                    present-p))
-             (return-from context-has-p t)))
-  nil)
+  (%context-metadata-snapshot context))
 
-(defun context-keys (context &key include-inherited)
-  "Return a fresh list of keys registered in CONTEXT.
-
-By default only local keys are returned, preserving root-context behavior.
-With INCLUDE-INHERITED true return effective keys across the ancestor chain."
+(defun %restore-context (context snapshot)
+  "Restore structured metadata fields of CONTEXT from SNAPSHOT."
   (check-type context context)
-  (if (not include-inherited)
-      (with-lock ((%context-lock context))
-        (%context-live-p context 'context-keys)
-        (let ((keys '()))
-          (maphash (lambda (key value)
-                     (declare (ignore value))
-                     (push key keys))
-                   (%context-services context))
-          keys))
-      (let ((keys '()))
-        (dolist (current (%context-chain context) (copy-list keys))
-          (with-lock ((%context-lock current))
-            (%context-live-p current 'context-keys)
-            (maphash (lambda (key value)
-                       (declare (ignore value))
-                       (pushnew key keys :test #'eq))
-                     (%context-services current)))))))
+  (setf (context-runtime-id context) (getf snapshot :runtime-id)
+        (context-execution-id context) (getf snapshot :execution-id)
+        (context-plugin-id context) (getf snapshot :plugin-id)
+        (context-active-scope context) (getf snapshot :active-scope)
+        (context-cancellation-token context) (getf snapshot :cancellation-token)
+        (context-trace-id context) (getf snapshot :trace-id)
+        (context-correlation-id context) (getf snapshot :correlation-id)
+        (context-span-id context) (getf snapshot :span-id)
+        (context-diagnostics-sink context) (getf snapshot :diagnostics-sink))
+  context)
+
+(defun %context-copy-entries (target source &key (include-inherited t))
+  "Copy structured execution metadata from SOURCE into TARGET."
+  (declare (ignore include-inherited))
+  (check-type target context)
+  (check-type source context)
+  (setf (context-runtime-id target) (context-runtime-id source)
+        (context-execution-id target) (context-execution-id source)
+        (context-plugin-id target) (context-plugin-id source)
+        (context-active-scope target) (context-active-scope source)
+        (context-trace-id target) (context-trace-id source)
+        (context-correlation-id target) (context-correlation-id source)
+        (context-span-id target) (context-span-id source)
+        (context-diagnostics-sink target) (context-diagnostics-sink source))
+  target)
 
 (defun context-dispose (context)
-  "Dispose CONTEXT, its child contexts, and its local entries.
+  "Dispose CONTEXT, child contexts, and cancel its cancellation token.
 
 Children are disposed in reverse creation order. Disposal is idempotent and
 detaches CONTEXT from its parent; returns CONTEXT."
@@ -223,8 +285,10 @@ detaches CONTEXT from its parent; returns CONTEXT."
         (return-from context-dispose context))
       (setf (%context-disposed-p context) t
             children (reverse (copy-list (%context-children context)))
-            (%context-children context) '())
-      (clrhash (%context-services context)))
+            (%context-children context) '()))
+    (ailh-platform:cancel-cancellation-token
+     (context-cancellation-token context)
+     "Context was disposed.")
     (dolist (child children)
       (context-dispose child))
     (let ((parent (context-parent context)))
@@ -241,22 +305,3 @@ detaches CONTEXT from its parent; returns CONTEXT."
      (unwind-protect
           (progn ,@body)
        (context-dispose ,var))))
-
-(defun %snapshot-context (context)
-  (loop for key in (context-keys context)
-        collect (cons key (context-get context key nil))))
-
-(defun %restore-context (context snapshot)
-  (dolist (key (context-keys context))
-    (context-remove context key))
-  (dolist (entry snapshot)
-    (%context-set-raw context (car entry) (cdr entry) 'context-restore))
-  context)
-
-(defun %context-copy-entries (target source &key (include-inherited t))
-  "Copy effective entries from SOURCE into TARGET and return TARGET."
-  (check-type target context)
-  (check-type source context)
-  (dolist (key (context-keys source :include-inherited include-inherited))
-    (%context-set-raw target key (context-get source key nil) 'context-copy))
-  target)

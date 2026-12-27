@@ -23,7 +23,7 @@
          (provider (and provider-responses
                         (make-fake-provider :id :fake
                                             :responses provider-responses))))
-    (context-set context +diagnostics-context-key+ sink)
+    (setf (context-diagnostics-sink context) sink)
     (when provider
       (install-provider-registry
        context (make-provider-registry :providers (list provider))))
@@ -534,7 +534,7 @@
            (ailh-agent-lifecycle:make-agent-manager-core-plugin
             :runtime-id "agent-mock-loop"))
          (manager nil))
-    (context-set context +diagnostics-context-key+ sink)
+    (setf (context-diagnostics-sink context) sink)
     (ailh-kernel:service-registry-register
      (kernel-service-registry kernel) :tool-registry
      :value (make-tool-registry) :contract-version "1.0")

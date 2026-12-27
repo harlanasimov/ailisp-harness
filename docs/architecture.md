@@ -280,7 +280,7 @@ required whenever two domains use the same English word.
 
 | Domain | Canonical terms | Owner module | Disallowed / replaced meaning |
 | --- | --- | --- | --- |
-| Execution | `fiber`, `fiber-supervisor`, `cancellation-token` | `ailh-kernel`, `ailh-platform` | `effect-fiber` is a cleanup-ownership artifact, not an execution fiber; rename it to `resource-owner`/`scope-resource` |
+| Execution | `fiber`, `fiber-supervisor`, `cancellation-token` | `ailh-kernel`, `ailh-platform` | `effect-fiber` was a cleanup-ownership artifact, not an execution fiber; R1 renamed it to `resource-owner`/`scope-resource` |
 | Effects | `effect`, `effect-handler`, `effect-pipeline` | `ailh-kernel` | Do not use `effect` for reversible cleanup thunks; those are `cleanup`/`scope-resource` |
 | Capabilities | `auth-capability` (authorization grant), `runtime-capability` (declared runtime function), `skill-bundle` (packaged skill set) | `ailh-security`, `ailh-capability`, `ailh-skills` | Bare `capability` is forbidden across module boundaries; never conflate authorization grants with runtime or skill capabilities |
 | Workspace | `workspace` (domain entity), `workspace-root`/`workspace-directory`, `workspace-instructions` | `ailh-workspace`, filesystem/config, `ailh-context` | Do not call a filesystem path or prompt instruction document a "Workspace" |
@@ -308,10 +308,14 @@ manager/orchestration runtime, session/persistence, observability hooks, and
 host services.
 
 The **service registry is the single authoritative source** for service
-resolution; service context-key compatibility has been removed. Service
-contracts no longer have a `:context-key` field, and `context-get`/`context-has-p`
-must not be used for service lookup. `context-resolve-service` resolves only
-through the context's bound service registry and returns `(values value found-p)`.
+resolution; arbitrary context-key dependency injection has been removed.
+Service contracts do not have a `:context-key` field, and contexts no longer
+provide `context-set`/`context-get`/`context-has-p`/`context-remove`/`context-keys`
+operations. A Context carries only structured execution metadata (identity,
+parent, plugin identity, active Scope, cancellation token, trace/correlation
+metadata, diagnostics sink, and registry bindings). `context-resolve-service`
+resolves only through the context's bound service registry and returns
+`(values value found-p)`.
 `ensure-context-service-registry` creates and binds a standalone registry for
 standalone embedding/test contexts when needed, and `context-install-service`
 installs a service value into the context's authoritative registry. Kernel
@@ -324,25 +328,23 @@ closed. Declared plugin service injections are tracked by kernel
 report provider identity/availability/generation, and are protected from stale
 cached values by restarting affected active consumers on provider replacement.
 Active provider replacement follows stop consumers → swap provider → restart
-consumers; rollback restores and restarts the old provider and consumers. Context keys remain only for the reviewed infrastructure diagnostics
-injection key, encapsulated by `context-diagnostics-sink`; direct operations on
-that key are restricted to `src/kernel/diagnostics.lisp`. Approval/question
-hooks, security governance hooks, and browser/computer-use adapters are
-injected through core plugin construction/config
+consumers; rollback restores and restarts the old provider and consumers. The
+diagnostics sink is a structured Context field accessed through
+`context-diagnostics-sink` (`(setf (context-diagnostics-sink context) sink)`).
+Approval/question hooks, security governance hooks, and browser/computer-use
+adapters are injected through core plugin construction/config
 (`make-security-core-plugin`, `make-execution-service-core-plugin`,
 `make-tool-executor-core-plugin`, `make-execution-core-plugin`) or resolved
 through the optional `:browser-adapter`/`:computer-use-adapter` services served
 by their provider plugins. The All-Plugin boundary guard rejects unknown
-contract fields such as a reintroduced `:context-key`, context operations
-outside the diagnostics infrastructure allowlist, direct diagnostics key
-operations outside `src/kernel/diagnostics.lisp`, and dynamic context keys
-outside `src/kernel/context.lisp`.
+contract fields such as a reintroduced `:context-key` and rejects every use of
+the removed context-key operations in production source.
 
 Scope, context, and service-registry isolation is a kernel primitive rather
 than a per-capability convention. `make-scope`, `make-context`, and
 `make-service-registry` accept `:isolated t`; isolated boundaries retain parent
-links for ownership and kernel inheritance but perform no parent fallback for
-contribution, context-key, or service lookup. `isolate` snapshots a context,
+links for ownership and cancellation inheritance but perform no parent fallback
+for contribution, structured metadata, or service lookup. `isolate` snapshots a context,
 scope, or service registry into a strict boundary when `:copy-p t` (the
 default), and `with-isolated-service` runs a body with an isolated derived
 context and a service installed without parent fallback. Capability
@@ -411,7 +413,7 @@ security boundaries.
 | RFC | Design surface | Current anchor / future owner |
 | --- | --- | --- |
 | RFC-0002 | Minimal kernel and runtime mechanisms (context, service registry, event dispatcher, fibers, effects, scopes, plugin lifecycle) | `ailh-kernel`, `ailh-platform`, foundation contracts |
-| RFC-0003 | Plugin lifecycle, context, scope, resource ownership, and effect-handler pipeline | `ailh-kernel` plugin lifecycle/scopes/controls, `ailh-boot` activation transaction; target names `resource-owner`/`cleanup` and Effect/Effect Handler/Effect Pipeline replace legacy `effect-fiber` |
+| RFC-0003 | Plugin lifecycle, context, scope, resource ownership, and effect-handler pipeline | `ailh-kernel` plugin lifecycle/scopes/controls, `ailh-boot` activation transaction; R1 uses `resource-owner`/`scope-resource` for cleanup and Effect/Effect Handler/Effect Pipeline for controlled operations |
 | RFC-0004 | Service registry lifecycle/replacement and typed event dispatch/delivery semantics | `ailh-kernel` registry/event bus, `ailh-event-catalog` |
 | RFC-0005 | Plugin composition, profiles, bundles, configuration precedence, lock manifests, profile switching | `ailh-boot` (composition/lock/profile switching), `ailh-config`, narrow `ailh-management`; `ailh-runtime` is deleted |
 | RFC-0009 | Agent run lifecycle, run manager, replaceable agent loop, limits, run events | `ailh-agent-protocol`; baseline `ailh-agent`/`ailh-agent-lifecycle`, target `ailh-agent-runtime` |
@@ -515,22 +517,23 @@ discovery, registration, resolution, installation, initialization, start,
 stop, disposal, failure, health changes, upgrade/rollback, and service
 registration changes.
 
-Effect ownership is unified through kernel scopes. In the pre-refactor baseline,
-`effect-fiber` binds an owner identity to a scope, and `with-effect-fiber` /
-`own-effect-in-current-fiber` route reversible registrations to that scope; the
-R0 target terminology renames this cleanup ownership to
-`resource-owner`/`scope-resource`, reserving `fiber` for execution concurrency
-and `effect` for controlled operations. Plugin lifecycles bind a
-`:plugin` fiber over the plugin scope, so context keys, service definitions,
-event listeners, tool definitions/handlers/permissions, provider definitions,
-prompt sections, skills, and scoped contributions all register effects through
-the same ownership path. A scoped registration whose target scope differs from
-the active fiber scope is owned by both scopes via the same idempotent effect. `plugin-stop` performs only
+Resource ownership is unified through kernel Scopes and resource owners.
+`scope-resource` records a cleanup handler with owner/description metadata;
+`resource-owner` binds an ownership identity to a Scope, and
+`with-resource-owner` / `own-resource-in-current-owner` route reversible
+registrations to that Scope. Execution `fiber` is reserved for concurrency and
+cancellation, while `effect` is the declarative controlled-operation model.
+Plugin lifecycles bind a `:plugin` resource owner over the plugin scope, so
+service definitions, event listeners, tool definitions/handlers/permissions,
+provider definitions, prompt sections, skills, and scoped contributions all
+register cleanup resources through the same ownership path. A scoped
+registration whose target scope differs from the active owner scope is owned by
+both scopes via the same idempotent resource. `plugin-stop` performs only
 plugin-specific diagnostics and slot clearing; resources, gateways, managers,
-services, listeners, tools, permissions, and context overrides registered by a
-plugin are disposed by its effect scope. `plugin-info-owned-effects`,
-`kernel-plugin-owned-effects`, and `plugin-transaction-owned-effects` expose
-detached effect summaries in runtime, control, and management plugin and
+services, listeners, tools, permissions, and registry entries registered by a
+plugin are disposed by its scope. `plugin-info-owned-resources`,
+`kernel-plugin-owned-resources`, and `plugin-transaction-owned-resources` expose
+detached resource summaries in runtime, control, and management plugin and
 transaction reports.
 
 Plugin descriptors (`plugin.sexp` or built-in catalog manifests) are validated
@@ -538,6 +541,52 @@ for allowed keys, safe values, version/contract compatibility, service
 injections, permissions, and duplicate IDs. Plugin discovery scans immediate
 subdirectories for `plugin.sexp`; runtime loading delegates to ASDF and then
 invokes the declared factory only after validation.
+
+### Kernel execution model (R1)
+
+`ailh-kernel` exposes the stable execution model and `ailh-platform` provides
+the default scheduling/cancellation implementation:
+
+- **Fiber and Supervisor:** `make-fiber` creates a managed `fiber` with
+  `fiber-context`, `fiber-scope`, `fiber-cancellation-token`, parent/child
+  links, execution metadata, and terminal status (`:created`, `:running`,
+  `:completed`, `:failed`, `:cancelled`). `fiber-start`, `fiber-join`,
+  `fiber-cancel`, `fiber-status`, and `fiber-execution-metadata` form the
+  control surface. `fiber-supervisor` observes managed fibers, records failure
+  reports through `fiber-supervisor-report-failure`, exposes
+  `fiber-supervisor-failures`, and can cancel children with
+  `fiber-supervisor-cancel`. Kernels create a default supervisor accessible via
+  `kernel-fiber-supervisor`, and fibers created under a kernel attach to it
+  unless an explicit supervisor is supplied.
+- **Platform default:** `ailh-platform` provides `platform-fiber`,
+  `make-platform-fiber`, `platform-fiber-start`/`join`/`cancel`, and
+  cancellation tokens with `cancellation-token-parent`,
+  `cancellation-token-children`, and `cancellation-token-register-callback`.
+  Cancelling a token propagates to descendants; the scheduler accepts a
+  cancellation token and records cancelled scheduler tasks. `ailh-platform`
+  owns threads, timers, and cancellation mechanics; the kernel owns Context,
+  Scope, supervision, and lifecycle policy.
+- **Structured Context:** `context` carries `context-id`, `context-runtime-id`,
+  `context-execution-id`, parent, `context-plugin-id`, `context-active-scope`,
+  `context-cancellation-token`, trace/correlation metadata, and
+  `context-diagnostics-sink`. Child contexts inherit execution metadata and
+  link cancellation tokens unless isolated; contexts never store arbitrary
+  key/value dependency injection entries.
+- **Scopes and resources:** `scope` has a unique `scope-id`, lifecycle status
+  (`scope-status`: `:active`, `:closing`, `:closed`), parent/child links,
+  `scope-cancellation-token` propagated from parent scopes, contribution
+  records, and reverse-order `scope-resource` cleanup handlers. Cleanup failures
+  are isolated and reported deterministically.
+- **Controlled Effect pipeline:** `make-effect` constructs a declarative
+  `effect` (type, payload, context, scope, cancellation token, deadline, audit
+  metadata) without executing it. `effect-pipeline` resolves context, checks
+  cancellation and deadline, evaluates policy/authorization hooks, resolves a
+  registered `effect-handler`, executes it, and records an `effect-result` plus
+  audit/trace record. Reserve `:service/call`, `:event/publish`, and
+  `:tool/execute` handler contracts are created with
+  `make-service-call-effect`, `make-event-publish-effect`, and
+  `make-tool-execution-effect`; `submit-effect` is the only execution path.
+  Every kernel owns a pipeline accessible via `kernel-effect-pipeline`.
 
 ### Model gateway and providers
 

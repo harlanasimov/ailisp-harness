@@ -9,9 +9,9 @@
                 #:context
                 #:diagnostics-emit
                 #:current-kernel
-                #:current-effect-fiber
-                #:make-effect
-                #:own-effect-in-current-fiber
+                #:current-resource-owner
+                #:make-scope-resource
+                #:own-resource-in-current-owner
                 #:kernel-service-registry
                 #:kernel-event-bus
                 #:service-registry-resolve
@@ -33,7 +33,7 @@
                 #:plugin-dispose
                 #:plugin-health
                 #:plugin-provide-service
-                #:plugin-register-effect
+                #:plugin-register-resource
                 #:make-config-spec
                 #:scope
                 #:scope-find

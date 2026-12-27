@@ -62,7 +62,7 @@ publishes the service with scope-owned cleanup."))
         (when (and root (not (scope-disposed-p root)))
           (tool-registry-attach-scope registry root)
           (setf (tool-registry-plugin-attached-scope plugin) root)
-          (plugin-register-effect
+          (plugin-register-resource
            (lambda ()
              (when (eq (tool-registry-scope registry) root)
                (setf (%tool-registry-scope-slot registry) nil)))

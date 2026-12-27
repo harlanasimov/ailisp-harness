@@ -68,8 +68,8 @@ SCOPE, when supplied, layers :TOOL contributions over local definitions."
 
 With :SCOPE supplied, register a reversible :TOOL contribution in that scope
 and return its EFFECT instead; :REPLACE controls replacement of an existing
-same-id contribution. Local registrations made while an effect fiber is active
-attach a reversible removal effect to that fiber. Signals DUPLICATE-TOOL when
+same-id contribution. Local registrations made while a resource owner is active
+attach a reversible removal resource to that owner. Signals DUPLICATE-TOOL when
 a local id is already registered."
   (check-type registry tool-registry)
   (check-type definition tool-definition)
@@ -84,9 +84,9 @@ a local id is already registered."
         (setf (gethash id (%tool-registry-definitions registry)) definition)
         (setf (%tool-registry-order registry)
               (append (%tool-registry-order registry) (list definition)))
-        (when (current-effect-fiber)
-          (own-effect-in-current-fiber
-           (make-effect
+        (when (current-resource-owner)
+          (own-resource-in-current-owner
+           (make-scope-resource
             (lambda ()
               (when (eq (gethash id (%tool-registry-definitions registry))
                         definition)

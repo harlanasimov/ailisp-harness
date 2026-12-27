@@ -68,7 +68,7 @@ and removed or restored when the plugin scope is disposed."))
               (error () nil)))
           (error condition)))
       (setf (provider-adapter-plugin-registry plugin) registry)
-      (plugin-register-effect
+      (plugin-register-resource
        (lambda ()
          (when (eq (provider-registry-find registry provider-id) provider)
            (provider-registry-remove registry provider-id))

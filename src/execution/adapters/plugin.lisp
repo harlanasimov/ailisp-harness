@@ -203,7 +203,7 @@ resources on stop."))
       (setf (execution-core-plugin-execution plugin) execution
             (execution-core-plugin-execution-service plugin) service
             (execution-core-plugin-security-manager plugin) security-manager)
-      (plugin-register-effect
+      (plugin-register-resource
        (lambda ()
          (handler-case
              (advanced-execution-close execution)
@@ -312,7 +312,7 @@ and restore or unregister the backend when stopped or rolled back."))
             (execution-backend-plugin-execution-service plugin) service
             (execution-backend-plugin-previous-backend plugin) previous
             (execution-backend-plugin-registered-p plugin) t)
-      (plugin-register-effect
+      (plugin-register-resource
        (lambda ()
          (when (eq (execution-service-find-backend service backend-id) backend)
            (if previous

@@ -13,7 +13,7 @@
                 #:plugin-initialize
                 #:plugin-listen-event
                 #:plugin-provide-service
-                #:plugin-register-effect
+                #:plugin-register-resource
                 #:plugin-start
                 #:plugin-stop
                 #:runtime-event-data)

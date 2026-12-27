@@ -76,14 +76,13 @@
     (signals error (install-control-plane 42))))
 
 (test control-kernel-and-plugin-inspection
-  (let* ((context (make-context))
+  (let* ((context (make-context :trace-id "demo-trace"))
          (kernel (make-kernel :context context))
          (beta (make-recording-plugin :beta :version "0.5.0"))
          (alpha (make-recording-plugin :alpha
                                        :version "1.0.0"
                                        :depends-on (list :beta)))
          (plane (make-control-plane)))
-    (context-set context :demo-key 1)
     (kernel-register-plugin kernel alpha)
     (kernel-register-plugin kernel beta)
     (kernel-start kernel)
@@ -94,7 +93,8 @@
       (is (eq :main (getf data :id)))
       (is (eq :running (getf data :state)))
       (is (equal '(:beta :alpha) (getf data :start-order)))
-      (is (member :demo-key (getf data :context-keys)))
+      (is (string= "demo-trace"
+                   (getf (getf data :context-metadata) :trace-id)))
       (is (= 2 (length plugins)))
       (is (eq :alpha (getf alpha-data :id)))
       (is (equal '(:beta) (getf alpha-data :dependencies)))

@@ -706,7 +706,7 @@
         (%lsp-manager-tool-scope manager) scope
         (%lsp-manager-tools-installed-p manager) t
         (%lsp-manager-tools-fiber-owned-p manager)
-        (not (null (ailh-kernel:current-effect-fiber))))
+        (not (null (ailh-kernel:current-resource-owner))))
   (let ((definitions (lsp-tool-definitions))
         (handlers (lsp-tool-handlers manager))
         (roots (%lsp-manager-read-roots manager))
@@ -737,7 +737,7 @@
             (error (condition)
               (when (and scope registration)
                 (ailh-kernel:with-cleanup-errors-ignored
-                 (effect-dispose registration)))
+                 (scope-resource-dispose registration)))
               (error condition)))
           (when (and scope registration)
             (setf effects (append effects (list registration)))))))
@@ -781,7 +781,7 @@
                (tool-executor-remove-permission executor tool-id)))))
         (dolist (effect (%lsp-manager-tool-effects manager))
           (ailh-kernel:with-cleanup-errors-ignored
-           (effect-dispose effect))))
+           (scope-resource-dispose effect))))
       (setf (%lsp-manager-tool-effects manager) '()
             (%lsp-manager-tools-installed-p manager) nil
             (%lsp-manager-tools-fiber-owned-p manager) nil))
@@ -790,7 +790,7 @@
 (defun lsp-manager-close (manager &key (force-cleanup-p nil))
   "Close all active LSP clients managed by MANAGER and remove installed tools.
 
-Installations owned by an active effect fiber are left for scope disposal
+Installations owned by an active resource owner are left for scope disposal
 unless FORCE-CLEANUP-P is true (used by explicit runtime reloads)."
   (check-type manager lsp-manager)
   (%with-lsp-manager-lock (manager)

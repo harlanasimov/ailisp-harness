@@ -67,9 +67,9 @@
                                      :service-providers
                                      (copy-tree
                                       (plugin-info-service-providers info))
-                                     :owned-effects
+                                     :owned-resources
                                      (copy-tree
-                                      (plugin-info-owned-effects info))))
+                                      (plugin-info-owned-resources info))))
                              (kernel-snapshot-plugins snapshot)))
             (health (handler-case
                         (kernel-health-check kernel)

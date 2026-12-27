@@ -8,13 +8,16 @@
   ()
   (:documentation "Base condition for context lookup and mutation errors."))
 
-(define-condition missing-context-entry (context-error)
-  ((key :initarg :key
-        :reader missing-context-entry-key))
+(define-condition invalid-context-metadata (context-error)
+  ((field :initarg :field
+          :reader invalid-context-metadata-field)
+   (value :initarg :value
+          :reader invalid-context-metadata-value))
   (:report (lambda (condition stream)
-             (format stream "No entry is registered in the context for key ~S."
-                     (missing-context-entry-key condition))))
-  (:documentation "Signaled when CONTEXT-GET finds no entry and no default was supplied."))
+             (format stream "Invalid context metadata for ~S: ~S."
+                     (invalid-context-metadata-field condition)
+                     (invalid-context-metadata-value condition))))
+  (:documentation "Signaled when structured context metadata has an invalid value."))
 
 (define-condition context-disposed (context-error)
   ((context :initarg :context
@@ -409,7 +412,95 @@
   (:report (lambda (condition stream)
              (format stream "Invalid effect: ~A"
                      (invalid-effect-reason condition))))
-  (:documentation "Signaled when an effect/disposer is malformed."))
+  (:documentation "Signaled when an effect, handler, or resource is malformed."))
+
+(define-condition effect-error (kernel-v2-error)
+  ()
+  (:documentation "Base condition for controlled Effect pipeline failures."))
+
+(define-condition unknown-effect-handler (effect-error)
+  ((effect-type :initarg :effect-type
+                :reader unknown-effect-handler-type))
+  (:report (lambda (condition stream)
+             (format stream "No Effect handler is registered for type ~S."
+                     (unknown-effect-handler-type condition))))
+  (:documentation "Signaled when an Effect has no registered handler."))
+
+(define-condition effect-denied (effect-error)
+  ((effect :initarg :effect
+           :reader effect-denied-effect)
+   (reason :initarg :reason
+           :initform nil
+           :reader effect-denied-reason))
+  (:report (lambda (condition stream)
+             (format stream "Effect ~S was denied by policy~@[ (~A)~]."
+                     (and (effect-denied-effect condition)
+                          (effect-id (effect-denied-effect condition)))
+                     (effect-denied-reason condition))))
+  (:documentation "Signaled when Effect policy checks deny execution."))
+
+(define-condition effect-unauthorized (effect-error)
+  ((effect :initarg :effect
+           :reader effect-unauthorized-effect)
+   (reason :initarg :reason
+           :initform nil
+           :reader effect-unauthorized-reason))
+  (:report (lambda (condition stream)
+             (format stream "Effect ~S was not authorized~@[ (~A)~]."
+                     (and (effect-unauthorized-effect condition)
+                          (effect-id (effect-unauthorized-effect condition)))
+                     (effect-unauthorized-reason condition))))
+  (:documentation "Signaled when Effect authorization checks deny execution."))
+
+(define-condition effect-timeout (effect-error)
+  ((effect :initarg :effect
+           :reader effect-timeout-effect)
+   (seconds :initarg :seconds
+            :initform nil
+            :reader effect-timeout-seconds))
+  (:report (lambda (condition stream)
+             (format stream "Effect ~S exceeded its deadline~@[ (~A second~:P)~]."
+                     (and (effect-timeout-effect condition)
+                          (effect-id (effect-timeout-effect condition)))
+                     (effect-timeout-seconds condition))))
+  (:documentation "Signaled when an Effect exceeds its deadline."))
+
+(define-condition effect-cancelled (effect-error)
+  ((effect :initarg :effect
+           :reader effect-cancelled-effect)
+   (reason :initarg :reason
+           :initform nil
+           :reader effect-cancelled-reason))
+  (:report (lambda (condition stream)
+             (format stream "Effect ~S was cancelled~@[ (~A)~]."
+                     (and (effect-cancelled-effect condition)
+                          (effect-id (effect-cancelled-effect condition)))
+                     (effect-cancelled-reason condition))))
+  (:documentation "Signaled when an Effect observes cancellation."))
+
+(define-condition fiber-error (kernel-v2-error)
+  ()
+  (:documentation "Base condition for kernel execution Fiber operations."))
+
+(define-condition invalid-fiber (fiber-error)
+  ((reason :initarg :reason
+           :reader invalid-fiber-reason))
+  (:report (lambda (condition stream)
+             (format stream "Invalid fiber: ~A" (invalid-fiber-reason condition))))
+  (:documentation "Signaled when a fiber operation receives invalid arguments or state."))
+
+(define-condition fiber-cancelled (fiber-error)
+  ((fiber :initarg :fiber
+          :reader fiber-cancelled-fiber)
+   (reason :initarg :reason
+           :initform nil
+           :reader fiber-cancelled-reason))
+  (:report (lambda (condition stream)
+             (format stream "Fiber ~S was cancelled~@[ (~A)~]."
+                     (and (fiber-cancelled-fiber condition)
+                          (fiber-id (fiber-cancelled-fiber condition)))
+                     (fiber-cancelled-reason condition))))
+  (:documentation "Signaled when joining a cancelled fiber."))
 
 (define-condition invalid-plugin-contribution (kernel-v2-error)
   ((namespace :initarg :namespace

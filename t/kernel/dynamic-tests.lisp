@@ -108,14 +108,13 @@
 
 (test unload-started-plugin-stops-then-removes
   (let* ((kernel (make-kernel))
-         (plugin (make-recording-plugin :alpha
-                                        :published-key :alpha/service)))
+         (plugin (make-recording-plugin :alpha)))
     (kernel-register-plugin kernel plugin)
     (kernel-start kernel)
     (is (eq plugin (kernel-unload-plugin kernel :alpha)))
     (is (eq :unregistered (plugin-status plugin)))
     (is (kernel-running-p kernel))
-    (is (not (context-has-p (kernel-context kernel) :alpha/service)))
+    (is (null (kernel-plugin-scope kernel :alpha)))
     (is (null (kernel-snapshot-start-order (make-kernel-snapshot kernel))))
     (is (null (kernel-plugins kernel)))))
 
@@ -176,8 +175,8 @@
 (test replace-active-plugin-in-running-kernel-restarts-new-instance
   (let* ((observer (make-recording-observer))
          (kernel (make-kernel :observers (list observer)))
-         (old (make-recording-plugin :alpha :published-key :alpha/service))
-         (new (make-recording-plugin :alpha :published-key :alpha/service)))
+         (old (make-recording-plugin :alpha))
+         (new (make-recording-plugin :alpha)))
     (kernel-register-plugin kernel old)
     (kernel-start kernel)
     (is (eq new (kernel-replace-plugin kernel :alpha new)))
@@ -187,7 +186,7 @@
     (is (eq new (kernel-find-plugin kernel :alpha)))
     (is (equal '(:alpha)
                (kernel-snapshot-start-order (make-kernel-snapshot kernel))))
-    (is (eq :started (context-get (kernel-context kernel) :alpha/service)))
+    (is (eq :started (plugin-status (kernel-find-plugin kernel :alpha))))
     (is (equal '(:registered :initialized :started
                  :stopped :unregistered
                  :registered :initialized :started)
@@ -238,13 +237,12 @@
          (events (make-event-log))
          (kernel (make-kernel :context context))
          (old (make-recording-plugin :alpha
-                                     :events events
-                                     :published-key :alpha-token))
+                                     :events events))
          (new (make-recording-plugin :alpha
                                      :fail-on :start)))
     (kernel-register-plugin kernel old)
     (kernel-start kernel)
-    (is (eq :started (context-get context :alpha-token)))
+    (is (eq :started (plugin-status old)))
     (handler-case
         (progn
           (kernel-replace-plugin kernel :alpha new)
@@ -259,7 +257,6 @@
     (is (eq :failed (plugin-status new)))
     (is (eq old (kernel-find-plugin kernel :alpha)))
     (is (not (member new (kernel-plugins kernel) :test #'eq)))
-    (is (eq :started (context-get context :alpha-token)))
     (is (equal '(:initialize :start :stop :initialize :start)
                (loop for entry across events
                      when (eq :alpha (car entry)) collect (cdr entry))))

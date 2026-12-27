@@ -27,16 +27,16 @@
            (is (null (service-registry-find child :perf/late)))
            (let ((late-effect (service-registry-register root :perf/late :value :late)))
              (is (eq :late (service-registry-resolve child :perf/late)))
-             (effect-dispose late-effect)
+             (scope-resource-dispose late-effect)
              (is (null (service-registry-find child :perf/late))))
            ;; Child overlay shadows the parent and removal restores parent lookup.
            (let ((override (service-registry-register child :perf/cached :value :override)))
              (is (eq :override (service-registry-resolve child :perf/cached)))
              (is (eq :root-value (service-registry-resolve root :perf/cached)))
-             (effect-dispose override)
+             (scope-resource-dispose override)
              (is (eq :root-value (service-registry-resolve child :perf/cached))))
            ;; Parent replacement invalidates child effective lookup and singleton caches.
-           (effect-dispose root-effect)
+           (scope-resource-dispose root-effect)
            (setf root-effect nil)
            (is (null (service-registry-find child :perf/cached)))
            (let ((calls-before calls)
@@ -51,7 +51,7 @@
              (is (= (1+ calls-before) calls))
              (is (eq :replaced (service-registry-resolve child :perf/cached)))
              (is (= (1+ calls-before) calls))
-             (effect-dispose replacement))
+             (scope-resource-dispose replacement))
            ;; Explicit reset-cache with include-inherited recomputes singleton.
            (let* ((reset-calls 0)
                   (reset-effect
@@ -67,7 +67,7 @@
              (service-registry-reset-cache child :include-inherited t)
              (is (eq :value (service-registry-resolve child :perf/reset)))
              (is (= 2 reset-calls))
-             (effect-dispose reset-effect))
+             (scope-resource-dispose reset-effect))
            ;; Scope overlay cache tracks scoped contributions and scope disposal.
            (setf scoped-root-effect
                  (service-registry-register root :perf/cached :value :root-final)
@@ -85,22 +85,22 @@
              (is (eq :root-final (service-registry-resolve overlay :perf/cached)))
              ;; Detached overlays bypass lookup caching, so parent replacement
              ;; remains visible instead of returning a stale definition.
-             (effect-dispose scoped-root-effect)
+             (scope-resource-dispose scoped-root-effect)
              (setf scoped-root-effect nil)
              (let ((replacement
                      (service-registry-register root :perf/cached
                                                 :value :root-after)))
                (is (eq :root-after
                        (service-registry-resolve overlay :perf/cached)))
-               (effect-dispose replacement))))
+               (scope-resource-dispose replacement))))
       (when child-scope
         (ignore-errors (scope-dispose child-scope :signal-errors nil)))
       (when root-scope
         (ignore-errors (scope-dispose root-scope :signal-errors nil)))
       (when scoped-root-effect
-        (ignore-errors (effect-dispose scoped-root-effect)))
+        (ignore-errors (scope-resource-dispose scoped-root-effect)))
       (when root-effect
-        (ignore-errors (effect-dispose root-effect))))))
+        (ignore-errors (scope-resource-dispose root-effect))))))
 
 (test prompt-registry-scoped-sections-and-rendering-preserve-order
   (let* ((scope (make-scope :name :perf-prompt-scope))

@@ -118,14 +118,14 @@ is missing instead of calling `make-agent`/`run-agent` directly.
 `runtime-create-agent` resolves the required `:agent-loop` service and invokes
 `agent-loop-build-runtime`, failing closed when the service is absent.
 Service publication is the only resolution path: the service registry
-associated with a context is authoritative, and service context keys are
-removed. Contracts have no `:context-key` field; consumers use
-`context-resolve-service` or domain helpers, and the boundary guard rejects
-reintroduced service-contract context-key fields and non-allowlisted context
-operations (only the diagnostics infrastructure key remains allowlisted, and
-direct access to it is restricted to `src/kernel/diagnostics.lisp` through
-`context-diagnostics-sink`; hooks and adapters inject through plugin
-construction/config or services).
+associated with a context is authoritative, and arbitrary context-key
+dependency injection is removed. Contracts have no `:context-key` field;
+consumers use `context-resolve-service` or domain helpers, and the boundary
+guard rejects reintroduced service-contract context-key fields and all legacy
+context-key operations (`context-get`/`context-has-p`/`context-set`/
+`context-remove`). Use structured Context fields and
+`context-diagnostics-sink` instead; hooks and adapters inject through plugin
+construction/config or services.
 
 ### 1.5 Workflow, orchestration, scheduler, and subagent plugins
 
@@ -195,7 +195,7 @@ explicit `:plane`, `:session-backend`, and `:context` collaborators.
    the domain system that owns the service contract. Import the kernel's public
    lifecycle symbols (`plugin`, `plugin-id`, `plugin-config-spec`,
    `plugin-initialize`, `plugin-start`, `plugin-stop`, `plugin-dispose`,
-   `plugin-health`, `plugin-provide-service`, `plugin-register-effect`,
+   `plugin-health`, `plugin-provide-service`, `plugin-register-resource`,
    `make-config-spec`, context accessors, and diagnostics). Missing imports
    silently create package-local generics that the kernel never calls.
 2. **Shared config specs.** Implement `plugin-config-spec` with
@@ -214,13 +214,13 @@ explicit `:plane`, `:session-backend`, and `:context` collaborators.
    the manifest instead of adding capability-specific mapping to host
    composition; external `plugin.sexp` manifests support the same validated
    `:metadata` shape; static defaults belong in `plugin-config-spec`.
-4. **Service publication and effects.** In `plugin-start`, publish services via
-   `plugin-provide-service` with explicit contract versions. Register owned
-   resources with reversible effects (`plugin-register-effect`, or rely on
-   fibers attached automatically by context/service/event/tool/permission
+4. **Service publication and resource ownership.** In `plugin-start`, publish
+   services via `plugin-provide-service` with explicit contract versions.
+   Register owned cleanup resources with `plugin-register-resource` (or rely on
+   resources attached automatically by context/service/event/tool/permission
    registration) so scope disposal and rollback are deterministic; the service
-   publication helper registers its own cleanup effect. Do not close gateways or
-   other effect-managed resources again in `plugin-stop`/`plugin-dispose`;
+   publication helper registers its own cleanup resource. Do not close gateways
+   or other resource-managed objects again in `plugin-stop`/`plugin-dispose`;
    `plugin-stop` should emit diagnostics and clear plugin slots only.
 5. **Health and diagnostics.** Implement `plugin-health` to verify the live
    resources and published services (`:healthy` otherwise `:degraded`).
@@ -290,8 +290,8 @@ explicit `:plane`, `:session-backend`, and `:context` collaborators.
   plugin)
 
 (defmethod plugin-health ((plugin example-plugin) context)
-  (if (and (example-plugin-service plugin)
-           (context-has-p context :ailh-example/service))
+  (declare (ignore context))
+  (if (example-plugin-service plugin)
       :healthy
       :degraded))
 ```
@@ -305,7 +305,7 @@ row without editing consumers.
 - Preserve existing service IDs, contract versions, and error/diagnostic
   fields; publish versioned kernel service contracts rather than adding
   reverse dependencies. Publish services through `plugin-provide-service`;
-  do not install or read service context keys. Service contracts must not
+  do not use context-key dependency injection. Service contracts must not
   declare a `:context-key` field.
 - `:core-base` is the default bundle. Opt-in bundles remain additive and can
   be selected alongside `:core-base` without duplicate rows; rows can be

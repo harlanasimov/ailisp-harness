@@ -220,8 +220,7 @@
     (is (null (context-credential-provider context)))
     (install-credential-provider context provider)
     (is (eq provider (context-credential-provider context)))
-    (is (eq provider (context-resolve-service context :credential-provider)))
-    (is (not (context-has-p context :ailh-llm-providers/credential-provider))))
+    (is (eq provider (context-resolve-service context :credential-provider))))
   (let ((context (make-context)))
     (ailh-kernel:context-install-service context :credential-provider
                                          :not-a-provider)
@@ -286,7 +285,7 @@
            (context-diagnostics (make-recording-diagnostics))
            (context-memory (make-memory-credential-provider
                             :credentials (list (cons "CONFIG_KEY" "context-secret")))))
-      (context-set context +diagnostics-context-key+ context-diagnostics)
+      (setf (context-diagnostics-sink context) context-diagnostics)
       (install-credential-provider context context-memory)
       (install-provider-registry context (make-provider-registry))
       (let ((installed (install-provider-from-config

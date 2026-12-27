@@ -37,7 +37,11 @@
    (protected-services :initform (make-hash-table :test #'eq)
                        :reader %kernel-protected-services)
    (service-handles :initform (make-hash-table :test #'eq)
-                    :reader %kernel-service-handles))
+                    :reader %kernel-service-handles)
+   (fiber-supervisor :initarg :fiber-supervisor
+                     :reader kernel-fiber-supervisor)
+   (effect-pipeline :initarg :effect-pipeline
+                    :reader kernel-effect-pipeline))
   (:documentation "Plugin kernel owning a registry, context, observers, and lifecycle."))
 
 (defun make-kernel (&key context observers config event-contract-registry)
@@ -77,7 +81,14 @@ provided by the composition root."
                           :event-contract-registry contract-registry
                           :event-bus (make-event-bus
                                       :contract-registry contract-registry)
-                          :config config)))
+                          :config config
+                          :fiber-supervisor
+                          (make-fiber-supervisor
+                           :id (%next-object-id "kernel-fiber-supervisor"))
+                          :effect-pipeline (make-effect-pipeline))))
+    (unless (context-runtime-id context)
+      (setf (context-runtime-id context) (%next-object-id "runtime")))
+    (setf (context-active-scope context) (kernel-root-scope kernel))
     (context-bind-service-registry context service-registry)
     (context-bind-event-contract-registry context contract-registry)
     (setf (%service-registry-kernel service-registry) kernel)
@@ -494,8 +505,8 @@ validate a newly started plugin without rejecting unrelated registered plugins."
             (*current-kernel* ,kernel)
             (*current-plugin-id* (plugin-id ,plugin-var))
             (*current-plugin-scope* ,scope-var)
-            (*current-effect-fiber*
-              (make-effect-fiber :scope ,scope-var
+            (*current-resource-owner*
+              (make-resource-owner :scope ,scope-var
                                  :id (plugin-id ,plugin-var)
                                  :kind :plugin)))
        ,@body)))
@@ -855,6 +866,7 @@ are still stopped, KERNEL is put into state :STOPPED, and KERNEL-STOP-ERROR is
 signaled with the collected conditions."
   (check-type kernel kernel)
   (%ensure-kernel-state kernel '(:created :running) 'kernel-stop)
+  (fiber-supervisor-cancel (kernel-fiber-supervisor kernel) "Kernel stopped.")
   (%with-service-reconcile-suppressed (kernel)
     (let ((errors (%stop-plugins kernel (reverse (%kernel-start-order kernel)))))
       (setf (kernel-state kernel) :stopped)

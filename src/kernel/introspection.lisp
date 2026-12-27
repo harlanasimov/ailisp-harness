@@ -28,9 +28,9 @@
    (service-providers :initarg :service-providers
                       :initform nil
                       :reader plugin-info-service-providers)
-   (owned-effects :initarg :owned-effects
+   (owned-resources :initarg :owned-resources
                   :initform nil
-                  :reader plugin-info-owned-effects)
+                  :reader plugin-info-owned-resources)
    (config :initarg :config
            :reader plugin-info-config)
    (class-name :initarg :class-name
@@ -43,7 +43,7 @@ contains per-injection provider diagnostics. OWNED-EFFECTS lists detached
 summaries of effects attached to the plugin's active scope when a kernel is
 supplied to MAKE-PLUGIN-INFO."))
 
-(defun kernel-plugin-owned-effects (kernel plugin-id &key (include-disposed t))
+(defun kernel-plugin-owned-resources (kernel plugin-id &key (include-disposed t))
   "Return detached effect summaries owned by PLUGIN-ID's active scope in KERNEL.
 
 Returns an empty list when the plugin has no live scope. When INCLUDE-DISPOSED
@@ -51,7 +51,7 @@ is NIL, already disposed effects are omitted."
   (check-type kernel kernel)
   (let ((scope (kernel-plugin-scope kernel plugin-id)))
     (if scope
-        (scope-effect-summaries scope :include-disposed include-disposed)
+        (scope-resource-summaries scope :include-disposed include-disposed)
         '())))
 
 (defun make-plugin-info (plugin &optional kernel)
@@ -82,8 +82,8 @@ the current plugin scope's owned effect summaries."
                  :service-providers (and kernel
                                          (%plugin-service-provider-diagnostics
                                           kernel plugin))
-                 :owned-effects (and kernel
-                                     (kernel-plugin-owned-effects
+                 :owned-resources (and kernel
+                                     (kernel-plugin-owned-resources
                                       kernel (plugin-id plugin)))
                  :config (plugin-config plugin)
                  :class-name (class-name (class-of plugin))))
@@ -310,8 +310,8 @@ the current plugin scope's owned effect summaries."
             :reader kernel-snapshot-plugins)
    (start-order :initarg :start-order
                 :reader kernel-snapshot-start-order)
-   (context-keys :initarg :context-keys
-                 :reader kernel-snapshot-context-keys)
+   (context-metadata :initarg :context-metadata
+                     :reader kernel-snapshot-context-metadata)
    (plugin-states :initarg :plugin-states
                   :reader kernel-snapshot-plugin-states)
    (service-graph :initarg :service-graph
@@ -324,7 +324,7 @@ the current plugin scope's owned effect summaries."
   "Return a detached KERNEL-SNAPSHOT of KERNEL.
 
 The snapshot holds copied metadata, plugin infos in registration order,
-started plugin ids in start order, sorted context keys, plugin state summaries,
+started plugin ids in start order, structured context metadata, plugin state summaries,
 the effective service graph, and scoped contribution summaries."
   (check-type kernel kernel)
   (make-instance 'kernel-snapshot
@@ -333,9 +333,12 @@ the effective service graph, and scoped contribution summaries."
                                     (make-plugin-info plugin kernel))
                                   (%kernel-plugins kernel))
                  :start-order (mapcar #'plugin-id (%kernel-start-order kernel))
-                 :context-keys (sort (copy-list (context-keys (kernel-context kernel)))
-                                     #'string<
-                                     :key #'symbol-name)
+                 :context-metadata
+                 (let ((metadata (context-metadata (kernel-context kernel))))
+                   (let ((scope (getf metadata :active-scope)))
+                     (setf (getf metadata :active-scope)
+                           (and scope (scope-id scope))))
+                   metadata)
                  :plugin-states (%kernel-plugin-states kernel)
                  :service-graph (%kernel-service-graph kernel)
                  :scoped-contributions (%kernel-scoped-contributions kernel)))
@@ -365,7 +368,7 @@ the effective service graph, and scoped contribution summaries."
     (format stream
             "Kernel~%  state: ~S~%  context keys: ~{~S~^, ~}~%  start order: ~{~S~^, ~}~%  plugins:~%"
             (kernel-snapshot-state snapshot)
-            (kernel-snapshot-context-keys snapshot)
+            (kernel-snapshot-context-metadata snapshot)
             (kernel-snapshot-start-order snapshot))
     (dolist (info (kernel-snapshot-plugins snapshot))
       (format stream

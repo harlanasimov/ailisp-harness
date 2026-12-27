@@ -280,19 +280,18 @@ constructors.
 - existing package/manifest boundary violations and cycles;
 - reintroduced service contract `:context-key` fields, rejected as unknown
   service-contract fields;
-- `context-get`/`context-has-p`/`context-set`/`context-remove` operations on
-  context keys outside the reviewed infrastructure allowlist (diagnostics sink
-  only), direct diagnostics key operations outside
-  `src/kernel/diagnostics.lisp`, and dynamic context keys outside
-  `src/kernel/context.lisp` (`:context-key-bypasses-service-registry`).
-  Consumers use `context-diagnostics-sink` for the diagnostics sink.
-  Approval/question hooks, security governance hooks, and browser/computer-use
-  adapters are injected through plugin construction/config or the optional
-  adapter services, not context keys. Service consumers must use
-  `context-resolve-service` or a domain service helper; registry-bound contexts
-  resolve only through their authoritative service registry.
+- any use of removed context-key operations
+  (`context-get`/`context-has-p`/`context-set`/`context-remove`/`context-keys`),
+  in any production source file (`:context-key-bypasses-service-registry`).
+  Contexts carry structured execution metadata only; consumers use
+  `context-diagnostics-sink` for the diagnostics sink, and approval/question,
+  security-governance, browser/computer-use hooks and adapters are injected
+  through plugin construction/config or optional adapter services. Service
+  consumers must use `context-resolve-service` or a domain service helper;
+  registry-bound contexts resolve only through their authoritative service
+  registry.
 
 The report prints the contract count/status summary and contract dependency
 cycle status; seeded fixtures in
 `t/architecture/all-plugin-boundary-tests.lisp` cover implementation-edge,
-interface-edge, cycle, unknown service-contract field rejection, and non-service context-key allowlist rejection.
+interface-edge, cycle, unknown service-contract field rejection, and removal of context-key dependency injection.

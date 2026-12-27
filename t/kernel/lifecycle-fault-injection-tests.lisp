@@ -26,12 +26,6 @@
    (provided-services :initarg :provided-services
                       :initform nil
                       :reader lifecycle-fault-plugin-provided-services)
-   (context-key :initarg :context-key
-                :initform nil
-                :reader lifecycle-fault-plugin-context-key)
-   (context-cleanup-effect-p :initarg :context-cleanup-effect-p
-                             :initform t
-                             :reader lifecycle-fault-plugin-context-cleanup-effect-p)
    (resource-phase :initarg :resource-phase
                    :initform :start
                    :reader lifecycle-fault-plugin-resource-phase)
@@ -47,7 +41,6 @@
                 required-service-injections optional-service-injections
                 provided-services service-contracts fail-on
                 (fail-attempts t)
-                context-key (context-cleanup-effect-p t)
                 (resource-phase :start))
   (make-instance 'lifecycle-fault-plugin
                  :id id
@@ -64,8 +57,6 @@
                  :provided-services provided-services
                  :fail-on fail-on
                  :fail-attempts fail-attempts
-                 :context-key context-key
-                 :context-cleanup-effect-p context-cleanup-effect-p
                  :resource-phase resource-phase))
 
 (defun lifecycle-fault-plugin-latest-resource (plugin)
@@ -155,21 +146,10 @@
                           :stop-flag stop-flag
                           :process process)))
     (push resource (lifecycle-fault-plugin-resources plugin))
-    (plugin-register-effect
+    (plugin-register-resource
      (lambda () (%lifecycle-fault-resource-cleanup resource))
      :description (format nil "lifecycle fault resource ~A" label))
     resource))
-
-(defun %lifecycle-fault-set-context (plugin context)
-  (let ((key (lifecycle-fault-plugin-context-key plugin)))
-    (when key
-      (context-set context key :started)
-      (when (lifecycle-fault-plugin-context-cleanup-effect-p plugin)
-        (plugin-register-effect
-         (lambda ()
-           (when (eq (context-get context key nil) :started)
-             (context-remove context key)))
-         :description "remove lifecycle fault context key")))))
 
 (defmethod plugin-initialize ((plugin lifecycle-fault-plugin) context)
   (declare (ignore context))
@@ -184,7 +164,6 @@
 
 (defmethod plugin-start ((plugin lifecycle-fault-plugin) context)
   (let ((attempt (incf (lifecycle-fault-plugin-start-attempts plugin))))
-    (%lifecycle-fault-set-context plugin context)
     (when (eq (lifecycle-fault-plugin-resource-phase plugin) :start)
       (%lifecycle-fault-start-resource
        plugin (format nil "~A-start-~D" (plugin-id plugin) attempt)))
@@ -290,13 +269,10 @@
   (m24-with-temp-dir (directory)
     (let ((store (make-plugin-store :directory directory)))
       (let* ((platform (default-native-platform))
-             (alpha (make-lifecycle-fault-plugin :alpha
-                                                 :context-key :alpha/key))
+             (alpha (make-lifecycle-fault-plugin :alpha))
              (beta (make-lifecycle-fault-plugin
                     :beta
-                    :fail-on :start
-                    :context-key :beta/key
-                    :context-cleanup-effect-p nil)))
+                    :fail-on :start)))
         (with-platform (platform)
           (unwind-protect
                (progn
@@ -312,9 +288,7 @@
                    (is (eq :stopped (kernel-state kernel)))
                    (is (eq :stopped (plugin-status alpha)))
                    (is (eq :failed (plugin-status beta)))
-                   (is (not (context-has-p (kernel-context kernel) :alpha/key)))
-                   (is (not (context-has-p (kernel-context kernel) :beta/key)))
-                   (is (null (kernel-plugin-scope kernel :alpha)))
+                                                         (is (null (kernel-plugin-scope kernel :alpha)))
                    (is (null (kernel-plugin-scope kernel :beta)))
                    (%lifecycle-fault-assert-plugin-resources-cleaned alpha "alpha")
                    (let ((health (kernel-health-check kernel))
@@ -437,8 +411,7 @@
          (plugin (make-lifecycle-fault-plugin
                   :alpha
                   :fail-on :stop
-                  :fail-attempts '(1)
-                  :context-key :alpha/key))
+                  :fail-attempts '(1)))
          (kernel (make-kernel))
          (resource nil))
     (with-platform (platform)
@@ -448,8 +421,7 @@
              (kernel-start kernel)
              (setf resource (lifecycle-fault-plugin-latest-resource plugin))
              (%lifecycle-fault-assert-resource-active resource "alpha")
-             (is (eq :started (context-get (kernel-context kernel) :alpha/key)))
-             (signals plugin-unload-error
+                          (signals plugin-unload-error
                (kernel-unload-plugin kernel :alpha))
              (is (eq plugin (kernel-find-plugin kernel :alpha)))
              (is (eq :started (plugin-status plugin)))
@@ -457,13 +429,11 @@
                      (plugin-transaction-status
                       (car (last (kernel-transactions kernel))))))
              (%lifecycle-fault-assert-resource-active resource "alpha")
-             (is (eq :started (context-get (kernel-context kernel) :alpha/key)))
-             (is (eq plugin (kernel-unload-plugin kernel :alpha)))
+                          (is (eq plugin (kernel-unload-plugin kernel :alpha)))
              (is (eq :unregistered (plugin-status plugin)))
              (is (null (kernel-find-plugin kernel :alpha)))
              (%lifecycle-fault-assert-resource-cleaned resource "alpha")
-             (is (not (context-has-p (kernel-context kernel) :alpha/key)))
-             (is (eq :committed
+                          (is (eq :committed
                      (plugin-transaction-status
                       (car (last (kernel-transactions kernel)))))))
         (%lifecycle-fault-cleanup-artifacts (list plugin))))))
@@ -472,12 +442,10 @@
   (let* ((platform (default-native-platform))
          (old (make-lifecycle-fault-plugin
                :alpha
-               :context-key :alpha/owner
                :provided-services '((:id :alpha/service :value :old))))
          (new (make-lifecycle-fault-plugin
                :alpha
                :fail-on :start
-               :context-key :alpha/owner
                :provided-services '((:id :alpha/service :value :new))))
          (kernel (make-kernel))
          (old-resource nil)
@@ -500,8 +468,7 @@
              (is (eq old (kernel-find-plugin kernel :alpha)))
              (is (eq :old (service-registry-resolve
                            (kernel-service-registry kernel) :alpha/service)))
-             (is (eq :started (context-get (kernel-context kernel) :alpha/owner)))
-             (is (eq :rolled-back
+                          (is (eq :rolled-back
                      (plugin-transaction-status
                       (car (last (kernel-transactions kernel))))))
              (%lifecycle-fault-assert-resource-cleaned old-resource "old stopped")
@@ -570,8 +537,7 @@
                     :provided-services '((:id :research/data :value :v1))))
          (required (make-lifecycle-fault-plugin
                     :required
-                    :required-service-injections '(:research/data)
-                    :context-key :required/key))
+                    :required-service-injections '(:research/data)))
          (optional (make-lifecycle-fault-plugin
                     :optional
                     :optional-service-injections '(:research/data)))
@@ -611,8 +577,7 @@
                (%lifecycle-fault-assert-resource-active
                 optional-resource "optional")
                (is (null (kernel-plugin-scope kernel :required)))
-               (is (not (context-has-p (kernel-context kernel) :required/key)))
-               (let* ((health (kernel-health-check kernel))
+                              (let* ((health (kernel-health-check kernel))
                       (required-entry
                         (%lifecycle-fault-health-entry health :required))
                       (optional-entry
@@ -673,8 +638,7 @@
                     :fail-attempts '(1)))
          (consumer (make-lifecycle-fault-plugin
                     :consumer
-                    :required-service-injections '(:consumer/service)
-                    :context-key :consumer/key))
+                    :required-service-injections '(:consumer/service)))
          (kernel (make-kernel))
          (provider-resource nil)
          (consumer-resource nil)
@@ -698,9 +662,7 @@
                    (lifecycle-fault-plugin-latest-resource consumer))
              (is (eq :started (plugin-status provider)))
              (is (eq :started (plugin-status consumer)))
-             (is (eq :started (context-get (kernel-context kernel)
-                                           :consumer/key)))
-             (is (eq :v1 (service-registry-resolve
+                          (is (eq :v1 (service-registry-resolve
                           (kernel-service-registry kernel)
                           :consumer/service)))
              (%lifecycle-fault-assert-resource-active
@@ -718,8 +680,7 @@
              (is (null (service-registry-find
                         (kernel-service-registry kernel)
                         :consumer/service)))
-             (is (not (context-has-p (kernel-context kernel) :consumer/key)))
-             (%lifecycle-fault-assert-resource-cleaned
+                          (%lifecycle-fault-assert-resource-cleaned
               provider-resource "provider stopped")
              (%lifecycle-fault-assert-resource-cleaned
               restored-consumer-resource "waiting consumer")
@@ -746,8 +707,7 @@
                       :consumer
                       :required-service-injections '(:restart/service)
                       :fail-on :start
-                      :fail-attempts '(2)
-                      :context-key :consumer/key))
+                      :fail-attempts '(2)))
            (kernel (make-kernel)))
       (with-platform (platform)
         (unwind-protect

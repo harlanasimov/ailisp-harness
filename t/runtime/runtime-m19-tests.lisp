@@ -186,7 +186,6 @@
                   (executor (context-runtime-tool-executor context))
                   (diagnostics (runtime-diagnostics runtime)))
              (install-test-providers context (list provider))
-             (is (not (context-has-p context :ailh-runtime/runtime)))
              (is (eq registry (runtime-tool-registry runtime)))
              (is (eq executor (runtime-tool-executor runtime)))
              (is (member :MCP__MOCK__ECHO (tool-registry-ids registry)))

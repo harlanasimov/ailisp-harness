@@ -83,7 +83,7 @@
                                           :required-p t))))
 
 (test prompt-section-registry-and-cache-safe-snapshots
-  (let* ((context (make-context))
+  (let* ((context (make-context :trace-id "on"))
          (registry
            (make-prompt-section-registry
             :sections
@@ -93,8 +93,7 @@
               :name :dynamic
               :content (lambda (ctx)
                          (format nil "state=~A"
-                                 (context-get ctx :state :off))))))))
-    (context-set context :state "on")
+                                 (or (context-trace-id ctx) "off"))))))))
     (is (eq registry (install-prompt-registry context registry)))
     (is (eq registry (context-prompt-registry context)))
     (let* ((snapshot (assemble-prompt registry context))
@@ -109,7 +108,7 @@
       (is (eq :system (message-role message)))
       (is (string= text (message-content message)))
       (is (eq :developer (message-role (prompt-snapshot-message snapshot :role :developer))))
-      (context-set context :state "off")
+      (setf (context-trace-id context) "off")
       (is (not (string= digest
                         (prompt-snapshot-digest (render-prompt-snapshot registry context)))))
       (prompt-registry-replace

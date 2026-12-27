@@ -90,7 +90,7 @@ bound to it; CATALOG defaults to an empty plugin catalog."
     (setf (%bootstrap-host-host-services host) nil)
     (dolist (entry entries)
       (handler-case
-          (effect-dispose (getf entry :effect))
+          (scope-resource-dispose (getf entry :effect))
         (error () nil)))))
 
 (defun %bootstrap-cleanup-failed-host (host &optional issues)
@@ -431,7 +431,7 @@ state is marked shut down."
                  (setf error-condition condition)))
           (let ((entries (%bootstrap-host-host-services host)))
             (setf (%bootstrap-host-host-services host) nil)
-            (dispose-effects
+            (dispose-scope-resources
              (mapcar (lambda (entry) (getf entry :effect)) entries)))
           (with-lock ((%bootstrap-host-lock host))
             (setf (bootstrap-host-state host) :shutdown
@@ -585,7 +585,7 @@ plugin is rejected."
                :reason "Cannot replace a service not registered through the bootstrap host."))
       (setf (%bootstrap-host-host-services host)
             (remove entry (%bootstrap-host-host-services host) :test #'eq))
-      (effect-dispose (getf entry :effect)))
+      (scope-resource-dispose (getf entry :effect)))
     (let* ((arguments
              (append (list :dependencies dependencies
                            :inject inject
@@ -610,7 +610,7 @@ plugin is rejected."
     (when entry
       (setf (%bootstrap-host-host-services host)
             (remove entry (%bootstrap-host-host-services host) :test #'eq))
-      (effect-dispose (getf entry :effect))
+      (scope-resource-dispose (getf entry :effect))
       t)))
 
 (defun %bootstrap-resolve-service-or-error

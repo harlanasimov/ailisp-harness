@@ -18,6 +18,7 @@
    (:file "fake")
    (:file "scheduler")
    (:file "cancellation")
+   (:file "fiber")
    (:file "platform")
   )
 )

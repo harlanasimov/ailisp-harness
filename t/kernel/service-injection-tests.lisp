@@ -190,16 +190,14 @@
    (provided-services :initarg :provided-services :initform nil
                       :reader service-activation-plugin-provided-services)
    (fail-on :initarg :fail-on :initform nil :reader service-activation-plugin-fail-on)
-   (published-key :initarg :published-key :initform nil
-                  :reader service-activation-plugin-published-key)
    (start-attempts :initform 0 :accessor service-activation-plugin-start-attempts)
    (stop-attempts :initform 0 :accessor service-activation-plugin-stop-attempts)
-   (effect-disposed-p :initform nil
+   (scope-resource-disposed-p :initform nil
                       :accessor service-activation-plugin-effect-disposed-p)))
 
 (defun make-service-activation-plugin
     (id &key depends-on required-service-injections optional-service-injections
-                provided-services service-contracts events fail-on published-key
+                provided-services service-contracts events fail-on
                 (version "0.2.0"))
   (make-instance 'service-activation-test-plugin
                  :id id
@@ -215,8 +213,7 @@
                                                         "1.0"))))
                  :provided-services provided-services
                  :events events
-                 :fail-on fail-on
-                 :published-key published-key))
+                 :fail-on fail-on))
 
 (defun %service-activation-record (plugin event)
   (let ((events (service-activation-plugin-events plugin)))
@@ -233,16 +230,10 @@
 (defmethod plugin-start ((plugin service-activation-test-plugin) context)
   (incf (service-activation-plugin-start-attempts plugin))
   (setf (service-activation-plugin-effect-disposed-p plugin) nil)
-  (plugin-register-effect
+  (plugin-register-resource
    (lambda ()
      (setf (service-activation-plugin-effect-disposed-p plugin) t))
    :description "service activation test effect")
-  (let ((published-key (service-activation-plugin-published-key plugin)))
-    (when published-key
-      (context-set context published-key :started)
-      (plugin-register-effect
-       (lambda () (context-remove context published-key))
-       :description "remove service activation test context key")))
   (dolist (service (service-activation-plugin-provided-services plugin))
     (plugin-provide-service (getf service :id)
                             :value (getf service :value)
@@ -255,8 +246,6 @@
 (defmethod plugin-stop ((plugin service-activation-test-plugin) context)
   (incf (service-activation-plugin-stop-attempts plugin))
   (%service-activation-record plugin :stop)
-  (when (service-activation-plugin-published-key plugin)
-    (context-remove context (service-activation-plugin-published-key plugin)))
   (when (eq (service-activation-plugin-fail-on plugin) :stop)
     (error "Synthetic stop failure for ~S." (plugin-id plugin)))
   plugin)
@@ -384,31 +373,26 @@
                     :provided-services '((:id :removable/service :value :value))))
          (consumer (make-service-activation-plugin
                     :consumer
-                    :required-service-injections '(:removable/service)
-                    :published-key :consumer/published)))
+                    :required-service-injections '(:removable/service))))
     (kernel-register-plugin kernel consumer)
     (kernel-register-plugin kernel provider)
     (kernel-start kernel)
     (is (eq :started (plugin-status consumer)))
     (is (not (service-activation-plugin-effect-disposed-p consumer)))
-    (is (eq :started (context-get (kernel-context kernel) :consumer/published)))
     (is (eq provider (kernel-stop-plugin kernel :provider)))
     (is (eq :stopped (plugin-status provider)))
     (is (eq :waiting (plugin-status consumer)))
     (is (service-activation-plugin-effect-disposed-p consumer))
-    (is (not (context-has-p (kernel-context kernel) :consumer/published)))
     (is (null (kernel-snapshot-start-order (make-kernel-snapshot kernel))))
     (is (eq provider (kernel-start-plugin kernel :provider)))
     (is (eq :started (plugin-status provider)))
     (is (eq :started (plugin-status consumer)))
     (is (not (service-activation-plugin-effect-disposed-p consumer)))
-    (is (eq :started (context-get (kernel-context kernel) :consumer/published)))
     (is (not (null (service-registry-unregister
                     (kernel-service-registry kernel) :removable/service))))
     (is (eq :waiting (plugin-status consumer)))
     (is (eq :started (plugin-status provider)))
-    (is (service-activation-plugin-effect-disposed-p consumer))
-    (is (not (context-has-p (kernel-context kernel) :consumer/published)))))
+    (is (service-activation-plugin-effect-disposed-p consumer))))
 
 (test optional-service-removal-degrades-without-stopping
   (let* ((observer (make-recording-observer))
@@ -544,13 +528,11 @@
   (let* ((kernel (make-kernel))
          (provider (make-service-activation-plugin
                     :provider
-                    :provided-services '((:id :provider/service :value :provider))
-                    :published-key :provider/published))
+                    :provided-services '((:id :provider/service :value :provider))))
          (consumer (make-service-activation-plugin
                     :consumer
                     :required-service-injections '(:provider/service)
                     :provided-services '((:id :consumer/service :value :consumer))
-                    :published-key :consumer/published
                     :fail-on :start)))
     (kernel-register-plugin kernel provider)
     (kernel-register-plugin kernel consumer)
@@ -560,8 +542,6 @@
     (is (eq :failed (plugin-status consumer)))
     (is (service-activation-plugin-effect-disposed-p provider))
     (is (service-activation-plugin-effect-disposed-p consumer))
-    (is (not (context-has-p (kernel-context kernel) :provider/published)))
-    (is (not (context-has-p (kernel-context kernel) :consumer/published)))
     (is (null (service-registry-find
                (kernel-service-registry kernel) :provider/service)))
     (is (null (service-registry-find
@@ -573,12 +553,10 @@
          (provider (make-service-activation-plugin
                     :provider
                     :provided-services '((:id :restore/service :value :restore))
-                    :published-key :provider/published
                     :fail-on :stop))
          (consumer (make-service-activation-plugin
                     :consumer
-                    :required-service-injections '(:restore/service)
-                    :published-key :consumer/published)))
+                    :required-service-injections '(:restore/service))))
     (kernel-register-plugin kernel provider)
     (kernel-register-plugin kernel consumer)
     (kernel-start kernel)
@@ -587,8 +565,6 @@
     (is (eq :started (plugin-status provider)))
     (is (eq :started (plugin-status consumer)))
     (is (not (service-activation-plugin-effect-disposed-p consumer)))
-    (is (eq :started (context-get (kernel-context kernel) :provider/published)))
-    (is (eq :started (context-get (kernel-context kernel) :consumer/published)))
     (is (eq :restore (service-registry-resolve
                       (kernel-service-registry kernel) :restore/service)))
     (is (equal '(:provider :consumer)
@@ -601,8 +577,7 @@
                     :provided-services '((:id :unload/service :value :unload))))
          (consumer (make-service-activation-plugin
                     :consumer
-                    :required-service-injections '(:unload/service)
-                    :published-key :consumer/published)))
+                    :required-service-injections '(:unload/service))))
     (kernel-register-plugin kernel provider)
     (kernel-register-plugin kernel consumer)
     (kernel-start kernel)
@@ -611,7 +586,6 @@
     (is (null (kernel-find-plugin kernel :provider)))
     (is (eq :waiting (plugin-status consumer)))
     (is (service-activation-plugin-effect-disposed-p consumer))
-    (is (not (context-has-p (kernel-context kernel) :consumer/published)))
     (is (null (service-registry-find
                (kernel-service-registry kernel) :unload/service)))
     (is (null (kernel-snapshot-start-order (make-kernel-snapshot kernel))))))

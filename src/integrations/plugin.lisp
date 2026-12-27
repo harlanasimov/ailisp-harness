@@ -155,7 +155,7 @@ or rollback. Per-server failures remain isolated in diagnostics."))
              :reason (format nil "MCP plugin requires an MCP-MANAGER, got ~S."
                              manager)))
     (when created-p
-      (plugin-register-effect
+      (plugin-register-resource
        (lambda ()
          (ailh-kernel:with-cleanup-errors-ignored
           (mcp-manager-close manager)))
@@ -287,7 +287,7 @@ permissions) on stop or rollback."))
              :reason (format nil "LSP plugin requires an LSP-MANAGER, got ~S."
                              manager)))
     (when created-p
-      (plugin-register-effect
+      (plugin-register-resource
        (lambda ()
          (ailh-kernel:with-cleanup-errors-ignored
           (lsp-manager-close manager)))

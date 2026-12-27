@@ -327,3 +327,39 @@ the target module map/naming/dependency rules and its acceptance tests pass;
 the pre-refactor implementation exists; `Planned` means no implementation yet.
 RFC and milestone statuses are reclassified against this definition as the
 refactor progresses.
+
+## D35 — Expose execution Fibers in the kernel with platform-owned scheduling
+
+R1a separates execution concurrency from resource ownership. `ailh-kernel`
+exports the Fiber abstraction (`make-fiber`, parent/child links, cancellation
+propagation, Supervisor failure reporting, execution metadata, Context/Scope
+association), while `ailh-platform` provides the default `platform-fiber`,
+scheduler, and hierarchical `cancellation-token` implementation. Existing
+cleanup ownership is migrated to `resource-owner`/`scope-resource` and is no
+longer called an effect fiber. A fiber failure is reported to its Supervisor
+and remains observable even when no caller joins it.
+
+## D36 — Make Context structured and Scope cleanup resource-based
+
+R1b replaces arbitrary context-key dependency injection with structured
+execution metadata: runtime ID, execution ID, parent, plugin identity, active
+Scope, cancellation token, trace/correlation metadata, and diagnostics sink.
+Services resolve only through the bound service registry. Scopes gain unique
+identities, explicit lifecycle status (`:active`/`:closing`/`:closed`),
+parent-linked cancellation tokens, `scope-resource` cleanup records, and
+deterministic reverse-order cleanup with isolated failures. Nested scope cleanup
+cannot release parent resources, and each resource belongs to one owning Scope
+or resource owner.
+
+## D37 — Execute Effects only through the controlled handler pipeline
+
+R1c introduces the declarative `effect` model and `effect-pipeline`. Effect
+construction records type, payload, context, scope, cancellation token,
+deadline, and audit metadata but never executes. Submission resolves Context,
+checks cancellation/deadline, policy, and authorization, resolves a registered
+`effect-handler`, executes it (bounded by the deadline), and records an
+`effect-result` with an audit/trace plist. Missing handlers, denial,
+unauthorized, cancellation, timeout, handler failure, and success are explicit
+outcomes. Reserved `:service/call`, `:event/publish`, and `:tool/execute`
+handler contracts are defined for later Phase 2 integration; no business module
+bypasses the guarded tool or service paths in R1.

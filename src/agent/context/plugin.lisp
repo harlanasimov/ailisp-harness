@@ -70,7 +70,7 @@ publishes the service through the kernel contract."))
              (root (and kernel (kernel-root-scope kernel))))
         (when (and root (not (scope-disposed-p root)))
           (prompt-registry-attach-scope registry root)
-          (plugin-register-effect
+          (plugin-register-resource
            (lambda ()
              (when (eq (prompt-registry-scope registry) root)
                (setf (%prompt-registry-scope-slot registry) nil)))

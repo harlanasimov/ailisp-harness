@@ -14,15 +14,14 @@
         (when success
           (return next))))))
 
-(test context-parent-lookup-local-override-and-disposal
-  (let* ((root (make-context))
-         (child (make-context :parent root))
+(test context-parent-metadata-inheritance-override-and-disposal
+  (let* ((root (make-context :runtime-id "runtime-1"
+                             :execution-id "root-exec"
+                             :plugin-id :root
+                             :trace-id "root-trace"))
+         (child (context-child root :execution-id "child-exec" :plugin-id :child))
          (grandchild (context-child child))
          (sibling (make-context :parent root)))
-    (context-set root :shared :root)
-    (context-set root :root-only 1)
-    (context-set child :shared :child)
-    (context-set child :child-only 2)
     (is (eq root (context-parent child)))
     (is (eq child (context-parent grandchild)))
     (is (null (context-parent root)))
@@ -31,50 +30,35 @@
     (is (context-ancestor-p root grandchild))
     (is (context-ancestor-p child grandchild))
     (is (not (context-ancestor-p sibling grandchild)))
-    (is (eq :child (context-get child :shared)))
-    (is (eq :child (context-get grandchild :shared)))
-    (is (eq :root (context-get root :shared)))
-    (is (eq :root (context-get sibling :shared)))
-    (is (= 2 (context-get grandchild :child-only)))
-    (is (context-has-p child :root-only))
-    (is (context-has-p grandchild :child-only))
-    (is (not (context-has-p sibling :child-only)))
-    (is (same-elements-p '(:shared :root-only) (context-keys root)))
-    (is (same-elements-p '(:shared :child-only) (context-keys child)))
-    (is (same-elements-p '(:shared :root-only :child-only)
-                         (context-keys child :include-inherited t)))
-    (is (context-remove child :shared))
-    (is (not (context-remove child :shared)))
-    (is (not (context-remove child :root-only)))
-    (is (eq :root (context-get child :shared)))
-    (is (eq :root (context-get grandchild :shared)))
-    (is (eq :fallback (context-get sibling :missing :fallback)))
-    (signals missing-context-entry (context-get sibling :missing))
+    (is (string= "runtime-1" (context-runtime-id grandchild)))
+    (is (string= "child-exec" (context-execution-id grandchild)))
+    (is (eq :child (context-plugin-id grandchild)))
+    (is (string= "root-trace" (context-trace-id sibling)))
+    (is (string= "root-exec" (context-execution-id root)))
+    (is (eq :root (context-plugin-id root)))
+    (setf (context-execution-id child) "child-exec-2")
+    (is (string= "child-exec-2" (context-execution-id child)))
+    (is (string= "child-exec" (context-execution-id grandchild)))
     (is (eq child (context-dispose child)))
     (is (context-disposed-p child))
     (is (context-disposed-p grandchild))
     (is (equal (list sibling) (context-children root)))
-    (is (eq :root (context-get root :shared)))
-    (is (eq :root (context-get sibling :shared)))
-    (signals context-disposed (context-set child :x 1))
-    (signals context-disposed (context-get child :shared))
-    (signals context-disposed (context-keys grandchild))
+    (is (string= "root-exec" (context-execution-id root)))
+    (signals context-disposed (make-context :parent child))
+    (signals context-disposed (context-cancel child))
     (is (eq root (context-dispose root)))
     (is (context-disposed-p sibling))
-    (is (null (context-children root)))
-    (signals context-disposed (context-get root :shared)))
-  (let* ((root (make-context))
+    (is (null (context-children root))))
+  (let* ((root (make-context :trace-id "root-trace"))
          (events '()))
-    (context-set root :value :root)
     (handler-case
-        (with-context (child :parent root)
-          (context-set child :value :child)
-          (push (list :inside (context-get child :value)) events)
+        (with-context (child :parent root :trace-id "child-trace")
+          (push (list :inside (context-trace-id child)) events)
           (error "scope context failure"))
       (error (condition)
         (is (search "scope context failure" (princ-to-string condition)))))
-    (is (equal '((:inside :child)) events))
-    (is (eq :root (context-get root :value)))))
+    (is (equal '((:inside "child-trace")) events))
+    (is (string= "root-trace" (context-trace-id root)))))
 
 (test scope-child-context-service-override-and-unwind
   (let* ((root-context (make-context))
@@ -93,7 +77,6 @@
     (is (eq root-registry (service-registry-parent (scope-service-registry child))))
     (is (eq (scope-service-registry child)
             (service-registry-parent (scope-service-registry grandchild))))
-    (context-set root-context :answer :root)
     (service-registry-register root-registry :svc :value :root)
     (service-registry-register
      root-registry :dependent
@@ -101,10 +84,6 @@
      :factory (lambda (dependencies context)
                 (declare (ignore context))
                 (list :dependent (getf dependencies :svc))))
-    (context-set (scope-context child) :answer :child)
-    (is (eq :child (context-get (scope-context grandchild) :answer)))
-    (is (eq :root (context-get root-context :answer)))
-    (is (eq :root (context-get (scope-context sibling) :answer)))
     (is (equal '(:dependent :root)
                (service-registry-resolve child-registry :dependent)))
     (let ((definition (scope-provide-service child :svc :value :child)))
@@ -146,7 +125,6 @@
     (is (context-disposed-p (scope-context child)))
     (is (context-disposed-p (scope-context grandchild)))
     (is (not (member child (scope-children root-scope) :test #'eq)))
-    (is (eq :root (context-get root-context :answer)))
     (is (eq :root (service-registry-resolve root-registry :svc)))
     (is (eq :root (service-registry-resolve
                    (scope-service-registry sibling) :svc)))
@@ -174,11 +152,11 @@
     (service-registry-register root-registry :svc :value :root)
     (scope-provide-service first :svc :value :first)
     (scope-provide-service first-child :svc :value :first-child)
-    (scope-effect first (lambda () (push :first-1 log)))
-    (scope-effect first (lambda () (push :first-2 log)))
-    (scope-effect first-child (lambda () (push :first-child log)))
-    (scope-effect second (lambda () (push :second log)))
-    (scope-effect parent (lambda () (push :parent log)))
+    (scope-register-cleanup first (lambda () (push :first-1 log)))
+    (scope-register-cleanup first (lambda () (push :first-2 log)))
+    (scope-register-cleanup first-child (lambda () (push :first-child log)))
+    (scope-register-cleanup second (lambda () (push :second log)))
+    (scope-register-cleanup parent (lambda () (push :parent log)))
     (is (eq :first-child
             (service-registry-resolve
              (scope-service-registry first-child) :svc)))
@@ -194,18 +172,17 @@
     (is (null (service-registry-ids (scope-service-registry first))))
     (is (null (service-registry-ids (scope-service-registry first-child))))
     (is (eq :root (service-registry-resolve root-registry :svc)))
-    (is (eq :root (context-get root-context :shared :root)))
     (let* ((failing (scope-child root-scope :name :failing))
            (failing-child (scope-child failing :name :failing-child))
            (failing-registry (scope-service-registry failing))
            (failing-context (scope-context failing))
            (failing-log '()))
       (scope-provide-service failing :svc :value :failing)
-      (scope-effect failing (lambda () (push :failing-ok failing-log)))
-      (scope-effect failing (lambda ()
+      (scope-register-cleanup failing (lambda () (push :failing-ok failing-log)))
+      (scope-register-cleanup failing (lambda ()
                               (push :failing-boom failing-log)
                               (error "disposal failure")))
-      (scope-effect failing-child (lambda () (push :failing-child failing-log)))
+      (scope-register-cleanup failing-child (lambda () (push :failing-child failing-log)))
       (handler-case
           (progn
             (scope-dispose failing)
@@ -221,8 +198,7 @@
       (is (null (service-registry-ids failing-registry)))
       (is (not (member failing (scope-children root-scope) :test #'eq)))
       (is (eq :root (service-registry-resolve
-                     (scope-service-registry failing) :svc)))
-      (is (eq :root (context-get root-context :shared :root))))
+                     (scope-service-registry failing) :svc))))
     (let ((captured nil))
       (handler-case
           (with-scope (temporary :parent root-scope :name :temporary)
@@ -247,7 +223,7 @@
   (let ((platform (default-native-platform)))
     (with-platform (platform)
       (when (platform-threading-supported-p)
-        (let* ((root-context (make-context))
+        (let* ((root-context (make-context :execution-id "root"))
                (root-registry (make-service-registry))
                (root-scope (make-scope :name :root
                                        :context root-context
@@ -256,7 +232,6 @@
                (thread-count 8)
                (iterations 40)
                (threads '()))
-          (context-set root-context :shared :root)
           (service-registry-register root-registry :svc :value :root)
           (loop for worker below thread-count
                 do (let* ((worker-id worker)
@@ -278,18 +253,15 @@
                                                       (registry
                                                         (scope-service-registry
                                                          scope)))
-                                                (unless (eq :root
-                                                            (context-get
-                                                             context :shared))
-                                                  (error "parent context lookup failed"))
-                                                (context-set context :shared value)
+                                                (unless (string= "root"
+                                                                 (context-execution-id context))
+                                                  (error "parent context inheritance failed"))
+                                                (setf (context-execution-id context) value)
                                                 (unless (equal value
-                                                               (context-get
-                                                                context :shared))
+                                                               (context-execution-id context))
                                                   (error "local context override failed"))
-                                                (unless (eq :root
-                                                            (context-get
-                                                             root-context :shared))
+                                                (unless (string= "root"
+                                                                 (context-execution-id root-context))
                                                   (error "parent context was mutated"))
                                                 (scope-provide-service
                                                  scope :svc :value value)
@@ -311,7 +283,7 @@
                                                                       :worker
                                                                       :item))
                                                   (error "scoped contribution failed"))
-                                                (scope-effect
+                                                (scope-register-cleanup
                                                  scope
                                                  (lambda ()
                                                    (%scoped-test-atomic-increment
@@ -341,7 +313,7 @@
           (is (= (* thread-count iterations)
                  (atomic-value disposed-count)))
           (is (null (scope-children root-scope)))
-          (is (eq :root (context-get root-context :shared)))
+          (is (string= "root" (context-execution-id root-context)))
           (is (eq :root (service-registry-resolve root-registry :svc)))
           (is (equal '(:svc) (service-registry-ids root-registry)))
           (scope-dispose root-scope)
@@ -350,8 +322,7 @@
 (test service-registry-is-the-only-service-source
   (let* ((context (make-context))
          (registry (make-service-registry)))
-    ;; Context keys never resolve services without a bound service registry.
-    (context-set context :legacy/service-value :legacy)
+    ;; Context is never an alternate service source without a bound registry.
     (multiple-value-bind (value found-p)
         (context-resolve-service context :legacy-service)
       (is (null value))
@@ -396,7 +367,7 @@
         (kernel-stop kernel)))))
 
 (test strict-isolated-context-scope-and-service-boundaries
-  (let* ((root-context (make-context))
+  (let* ((root-context (make-context :trace-id "root"))
          (root-registry (make-service-registry))
          (root-scope (make-scope :name :strict-isolation-root
                                  :context root-context
@@ -405,7 +376,6 @@
          (prompt (make-prompt-section :name :root-prompt :content "root"))
          (provider (make-fake-provider :id :root-provider))
          (skill (make-skill :id :root-skill :instructions "root")))
-    (context-set root-context :shared :root)
     (service-registry-register root-registry :root-service :value :root)
     (service-registry-register
      root-registry :dependent
@@ -423,15 +393,15 @@
                    (make-context :parent root-context :isolated t)))
              (is (context-isolated-p isolated-context))
              (is (eq root-context (context-parent isolated-context)))
-             (signals missing-context-entry (context-get isolated-context :shared))
-             (is (not (context-has-p isolated-context :shared)))
+             (is (null (context-trace-id isolated-context)))
+             (is (not (context-isolated-p root-context)))
              (multiple-value-bind (value found-p)
                  (context-resolve-service isolated-context :root-service)
                (is (null value))
                (is (not found-p)))
-             (context-set isolated-context :shared :isolated)
-             (is (eq :isolated (context-get isolated-context :shared)))
-             (is (eq :root (context-get root-context :shared))))
+             (setf (context-trace-id isolated-context) "isolated")
+             (is (string= "isolated" (context-trace-id isolated-context)))
+             (is (string= "root" (context-trace-id root-context))))
            (let* ((isolated-registry
                     (make-service-registry :parent root-registry :isolated t))
                   (child-registry
@@ -474,7 +444,7 @@
                   (isolated-registry
                     (context-service-registry isolated-context)))
              (is (context-isolated-p isolated-context))
-             (is (eq :root (context-get isolated-context :shared)))
+             (is (string= "root" (context-trace-id isolated-context)))
              (is (eq :root
                      (context-resolve-service isolated-context :root-service)))
              (is (service-registry-isolated-p isolated-registry))
@@ -484,8 +454,8 @@
                  (context-resolve-service isolated-context :late-service)
                (is (null value))
                (is (not found-p)))
-             (is (eq :root
-                     (context-get (context-child isolated-context) :shared)))
+             (is (string= "root"
+                          (context-trace-id (context-child isolated-context))))
              (is (null (context-service-registry
                         (context-child isolated-context :isolated t))))
              (context-dispose isolated-context))

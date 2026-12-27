@@ -45,15 +45,16 @@
                (coerce events 'list)))))
 
 (test kernel-passes-context-to-plugins
-  (let* ((context (make-context))
+  (let* ((context (make-context :runtime-id "runtime-kernel"))
          (kernel (make-kernel :context context))
-         (plugin (make-recording-plugin :alpha :published-key :alpha/service)))
+         (plugin (make-recording-plugin :alpha)))
     (is (eq context (kernel-context kernel)))
+    (is (string= "runtime-kernel" (context-runtime-id context)))
     (kernel-register-plugin kernel plugin)
     (kernel-start kernel)
-    (is (eq :started (context-get context :alpha/service)))
+    (is (eq :started (plugin-status plugin)))
     (kernel-stop kernel)
-    (is (not (context-has-p context :alpha/service)))))
+    (is (eq :stopped (plugin-status plugin)))))
 
 (test dependencies-start-first-and-stop-last
   (let* ((kernel (make-kernel))
@@ -195,8 +196,7 @@
   (let* ((kernel (make-kernel))
          (events (make-event-log))
          (alpha (make-recording-plugin :alpha
-                                       :events events
-                                       :published-key :alpha/service))
+                                       :events events))
          (beta (make-recording-plugin :beta
                                       :events events
                                       :fail-on :start))
@@ -209,7 +209,7 @@
     (is (eq :stopped (plugin-status alpha)))
     (is (eq :failed (plugin-status beta)))
     (is (eq :registered (plugin-status gamma)))
-    (is (not (context-has-p (kernel-context kernel) :alpha/service)))
+    (is (null (kernel-plugin-scope kernel :alpha)))
     (is (equal '((:alpha . :initialize)
                  (:alpha . :start)
                  (:beta . :initialize)

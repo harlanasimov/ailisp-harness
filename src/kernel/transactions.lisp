@@ -20,8 +20,8 @@
    (rollback-errors :initarg :rollback-errors
                     :initform nil
                     :accessor plugin-transaction-rollback-errors)
-   (owned-effects :initform nil
-                  :accessor plugin-transaction-owned-effects)
+   (owned-resources :initform nil
+                  :accessor plugin-transaction-owned-resources)
    (effect-objects :initarg :effect-objects
                    :initform nil
                    :accessor %plugin-transaction-effect-objects)
@@ -37,7 +37,7 @@ active replacement plugin scope at finish)."))
 (defun %plugin-scope-effect-objects (kernel plugin-id)
   (let ((scope (and kernel (kernel-plugin-scope kernel plugin-id))))
     (when scope
-      (scope-owned-effects scope))))
+      (scope-owned-resources scope))))
 
 (defun %begin-plugin-transaction (kernel operation plugin-id &key plugin new-plugin)
   (let ((transaction (make-instance 'plugin-transaction
@@ -61,8 +61,8 @@ active replacement plugin scope at finish)."))
                       (eq status :committed)
                       (%plugin-active-status-p (plugin-status new-plugin)))
              (%plugin-scope-effect-objects kernel (plugin-id new-plugin)))))
-    (setf (plugin-transaction-owned-effects transaction)
-          (mapcar #'effect-summary (append old-effects new-effects))
+    (setf (plugin-transaction-owned-resources transaction)
+          (mapcar #'scope-resource-summary (append old-effects new-effects))
           (plugin-transaction-status transaction) status
           (plugin-transaction-condition transaction) condition
           (plugin-transaction-rollback-errors transaction) rollback-errors)

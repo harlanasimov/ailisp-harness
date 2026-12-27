@@ -2528,7 +2528,7 @@
     (is (search "(defun bootstrap-resolve-service" boot-bootstrap))
     (is (search "(defun bootstrap-launch-mode" boot-bootstrap))
     (is (search "bootstrap-host-mode-services" boot-bootstrap))
-    (is (search "dispose-effects" boot-bootstrap))
+    (is (search "dispose-scope-resources" boot-bootstrap))
     (is (search "host-composition" services-asd))
     (dolist (symbol '("#:close-service-hosts"
                       "#:application-mode-required-services"

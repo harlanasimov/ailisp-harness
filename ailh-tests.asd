@@ -39,6 +39,7 @@
                  (:file "service-injection-tests")
                  (:file "platform-tests")
                  (:file "kernel-v2-tests")
+                 (:file "r1-execution-model-tests")
                  (:file "scoped-context-tests")
                  (:file "contribution-scope-tests")
                  (:file "lifecycle-fault-injection-tests")

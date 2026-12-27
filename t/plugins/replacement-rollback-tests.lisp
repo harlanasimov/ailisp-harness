@@ -6,13 +6,12 @@
   ((failure-message :initarg :failure-message
                     :initform "Pilot replacement failed."
                     :reader replacement-failing-replacement-plugin-failure-message)
-   (leak-key :initarg :leak-key
-             :initform nil
-             :reader replacement-failing-replacement-plugin-leak-key))
+   (failed-p :initform t
+             :reader replacement-failing-replacement-plugin-failed-p))
   (:documentation "Test plugin that starts, leaks a context key, then fails."))
 
 (defun make-replacement-failing-replacement-plugin
-    (&key id service-contracts required-service-injections leak-key
+    (&key id service-contracts required-service-injections
           (failure-message "Pilot replacement failed."))
   (make-instance 'replacement-failing-replacement-plugin
                  :id id
@@ -22,19 +21,10 @@
                  :manifest-version 1
                  :service-contracts service-contracts
                  :required-service-injections required-service-injections
-                 :leak-key leak-key
                  :failure-message failure-message))
 
 (defmethod plugin-start ((plugin replacement-failing-replacement-plugin) context)
-  (let ((leak-key (replacement-failing-replacement-plugin-leak-key plugin)))
-    (when leak-key
-      (let ((marker (list :leaked (plugin-id plugin))))
-        (context-set context leak-key marker)
-        (plugin-register-effect
-         (lambda ()
-           (when (eq (context-get context leak-key nil) marker)
-             (context-remove context leak-key)))
-         :description "clean up replacement replacement leak marker"))))
+  (declare (ignore context))
   (error "~A" (replacement-failing-replacement-plugin-failure-message plugin)))
 
 (defun replacement-write-skill-fixture (directory id instruction)
@@ -80,7 +70,7 @@
          (tree (ailh-boot:bootstrap-profile-plugin-tree resolved))
          (context (make-context))
          (sink (make-recording-diagnostics)))
-    (context-set context +diagnostics-context-key+ sink)
+    (setf (context-diagnostics-sink context) sink)
     (list :resolved resolved
           :tree tree
           :context context
@@ -129,7 +119,7 @@
     (is (not (context-service-present-p context :provider-registry)))
     ))
 
-(defun replacement-assert-professional-context-keys-present (context)
+(defun replacement-assert-professional-services-present (context)
   (is (context-service-present-p context :observability-hooks))
   (is (context-service-present-p context :skill-registry))
   (is (context-service-present-p context :model-gateway))
@@ -309,7 +299,7 @@
                  (is (string= "base-sink"
                               (ailh-observability:observability-service-name
                                observability)))
-                 (replacement-assert-professional-context-keys-present context))
+                 (replacement-assert-professional-services-present context))
                (ailh-boot:bootstrap-shutdown host)
                (setf host nil)
                (replacement-assert-clean-services kernel context)))
@@ -404,7 +394,7 @@
                           context))))
                (is (replacement-diagnostics-data-p
                     sink :service-id :observability-hooks))
-               (replacement-assert-professional-context-keys-present context)
+               (replacement-assert-professional-services-present context)
                (ailh-boot:bootstrap-shutdown host)
                (setf host nil)
                (replacement-assert-clean-services kernel context)))
@@ -434,8 +424,7 @@
                         (make-replacement-failing-replacement-plugin
                          :id :provider/deepseek
                          :required-service-injections
-                         '((:id :provider-registry :contract-version "1.0"))
-                         :leak-key :replacement/provider-leak))
+                         '((:id :provider-registry :contract-version "1.0"))))
                        (fail "Expected PLUGIN-REPLACE-ERROR."))
                    (plugin-replace-error (condition)
                      (is (eq :replace
@@ -444,7 +433,6 @@
                              (plugin-transaction-error-plugin-id condition)))
                      (is (null (plugin-transaction-error-rollback-errors
                                 condition)))))
-                 (is (not (context-has-p context :replacement/provider-leak)))
                  (let* ((old-provider (kernel-find-plugin kernel :provider/deepseek))
                         (providers
                           (service-registry-resolve services :provider-registry))
@@ -465,13 +453,11 @@
                           kernel :core/skills
                           (make-replacement-failing-replacement-plugin
                            :id :core/skills
-                           :service-contracts '((:id :skill-registry :version "1.0"))
-                           :leak-key :replacement/skills-leak))
+                           :service-contracts '((:id :skill-registry :version "1.0"))))
                          (fail "Expected PLUGIN-REPLACE-ERROR."))
                      (plugin-replace-error (condition)
                        (is (null (plugin-transaction-error-rollback-errors
                                   condition)))))
-                   (is (not (context-has-p context :replacement/skills-leak)))
                    (is (eq :started (plugin-status old-skills)))
                    (is (eq :rolled-back
                            (plugin-transaction-status
@@ -490,13 +476,11 @@
                           (make-replacement-failing-replacement-plugin
                            :id :core/observability
                            :service-contracts
-                           '((:id :observability-hooks :version "1.0"))
-                           :leak-key :replacement/observability-leak))
+                           '((:id :observability-hooks :version "1.0"))))
                          (fail "Expected PLUGIN-REPLACE-ERROR."))
                      (plugin-replace-error (condition)
                        (is (null (plugin-transaction-error-rollback-errors
                                   condition)))))
-                   (is (not (context-has-p context :replacement/observability-leak)))
                    (is (eq :started (plugin-status old-observability)))
                    (is (eq :rolled-back
                            (plugin-transaction-status
@@ -515,7 +499,7 @@
                             (provider-registry-ids
                              (service-registry-resolve
                               services :provider-registry))))
-                 (replacement-assert-professional-context-keys-present context)
+                 (replacement-assert-professional-services-present context)
                  (ailh-boot:bootstrap-shutdown host)
                  (setf host nil)
                  (replacement-assert-clean-services kernel context)))

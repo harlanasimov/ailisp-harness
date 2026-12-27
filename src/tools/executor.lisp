@@ -185,8 +185,8 @@ RETRY-P configure handler retry wrappers (default single attempt)."
   "Register HANDLER for TOOL-ID in EXECUTOR and return the handler function.
 
 Signals INVALID-TOOL-HANDLER for a bad id or handler and
-DUPLICATE-TOOL-HANDLER when TOOL-ID is already handled. When an effect fiber is
-active, a reversible unregister effect is attached to it."
+DUPLICATE-TOOL-HANDLER when TOOL-ID is already handled. When a resource owner
+is active, a reversible unregister resource is attached to it."
   (check-type executor tool-executor)
   (unless (and tool-id (symbolp tool-id))
     (error 'invalid-tool-handler
@@ -198,9 +198,9 @@ active, a reversible unregister effect is attached to it."
     (setf (gethash tool-id (%tool-executor-handlers executor)) function)
     (setf (%tool-executor-order executor)
           (append (%tool-executor-order executor) (list tool-id)))
-    (when (current-effect-fiber)
-      (own-effect-in-current-fiber
-       (make-effect
+    (when (current-resource-owner)
+      (own-resource-in-current-owner
+       (make-scope-resource
         (lambda ()
           (when (eq (gethash tool-id (%tool-executor-handlers executor)) function)
             (remhash tool-id (%tool-executor-handlers executor))
@@ -234,7 +234,7 @@ Return true when a handler was removed, NIL otherwise."
   "Register permission declaration PERMISSION in EXECUTOR and return it.
 
 Signals DUPLICATE-TOOL-PERMISSION when the tool id already has a declaration.
-When an effect fiber is active, a reversible removal effect is attached to it."
+When a resource owner is active, a reversible removal resource is attached to it."
   (check-type executor tool-executor)
   (check-type permission tool-permission)
   (let ((tool-id (tool-permission-tool-id permission)))
@@ -243,9 +243,9 @@ When an effect fiber is active, a reversible removal effect is attached to it."
     (setf (gethash tool-id (%tool-executor-permissions executor)) permission)
     (setf (%tool-executor-permission-order executor)
           (append (%tool-executor-permission-order executor) (list tool-id)))
-    (when (current-effect-fiber)
-      (own-effect-in-current-fiber
-       (make-effect
+    (when (current-resource-owner)
+      (own-resource-in-current-owner
+       (make-scope-resource
         (lambda ()
           (when (eq (gethash tool-id (%tool-executor-permissions executor))
                     permission)

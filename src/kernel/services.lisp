@@ -330,7 +330,7 @@ AVAILABLE must be greater than or equal to REQUIRED."
                                                (value nil value-supplied-p)
                                                (scope :singleton) owner
                                                (contract-version "1.0")
-                                               (own-effect-p t))
+                                               (own-resource-p t))
   "Register a service definition ID in REGISTRY and return an EFFECT that
 unregisters it when disposed.
 
@@ -341,8 +341,8 @@ default each dependency is injected under its own id. FACTORY is called with
 exactly one. SCOPE is :SINGLETON (cached first resolution) or :TRANSIENT
 (resolved on every lookup). OWNER is optional metadata (for example a plugin
 id). A local definition shadows a parent registry definition while registered.
-When OWN-EFFECT-P is true and an effect fiber is active, the returned effect is
-also owned by that fiber."
+When OWN-RESOURCE-P is true and a resource owner is active, the returned
+resource is also owned by that owner."
   (check-type registry service-registry)
   (unless (and id (symbolp id))
     (error 'invalid-service-definition
@@ -386,7 +386,7 @@ also owned by that fiber."
                             :scope scope
                             :owner owner
                             :contract-version contract-version))
-           (effect (make-effect
+           (effect (make-scope-resource
                     (lambda ()
                       (%service-registry-remove-local registry id definition))
                     :description (format nil "service ~S" id)
@@ -399,8 +399,8 @@ also owned by that fiber."
               (append (%service-registry-order registry) (list id))))
       (%service-registry-clear-cache registry)
       (%service-registry-notify-listeners registry :registered id definition)
-      (when own-effect-p
-        (own-effect-in-current-fiber effect))
+      (when own-resource-p
+        (own-resource-in-current-owner effect))
       effect)))
 
 (defun service-definition-value-supplied-p (definition)

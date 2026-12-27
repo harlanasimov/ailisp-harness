@@ -12,7 +12,7 @@
          (tree (ailh-boot:bootstrap-profile-plugin-tree resolved))
          (context (make-context))
          (sink (make-recording-diagnostics)))
-    (context-set context +diagnostics-context-key+ sink)
+    (setf (context-diagnostics-sink context) sink)
     (list :resolved resolved
           :tree tree
           :context context

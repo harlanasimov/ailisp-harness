@@ -55,8 +55,8 @@ definition are recorded in [Architecture decisions](architecture-decisions.md).
 | --- | --- | --- | --- |
 | RFC-0000 | Common Lisp engineering standard | Refactored | Engineering, naming, and documentation standards enforced by architecture/compliance suites |
 | RFC-0001 | AILisp Harness architecture | Partial | All-Plugin runtime: bootstrap host, kernel/platform/foundation, core and extension plugins, host modes |
-| RFC-0002 | Minimal kernel and runtime | Baseline | Context, service registry, typed events, scopes, effect fibers, plugin lifecycle, introspection exist in `ailh-kernel`/`ailh-platform`; generic fiber/supervision contract and generalized effect-handler pipeline remain |
-| RFC-0003 | Plugin lifecycle, context, scope, effects | Baseline | Transactional lifecycle, scopes, effect ownership, context propagation, replace/upgrade exist; full Discovered→Unloaded state contract and manifest event/service declarations remain |
+| RFC-0002 | Minimal kernel and runtime | Partial | R1 refactored execution Fibers/Supervisors/cancellation in `ailh-kernel` + `ailh-platform`, structured Context metadata, resource-based Scope cleanup, and the controlled Effect handler pipeline; service lifecycle/event delivery and remaining kernel contract details continue |
+| RFC-0003 | Plugin lifecycle, context, scope, effects | Partial | R1 refactored structured Context, resource owner/scope resources, deterministic cleanup, and Effect Handler/Pipeline contracts; full Discovered→Unloaded state contract and manifest event/service declarations remain |
 | RFC-0004 | Service registry and event system | Baseline | Scoped service registry, dependency resolution, provider replacement, typed event catalog and sync/async/cascade dispatch exist; explicit service lifecycle states and delivery-guarantee documentation remain |
 | RFC-0005 | Plugin composition, profiles, bundles | Baseline | Layered profiles/patches, `:plugin-bundles`, core bundles, trusted plugins, composition metadata and plugin management exist; lock manifest and profile-switch API remain |
 | RFC-0006 | Model Gateway and provider protocol | Baseline | Gateway, message IR, block streaming, providers, credentials, routing/fallback, retries, capability catalogs, token/cost, multimodal blocks |
@@ -87,19 +87,24 @@ definition are recorded in [Architecture decisions](architecture-decisions.md).
 
 ## Remaining milestones
 
-### M36 — Core runtime contract convergence (baseline)
+### M36 — Core runtime contract convergence (partial)
 
-- [x] Context, service registry, typed events, scopes, effect fibers, plugin
-  lifecycle, introspection, transactional startup/replace/upgrade.
+- [x] Context, service registry, typed events, scopes, resource ownership,
+  plugin lifecycle, introspection, transactional startup/replace/upgrade.
 - [x] Layered profiles/patches, core bundles, trusted plugins, composition
   metadata, plugin store and health management.
-- [ ] Define generic runtime Fiber/supervision and cancellation propagation
-  contracts behind `ailh-platform`.
+- [x] R1: execution Fiber/Supervisor/cancellation abstraction in `ailh-kernel`
+  with platform-owned default implementation (`platform-fiber`),
+  parent-child cancellation propagation, failure reporting, and execution
+  metadata.
 - [ ] Align plugin lifecycle state names/transitions and manifest
   provides/consumes service/event declarations with RFC-0003.
 - [ ] Add explicit service lifecycle states and event delivery-guarantee
   metadata for RFC-0004.
-- [ ] Add generalized effect-handler pipeline contracts and audit metadata.
+- [x] R1: structured Context fields with arbitrary context-key DI removed,
+  unique scope ids/status/cancellation/resources, and controlled
+  Effect/EffectHandler/EffectPipeline execution with policy, authorization,
+  cancellation, deadline, and audit metadata.
 - [ ] Add composition lock manifests, profile-switch API, and bundle version
   validation for RFC-0005.
 - Owner/interface/dependency boundaries: [Future RFC Module Map](future-module-map.md).

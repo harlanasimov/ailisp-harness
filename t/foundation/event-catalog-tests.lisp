@@ -606,7 +606,7 @@
         (isolated-registry (ailh-event-catalog:make-event-catalog)))
     (unwind-protect
          (progn
-           (with-effect-fiber (fiber scope :id :m31-contract-owner)
+           (with-resource-owner (fiber scope :id :m31-contract-owner)
              (ailh-event-catalog:register-event-type
               (ailh-event-catalog:current-event-catalog)
               :type :m31/fiber-contract

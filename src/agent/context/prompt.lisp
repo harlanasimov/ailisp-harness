@@ -209,8 +209,8 @@ implementation behavior."))
 
 With :SCOPE supplied register a reversible :PROMPT contribution in that scope
 and return its EFFECT instead; :REPLACE controls replacement of an existing
-same-name contribution. Local registrations made while an effect fiber is
-active attach a reversible removal effect to that fiber. Signals
+same-name contribution. Local registrations made while a resource owner is
+active attach a reversible removal resource to that owner. Signals
 DUPLICATE-PROMPT-SECTION when the local name is already registered."
   (check-type registry prompt-section-registry)
   (check-type section prompt-section)
@@ -224,9 +224,9 @@ DUPLICATE-PROMPT-SECTION when the local name is already registered."
           (error 'duplicate-prompt-section :name name))
         (setf (%prompt-registry-sections registry)
               (append (%prompt-registry-sections registry) (list section)))
-        (when (current-effect-fiber)
-          (own-effect-in-current-fiber
-           (make-effect
+        (when (current-resource-owner)
+          (own-resource-in-current-owner
+           (make-scope-resource
             (lambda ()
               (let ((index (%prompt-section-index registry name))
                     (sections (%prompt-registry-sections registry)))

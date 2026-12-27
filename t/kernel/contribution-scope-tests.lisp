@@ -141,10 +141,10 @@
                                                    :scope scope2 :replace t)))
               (is (eq tool2 (tool-registry-find
                              (make-tool-registry :scope scope2) :same)))
-              (effect-dispose effect2)
+              (scope-resource-dispose effect2)
               (is (null (tool-registry-find
                          (make-tool-registry :scope scope2) :same)))
-              (effect-dispose effect1))
+              (scope-resource-dispose effect1))
             (scope-dispose scope2))))
       (kernel-stop-plugin kernel :replacer)
       (kernel-stop kernel)))

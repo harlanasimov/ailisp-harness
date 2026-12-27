@@ -218,7 +218,7 @@ SCOPE or its descendants, and the returned effect is attached to SCOPE."
                                     :scope scope
                                     :owner owner
                                     :sequence (incf (%event-bus-next-sequence registry))))
-           (effect (make-effect
+           (effect (make-scope-resource
                     (lambda ()
                       (%remove-event-listener registry listener))
                     :description (format nil "event listener ~S" type)
@@ -227,8 +227,8 @@ SCOPE or its descendants, and the returned effect is attached to SCOPE."
       (setf (%event-bus-listeners registry)
             (append (%event-bus-listeners registry) (list listener)))
       (when scope
-        (scope-add-effect scope effect))
-      (own-effect-in-current-fiber effect :exclude-scope scope)
+        (scope-add-resource scope effect))
+      (own-resource-in-current-owner effect :exclude-scope scope)
       effect)))
 
 (defun %listener-sort-key-before-p (left right)
@@ -292,7 +292,7 @@ SCOPE selects only unscoped listeners."
       (let ((effect (%event-listener-effect listener)))
         (when effect
           (ailh-kernel:with-cleanup-errors-ignored
-       (effect-dispose effect)))))
+       (scope-resource-dispose effect)))))
     (values result failure)))
 
 (defun %dispatch-sequential (listeners context)
@@ -404,7 +404,7 @@ them. The outermost return value becomes EVENT-CONTEXT-VALUE."
                            (let ((effect (%event-listener-effect listener)))
                              (when effect
                                (ailh-kernel:with-cleanup-errors-ignored
-                                   (effect-dispose effect)))))
+                                   (scope-resource-dispose effect)))))
                          (unless (event-result-cell-filled-p cell)
                            (%cancel-event-result context cell))))))))
       (let ((result (dispatch)))

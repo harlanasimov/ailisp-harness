@@ -5,15 +5,15 @@
       (error 'invalid-scope
              :reason (format nil "~A requires an active plugin scope." operation))))
 
-(defun plugin-register-effect (function &key description)
+(defun plugin-register-resource (function &key description)
   "Create an effect and attach it to the current plugin scope.
 
 Plugins call this during initialize/start to register reversible
 contributions; stopping, unloading, or failed start disposes them."
-  (let ((scope (%require-plugin-scope 'plugin-register-effect))
+  (let ((scope (%require-plugin-scope 'plugin-register-resource))
         (owner *current-plugin-id*))
-    (scope-add-effect scope
-                      (make-effect function
+    (scope-add-resource scope
+                      (make-scope-resource function
                                    :description description
                                    :owner owner))))
 
@@ -41,14 +41,14 @@ DUPLICATE-SCOPE-CONTRIBUTION unless :REPLACE is true."
                                   :owner *current-plugin-id*
                                   :replace replace)))
       (when (and (not (eq target-scope plugin-scope))
-                 (null (current-effect-fiber)))
+                 (null (current-resource-owner)))
         (handler-case
-            (plugin-register-effect
-             (lambda () (effect-dispose effect))
+            (plugin-register-resource
+             (lambda () (scope-resource-dispose effect))
              :description (format nil "dispose contribution ~S/~S"
                                   namespace id))
           (error (condition)
-            (effect-dispose effect)
+            (scope-resource-dispose effect)
             (error condition))))
       effect)))
 
@@ -70,11 +70,11 @@ current plugin scope. Returns the SERVICE-DEFINITION."
                  value-supplied-p
                  (service-definition-value-supplied-p existing)
                  (eq (service-definition-value existing) value))
-        (let ((effect (make-effect
+        (let ((effect (make-scope-resource
                       (lambda () (service-registry-unregister registry id))
                       :description (format nil "adopted service ~S" id)
                       :owner *current-plugin-id*)))
-          (scope-add-effect plugin-scope effect)
+          (scope-add-resource plugin-scope effect)
           (return-from plugin-provide-service
             (service-registry-find registry id))))
       (let ((effect (apply #'service-registry-register
@@ -87,8 +87,8 @@ current plugin scope. Returns the SERVICE-DEFINITION."
                                          :owner *current-plugin-id*
                                          :contract-version contract-version)
                                    (when value-supplied-p (list :value value))))))
-        (unless (current-effect-fiber)
-          (scope-add-effect plugin-scope effect))
+        (unless (current-resource-owner)
+          (scope-add-resource plugin-scope effect))
         (service-registry-find registry id)))))
 
 (defun plugin-listen-event (type handler &key (priority 0) once-p)
@@ -103,6 +103,6 @@ plugin scope. Returns the listener EFFECT."
                                            :priority priority
                                            :once-p once-p
                                            :owner *current-plugin-id*)))
-      (unless (current-effect-fiber)
-        (scope-add-effect plugin-scope effect))
+      (unless (current-resource-owner)
+        (scope-add-resource plugin-scope effect))
       effect)))

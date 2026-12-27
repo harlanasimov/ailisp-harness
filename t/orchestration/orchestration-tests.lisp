@@ -742,15 +742,12 @@
   (signals invalid-subagent
     (make-standalone-subagent :id :x :provider-id :fake :model "m" :timeout 0))
   (let* ((provider (make-instance 'orchestration-echo-provider :id :echo))
-         (parent (make-context))
+         (parent (make-context :trace-id "parent"))
          (child (make-isolated-subagent-context parent)))
     (is (not (eq parent child)))
-    (is (null (context-get child :ailh-orchestration-test/marker nil)))
-    (context-set parent :ailh-orchestration-test/marker "parent")
-    (is (null (context-get child :ailh-orchestration-test/marker nil)))
-    (context-set child :ailh-orchestration-test/marker "child")
-    (is (string= "parent"
-                 (context-get parent :ailh-orchestration-test/marker nil)))
+    (is (null (context-trace-id child)))
+    (setf (context-trace-id child) "child")
+    (is (string= "parent" (context-trace-id parent)))
     (signals provider-registry-missing (context-provider-registry child))
     (install-provider-registry
      parent

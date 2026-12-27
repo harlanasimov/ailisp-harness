@@ -4,6 +4,10 @@
   ((name :initarg :name :initform "worker" :reader %scheduler-task-name)
    (function :initarg :function :reader %scheduler-task-function)
    (manual-p :initarg :manual-p :reader %scheduler-task-manual-p)
+   (cancellation-token :initarg :cancellation-token
+                       :initform nil
+                       :reader %scheduler-task-cancellation-token)
+   (cancelled-p :initform nil :accessor %scheduler-task-cancelled-p)
    (completed-p :initform nil :accessor %scheduler-task-completed-p)
    (result :initform nil :accessor %scheduler-task-result-slot)
    (error :initform nil :accessor %scheduler-task-error-slot)
@@ -59,27 +63,46 @@
     (lambda ()
       (setf (%scheduler-task-result-slot task) result
             (%scheduler-task-error-slot task) error
+            (%scheduler-task-cancelled-p task)
+            (and error (typep error 'platform-cancelled))
             (%scheduler-task-completed-p task) t)))
   task)
 
-(defun %run-scheduler-task-sync (scheduler task)
-  (let ((result nil)
+(defun %execute-scheduler-task (task)
+  (let ((token (%scheduler-task-cancellation-token task))
+        (result nil)
         (error nil))
     (handler-case
-        (setf result (funcall (%scheduler-task-function task)))
+        (if (and token (cancellation-token-cancelled-p token))
+            (setf error
+                  (make-condition 'platform-cancelled
+                                  :token token
+                                  :cancellation-reason
+                                  (or (cancellation-token-reason token)
+                                      "Scheduled task was cancelled.")))
+            (setf result (funcall (%scheduler-task-function task))))
       (error (condition)
         (setf error condition)))
+    (values result error)))
+
+(defun %run-scheduler-task-sync (scheduler task)
+  (multiple-value-bind (result error) (%execute-scheduler-task task)
     (%complete-scheduler-task scheduler task result error)
     task))
 
-(defun scheduler-submit (scheduler function &key (name "worker"))
-  "Submit FUNCTION to SCHEDULER and return a SCHEDULER-TASK handle."
+(defun scheduler-submit (scheduler function &key (name "worker") cancellation-token)
+  "Submit FUNCTION to SCHEDULER and return a SCHEDULER-TASK handle.
+
+When CANCELLATION-TOKEN is supplied and already cancelled, FUNCTION is not
+invoked and the task completes with PLATFORM-CANCELLED."
   (check-type scheduler platform-scheduler)
+  (check-type cancellation-token (or null cancellation-token))
   (unless (functionp function)
     (invalid-platform-argument (format nil "Scheduler task must be callable, got ~S." function)))
   (let ((task (make-instance 'scheduler-task
                              :name name
                              :function function
+                             :cancellation-token cancellation-token
                              :manual-p (%scheduler-manual-p scheduler))))
     (call-with-platform-lock (%scheduler-lock scheduler)
       (lambda ()
@@ -93,12 +116,8 @@
             (let ((thread
                     (platform-spawn (%scheduler-platform scheduler)
                                     (lambda ()
-                                      (let ((result nil)
-                                            (error nil))
-                                        (handler-case
-                                            (setf result (funcall (%scheduler-task-function task)))
-                                          (error (condition)
-                                            (setf error condition)))
+                                      (multiple-value-bind (result error)
+                                          (%execute-scheduler-task task)
                                         (%complete-scheduler-task scheduler task result error)
                                         result))
                                     :name name)))
@@ -128,6 +147,11 @@
   (loop for task = (scheduler-run-once scheduler)
         while task
         count task))
+
+(defun scheduler-task-cancelled-p (task)
+  "Return true when TASK completed due to cancellation."
+  (check-type task scheduler-task)
+  (%scheduler-task-cancelled-p task))
 
 (defun scheduler-task-completed-p (task)
   "Return true when TASK has completed."

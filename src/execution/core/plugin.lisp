@@ -256,7 +256,7 @@ and publishes the service through the kernel contract with scope-owned cleanup."
             (execution-service-plugin-security-pipeline plugin)
             security-pipeline)
       (when created-p
-        (plugin-register-effect
+        (plugin-register-resource
          (lambda ()
            (when (not (execution-service-closed-p service))
              (handler-case

@@ -76,8 +76,8 @@
                 #:service-definition-contract-version
                 #:compare-versions
                 #:effect
-                #:effect-dispose
-                #:dispose-effects)
+                #:scope-resource-dispose
+                #:dispose-scope-resources)
   (:import-from #:ailh-event-catalog
                 #:current-event-catalog
                 #:register-event-type

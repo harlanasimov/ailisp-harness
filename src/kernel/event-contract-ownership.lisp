@@ -4,7 +4,7 @@
   "Register CONTRACT in REGISTRY and return CONTRACT.
 
 CONTRACT must be an EVENT-CONTRACT. When SCOPE is supplied the reversible
-descriptor effect is attached to that scope; when an effect fiber is active the
+descriptor cleanup resource is attached to that scope; when a resource owner is active the
 descriptor is also owned by the active fiber, so plugin stop/disposal removes
 the contract from lookup automatically. Existing entries require REPLACE."
   (check-type registry event-contract-registry)
@@ -29,13 +29,13 @@ the contract from lookup automatically. Existing entries require REPLACE."
       (when existing
         (let ((old-effect (getf existing :effect)))
           (when old-effect
-            (effect-dispose old-effect))))
+            (scope-resource-dispose old-effect))))
       (let* ((entry (list :descriptor contract
                           :type type
                           :scope scope
                           :owner owner
                           :effect nil))
-             (effect (make-effect
+             (effect (make-scope-resource
                       (lambda ()
                         (when (eq (gethash type table) entry)
                           (remhash type table)))
@@ -44,6 +44,6 @@ the contract from lookup automatically. Existing entries require REPLACE."
         (setf (getf entry :effect) effect)
         (setf (gethash type table) entry)
         (when scope
-          (scope-add-effect scope effect))
-        (own-effect-in-current-fiber effect :exclude-scope scope)
+          (scope-add-resource scope effect))
+        (own-resource-in-current-owner effect :exclude-scope scope)
         contract))))

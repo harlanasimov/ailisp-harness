@@ -105,7 +105,7 @@
   (let* ((context (make-context))
          (sink (make-recording-diagnostics))
          (host nil))
-    (context-set context +diagnostics-context-key+ sink)
+    (setf (context-diagnostics-sink context) sink)
     (unwind-protect
          (progn
            (setf host (ailh-boot:make-bootstrap-host :context context))
@@ -227,7 +227,7 @@
                   (tree (ailh-boot:bootstrap-profile-plugin-tree resolved))
                   (context (make-context))
                            (sink (make-recording-diagnostics)))
-             (context-set context +diagnostics-context-key+ sink)
+             (setf (context-diagnostics-sink context) sink)
                       (setf host (ailh-boot:make-bootstrap-host
                          :context context
                          :catalog (ailh-kernel:make-plugin-catalog

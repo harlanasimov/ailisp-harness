@@ -439,7 +439,7 @@
     (install-provider-registry context registry)
     (install-default-model-gateway context)
     (provider-registry-register registry route)
-    (context-set context +diagnostics-context-key+ diagnostics)
+    (setf (context-diagnostics-sink context) diagnostics)
     (let* ((request (make-completion-request
                      :model "request-model"
                      :messages (list (make-user-message "hello"))))

@@ -66,7 +66,13 @@
    #:make-cancellation-token
    #:cancellation-token-cancelled-p
    #:cancellation-token-reason
+   #:cancellation-token-parent
+   #:cancellation-token-children
+   #:cancellation-token-register-callback
    #:cancel-cancellation-token
+   #:check-cancellation-token
+   #:platform-cancelled-token
+   #:platform-cancelled-reason
    ;; Threads, workers, and schedulers
    #:platform-thread
    #:spawn-thread
@@ -87,6 +93,21 @@
    #:scheduler-task-completed-p
    #:scheduler-task-result
    #:scheduler-task-error
+   #:scheduler-task-cancelled-p
+   ;; Fibers
+   #:platform-fiber
+   #:make-platform-fiber
+   #:platform-fiber-id
+   #:platform-fiber-name
+   #:platform-fiber-status
+   #:platform-fiber-start
+   #:platform-fiber-join
+   #:platform-fiber-cancel
+   #:platform-fiber-cancelled-p
+   #:platform-fiber-result
+   #:platform-fiber-error
+   #:platform-fiber-metadata
+   #:platform-fiber-cancellation-token
    ;; Runtime adapter protocol and mock implementation
    #:runtime-adapter
    #:native-runtime-adapter

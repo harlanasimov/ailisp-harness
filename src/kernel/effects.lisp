@@ -1,43 +1,39 @@
 (in-package #:ailh-kernel)
 
-(defvar *current-effect-fiber* nil
-  "Effect ownership fiber bound while plugin or explicit effect-owning code runs.")
+(defvar *current-resource-owner* nil
+  "Resource owner bound while plugin or explicit resource-owning code runs.")
 
-(defgeneric effect-fiber-own (fiber effect &key exclude-scope)
-  (:documentation "Attach EFFECT to FIBER's owning scope and return EFFECT.
-
-When EXCLUDE-SCOPE is the fiber's own scope, no additional attachment is
-performed; callers use this when the effect already lives in that scope.
-Implementations fill an absent effect owner from the fiber identity."))
-
-(defclass effect ()
-  ((function :initarg :function
-             :reader %effect-function)
+(defclass scope-resource ()
+  ((id :initarg :id
+       :reader scope-resource-id)
+   (function :initarg :function
+             :reader %scope-resource-function)
    (description :initarg :description
                 :initform nil
-                :reader effect-description)
+                :reader scope-resource-description)
    (owner :initarg :owner
           :initform nil
-          :accessor %effect-owner)
+          :accessor %scope-resource-owner)
    (disposed-p :initform nil
-               :accessor %effect-disposed-p)
+               :accessor %scope-resource-disposed-p)
    (failed-p :initform nil
-             :accessor %effect-failed-p)
+             :accessor %scope-resource-failed-p)
    (condition :initarg :condition
               :initform nil
-              :accessor effect-condition))
-  (:documentation "Reversible side effect executed at most once when disposed.
+              :accessor scope-resource-condition))
+  (:documentation "Reversible cleanup resource owned by a Scope.
 
-Disposal marks the effect disposed before invoking its thunk so recursive or
-repeated disposal is idempotent. A failing disposer records its condition and
-re-signals it; aggregators such as scope disposal collect failures."))
+Disposal marks the resource disposed before invoking its cleanup handler so
+recursive or repeated disposal is idempotent. A failing cleanup records its
+condition and re-signals it; scope disposal isolates failures and continues
+deterministic reverse-order cleanup."))
 
-(defun make-effect (function &key description owner)
-  "Create an EFFECT from FUNCTION.
+(defun make-scope-resource (function &key description owner id)
+  "Create a SCOPE-RESOURCE from cleanup FUNCTION.
 
 FUNCTION must be a function or fbound symbol. DESCRIPTION is optional
 human-readable metadata and OWNER is an optional symbol/string identifying the
-contributor."
+contributor. ID is an optional unique resource identifier."
   (let ((fn (cond
               ((functionp function) function)
               ((and function (symbolp function) (fboundp function))
@@ -45,85 +41,87 @@ contributor."
               (t nil))))
     (unless fn
       (error 'invalid-effect
-             :reason (format nil "Effect function must be a function or fbound symbol, got ~S."
+             :reason (format nil "Resource cleanup function must be a function or fbound symbol, got ~S."
                              function)))
     (unless (or (null description) (stringp description))
       (error 'invalid-effect
-             :reason "Effect description must be NIL or a string."))
-    (make-instance 'effect
+             :reason "Resource description must be NIL or a string."))
+    (make-instance 'scope-resource
+                   :id (or id (%next-object-id "resource"))
                    :function fn
                    :description description
                    :owner owner)))
 
-(defun effect-disposed-p (effect)
-  "Return true when EFFECT has already been disposed or failed during disposal."
-  (check-type effect effect)
-  (%effect-disposed-p effect))
+(defun scope-resource-disposed-p (resource)
+  "Return true when RESOURCE has already been disposed or failed during disposal."
+  (check-type resource scope-resource)
+  (%scope-resource-disposed-p resource))
 
-(defun effect-owner (effect)
-  "Return EFFECT's owner metadata, or NIL."
-  (check-type effect effect)
-  (%effect-owner effect))
+(defun scope-resource-owner (resource)
+  "Return RESOURCE's owner metadata, or NIL."
+  (check-type resource scope-resource)
+  (%scope-resource-owner resource))
 
-(defun current-effect-fiber ()
-  "Return the dynamically bound effect ownership fiber, or NIL."
-  *current-effect-fiber*)
+(defun current-resource-owner ()
+  "Return the dynamically bound resource owner, or NIL."
+  *current-resource-owner*)
 
-(defun effect-summary (effect)
-  "Return a detached report plist describing EFFECT."
-  (check-type effect effect)
-  (list :description (effect-description effect)
-        :owner (effect-owner effect)
-        :disposed-p (effect-disposed-p effect)
-        :failed-p (effect-failed-p effect)
-        :condition (effect-condition effect)))
+(defun scope-resource-summary (resource)
+  "Return a detached report plist describing RESOURCE."
+  (check-type resource scope-resource)
+  (list :id (scope-resource-id resource)
+        :description (scope-resource-description resource)
+        :owner (scope-resource-owner resource)
+        :disposed-p (scope-resource-disposed-p resource)
+        :failed-p (scope-resource-failed-p resource)
+        :condition (scope-resource-condition resource)))
 
-(defun own-effect-in-current-fiber (effect &key exclude-scope)
-  "Attach EFFECT to the current effect fiber when one is bound.
+(defun own-resource-in-current-owner (resource &key exclude-scope)
+  "Attach RESOURCE to the current resource owner when one is bound.
 
-When attachment fails the effect is disposed so its registration is rolled
-back before the condition is re-signaled. Returns EFFECT."
-  (when *current-effect-fiber*
+When attachment fails the resource is disposed so its registration is rolled
+back before the condition is re-signaled. Returns RESOURCE."
+  (when *current-resource-owner*
     (handler-case
-        (effect-fiber-own *current-effect-fiber* effect
-                          :exclude-scope exclude-scope)
+        (resource-owner-own *current-resource-owner* resource
+                            :exclude-scope exclude-scope)
       (error (condition)
         (handler-case
-            (effect-dispose effect)
+            (scope-resource-dispose resource)
           (error () nil))
         (error condition))))
-  effect)
+  resource)
 
-(defun effect-failed-p (effect)
-  "Return true when EFFECT's disposer signaled an error."
-  (check-type effect effect)
-  (%effect-failed-p effect))
+(defun scope-resource-failed-p (resource)
+  "Return true when RESOURCE's cleanup handler signaled an error."
+  (check-type resource scope-resource)
+  (%scope-resource-failed-p resource))
 
-(defun effect-dispose (effect)
-  "Run EFFECT's disposer once and return its values.
+(defun scope-resource-dispose (resource)
+  "Run RESOURCE's cleanup handler once and return its values.
 
-Signals INVALID-EFFECT for non-effects. Repeated calls are no-ops returning NIL.
-If the disposer signals, the error is recorded and re-signaled after marking
-the effect disposed and failed."
-  (check-type effect effect)
-  (when (%effect-disposed-p effect)
-    (return-from effect-dispose nil))
-  (setf (%effect-disposed-p effect) t)
+Signals INVALID-EFFECT for non-resources. Repeated calls are no-ops returning
+NIL. If the cleanup handler signals, the error is recorded and re-signaled
+after marking the resource disposed and failed."
+  (check-type resource scope-resource)
+  (when (%scope-resource-disposed-p resource)
+    (return-from scope-resource-dispose nil))
+  (setf (%scope-resource-disposed-p resource) t)
   (handler-case
-      (funcall (%effect-function effect))
+      (funcall (%scope-resource-function resource))
     (error (condition)
-      (setf (%effect-failed-p effect) t
-            (effect-condition effect) condition)
+      (setf (%scope-resource-failed-p resource) t
+            (scope-resource-condition resource) condition)
       (error condition))))
 
-(defun dispose-effects (effects)
-  "Attempt to dispose EFFECTS in reverse order and return collected errors.
+(defun dispose-scope-resources (resources)
+  "Attempt to dispose RESOURCES in reverse order and return collected errors.
 
-Each error entry is a plist (:EFFECT effect :CONDITION condition). Disposal
-continues after failures so every disposer is attempted."
+Each error entry is a plist (:RESOURCE resource :CONDITION condition). Disposal
+continues after failures so every cleanup handler is attempted."
   (let ((errors '()))
-    (dolist (effect (reverse (copy-list effects)) (nreverse errors))
+    (dolist (resource (reverse (copy-list resources)) (nreverse errors))
       (handler-case
-          (effect-dispose effect)
+          (scope-resource-dispose resource)
         (error (condition)
-          (push (list :effect effect :condition condition) errors))))))
+          (push (list :resource resource :condition condition) errors))))))

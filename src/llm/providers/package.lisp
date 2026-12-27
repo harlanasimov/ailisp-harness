@@ -20,7 +20,7 @@
                 #:plugin-health
                 #:make-config-spec
                 #:plugin-config-value
-                #:plugin-register-effect
+                #:plugin-register-resource
                 #:plugin-provide-service
                 #:current-kernel
                 #:kernel-service-registry

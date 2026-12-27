@@ -133,12 +133,13 @@ Important constraints:
 - Agent logic, model providers, tool definitions/execution, and session state
   remain separated; consumers use service contracts and scoped lookups.
 - Resolve services only through the bound service registry
-  (`context-resolve-service` or a domain helper); service context keys are
-  removed and contracts have no `:context-key` field. Do not use
-  `context-get`/`context-has-p` for service lookup; context operations are
-  limited to the reviewed diagnostics infrastructure key in the boundary guard;
-  use `context-diagnostics-sink` for diagnostic sink access because direct
-  operations on that key are restricted to `src/kernel/diagnostics.lisp`.
+  (`context-resolve-service` or a domain helper); arbitrary context-key
+  dependency injection is removed and contracts have no `:context-key` field.
+  Context is a structured execution environment (`context-id`,
+  `context-runtime-id`, `context-execution-id`, `context-plugin-id`,
+  `context-active-scope`, `context-cancellation-token`, trace/correlation
+  metadata, and `context-diagnostics-sink`); use
+  `(setf (context-diagnostics-sink context) sink)` for diagnostics.
   Approval/question/security-governance hooks inject through core plugin
   construction/config, and browser/computer-use adapters inject through
   `make-execution-core-plugin` or the optional adapter provider plugins. Tool
@@ -219,10 +220,11 @@ are maintained in [Package dependencies](package-dependencies.md).
   concatenate untrusted strings into shell commands.
 - Configuration uses shared schemas in `ailh-config` and shell config in domain
   modules; kernel configuration remains an opaque protocol view.
-- Resource-owning code uses `unwind-protect`, explicit scopes/effects, and
+- Resource-owning code uses `unwind-protect`, explicit scopes/resources, and
   reverse-order idempotent cleanup; plugin-scoped registrations use the active
-  kernel scope resource ownership (legacy `effect-fiber`, target `resource-owner`)
-  and expose summaries through plugin/transaction reports.
+  `resource-owner`/`scope-resource` over the plugin scope and expose summaries
+  through plugin/transaction reports. Execution `fiber` and `effect-pipeline`
+  are separate mechanisms for concurrency and controlled operations.
 
 ### 4.2 API exports, error policy, and module splits
 
@@ -335,10 +337,9 @@ preserves module boundaries:
      contracts (including version, description, and protected permission when
      applicable), register scoped contributions/events, implement
      `plugin-initialize`/`plugin-start`/`plugin-stop`/`plugin-dispose` with
-     reversible cleanup through the plugin scope resource owner (legacy
-     `effect-fiber`), and provide
-     `plugin-health`/diagnostics. Do not repeat effect-managed cleanup in
-     `plugin-stop`.
+     reversible cleanup through the plugin scope resource owner
+     (`plugin-register-resource`), and provide `plugin-health`/diagnostics. Do
+     not repeat resource-managed cleanup in `plugin-stop`.
    - Register its descriptor in the owning module's core catalog manifest and
      add it to the appropriate built-in bundle(s) in `src/boot/` (or keep it
      opt-in). Update the canonical catalog in

@@ -115,8 +115,8 @@ SCOPE, when supplied, layers :SKILL contributions over local skills."
 
 With :SCOPE supplied register a reversible :SKILL contribution in that scope
 and return its EFFECT instead; :REPLACE controls replacement of an existing
-same-id contribution. Local registrations made while an effect fiber is active
-attach a reversible removal effect to that fiber. Signal DUPLICATE-SKILL when
+same-id contribution. Local registrations made while a resource owner is active
+attach a reversible removal resource to that owner. Signal DUPLICATE-SKILL when
 the local id is already registered."
   (check-type registry skill-registry)
   (check-type skill skill)
@@ -131,9 +131,9 @@ the local id is already registered."
           (setf (gethash id (%skill-registry-table registry)) skill)
           (setf (%skill-registry-order registry)
                 (append (%skill-registry-order registry) (list skill)))
-          (when (current-effect-fiber)
-            (own-effect-in-current-fiber
-             (make-effect
+          (when (current-resource-owner)
+            (own-resource-in-current-owner
+             (make-scope-resource
               (lambda ()
                 (when (eq (gethash id (%skill-registry-table registry)) skill)
                   (remhash id (%skill-registry-table registry))

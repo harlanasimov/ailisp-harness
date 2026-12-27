@@ -10,7 +10,7 @@
                 #:kernel-service-registry
                 #:service-registry-resolve
                 #:kernel-root-scope
-                #:effect-dispose
+                #:scope-resource-dispose
                 #:scope
                 #:scope-disposed-p
                 #:plugin
@@ -23,7 +23,7 @@
                 #:plugin-dispose
                 #:plugin-health
                 #:plugin-provide-service
-                #:plugin-register-effect
+                #:plugin-register-resource
                 #:make-config-spec)
   (:import-from #:ailh-tools
                 #:tool-registry

@@ -289,26 +289,30 @@
                 #:plugin-resolve #:plugin-install-resources #:plugin-dispose #:plugin-health #:plugin-migrate #:plugin-upgrade-instance
                 #:kernel-resolve-plugin #:kernel-install-plugin #:kernel-dispose-plugin #:kernel-health-check #:kernel-upgrade-plugin #:make-config-spec
                 #:kernel-configuration-p #:kernel-configuration-dump
-                #:with-cleanup-errors-ignored #:with-best-effort-value #:context #:make-context #:context-set #:context-get
-                #:context-remove #:context-has-p #:context-keys
+                #:with-cleanup-errors-ignored #:with-best-effort-value #:context #:make-context
+                #:context-id #:context-runtime-id #:context-execution-id #:context-plugin-id
+                #:context-active-scope #:context-cancellation-token #:context-trace-id #:context-correlation-id
+                #:context-span-id #:context-trace-metadata #:context-metadata #:context-cancel #:context-cancelled-p
+                #:context-diagnostics-sink
                 #:context-service-registry #:context-bind-service-registry
                 #:context-resolve-service #:context-install-service #:context-parent #:context-children #:context-child #:context-ancestor-p #:context-isolated-p #:context-disposed-p #:context-dispose #:with-context #:compare-versions #:lifecycle-event-type #:lifecycle-event-kernel
                 #:lifecycle-event-plugin #:lifecycle-event-plugin-id #:lifecycle-event-condition #:lifecycle-event-data #:observe-lifecycle-event #:make-recording-observer #:recording-observer-events
-                #:+diagnostics-context-key+ #:context-diagnostics-sink #:diagnostics-sink #:diagnostics-write #:null-diagnostics #:stream-diagnostics #:make-recording-diagnostics
+                #:diagnostics-sink #:diagnostics-write #:null-diagnostics #:stream-diagnostics #:make-recording-diagnostics
                 #:recording-diagnostics-entries #:recording-diagnostics-clear #:diagnostics-emit #:make-plugin-info #:plugin-info-id #:plugin-info-name
-                #:plugin-info-version #:plugin-info-status #:plugin-info-dependencies #:plugin-info-optional-dependencies #:plugin-info-version-requirements #:plugin-info-required-service-injections #:plugin-info-optional-service-injections #:plugin-info-waiting-reasons #:plugin-info-degraded-reasons #:plugin-info-service-providers #:plugin-info-owned-effects #:plugin-info-config
-                #:plugin-info-class-name #:make-kernel-snapshot #:kernel-snapshot-state #:kernel-snapshot-plugins #:kernel-snapshot-start-order #:kernel-snapshot-context-keys
+                #:plugin-info-version #:plugin-info-status #:plugin-info-dependencies #:plugin-info-optional-dependencies #:plugin-info-version-requirements #:plugin-info-required-service-injections #:plugin-info-optional-service-injections #:plugin-info-waiting-reasons #:plugin-info-degraded-reasons #:plugin-info-service-providers #:plugin-info-owned-resources #:plugin-info-config
+                #:plugin-info-class-name #:make-kernel-snapshot #:kernel-snapshot-state #:kernel-snapshot-plugins #:kernel-snapshot-start-order #:kernel-snapshot-context-metadata
                 #:kernel-snapshot-plugin-states #:kernel-snapshot-service-graph #:kernel-snapshot-scoped-contributions
                 #:describe-plugin #:describe-kernel #:make-plugin-descriptor #:plugin-descriptor-id #:plugin-descriptor-system #:plugin-descriptor-factory
                 #:plugin-descriptor-description #:plugin-descriptor-source #:plugin-descriptor-version #:plugin-descriptor-runtime-min-version #:plugin-descriptor-runtime-max-version #:plugin-descriptor-manifest-version
                 #:plugin-descriptor-depends-on #:plugin-descriptor-optional-dependencies #:plugin-descriptor-version-requirements #:plugin-descriptor-service-contracts #:plugin-descriptor-permissions #:kernel-register-protected-service #:kernel-protected-service-contract #:protected-service-violation #:protected-service-violation-service-id #:protected-service-violation-plugin-id #:protected-service-violation-required-permission #:protected-service-violation-trusted-p #:protected-service-violation-reason #:plugin-descriptor-required-service-injections #:plugin-descriptor-optional-service-injections #:plugin-descriptor-compatibility-report #:validate-plugin-descriptor-compatibility
                 #:plugin-bundle-report #:validate-plugin-bundle #:load-plugin-descriptor #:discover-plugin-descriptors #:make-plugin-catalog #:catalog-register-descriptor
-                #:catalog-find-descriptor #:catalog-descriptors #:catalog-plugin-ids #:catalog-load-plugin-system #:catalog-load-plugin #:effect
-                #:make-effect #:effect-dispose #:effect-disposed-p #:effect-failed-p #:effect-condition #:effect-description
-                #:effect-owner #:effect-summary #:make-effect-fiber #:effect-fiber-id #:effect-fiber-scope
-                #:effect-fiber-parent #:effect-fiber-kind #:effect-fiber-own #:own-effect-in-current-fiber #:current-effect-fiber #:with-effect-fiber
-                #:dispose-effects #:scope #:make-scope #:scope-parent #:scope-disposed-p #:scope-owned-effects #:scope-effect-summaries
-                #:scope-children #:scope-child #:scope-ancestor-p #:scope-context #:scope-service-registry #:scope-isolated-p #:scope-lookup-ancestor-p #:scope-provide-service #:scope-effect #:scope-register #:scope-find
+                #:catalog-find-descriptor #:catalog-descriptors #:catalog-plugin-ids #:catalog-load-plugin-system #:catalog-load-plugin
+                #:scope-resource #:make-scope-resource #:scope-resource-dispose #:scope-resource-disposed-p #:scope-resource-failed-p #:scope-resource-condition #:scope-resource-description
+                #:scope-resource-owner #:scope-resource-summary #:make-resource-owner #:resource-owner-id #:resource-owner-scope
+                #:resource-owner-parent #:resource-owner-kind #:resource-owner-own #:own-resource-in-current-owner #:current-resource-owner #:with-resource-owner
+                #:dispose-scope-resources #:scope #:make-scope #:scope-id #:scope-name #:scope-parent #:scope-status #:scope-closing-p
+                #:scope-cancellation-token #:scope-cancel #:scope-cancelled-p #:scope-disposed-p #:scope-owned-resources #:scope-resource-summaries
+                #:scope-children #:scope-child #:scope-ancestor-p #:scope-context #:scope-service-registry #:scope-isolated-p #:scope-lookup-ancestor-p #:scope-provide-service #:scope-register-cleanup #:scope-register #:scope-find
                 #:scope-get #:scope-remove #:scope-keys #:scope-effective-entries #:scope-copy-view-entries #:scope-dispose #:with-scope
                 #:isolate #:with-isolated-service
                 #:current-kernel #:current-plugin-id #:current-plugin-scope #:make-service-registry #:service-registry-parent #:service-registry-isolated-p #:service-registry-register #:service-registry-find
@@ -319,9 +323,23 @@
                 #:event-context-stop #:event-listener #:event-listener-priority #:make-event-bus #:event-bus-register #:event-bus-listeners
                 #:event-bus-listener-count #:event-bus-contract-registry #:dispatch-event #:kernel-dispatch-event
                 #:event-contract #:event-contract-registry #:event-contract-registry-p #:make-event-contract-registry #:default-event-contract-registry #:register-event-contract #:find-event-contract #:event-contract-registry-types #:event-contract-registry-count #:context-bind-event-contract-registry #:context-event-contract-registry #:ensure-context-event-contract-registry #:scope-event-contract-registry #:kernel-event-contract-registry
-                #:kernel-config #:kernel-service-registry #:kernel-event-bus #:kernel-effective-config #:kernel-plugin-scope #:kernel-root-scope #:kernel-transactions #:plugin-register-effect
+                #:kernel-config #:kernel-service-registry #:kernel-event-bus #:kernel-effective-config #:kernel-plugin-scope #:kernel-root-scope #:kernel-transactions #:plugin-register-resource
+                #:kernel-fiber-supervisor #:kernel-effect-pipeline
+                #:fiber #:make-fiber #:fiber-id #:fiber-name #:fiber-parent #:fiber-children #:fiber-supervisor #:fiber-context #:fiber-scope #:fiber-resource-owner
+                #:fiber-cancellation-token #:fiber-metadata #:fiber-status #:fiber-start #:fiber-join #:fiber-cancel #:fiber-result #:fiber-condition
+                #:fiber-running-p #:fiber-completed-p #:fiber-failed-p #:fiber-cancelled-p #:fiber-execution-metadata #:current-fiber
+                #:fiber-supervisor-p #:make-fiber-supervisor #:fiber-supervisor-id #:fiber-supervisor-fibers #:fiber-supervisor-failures
+                #:fiber-supervisor-clear-failures #:fiber-supervisor-report-failure #:fiber-supervisor-cancel
+                #:+effect-type-service-call+ #:+effect-type-event-publish+ #:+effect-type-tool-execute+
+                #:effect #:make-effect #:effect-id #:effect-type #:effect-payload #:effect-context #:effect-scope #:effect-cancellation-token
+                #:effect-deadline #:effect-metadata #:effect-created-at #:make-service-call-effect #:make-event-publish-effect #:make-tool-execution-effect
+                #:effect-handler #:effect-handler-type #:effect-handler-description #:effect-handler-execute #:make-effect-handler
+                #:effect-pipeline #:make-effect-pipeline #:effect-pipeline-register-handler #:effect-pipeline-handler #:effect-pipeline-handlers
+                #:effect-pipeline-audit-records #:effect-pipeline-check-policy #:effect-pipeline-check-authorization
+                #:effect-result #:effect-result-effect #:effect-result-status #:effect-result-value #:effect-result-condition #:effect-result-handler
+                #:effect-result-context #:effect-result-audit-record #:effect-result-succeeded-p #:submit-effect
                 #:plugin-contribute #:plugin-contribution-validation-error #:plugin-provide-service #:plugin-listen-event #:service-handle-p #:service-handle-service-id #:service-handle-contract-version #:service-handle-required-p #:service-handle-owner-plugin-id #:service-handle-available-p #:service-handle-provider-id #:service-handle-resolve #:service-handle-report #:plugin-service-handles #:plugin-service-handle #:current-plugin-service-handle #:plugin-resolve-service #:plugin-transaction-operation #:plugin-transaction-plugin-id #:plugin-transaction-status
-                #:plugin-transaction-condition #:plugin-transaction-rollback-errors #:plugin-transaction-owned-effects #:kernel-plugin-owned-effects #:missing-context-entry #:missing-context-entry-key #:context-disposed #:context-disposed-context #:context-disposed-operation #:invalid-plugin-contribution #:invalid-plugin-contribution-namespace #:invalid-plugin-contribution-id #:invalid-plugin-contribution-reason #:invalid-kernel-state #:duplicate-plugin
+                #:plugin-transaction-condition #:plugin-transaction-rollback-errors #:plugin-transaction-owned-resources #:kernel-plugin-owned-resources #:invalid-context-metadata #:invalid-context-metadata-field #:invalid-context-metadata-value #:context-disposed #:context-disposed-context #:context-disposed-operation #:invalid-plugin-contribution #:invalid-plugin-contribution-namespace #:invalid-plugin-contribution-id #:invalid-plugin-contribution-reason #:invalid-kernel-state #:duplicate-plugin
                 #:unknown-plugin #:kernel-stop-error #:kernel-stop-error-errors #:plugin-error-plugin #:invalid-plugin-status #:plugin-dependency-error
                 #:plugin-dependency-error-dependency #:plugin-dependency-error-dependencies #:plugin-dependency-not-started #:plugin-dependency-not-started-dependencies #:plugin-dependency-cycle #:plugin-dependency-cycle-plugin-ids
                 #:plugin-has-dependents #:plugin-has-dependents-dependent-ids #:plugin-service-conflict #:plugin-service-conflict-service-id #:plugin-service-conflict-provider-ids #:plugin-service-conflict-reason #:plugin-service-cycle #:plugin-service-cycle-plugin-ids #:plugin-service-cycle-service-ids #:plugin-service-rebind-error #:plugin-service-rebind-error-service-ids #:plugin-service-rebind-error-consumer-ids #:plugin-service-rebind-error-reason #:plugin-id-mismatch #:plugin-id-mismatch-expected-id #:plugin-version-mismatch #:plugin-version-mismatch-dependency
@@ -329,6 +347,10 @@
                 #:missing-plugin-config-key #:missing-plugin-config-key-key #:invalid-plugin-config-value #:invalid-plugin-config-value-key #:invalid-plugin-config-value-value #:invalid-plugin-config-value-expected-type
                 #:invalid-plugin-config-spec #:invalid-plugin-descriptor #:invalid-plugin-descriptor-reason #:duplicate-plugin-descriptor #:unknown-plugin-descriptor #:plugin-load-error #:plugin-load-error-plugin-id
                 #:plugin-load-error-system #:plugin-load-error-cause #:plugin-compatibility-error #:plugin-upgrade-error #:invalid-plugin-instance #:invalid-effect
+                #:effect-error #:unknown-effect-handler #:unknown-effect-handler-type #:effect-denied #:effect-denied-effect #:effect-denied-reason
+                #:effect-unauthorized #:effect-unauthorized-effect #:effect-unauthorized-reason #:effect-timeout #:effect-timeout-effect #:effect-timeout-seconds
+                #:effect-cancelled #:effect-cancelled-effect #:effect-cancelled-reason #:fiber-error #:invalid-fiber #:invalid-fiber-reason
+                #:fiber-cancelled #:fiber-cancelled-fiber #:fiber-cancelled-reason
                 #:invalid-scope #:scope-disposed #:duplicate-scope-contribution #:missing-scope-contribution #:scope-disposal-error #:scope-disposal-error-scope
                 #:scope-disposal-error-errors #:invalid-service-definition #:duplicate-service #:unknown-service #:missing-service-dependency #:missing-service-dependency-service-id
                 #:missing-service-dependency-dependency #:service-dependency-cycle #:service-dependency-cycle-service-ids #:service-factory-error #:service-factory-error-service-id #:service-factory-error-cause
@@ -597,7 +619,14 @@
                 #:runtime-implementation-name #:runtime-threading-supported-p #:host-program-supported-p
                 #:utf8-string-to-octets #:utf8-octets-to-string #:utf8-octet-length #:environment-variable
                 #:run-host-program #:cancel-cancellation-token #:cancellation-token #:cancellation-token-cancelled-p
-                #:cancellation-token-reason #:make-cancellation-token)
+                #:cancellation-token-reason #:make-cancellation-token
+                #:cancellation-token-parent #:cancellation-token-children #:cancellation-token-register-callback
+                #:check-cancellation-token #:platform-cancelled-token #:platform-cancelled-reason
+                #:platform-fiber #:make-platform-fiber #:platform-fiber-id #:platform-fiber-name
+                #:platform-fiber-status #:platform-fiber-start #:platform-fiber-join #:platform-fiber-cancel
+                #:platform-fiber-cancelled-p #:platform-fiber-result #:platform-fiber-error
+                #:platform-fiber-metadata #:platform-fiber-cancellation-token
+                #:scheduler-task-cancelled-p)
   (:import-from #:ailh-plugin-hello
                 #:+greet-event-type+ #:+greeting-service-contract-version+
                 #:+greeting-service-id+

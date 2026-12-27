@@ -77,7 +77,7 @@
       (provider-registry-register registry provider)
       (setf (m21-fake-provider-plugin-provider plugin) provider
             (m21-fake-provider-plugin-registry plugin) registry)
-      (plugin-register-effect
+      (plugin-register-resource
        (lambda ()
          (when (eq (provider-registry-find registry provider-id) provider)
            (provider-registry-remove registry provider-id))
