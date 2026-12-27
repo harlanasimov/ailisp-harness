@@ -1001,7 +1001,7 @@ At minimum, cover:
 - Agent + Persistence + Recovery.
 - Multi-Agent + Task + Handoff.
 - Tool + Security Manager + Execution Backend.
-- Plugin + Runtime Lifecycle.
+- Plugin lifecycle + host-managed Runtime instance lifecycle.
 
 ## 10.3 End-to-End Tests
 

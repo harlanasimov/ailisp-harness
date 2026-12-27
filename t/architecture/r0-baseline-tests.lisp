@@ -382,3 +382,92 @@
                 roadmap))
     (is (search "| RFC-0029 | Capability discovery and resolution |"
                 roadmap))))
+
+(test runtime-lifecycle-ownership-is-host-owned
+  (let ((rfc-0001 (%r0-read-file "docs/rfcs/RFC-0001-ailisp-harness-architecture.md"))
+        (rfc-0002 (%r0-read-file "docs/rfcs/RFC-0002-minimal-kernel-runtime.md"))
+        (rfc-0005 (%r0-read-file "docs/rfcs/RFC-0005-profiles-bundles.md"))
+        (rfc-0016 (%r0-read-file "docs/rfcs/RFC-0016-lisp-image-lifecycle.md"))
+        (rfc-0017 (%r0-read-file "docs/rfcs/RFC-0017-observability-tracing-evaluation-quality.md"))
+        (rfc-0018 (%r0-read-file "docs/rfcs/RFC-0018-deployment-operations-ha.md"))
+        (architecture (%r0-read-file "docs/architecture.md"))
+        (decisions (%r0-read-file "docs/architecture-decisions.md"))
+        (glossary (%r0-read-file "docs/rfcs/glossary.md"))
+        (module-map (%r0-read-file "docs/future-module-map.md"))
+        (roadmap (%r0-read-file "docs/roadmap.md"))
+        (dependencies (%r0-read-file "docs/package-dependencies.md")))
+    (is (search "## D48 — Keep Runtime instance lifecycle in host/operations, not Kernel"
+                decisions))
+    (is (search "Runtime instance lifecycle is host orchestration, not a Kernel component"
+                architecture))
+    (is (search "Runtime instance lifecycle is host orchestration, not a Kernel component"
+                rfc-0018))
+    (is (search "Runtime instance lifecycle orchestration belongs to the bootstrap/application host"
+                rfc-0002))
+    (is (search "Kernel exposes single-Kernel start/stop plus Context/Scope/Fiber/Effect/Service/Event/Plugin mechanisms"
+                rfc-0002))
+    (is (search "MUST NOT define a Runtime Manager or runtime lease/fencing, worker registry, or scheduler-recovery primitives"
+                rfc-0002))
+    (is (search "Composition and activation occur inside a host-owned Runtime instance"
+                rfc-0005))
+    (is (search "Runtime instance lifecycle/start/stop/drain/shutdown APIs belong to the bootstrap/application host"
+                rfc-0016))
+    (is (search "There is no Kernel Runtime Manager" rfc-0017))
+    (is (search "Ownership boundary:** Runtime Lease/Fencing is not a Kernel primitive"
+                rfc-0018))
+    (is (search "Scheduler recovery does not add Kernel lease, scheduling, or worker-registry primitives"
+                rfc-0018))
+    (is (search "Worker Registry and Worker lifecycle coordination belong to future `ailh-operations`"
+                rfc-0018))
+    (is (search "RFC-0028 owns Recovery Manager semantics" rfc-0018))
+    (is (search "**Runtime (Runtime Instance)**" glossary))
+    (is (search "Bootstrap / Application Host" glossary))
+    (is (search "Kernel MUST NOT expose Runtime Manager" module-map))
+    (is (search "Kernel MUST NOT add runtime lease, fencing, scheduler, or worker-registry primitives"
+                module-map))
+    (is (search "Runtime lifecycle/operations boundary:" dependencies))
+    (is (search "P0-4 boundary freeze: Runtime instance lifecycle is host" roadmap))
+    (is (search "Runtime instance" rfc-0001))
+    (dolist (entry (%r0-all-rfc-texts))
+      (dolist (banned '("(defun create-runtime"
+                        "(defun start-runtime"
+                        "(defun stop-runtime"
+                        "(defun dispose-runtime"
+                        "(defgeneric create-runtime"
+                        "(defgeneric start-runtime"
+                        "(defgeneric stop-runtime"
+                        "(defgeneric dispose-runtime"
+                        "(defclass runtime-manager"
+                        "## 6.2 Runtime Lifecycle"
+                        "### 14.3 Recovery Manager"))
+        (is (not (search banned (cdr entry)))
+            "RFC ~A still defines a duplicate Runtime Manager/lifecycle contract: ~A"
+            (car entry) banned)))
+    (do-external-symbols (symbol :ailh-kernel)
+      (dolist (token '("RUNTIME-MANAGER"
+                       "CREATE-RUNTIME"
+                       "START-RUNTIME"
+                       "STOP-RUNTIME"
+                       "DISPOSE-RUNTIME"
+                       "RUNTIME-LEASE"
+                       "RUNTIME-EPOCH"
+                       "WORKER-REGISTRY"
+                       "SCHEDULER-RECOVERY"))
+        (is (not (search token (symbol-name symbol)))
+            "ailh-kernel exposes forbidden Runtime lifecycle/operations API ~A: ~A"
+            token (symbol-name symbol))))
+    (dolist (file (%r0-lisp-source-files))
+      (when (search "/KERNEL/" (string-upcase (namestring file)))
+        (let ((text (string-upcase (uiop:read-file-string file))))
+          (dolist (token '("RUNTIME-MANAGER"
+                           "CREATE-RUNTIME"
+                           "START-RUNTIME"
+                           "STOP-RUNTIME"
+                           "DISPOSE-RUNTIME"
+                           "RUNTIME-LEASE"
+                           "RUNTIME-EPOCH"
+                           "WORKER-REGISTRY"
+                           "SCHEDULER-RECOVERY"))
+            (is (not (search token text))
+                "Kernel source ~A exposes/uses Runtime lifecycle/operations primitive ~A"
+                file token)))))))

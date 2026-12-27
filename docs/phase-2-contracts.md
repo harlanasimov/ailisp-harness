@@ -968,7 +968,12 @@ Runtime ownership uses `runtime-epoch` and `runtime-lease` records with
 periodic heartbeat and conditional transfer; a runtime that loses its lease
 must stop claiming tasks/committing authoritative state. Lease expiry alone is
 never proof that old external processes stopped; backend fencing and execution
-status verification are required.
+status verification are required. Runtime instance lifecycle orchestration
+belongs to the bootstrap/application host (`ailh-boot`/`ailh-services`, future
+`ailh-operations`), not the Kernel; `ailh-persistence` owns durable lease
+records and `ailh-operations` coordinates lease/worker/scheduler recovery
+services. Kernel exposes no runtime manager, lease, scheduler, or worker-registry
+primitives.
 
 ### 6.3 Recovery and undo contracts
 

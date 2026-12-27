@@ -44,8 +44,8 @@ provided by a plugin in a service-driven plugin tree:
 
 | Role | Components | Runtime role |
 | --- | --- | --- |
-| Bootstrap host | `ailh-boot` | Non-plugin host that creates the kernel/context/plugin catalog, resolves layered profiles/bundles/patches into an effective plugin tree, boots and shuts down the tree, and launches UI/protocol modes |
-| Kernel and platform | `ailh-kernel`, `ailh-platform`, `ailh-foundation`/`ailh-config` | Non-plugin primitives for context, services, events, effects, scopes, lifecycle, introspection, safe configuration, transport, and platform adaptation |
+| Bootstrap host | `ailh-boot` | Non-plugin host that orchestrates the host-owned Runtime instance lifecycle (start/drain/stop/shutdown), creates the kernel/context/plugin catalog, resolves layered profiles/bundles/patches into an effective plugin tree, boots and shuts down the tree, and launches UI/protocol modes |
+| Kernel and platform | `ailh-kernel`, `ailh-platform`, `ailh-foundation`/`ailh-config` | Non-plugin primitives for kernel start/stop, context, services, events, effects, scopes, plugin lifecycle mechanisms, introspection, safe configuration, transport, and platform adaptation; no Runtime instance, lease, scheduler, or worker-registry orchestration |
 | Protocol/service-definition libraries | `ailh-agent-protocol`, protocol modules, `ailh-definition-registry`, `ailh-event-catalog`, `ailh-ir` | Non-plugin versioned interfaces, generic functions, event names, value objects, conditions, and shared contracts |
 | Built-in core plugins | `:core/*` plugin rows in capability modules | Replaceable product capabilities published and consumed through kernel service contracts |
 | Extension plugins | `:provider/*`, MCP/LSP integrations, external `plugin.sexp` descriptors | Alternate providers and optional capabilities using the same kernel plugin lifecycle |
@@ -86,6 +86,14 @@ Key runtime rules:
    persistence substrate; RFC-0028 owns execution checkpoint/undo/recovery
    semantics; RFC-0025 owns Lisp Image/Live Programming/Introspection; RFC-0016
    only defines development-environment/REPL workflows (ADR D47).
+9. Runtime instance lifecycle is host orchestration, not a Kernel component:
+   the bootstrap/application host (`ailh-boot`/`ailh-services`, future
+   `ailh-operations`) orchestrates one Runtime instance around one Kernel
+   instance and one active plugin tree inside a Lisp Image. Kernel owns only
+   single-Kernel start/stop and Context/Scope/Fiber/Effect/Service/Event/Plugin
+   mechanisms. Runtime lease/fencing records belong to `ailh-persistence`;
+   lease coordination, worker registry, and scheduler recovery belong to future
+   `ailh-operations` plugin services, never Kernel primitives (ADR D48).
 
 ### Configuration and profile composition
 
@@ -158,7 +166,7 @@ contracts, not direct package wiring.
 | L3 Host and application | `ailh-boot` | `src/boot/`, `ailh-boot.asd` | Capability-free bootstrap host, built-in core catalog, Composition Manager (Profile/Bundle/Composition/Plan/Lock), plugin-tree activation, protected services, diagnostics, mode launch |
 | L3 Host and application | `ailh-management` | `src/management/`, `ailh-management.asd` | Narrow plugin management: plugin store descriptors, install/update records, and management conditions |
 | L3 Host and application | `ailh-application` | `src/application/`, `ailh-application.asd` | Host-facing application services over profiles, sessions, diagnostics, management, orchestration, and recovery |
-| L3 Host and application | `ailh-services` | `src/services/`, `ailh-services.asd` | Headless profile and canonical profile-file loading, runtime configuration/assembly, host composition and health/diagnostics facades, attachments, and application service facades |
+| L3 Host and application | `ailh-services` | `src/services/`, `ailh-services.asd` | Headless profile and canonical profile-file loading, runtime configuration/assembly, host-owned Runtime instance assembly/close facades, host composition and health/diagnostics facades, attachments, and application service facades |
 | L3 Host and application | `ailh-protocols` | `src/protocols/`, `ailh-protocols.asd` | Control wire/JSON-RPC 2.0 codecs, SDK/ACP stdio servers, and control adapters over public application services |
 | L3 Host and application | `ailh-control` | `src/control/`, `ailh-control.asd` | Control host/plane/client/transport/inspect/human-command operations and event handling |
 | L4 Experience | `ailh-cli` | `src/cli/`, `ailh-cli.asd` | Headless CLI, TUI/REPL, command routing, reports, and mode entrypoints through the bootstrap host |
@@ -474,13 +482,14 @@ security boundaries.
 
 | RFC | Design surface | Current anchor / future owner |
 | --- | --- | --- |
-| RFC-0002 | Minimal kernel and runtime mechanisms (context, service registry, event dispatcher, fibers, effects, scopes, plugin lifecycle) | `ailh-kernel`, `ailh-platform`, foundation contracts |
+| RFC-0002 | Minimal kernel and kernel mechanisms only (kernel start/stop, context, service registry, event dispatcher, fibers, effects, scopes, plugin lifecycle); no Runtime Manager, leases, scheduler, or worker-registry orchestration | `ailh-kernel`, `ailh-platform`, foundation contracts |
 | RFC-0003 | Plugin lifecycle, context, scope, resource ownership, and effect-handler pipeline | `ailh-kernel` plugin manager, manifest, lifecycle/scopes/controls, `ailh-boot` activation transaction; R1 uses `resource-owner`/`scope-resource` for cleanup and Effect/Effect Handler/Effect Pipeline for controlled operations; R2 provides the full discover-to-unload state machine and manifest declarations |
 | RFC-0008 | Plugin packaging, manifest schema, lifecycle entry points, dependency ordering, and controlled recovery | `ailh-kernel` manifest/plugin-manager/loader, `ailh-boot` core catalog and plugin tree, `ailh-management` plugin store; R2 manifest v2 plus discovery/register/resolve/initialize/activate/deactivate/stop/unload/restart/recover |
 | RFC-0004 | Service registry lifecycle/replacement and typed event dispatch/delivery semantics | `ailh-kernel` registry/event bus, `ailh-event-catalog`; R3 implements explicit service states/dependency constraints/consumer-impact replacement, event metadata/filters/async dispatch/failure isolation/authorization, and explicit in-memory delivery semantics |
 | RFC-0005 | Plugin composition, profiles, bundles, configuration precedence, lock manifests, profile switching | `ailh-boot` (composition/lock/profile switching), `ailh-config`, narrow `ailh-management`; R4 implements Bundle/Profile/Composition/Plan/Lock models, deterministic recursive bundle resolution, fixed five-tier precedence, governed resolution, life-cycle activation/deactivation, diff-based profile switching with active-execution protection and rollback, and schema-version 1 lock manifests; `ailh-services` is the runtime-config consumer and canonical profile-file facade |
 | RFC-0007 | Agent run lifecycle, run manager, replaceable agent loop, limits, run events | `ailh-agent-protocol`; baseline `ailh-agent`/`ailh-agent-lifecycle`, target `ailh-agent-runtime` |
 | RFC-0010 | Session, workspace, task, and artifact domain model | `ailh-session`, `ailh-content`, `ailh-persistence`; target `ailh-workspace` and `ailh-task`; `ailh-orchestration` consumes `ailh-task` |
+| RFC-0018 | Runtime instance operations, leases/fencing, worker registry, scheduler recovery, HA | `ailh-boot`/`ailh-services` (Runtime instance lifecycle orchestration); future `ailh-operations` (lease/worker/scheduler-recovery coordination); `ailh-persistence` (durable lease/fencing records); Kernel exposes no lease/scheduler primitives |
 | RFC-0025 | Lisp image lifecycle, live programming, definition management, runtime introspection | `ailh-kernel` introspection; future `ailh-image` and `ailh-devtools` |
 | RFC-0026 | Governed self-modification, validation pipeline, deployment, rollback/recovery | future `ailh-change` over `ailh-image`, `ailh-security`, `ailh-governance`, and `ailh-persistence` |
 | RFC-0027 | RLM / recursive inference runtime, programmable context environment, inference budgets/traces | future `ailh-inference` |
@@ -576,6 +585,21 @@ update the package layer map and documentation guards before adding code.
   construction uses one shared host-service composition path so profile
   loading and direct `make-headless-profile` both assemble control plane,
   session backend, runtime, and host services identically.
+
+A Runtime instance is one host-orchestrated execution of a composition inside a
+Lisp Image/process (normally one primary instance per process; multiple
+isolated instances are limited to embedding/tests). `ailh-boot`/`ailh-services`
+(and future `ailh-operations` orchestration) own Runtime instance
+start/drain/stop/shutdown orchestration, composition resolution, Kernel and
+plugin-tree creation, and health facades. `ailh-services:runtime` is the
+host-assembled runtime facade over that composition, not a separate lifecycle
+authority. Runtime IDs/epochs in Context/sessions/telemetry are metadata;
+durable lease/fencing records belong to `ailh-persistence` (RFC-0015), while
+lease coordination, worker registry, and scheduler recovery are future
+`ailh-operations` plugin services (RFC-0018). Kernel exposes only single-Kernel
+start/stop and Context/Scope/Fiber/Effect/Service/Event/Plugin mechanisms; it
+MUST NOT define a Runtime Manager, Runtime instance orchestration, lease/fencing,
+scheduler, or worker-registry APIs (ADR D48).
 
 `ailh-kernel` owns context, service/event registries, the manifest model and
 plugin manager, scopes, effects, observers, protected-service contracts,
@@ -955,8 +979,12 @@ typed event handling, health reporting, and reversible cleanup.
 
 - The kernel stays capability-free; agents, LLM providers, tools, sessions,
   workflows, and application concerns are plugin services.
-- The bootstrap host only composes profiles and boots the plugin tree; it does
-  not implement domain capabilities.
+- The bootstrap/application host composes profiles, resolves compositions,
+  orchestrates Runtime instance lifecycle (start/drain/stop/shutdown), and
+  boots the plugin tree; it does not implement domain capabilities. Runtime
+  instance lifecycle is not a Kernel component; runtime leases/fencing,
+  worker registry, and scheduler recovery are `ailh-operations`/`ailh-persistence`
+  plugin capabilities, not Kernel primitives.
 - Components communicate through versioned service contracts, scoped context,
   event protocols, and explicit interfaces. There is no global mutable runtime
   registry or fixed composition root for replaceable capabilities.

@@ -54,10 +54,10 @@ Primary sources: RFC-0001, RFC-0008, RFC-0014, RFC-0016.
 | **Common Lisp** | Primary implementation language; standard language features are treated as architectural primitives. | RFC-0001 |
 | **SBCL** | Primary target Common Lisp implementation. | RFC-0001 |
 | **Lisp-native** | Using Common Lisp capabilities (CLOS, generic functions, macros, conditions/restarts, MOP, REPL) as first-class architectural building blocks. | RFC-0001 |
-| **Runtime** | The managed execution environment that owns configuration, services, components, resources, and lifecycle. | RFC-0001 |
+| **Runtime (Runtime Instance)** | One host-orchestrated execution of a composition inside a Lisp Image/process: runtime ID, composition/plan reference, one Kernel instance, one active plugin tree, host-owned services, Scope resources, health, and lifecycle state. Runtime instance lifecycle is owned by bootstrap/application host (`ailh-boot`/`ailh-services`, future `ailh-operations`), not Kernel; not synonymous with Image or Kernel. | RFC-0001, RFC-0018 |
 | **Runtime Kernel** | The minimal, capability-free core providing contexts, the service registry, DI, events, effects, introspection, lifecycle, and loading; it does not know agents, model providers, tools, sessions, or workflows. | RFC-0001, RFC-0002 |
 | **Kernel** | Shorthand for Runtime Kernel. | RFC-0001, RFC-0002 |
-| **Bootstrap Host** | Capability-free non-plugin host (`ailh-boot`) that creates the kernel/context/plugin catalog, resolves profiles/bundles/patches, boots and shuts down the plugin tree, and launches UI/protocol modes. | RFC-0001, RFC-0008 |
+| **Bootstrap / Application Host** | Non-plugin host (`ailh-boot` plus `ailh-services` host facades, future `ailh-operations` orchestration) that orchestrates Runtime instance lifecycle, creates the kernel/context/plugin catalog, resolves profiles/bundles/patches, boots and shuts down the plugin tree, and launches UI/protocol modes. | RFC-0001, RFC-0005, RFC-0008, RFC-0018 |
 | **All-Plugin Architecture** | Runtime composition model in which every replaceable product capability is provided by a built-in core plugin or extension plugin in a service-driven plugin tree, while only the bootstrap host, kernel/platform/foundation, and protocol libraries remain non-plugin. | RFC-0001, RFC-0008 |
 | **Runtime Context** | A scoped dependency-injection context owned by the kernel or a plugin/agent scope, bound to the authoritative service registry or a scoped registry overlay; it does not store services as context keys. | RFC-0001 |
 | **Context** | An explicit scoped container for execution data or dependency injection; qualify it when needed, e.g. Runtime Context, Agent Execution Context, Shared Context. Service resolution uses the bound service registry. | RFC-0001, RFC-0006, RFC-0009, RFC-0003 |
@@ -75,13 +75,13 @@ Primary sources: RFC-0001, RFC-0008, RFC-0014, RFC-0016.
 | **Condition / Restart** | Common Lisp mechanism for structured error signaling and recoverable execution. | RFC-0001 |
 | **REPL** | Interactive read-eval-print loop; a first-class development and inspection interface. | RFC-0016, RFC-0019 |
 | **ASDF** | Common Lisp system definition and build facility; loads code but does not manage runtime lifecycle. | RFC-0001, RFC-0008, RFC-0016 |
-| **Lisp Image** | A materialized Lisp runtime image; it is reproducible deployment state, not durable business state. | RFC-0025 |
+| **Lisp Image** | A materialized Lisp environment/build artifact started as a process; it may host one primary Runtime instance, while a Runtime instance is one host-orchestrated composition execution (one Kernel + one plugin tree). Image lifecycle belongs to RFC-0025; it is reproducible deployment state, not durable business state. | RFC-0025 |
 | **Modular Monolith** | A single-process deployment with explicit internal module boundaries; the layered ASDF implementation substrate beneath All-Plugin Runtime composition. | RFC-0001, RFC-0008, RFC-0018 |
 | **Execution Fabric** | The service-contract layer providing execution services, backends, workers, tools, and isolated execution environments through core and extension plugins. | RFC-0001, RFC-0008 |
 | **Plugin** | A runtime-managed composition component (built-in core plugin or extension plugin) with manifest, explicit lifecycle, owned resources, optional services, and scoped contributions; Plugin Manager is responsible for its lifecycle. | RFC-0001, RFC-0008, RFC-0003 |
 | **Built-in Core Plugin / Core Plugin** | A built-in plugin that packages a product capability and publishes or consumes versioned kernel service contracts; it can be disabled or replaced through profile plugin rows and bundles. | RFC-0001, RFC-0008 |
 | **Extension Plugin** | A plugin that provides an optional capability or an alternate provider implementation through the same kernel plugin lifecycle, including provider and integration plugins. | RFC-0008 |
-| **Service-Driven Plugin Tree** | The effective active plugins resolved from profile plugin bundles/rows and activated by the bootstrap host and kernel in service-dependency order. | RFC-0001, RFC-0008 |
+| **Service-Driven Plugin Tree** | The effective active plugins resolved from profile plugin bundles/rows and activated by the bootstrap host and kernel in service-dependency order inside one Runtime instance; it is not a Runtime definition. | RFC-0001, RFC-0005, RFC-0008 |
 | **Plugin Row** | A profile or patch entry declaring a plugin with `:id`, `:plugin`, `:config`, `:disabled`, `:replace`, and optional `:service-binding`; rows merge by `:id`. | RFC-0008 |
 | **Plugin Definition / Plugin Instance** | Static CLOS definition of a plugin versus the object actually running in a specific runtime. | RFC-0008 |
 | **Plugin Scope** | The resource ownership and cleanup scope belonging to a plugin instance. | RFC-0008, RFC-0003 |
@@ -279,7 +279,7 @@ Primary sources: RFC-0017, RFC-0018, RFC-0019, RFC-0020.
 | **Topology** | A defined deployment arrangement of runtime, workers, and infrastructure components, such as Topology A-D. | RFC-0018 |
 | **Build Pipeline / Build Manifest / Image Artifact** | Reproducible build process, its metadata, and the resulting deployable image artifact. | RFC-0018 |
 | **Artifact Integrity / Process Supervision** | Verification that an artifact is intact vs supervision and restart policy for runtime processes. | RFC-0018 |
-| **Runtime Lease / Fencing Token** | Exclusive ownership lease with an epoch token used to reject stale owners and writes. | RFC-0018 |
+| **Runtime Lease / Fencing Token** | Exclusive Runtime instance ownership lease with an epoch token used to reject stale owners and writes; durable records belong to `ailh-persistence` (RFC-0015) and coordination to future `ailh-operations` (RFC-0018), never Kernel primitives. | RFC-0015, RFC-0018 |
 | **Readiness / Liveness / Graceful Shutdown** | Health states and controlled shutdown that drains and releases resources safely. | RFC-0018 |
 | **Rollback** | Restoring a previous image, definition, or policy while accounting for already-committed side effects. | RFC-0018, RFC-0025, RFC-0026, RFC-0028 |
 | **Workbench / Development Workbench** | Unified development console providing REPL, inspection, debugging, replay, and evaluation tools. | RFC-0019 |

@@ -489,8 +489,8 @@ The following components MUST provide Trace Instrumentation.
 
 | Component | Required Spans |
 |---|---|
-| Image Manager | Bootstrap, Shutdown, Live Update |
-| Runtime Manager | Runtime Lifecycle |
+| Image Manager | Bootstrap, Shutdown, Live Update (RFC-0025) |
+| Bootstrap/Application Host | Runtime Instance Start, Ready, Drain, Stop, Shutdown |
 | Agent Runtime | Agent Run, Turn, Step |
 | Context Manager | Context Assembly, Snapshot |
 | Model Gateway | Model Request, Stream, Response |
@@ -502,6 +502,8 @@ The following components MUST provide Trace Instrumentation.
 | Plugin Manager | Resolve, Initialize, Start, Stop |
 | Persistence | Transaction, Checkpoint, Recovery |
 | Scheduler | Schedule, Dispatch, Retry |
+
+Runtime instance lifecycle spans are emitted by the bootstrap/application host (`ailh-boot`/`ailh-services`, future `ailh-operations`) and RFC-0018 operations services. There is no Kernel Runtime Manager; Kernel spans cover only single-Kernel start/stop and Context/Scope/Fiber/Effect/Service/Event/Plugin mechanisms.
 
 ### 5.2 Agent Run Trace
 

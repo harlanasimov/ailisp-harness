@@ -14,9 +14,11 @@ agents, LLM providers, tools, sessions, workflows, or host modes.
 
 `ailh-boot` resolves RFC-0005 Profiles/Bundles/Compositions, composes the
 active plugin tree from canonical `:configuration`/`:bundles`/`:plugins`
-sections and `:governance`, activates plugins transactionally, and exposes
-composition, configuration, health, and host-mode launch. Profiles describe capabilities as plugins and service contracts, not
-as direct package wiring.
+sections and `:governance`, orchestrates the host-owned Runtime instance
+lifecycle, activates plugins transactionally, and exposes composition,
+configuration, health, and host-mode launch. Profiles describe capabilities as
+plugins and service contracts, not as direct package wiring; Runtime instance
+lifecycle is not a Kernel component (D48).
 
 ## D3 — Publish built-in capabilities as core plugins and replaceable providers
 
@@ -28,14 +30,16 @@ service contracts, and required services fail closed when unavailable.
 ## D4 — Route runtime assembly through kernel services
 
 `ailh-services` resolves active capability services through the kernel service
-registry and binds them into runtime/agent contexts. Host-facing operations
-live in `ailh-application`, `ailh-management` (plugin store only), and
-`ailh-services` (runtime, profiles, health, host facades); protocol/control
+registry, assembles/closes the host-owned Runtime instance facade, and binds
+services into runtime/agent contexts. Host-facing operations live in
+`ailh-application`, `ailh-management` (plugin store only), and `ailh-services`
+(runtime instance assembly, profiles, health, host facades); protocol/control
 codecs live in `ailh-protocols` and `ailh-control`. `ailh-runtime` was deleted
 in R5. Runtime
 configuration is core-only, capability consumers use public protocol
 interfaces, and direct concrete construction is limited to reviewed embedding
-and test seams.
+and test seams; Runtime instance lifecycle is host orchestration, not a Kernel
+component (D48).
 
 ## D5 — Separate interfaces, implementations, and host layers
 
@@ -564,3 +568,15 @@ Single ownership is enforced across the RFC set to prevent parallel registries, 
 - **Images and live programming:** RFC-0025 is the sole normative owner of Lisp Image lifecycle, Live Programming, Definition change protocols, runtime introspection, and image consistency/recovery; `ailh-image` implements these contracts. RFC-0016 is limited to development environment, REPL session, mode policy, compile/load workflow delegation, and remote development access over RFC-0025/RFC-0008/RFC-0014 public contracts, and MUST NOT define Image Manager, image lifecycle, or live-update lifecycles.
 
 Enforced by RFC documentation and architecture guards that require the ownership phrases and reject duplicate composition/recovery/image lifecycle APIs in the subordinate RFCs.
+
+## D48 — Keep Runtime instance lifecycle in host/operations, not Kernel
+
+The runtime concepts have one canonical relationship:
+
+- **Lisp Image (RFC-0025, `ailh-image`):** versioned Lisp environment/build artifact started as a process; image lifecycle, metadata, compatibility, and save/restore are owned by RFC-0025.
+- **Runtime instance:** one host-orchestrated execution of a composition inside a Lisp Image/process. It has a runtime ID, composition/profile and plan/lock references, one Kernel instance, one active plugin tree, host-owned services, Scope/resource ownership, health/readiness, and lifecycle state. Normally one primary Runtime instance runs per process; multiple isolated Runtime instances in one process are limited to embedding/tests.
+- **Bootstrap/application host (RFC-0001/0005, `ailh-boot`/`ailh-services`, future `ailh-operations`):** owns Runtime instance lifecycle orchestration (create/start/drain/stop/shutdown), profile/composition resolution, Kernel creation, plugin-tree boot/shutdown, mode launch, and health facades. There is no Kernel Runtime Manager and no Kernel `create-runtime`/`start-runtime`/`stop-runtime`/`dispose-runtime` API.
+- **Kernel (RFC-0002, `ailh-kernel`):** owns only single-Kernel start/stop and Context/Scope/Fiber/Effect/Service/Event/Plugin lifecycle mechanisms. It MUST NOT own Runtime instance orchestration, runtime leases/fencing, worker registry, or scheduler recovery.
+- **Plugin tree (RFC-0005/0008):** active plugins resolved by the Composition Manager and managed by the Plugin Manager inside a Runtime instance; it is not a Runtime definition.
+
+Runtime Lease/Fencing durable records belong to RFC-0015 `ailh-persistence`. Lease coordination, heartbeat, ownership transfer, worker registry, and scheduler-recovery coordination belong to future `ailh-operations` core plugin capabilities (and existing scheduler/orchestration plugin services); Kernel MUST NOT add lease, scheduling, or worker-registry primitives. Enforced by RFC documentation and architecture guards.

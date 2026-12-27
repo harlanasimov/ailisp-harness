@@ -71,6 +71,7 @@ This RFC is not responsible for:
 | Live Programming, Definition change lifecycle, introspection | RFC-0025 | Invoke public change/introspection APIs; provide REPL workflow |
 | Definition DSL and versioned Definitions | RFC-0014 | Load and activate through RFC-0014 contracts |
 | Plugin packaging, manifest, lifecycle | RFC-0008 | Trigger lifecycle operations through Plugin Manager |
+| Runtime instance lifecycle (create/start/drain/stop/shutdown) | Bootstrap/application host `ailh-boot`/`ailh-services` (future `ailh-operations`) | Development sessions attach to a host-managed Runtime instance; no Runtime Manager or kernel runtime lifecycle APIs |
 | Agent Run lifecycle and execution | RFC-0007/RFC-0009 | Inspect and debug Runs through public APIs |
 | Persistence, event log, leases | RFC-0015 | Persist development audit references; no storage schema ownership |
 | Execution checkpoint/undo/recovery | RFC-0028 | No recovery semantics; invoke public APIs where needed |
@@ -227,7 +228,7 @@ Conceptual development-session interfaces:
 
 These interfaces describe architectural capabilities, not mandatory function signatures.
 
-Image lifecycle, live programming, runtime introspection, and runtime change APIs are defined by RFC-0025. RFC-0016 MUST NOT expose duplicate Image Manager or Live Programming APIs.
+Image lifecycle, live programming, runtime introspection, and runtime change APIs are defined by RFC-0025. RFC-0016 MUST NOT expose duplicate Image Manager or Live Programming APIs. Runtime instance lifecycle/start/stop/drain/shutdown APIs belong to the bootstrap/application host (`ailh-boot`/`ailh-services`, future `ailh-operations`), not RFC-0016 or Kernel; development sessions consume host-owned Runtime instance services and do not define `create-runtime`/`start-runtime`/`stop-runtime` APIs.
 
 ## 11. Testing Strategy
 
@@ -255,6 +256,7 @@ An implementation conforms to this RFC when:
 7. Kernel mutation attempts through development tools fail closed.
 8. RFC-0016 defines no Image Manager, Image lifecycle, Live Programming model, Definition live-update lifecycle, CLOS hot-update lifecycle, or runtime state-migration lifecycle; all such behavior is owned by RFC-0025.
 9. Workbench, CLI, and control tooling consume public RFC-0016 session APIs and RFC-0025/RFC-0014/RFC-0008 inspection APIs.
+10. RFC-0016 defines no Runtime Manager or Runtime instance lifecycle APIs; sessions attach to host-managed Runtime instances owned by `ailh-boot`/`ailh-services` (future `ailh-operations`).
 
 ## 13. Relationship to Other RFCs
 

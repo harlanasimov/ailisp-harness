@@ -1186,7 +1186,7 @@ A Sub-workflow MUST:
 A Durable Workflow MUST NOT depend on:
 
 - A Lisp Thread remaining alive for a long time.
-- A particular Runtime Instance running continuously.
+- A particular host-managed Runtime instance running continuously.
 - A particular Worker process running continuously.
 - A particular Agent Run executing without interruption.
 - In-memory closures or dynamic variables holding the only state.

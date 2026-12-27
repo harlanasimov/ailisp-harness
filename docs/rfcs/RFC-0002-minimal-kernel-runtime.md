@@ -18,6 +18,8 @@ All higher-level capabilities MUST be implemented as plugins.
 
 The architecture aims to provide a small, stable foundation for extensibility, dynamic composition, fault isolation, and Lisp-native programmability.
 
+**Ownership boundary:** This RFC defines Kernel contracts only. Runtime instance lifecycle orchestration belongs to the bootstrap/application host (`ailh-boot`/`ailh-services`, future `ailh-operations`) and is not a Kernel component. Kernel exposes single-Kernel start/stop plus Context/Scope/Fiber/Effect/Service/Event/Plugin mechanisms; it MUST NOT define a Runtime Manager or runtime lease/fencing, worker registry, or scheduler-recovery primitives (ADR D48).
+
 ## 2. Design Principles
 
 The architecture MUST follow these principles:
@@ -39,16 +41,16 @@ The Kernel is responsible exclusively for foundational runtime mechanisms.
 
 The Kernel MUST provide:
 
-- Runtime bootstrap and shutdown.
-- Runtime Context management.
+- Kernel start/stop lifecycle for one Kernel mechanism instance.
+- Runtime Context management and host-assigned runtime instance metadata.
 - Service Registry.
 - Event Dispatcher.
 - Fiber execution and supervision interfaces.
 - Effect handling interfaces.
 - Scope and resource lifecycle management.
-- Plugin registration and lifecycle management.
-- Configuration and dependency resolution.
-- Runtime-level error propagation and reporting.
+- Plugin registration and lifecycle mechanisms.
+- Configuration and dependency resolution mechanisms.
+- Kernel-level error propagation and reporting.
 
 ### 3.2 Kernel Exclusions
 
@@ -63,6 +65,8 @@ The following capabilities MUST NOT be implemented as mandatory Kernel component
 - Workflow orchestration.
 - User interfaces and API servers.
 - Specific storage, messaging, or external integrations.
+- Runtime instance orchestration (create/start/drain/stop/shutdown, host modes, health/readiness lifecycle; owned by bootstrap/application host and future `ailh-operations`).
+- Runtime leases/fencing records, leader election, worker registry, or scheduler recovery (owned by `ailh-persistence` and future `ailh-operations` plugin services).
 
 These capabilities MUST be provided through plugins or plugin compositions.
 
@@ -101,7 +105,7 @@ The runtime consists of the following conceptual components:
 +--------------------------------------------------+
 ```
 
-The Runtime Layer represents the Kernel's foundational mechanisms and their public contracts. It does not imply a separate mandatory software package.
+The Runtime Layer in this diagram represents the Kernel's foundational mechanisms and their public contracts; it is not a separate Runtime Manager component or lifecycle layer. A deployed Runtime instance is one host-orchestrated composition containing one Kernel instance and one active plugin tree inside a Lisp Image (RFC-0001/RFC-0018).
 
 The architecture MUST allow multiple plugin compositions to share the same Kernel implementation.
 
@@ -113,7 +117,7 @@ Context provides the shared execution environment for runtime components and plu
 
 Context MUST:
 
-- Identify the current runtime instance.
+- Carry the host-assigned runtime instance identifier as metadata (the Kernel does not own runtime instance lifecycle).
 - Provide access to registered runtime services.
 - Carry execution metadata and tracing information.
 - Track parent-child execution relationships.
@@ -339,8 +343,8 @@ The following rules apply:
 - Service and event handler failures MUST be observable.
 - Fiber failures MUST be reported to their supervisor.
 - Scope cleanup MUST continue when individual cleanup operations fail.
-- Plugin failure MUST NOT automatically terminate the entire runtime.
-- Kernel failures MUST trigger a controlled runtime shutdown when consistency cannot be maintained.
+- Plugin failure MUST NOT automatically terminate the entire Runtime instance.
+- Kernel failures MUST trigger controlled host-orchestrated Runtime instance shutdown when consistency cannot be maintained.
 
 Automatic retries and recovery policies SHOULD be implemented by higher-level plugins unless they are essential to Kernel integrity.
 
@@ -389,6 +393,7 @@ The implementation is considered compliant when:
 8. Plugin failures do not silently corrupt unrelated runtime components.
 9. Higher-level capabilities can be implemented without modifying Kernel internals.
 10. The runtime exposes stable Common Lisp APIs for plugin development.
+11. Kernel exposes no Runtime Manager, runtime instance create/start/stop/dispose, runtime lease/fencing, worker-registry, or scheduler-recovery APIs; those belong to bootstrap host/application services, `ailh-persistence`, and future `ailh-operations` (ADR D48).
 
 ## 16. Relationship to Other RFCs
 
@@ -401,6 +406,8 @@ The implementation is considered compliant when:
 | RFC-0024 | Governance, human oversight, and policy lifecycle |
 | RFC-0003 | Plugin lifecycle and extension architecture |
 | RFC-0004 | Service Registry and Event System |
+| RFC-0001 | Runtime instance, Image, Kernel, and Plugin Tree relationship; host lifecycle orchestration |
+| RFC-0018 | Runtime instance operations, leases/fencing, worker registry, scheduler recovery (host/operations/persistence, not Kernel) |
 
 This RFC defines foundational contracts only. Detailed plugin packaging, dependency resolution, service semantics, event delivery guarantees, and scheduling strategies SHOULD be specified in their respective RFCs.
 
@@ -414,5 +421,6 @@ AILisp Harness MUST preserve the following architectural principles:
 - Context, Services, Events, Fibers, Effects, and Scopes form the foundational execution model.
 - Plugin lifecycle MUST be explicit, dependency-aware, and failure-safe.
 - Lisp dynamism MUST operate within defined lifecycle and governance boundaries.
+- Kernel owns single-Kernel lifecycle and mechanisms only; Runtime instance orchestration, leases/fencing, worker registry, scheduler recovery, and operations services stay in host/operations/persistence layers (ADR D48).
 
 **The Kernel should be small enough to understand, stable enough to trust, and extensible enough to support an entire Lisp-native Agent Platform.**

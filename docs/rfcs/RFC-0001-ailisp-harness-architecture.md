@@ -277,11 +277,25 @@ restarts, and interactive development.
 ### Layer 2: Bootstrap Host, Runtime Kernel, and Protocol Libraries (non-plugin)
 
 `ailh-boot` owns RFC-0005 composition resolution, composition plans/locks,
-plugin-tree boot/shutdown, and mode launch. `ailh-kernel` provides structured
-Context, Fibers, Scopes, guarded Effects, Service Registry, Event Dispatcher,
-Plugin Manager, and introspection. Platform/foundation primitives and
-protocol/service-definition libraries provide OS adaptation, safe config/schema,
-and versioned contracts. None of these layers contain product capabilities.
+host-owned Runtime instance lifecycle orchestration (start/drain/stop/shutdown
+through `bootstrap-start`/`bootstrap-shutdown`), plugin-tree boot/shutdown, and
+mode launch. `ailh-services` supplies host runtime assembly/close facades over
+that composition; future `ailh-operations` may coordinate deployment and
+operations services without moving lifecycle into the Kernel. `ailh-kernel`
+provides only single-Kernel start/stop and structured Context, Fibers, Scopes,
+guarded Effects, Service Registry, Event Dispatcher, Plugin Manager, and
+introspection. Platform/foundation primitives and protocol/service-definition
+libraries provide OS adaptation, safe config/schema, and versioned contracts.
+None of these layers contain product capabilities.
+
+A Runtime instance is one host-orchestrated execution of a composition inside a
+Lisp Image/process: one Kernel instance plus one active plugin tree, with host
+services, Scope resources, health, and lifecycle state. The Lisp Image is the
+RFC-0025 environment/build artifact; the Plugin Tree is the RFC-0005/0008
+active plugin set inside that Runtime instance. Normal deployment runs one
+primary Runtime instance per process; multiple isolated instances are limited
+to embedding/tests. Runtime instance lifecycle, runtime leases/fencing, worker
+registry, and scheduler recovery are never Kernel primitives (ADR D48).
 
 ### Layer 3: Built-in Core Plugins
 
@@ -456,14 +470,24 @@ authorization where specified.
 
 # 7. Lifecycle State Machines
 
-## 7.1 Runtime and Kernel Lifecycle
+## 7.1 Runtime Instance, Kernel, and Host Lifecycle
 
-The bootstrap host creates the kernel and Context, resolves a composition plan,
-initializes/activates plugins in dependency order, and exposes the runtime only
-after required plugins are active. Runtime shutdown stops accepting new work,
-deactivates/stops plugins in reverse dependency order with bounded timeouts,
-closes scopes, and reports unresolved failures. Kernel and platform packages
-start and stop without loading any product plugin.
+The bootstrap/application host (`ailh-boot`/`ailh-services`, future
+`ailh-operations` orchestration) owns Runtime instance lifecycle: it resolves a
+composition plan, creates one Kernel and Context, initializes/activates the
+plugin tree in dependency order, and exposes the Runtime instance only after
+required plugins are active and operationally ready. Shutdown stops accepting
+new work, drains or preserves active work, deactivates/stops plugins in reverse
+dependency order with bounded timeouts, closes scopes, and reports unresolved
+failures. Kernel and platform packages start and stop independently without
+loading any product plugin.
+
+The Kernel exposes only single-Kernel start/stop and Context/Scope/Fiber/Effect/
+Service/Event/Plugin lifecycle mechanisms. It MUST NOT provide a Runtime
+Manager or `create-runtime`/`start-runtime`/`stop-runtime`/`dispose-runtime`
+APIs. Runtime leases/fencing, worker registry, and scheduler recovery are
+RFC-0015 persistence records plus future `ailh-operations` plugin services
+(RFC-0018), not new Kernel primitives.
 
 ## 7.2 Run Lifecycle (RFC-0007)
 
@@ -915,7 +939,8 @@ Built-in core plugin substrate (L2 capability modules):
   (ailh-workspace, ailh-task); each exposes :core/* plugin rows/services
 
 Host/application layer (L3):
-  ailh-services   canonical profile-file/runtime-config host facades
+  ailh-services   canonical profile-file/runtime-config and host Runtime
+                  instance assembly/close facades
   ailh-application application service facades
   ailh-protocols, ailh-control control/ACP/SDK protocol adapters
   ailh-management narrow plugin-store management (no composition ownership)

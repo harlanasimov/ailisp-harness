@@ -36,13 +36,13 @@ The goal is to evolve AILisp Harness from an Agent Runtime that can run in an SB
 The system must support:
 
 1. Building, starting, stopping, upgrading, and rolling back the Lisp Image.
-2. Runtime lifecycle management and multi-instance deployment.
+2. Host-orchestrated Runtime instance lifecycle management and multi-instance deployment.
 3. Independent deployment, registration, scheduling, and fault recovery of Execution Workers.
 4. High availability, backup, restore, and Schema Migration for PostgreSQL.
 5. Version management for Plugins, Definitions, and Configuration.
 6. Fault recovery for Agent Runs, Tasks, and the Scheduler.
 7. Blue-Green, Rolling, and Canary Deployment.
-8. Runtime Lease, Leader Election, and Fencing.
+8. Runtime instance Lease, Leader Election, and Fencing through operations/persistence services.
 9. Health Checks, Readiness, Liveness, and Graceful Shutdown.
 10. Resource management, capacity planning, and autoscaling.
 11. Disaster Recovery.
@@ -52,7 +52,7 @@ The system must support:
 
 The core design principles of this RFC:
 
-> A Lisp Image can restart, a Runtime can migrate, a Worker can be replaced, business state must be recoverable, execution side effects must be identifiable, and upgrades must be rollbackable.
+> A Lisp Image can restart, a Runtime instance can migrate, a Worker can be replaced, business state must be recoverable, execution side effects must be identifiable, and upgrades must be rollbackable.
 
 ---
 
@@ -495,7 +495,7 @@ FASLs must not be downloaded directly from untrusted remote addresses and execut
 
 ---
 
-## 6. Lisp Image and Runtime Lifecycle
+## 6. Lisp Image and Runtime Instance Lifecycle
 
 ### 6.1 Image Lifecycle
 
@@ -535,19 +535,29 @@ Error states:
 
 RFC-0018 does not redefine this state machine; it defines its production deployment and operations behavior.
 
-### 6.2 Runtime Lifecycle
+### 6.2 Runtime Instance, Image, Kernel and Plugin Tree
 
-One Image can manage multiple Runtimes.
+Runtime lifecycle is host orchestration, not a Kernel component. The canonical relationship is:
 
-A Runtime MUST have independent:
+| Concept | Definition | Normative Owner |
+|---|---|---|
+| Lisp Image | Versioned Lisp environment/build artifact started as a process; image lifecycle/metadata/compatibility/save/restore | RFC-0025 / `ailh-image` |
+| Runtime instance | One host-orchestrated execution of a composition inside a Lisp Image/process: runtime ID, composition/profile and plan/lock references, one Kernel instance, one active plugin tree, host services, Scope resources, health/readiness, lifecycle state | Bootstrap/application host (`ailh-boot`/`ailh-services`; future `ailh-operations` orchestration) |
+| Kernel | Single capability-free mechanism instance: kernel start/stop, Context/Scope/Fiber/Effect/Service/Event/Plugin lifecycle | RFC-0002 / `ailh-kernel` |
+| Plugin Tree | Active plugins resolved from Profile/Bundle composition and managed by the Plugin Manager inside a Runtime instance | RFC-0005 / RFC-0008 |
+| Composition Manager | Resolves Profiles/Bundles into a Composition Plan/Lock and applies activation/profile switching inside the host-owned Runtime instance | RFC-0005 / `ailh-boot` |
+
+One Lisp Image/process normally hosts one primary Runtime instance. Multiple isolated Runtime instances in one process are limited to embedding and tests. A Runtime instance MUST have independent:
 
 - Runtime ID.
-- Runtime Epoch.
-- Configuration Version.
-- Definition Registry.
-- Resource Ownership.
-- Lifecycle State.
-- Health Status.
+- Host-assigned runtime epoch metadata; durable epoch/lease fencing records are supplied by `ailh-persistence` (RFC-0015).
+- Composition/Profile/Plan/Lock references.
+- One Kernel instance.
+- One active plugin tree.
+- Scope/resource ownership.
+- Lifecycle State and Health Status.
+
+There is no Kernel Runtime Manager component and no Kernel `create-runtime`, `start-runtime`, `stop-runtime`, or `dispose-runtime` API. Runtime instance start/drain/stop/shutdown is orchestrated by the bootstrap/application host (`bootstrap-start`/`bootstrap-shutdown`, `ailh-services` host/runtime facades, future `ailh-operations` service protocol). The Kernel MUST NOT implement Runtime instance lifecycle, runtime leases/fencing, scheduler, or worker-registry primitives (RFC-0002, ADR D48).
 
 ### 6.3 Process Lifecycle
 
@@ -569,10 +579,10 @@ Validate Build Manifest
 Resolve Layered Profile/Bundles/Patches
       |
       v
-Create Kernel/Context/Plugin Catalog
+Bootstrap Host Creates Kernel/Context/Plugin Catalog
       |
       v
-Boot/Start Plugin Tree
+Start Plugin Tree
 (core plugins provide persistence, security, scheduler, agent,
 workflow, observability, control services)
       |
@@ -583,10 +593,12 @@ Connect Database via Persistence Service
 Validate Schema
       |
       v
-Run Recovery Manager
+Acquire Runtime Epoch / Runtime Lease
+through Operations/Persistence services
       |
       v
-Acquire Runtime Lease
+RFC-0028 Recovery Manager performs recovery
+using persistence candidate queries and lease fencing
       |
       v
 Start Scheduler and Consumers
@@ -595,9 +607,7 @@ Start Scheduler and Consumers
 READY
 ```
 
-The bootstrap host owns profile/plugin-tree boot and shutdown; capabilities are
-services supplied by selected plugins. The startup order MUST avoid accepting
-new production tasks before Recovery and Lease validation have completed.
+The bootstrap/application host owns Runtime instance orchestration, profile/plugin-tree boot and shutdown, and host services; capabilities are supplied by selected plugins. Runtime lease acquisition/fencing is coordinated through future `ailh-operations` and durable `ailh-persistence` services, not Kernel. Startup order MUST acquire/validate runtime ownership before recovery decisions and MUST avoid accepting new production tasks before recovery and lease validation have completed.
 
 ### 6.4 Process Supervision
 
@@ -620,13 +630,13 @@ The Supervisor is responsible for:
 - Resource Limit.
 - Process-Level Health Monitoring.
 
-The Lisp Image is responsible for the internal Runtime and Plugin lifecycle.
-
-The external Supervisor should not directly manage internal Agent Runs.
+The bootstrap/application host running inside the Lisp Image is responsible for internal Runtime instance lifecycle and Plugin Tree lifecycle (with future `ailh-operations` coordination). The Kernel is responsible only for single-Kernel start/stop and Context/Scope/Fiber/Effect/Service/Event/Plugin mechanisms. The external Supervisor should not directly manage internal Agent Runs.
 
 ---
 
 ## 7. Runtime Lease, Ownership and Fencing
+
+**Ownership boundary:** Runtime Lease/Fencing is not a Kernel primitive. `ailh-persistence` owns durable lease/fencing records and atomic acquisition/renewal/transfer storage (RFC-0015). Future `ailh-operations` core plugin services own lease coordination, heartbeat, ownership transfer, and fencing validation workflows; the bootstrap/application host invokes them during Runtime instance startup/shutdown and gates readiness; scheduler/execution plugins attach lease validation to protected claims/writes. The Kernel MUST NOT add lease, fencing, scheduler, or worker-registry APIs.
 
 ### 7.1 Problem
 
@@ -642,7 +652,7 @@ Without Fencing, A and B may operate on the same resource concurrently.
 
 ### 7.2 Runtime Lease
 
-A Runtime Lease declares that a particular Runtime currently owns a particular exclusive resource.
+A Runtime Lease declares that a particular Runtime instance currently owns a particular exclusive resource. The class below is an operations/persistence service contract record, not a Kernel runtime object.
 
 ```lisp
 (defclass runtime-lease ()
@@ -678,16 +688,19 @@ A Runtime Lease declares that a particular Runtime currently owns a particular e
 ### 7.3 Lease Operations
 
 ```lisp
-(defgeneric acquire-lease (manager resource-id owner-id))
+(defgeneric acquire-lease (lease-service resource-id owner-id))
 
-(defgeneric renew-lease (manager lease))
+(defgeneric renew-lease (lease-service lease))
 
-(defgeneric release-lease (manager lease))
+(defgeneric release-lease (lease-service lease))
 
-(defgeneric validate-lease (manager lease))
+(defgeneric validate-lease (lease-service lease))
 
-(defgeneric get-current-owner (manager resource-id))
+(defgeneric get-current-owner (lease-service resource-id))
 ```
+
+These conceptual functions belong to the `ailh-operations`/`ailh-persistence` lease service contract; they are not Kernel APIs.
+
 
 ### 7.4 Lease Rules
 
@@ -697,7 +710,7 @@ A Runtime Lease declares that a particular Runtime currently owns a particular e
 - A Lease cannot continue to be used after it expires.
 - Lease Acquisition must produce a monotonically increasing Epoch.
 - Database time or another trusted coordination clock SHOULD be used for expiration decisions.
-- Ownership must not be determined solely by the Runtime's local clock.
+- Ownership must not be determined solely by the Runtime instance's local clock.
 
 ### 7.5 Fencing Token
 
@@ -760,6 +773,8 @@ A separate Lease should not be created for every ordinary Agent Step.
 
 ## 8. Scheduler and Task Distribution
 
+**Ownership boundary:** The Task Scheduler is a plugin capability (`ailh-orchestration` over the RFC-0010/RFC-0011 Task domain), not a Kernel primitive. Scheduler recovery decision semantics follow RFC-0028; future `ailh-operations` coordinates recovery startup/lease fencing, and `ailh-persistence` provides transactional claiming/lease/candidate-query storage. Kernel MUST NOT add scheduler primitives.
+
 ### 8.1 Scheduler Architecture
 
 The Scheduler is responsible for:
@@ -817,24 +832,26 @@ Therefore:
 
 ### 8.4 Scheduler Recovery
 
-When the Runtime starts:
+During host-managed Runtime instance startup, after Runtime Lease acquisition and under RFC-0028 recovery semantics, recovery coordination (future `ailh-operations` with the scheduler plugin) MUST:
 
-1. Read incomplete Tasks.
+1. Read incomplete Tasks through RFC-0015 persistence candidate queries.
 2. Check the Task Owner.
-3. Check the Lease.
+3. Check the Lease/Fencing epoch.
 4. Check the Heartbeat.
 5. Check the associated Execution Session.
 6. Check the latest Checkpoint.
-7. Determine whether recovery is possible.
+7. Determine whether recovery is possible according to RFC-0028.
 8. Determine whether Reconciliation is needed.
-9. Redispatch recoverable tasks.
+9. Redispatch recoverable tasks through the scheduler plugin.
 10. Hand tasks that cannot be safely recovered to manual handling.
 
-All expired tasks must not be set directly to READY.
+All expired tasks must not be set directly to READY. Scheduler recovery does not add Kernel lease, scheduling, or worker-registry primitives.
 
 ---
 
 ## 9. Worker Deployment and Management
+
+**Ownership boundary:** Worker Registry and Worker lifecycle coordination belong to future `ailh-operations` core plugin services, with durable registration/heartbeat records in `ailh-persistence` and the execution-plane `remote-worker` protocol owned by RFC-0012/`ailh-execution-core`. Kernel MUST NOT add worker-registry primitives.
 
 ### 9.1 Worker Types
 
@@ -1007,7 +1024,7 @@ The system must distinguish:
 | Readiness | Whether it can accept new tasks |
 | Startup | Whether initialization has completed |
 | Dependency Health | Whether dependent services are healthy |
-| Runtime Health | Whether the Runtime can execute tasks |
+| Runtime Health | Whether the Runtime instance can execute tasks |
 | Worker Health | Whether the Worker can accept tasks |
 
 ### 10.2 Liveness
@@ -1021,7 +1038,7 @@ The entire Lisp Image should not be restarted because of a brief Model Provider 
 Readiness should verify:
 
 - The Image has completed Bootstrap.
-- The Runtime has entered RUNNING.
+- The Runtime instance has entered RUNNING.
 - The Database Schema is compatible.
 - The Persistence Service is available.
 - The Security Manager is available.
@@ -1079,6 +1096,8 @@ Shutdown must prevent:
 - Event Consumers losing unacknowledged messages.
 
 ### 11.2 Shutdown Sequence
+
+Shutdown is orchestrated by the bootstrap/application host (with future `ailh-operations` coordination); the Kernel stops only after the plugin tree and host services are drained, and Runtime Leases are released through operations/persistence services.
 
 ```text
 Receive Shutdown Signal
@@ -1449,7 +1468,7 @@ After restoring the database, the following must be executed:
 
 ### 14.1 Recovery Principles
 
-Agent Run recovery must follow RFC-0009 and RFC-0015.
+Agent Run recovery must follow RFC-0009, RFC-0015, and RFC-0028; RFC-0018 integrates it into the deployment/fault-handling process.
 
 This RFC is responsible for integrating it into the deployment fault-handling process.
 
@@ -1457,8 +1476,8 @@ This RFC is responsible for integrating it into the deployment fault-handling pr
 
 | Failure | Recovery |
 |---|---|
-| SBCL Process Crash | Restart Image + Recover Runtime |
-| Host Failure | Start Runtime on Another Node |
+| SBCL Process Crash | Restart Image + Recover Runtime instance |
+| Host Failure | Start Runtime instance on Another Node |
 | Database Disconnect | Pause Persistence-dependent Work |
 | Worker Crash | Reconcile Execution Session |
 | Model Provider Failure | Retry or Failover Provider |
@@ -1468,21 +1487,27 @@ This RFC is responsible for integrating it into the deployment fault-handling pr
 | Artifact Storage Failure | Retry or Mark Dependency Degraded |
 | Plugin Initialization Failure | Disable or Roll Back Plugin |
 
-### 14.3 Recovery Manager
+### 14.3 Recovery Integration
+
+RFC-0028 owns Recovery Manager semantics, Recovery Plan/Operation/Lifecycle, checkpoint selection/restoration, and resumption. RFC-0018 defines only an operational integration adapter that connects host Runtime instance orchestration, persistence candidate queries/lease fencing, and scheduler/worker recovery services.
 
 ```lisp
-(defclass recovery-manager ()
+(defclass recovery-integration ()
   ((id
     :initarg :id
-    :reader recovery-manager-id)
+    :reader recovery-integration-id)
 
-   (runtime-manager
-    :initarg :runtime-manager
-    :reader recovery-runtime-manager)
+   (runtime-instance-id
+    :initarg :runtime-instance-id
+    :reader recovery-runtime-instance-id)
 
-   (persistence-manager
-    :initarg :persistence-manager
-    :reader recovery-persistence-manager)
+   (persistence-service
+    :initarg :persistence-service
+    :reader recovery-persistence-service)
+
+   (recovery-service
+    :initarg :recovery-service
+    :reader recovery-service)
 
    (scheduler
     :initarg :scheduler
@@ -1495,25 +1520,25 @@ This RFC is responsible for integrating it into the deployment fault-handling pr
 
    (status
     :initform :idle
-    :accessor recovery-manager-status)))
+    :accessor recovery-integration-status)))
 ```
 
-Generic Functions:
+Conceptual integration functions delegate to RFC-0028 recovery services and public host/scheduler/persistence protocols:
 
 ```lisp
-(defgeneric inspect-recovery-state (manager))
+(defgeneric inspect-recovery-state (integration))
 
-(defgeneric recover-runtime (manager runtime-id))
+(defgeneric recover-runtime-instance (integration runtime-instance-id))
 
-(defgeneric recover-task (manager task-id))
+(defgeneric recover-task (integration task-id))
 
-(defgeneric recover-agent-run (manager run-id))
+(defgeneric recover-agent-run (integration run-id))
 
-(defgeneric reconcile-execution-session (manager execution-id))
+(defgeneric reconcile-execution-session (integration execution-id))
 
-(defgeneric recover-worker (manager worker-id))
+(defgeneric recover-worker (integration worker-id))
 
-(defgeneric recovery-health (manager))
+(defgeneric recovery-health (integration))
 ```
 
 ### 14.4 Recovery Decision
@@ -1539,7 +1564,7 @@ Database Available
 Validate Schema
        |
        v
-Recover Runtime Ownership
+Recover Runtime Instance Ownership
        |
        v
 Load Definitions
@@ -2494,11 +2519,11 @@ Once RFC-0018 is complete, at least the following must be satisfied:
 1. The Lisp Image can be generated through a reproducible build process.
 2. Image Artifacts have versions, Hashes, and Manifests.
 3. The Image validates database Schema compatibility at startup.
-4. Runtime lifecycle can be managed independently.
-5. Multiple Runtimes can share persistent state.
-6. Runtime Lease can prevent duplicate Ownership.
+4. Runtime instance lifecycle is orchestrated independently by the bootstrap/application host (future `ailh-operations` coordination) without changing the Kernel.
+5. Multiple Runtime instances/processes can share persistent state.
+6. Runtime Lease/Fencing through `ailh-operations`/`ailh-persistence` services can prevent duplicate Ownership.
 7. Fencing Token can reject write operations from an old Owner.
-8. The Scheduler can recover tasks after a Runtime restart.
+8. The Scheduler plugin can recover tasks under RFC-0028 semantics after a host-managed Runtime instance restart.
 9. Task Dispatch supports idempotent handling.
 10. Workers can be registered and deployed independently.
 11. Worker Heartbeat can detect failures.
@@ -2525,6 +2550,7 @@ Once RFC-0018 is complete, at least the following must be satisfied:
 32. The production REPL does not expose unauthorized arbitrary EVAL.
 33. Every critical failure has a corresponding Runbook.
 34. The system can verify core recovery paths through automated tests.
+35. Kernel exposes no Runtime Manager, runtime instance create/start/stop/dispose, runtime lease/fencing, worker-registry, or scheduler-recovery APIs.
 
 ---
 
@@ -2540,7 +2566,7 @@ Implement:
 - Build Manifest.
 - systemd Process Supervision.
 - PostgreSQL Connection Manager.
-- Runtime Lifecycle.
+- Host-orchestrated Runtime Instance Lifecycle.
 - Health Checks.
 - Structured Logging.
 - Graceful Shutdown.
@@ -2551,13 +2577,13 @@ Objective: Move from the development environment to a continuously running singl
 
 Implement:
 
-- Runtime Recovery.
+- Runtime Instance Recovery.
 - Task Recovery.
 - Checkpoint Recovery.
 - Database Backup.
 - Database Restore.
 - Schema Migration.
-- Scheduler Recovery.
+- Operations-coordinated Scheduler Recovery.
 
 Objective: Safely recover tasks after process restarts.
 
@@ -2579,7 +2605,7 @@ Objective: Independently deploy and scale execution environments.
 
 Implement:
 
-- Runtime Lease.
+- Operations/Persistence Runtime Lease.
 - Fencing Token.
 - Task Claiming.
 - Multi-Node Scheduler.
@@ -2637,7 +2663,8 @@ Objective: Establish a complete production operations system.
 
 | RFC | RFC-0018 Integration |
 |---|---|
-| RFC-0001 | Image, Runtime, Plugin, and basic lifecycle |
+| RFC-0001 | Image, Runtime instance, Kernel, Plugin, and host lifecycle relationship |
+| RFC-0002 | Kernel mechanisms and kernel start/stop only; no Runtime Manager, lease, scheduler, or worker-registry primitives |
 | RFC-0006 | Model Provider Failover, Rate Limit, and Gateway Health |
 | RFC-0009 | Agent Run, Task, Checkpoint, and Recovery |
 | RFC-0008 | Plugin Version, Compatibility, and Lifecycle |
@@ -2662,9 +2689,9 @@ The Lisp Image is a runtime environment, not the sole storage location for busin
 
 The Image can be restarted, upgraded, replaced, and migrated.
 
-### 27.2 Runtime Ownership Must Be Explicit
+### 27.2 Runtime Instance Ownership Must Be Explicit
 
-In a multi-node environment, Runtimes must maintain unique Ownership through Leases and Fencing.
+In a multi-node environment, Runtime instances must maintain unique ownership through Leases and Fencing coordinated by `ailh-operations`/`ailh-persistence` services. Runtime instance lifecycle is host orchestration, not a Kernel component; Kernel exposes no Runtime Manager or lease/scheduler/worker-registry primitives (ADR D48).
 
 ### 27.3 Workers Are Independent Failure Domains
 
@@ -2770,9 +2797,9 @@ Disaster Recovery
 
 Do not introduce full microservices, a complex service mesh, or distributed messaging infrastructure prematurely during the single-node phase.
 
-### 27.10 Runtime Composition Is All-Plugin
+### 27.10 Runtime Instance Composition Is All-Plugin
 
-Every deployed Runtime boots through the capability-free bootstrap host, which
+Every deployed Runtime instance boots through the capability-free bootstrap host, which
 resolves the profile plugin tree and starts built-in core plugins and extension
 plugins through kernel service contracts. Bootstrap host, kernel, platform,
 foundation, protocol libraries, and ACP/SDK/control mode adapters are
@@ -2825,14 +2852,15 @@ Upgrade
 
 The final architecture can be summarized as:
 
-- **Lisp Image**: A long-running dynamic computing environment.
-- **Runtime**: A manageable Agent service instance.
+- **Lisp Image**: A long-running Lisp environment/build artifact (RFC-0025).
+- **Runtime instance**: One host-orchestrated composition execution (one Kernel instance + one active plugin tree) inside a Lisp Image/process; managed by the bootstrap/application host (future `ailh-operations` coordination), not a Kernel Runtime Manager.
+- **Kernel**: Capability-free mechanisms with single-Kernel start/stop only; no Runtime Manager, lease, scheduler, or worker-registry primitives.
 - **PostgreSQL**: The persistent facts and recovery basis.
 - **Worker**: Independently isolated execution resources.
-- **Scheduler**: Persistent task scheduling and coordination.
-- **Recovery Manager**: Fault recovery and side-effect coordination.
+- **Scheduler**: Persistent task scheduling and coordination plugin.
+- **Recovery Manager**: RFC-0028 execution recovery semantics and side-effect coordination.
 - **Deployment Controller**: Release, upgrade, and rollback.
 - **Observability**: Observable infrastructure for the execution process, cost, and quality.
-- **Security Manager**: The security boundary across Runtimes, Workers, and administrative operations.
+- **Security Manager**: The security boundary across Runtime instances, Workers, and administrative operations.
 
 **Final objective: Build a Lisp-native Agent Platform centered on Common Lisp that is capable of long-term operation, interactive development, dynamic upgrades, fault recovery, horizontal scaling, and production-grade operations.**

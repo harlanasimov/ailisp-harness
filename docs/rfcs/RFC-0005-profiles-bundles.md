@@ -16,7 +16,7 @@ A Plugin provides an individual capability. A Bundle groups related plugins into
 
 This architecture enables AILisp Harness to support multiple applications and deployment scenarios without maintaining separate Kernel implementations or product-specific codebases.
 
-**Ownership:** This RFC is the sole authority for Profiles, Bundles, Composition Manager, Composition Plan, Composition Lock Manifest, profile switching, and activation/deactivation. Capability discovery and resolution (RFC-0029) may supply side-effect-free candidate provider selections, but MUST NOT define a second composition lifecycle, plan, lock manifest, or activation API. Service availability is owned by RFC-0004.
+**Ownership:** This RFC is the sole authority for Profiles, Bundles, Composition Manager, Composition Plan, Composition Lock Manifest, profile switching, and activation/deactivation. Capability discovery and resolution (RFC-0029) may supply side-effect-free candidate provider selections, but MUST NOT define a second composition lifecycle, plan, lock manifest, or activation API. Service availability is owned by RFC-0004. Composition and activation occur inside a host-owned Runtime instance (RFC-0001/RFC-0018); this RFC does not define Runtime instance, Lisp Image (RFC-0025), or Kernel lifecycle and does not introduce a Runtime Manager.
 
 ## 2. Design Principles
 
@@ -209,7 +209,7 @@ The lock manifest enables reproducible deployments and runtime diagnostics.
 
 ## 7. Runtime Activation and Updates
 
-The Composition Manager MUST coordinate with the Plugin Manager defined in RFC-0003.
+The Composition Manager MUST coordinate with the Plugin Manager defined in RFC-0003. It is invoked by the bootstrap/application host inside a host-owned Runtime instance; composition resolution/activation is not a Runtime instance lifecycle owner and does not create Kernel lifecycle APIs.
 
 ### 7.1 Activation
 

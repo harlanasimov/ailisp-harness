@@ -2070,9 +2070,12 @@ Displays:
 
 ## 16.3 Runtime View
 
+The Runtime View shows host-managed Runtime instances (one Kernel instance and one active plugin tree inside a Lisp Image; lifecycle orchestrated by `ailh-boot`/`ailh-services`, future `ailh-operations`), not a Kernel Runtime Manager.
+
 Displays:
 
 - Runtime ID.
+- Host/Image/Composition reference.
 - Lifecycle State.
 - Runtime Epoch.
 - Lease Owner.

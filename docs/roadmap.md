@@ -71,7 +71,7 @@ definition are recorded in [Architecture decisions](architecture-decisions.md).
 | RFC-0015 | Persistence and event sourcing substrate | Baseline | Persistence substrate documented and partially implemented: repositories/state/event/checkpoint-payload/definition-snapshot stores, outbox/inbox, idempotency, lease/recovery-support records; execution recovery semantics are owned by RFC-0028 |
 | RFC-0016 | Development environment and REPL integration | Baseline | REPL/CLI workflows and development sessions exist; mode policies, session bounds/audit, remote REPL governance, compile/load delegation, and workbench integration remain; Image/Live Programming lifecycle is owned by RFC-0025 |
 | RFC-0017 | Observability, tracing, evaluation, quality | Baseline | Telemetry, spans/metrics/logs, provenance/cost records, OTLP exporters, session-event bridge exist; evaluation datasets/evaluators/scoring/regression/quality gates remain |
-| RFC-0018 | Deployment, operations and HA | Baseline | Runtime leases/epoch fencing, recovery manager, health/readiness reports, shutdown/recovery exist; deployment/upgrade/backup/restore, worker registration and HA failover remain |
+| RFC-0018 | Deployment, operations and HA | Baseline | Host-owned Runtime instance lifecycle, runtime lease/epoch fencing, recovery manager, health/readiness reports, shutdown/recovery exist; deployment/upgrade/backup/restore, operations-coordinated lease/worker registry/scheduler recovery and HA failover remain; no Kernel Runtime Manager or lease/scheduler primitives |
 | RFC-0019 | Developer experience and workbench | Baseline | CLI/TUI, control protocol, ACP/SDK, Emacs, diagnostics, inspect/replay tools exist; workbench read models and consoles remain |
 | RFC-0020 | Testing, simulation and reliability | Baseline | Deterministic offline suites, recorded-provider fixtures, fault-injection/security/stress/property/portability tests exist; reusable `ailh-testing` simulation DSL and scenario contracts remain |
 | RFC-0021 | Workflow, planning and durable execution | Baseline | Sequential and versioned DAG workflows, durable events/projections, approvals, timers/signals, retries/compensation; documented parser limitation |
@@ -152,6 +152,12 @@ Implementation tasks remain tracked in M37–M48.
   scripts, and canonical `:version`/`:configuration`/`:bundles`/`:plugins`
   profiles; verified by boot, composition, management, services, conformance,
   acceptance, and architecture suites.
+- [x] P0-4 boundary freeze: Runtime instance lifecycle is host orchestration
+  (`ailh-boot`/`ailh-services`, future `ailh-operations`), not a Kernel
+  component; Kernel exposes only kernel start/stop and
+  Context/Scope/Fiber/Effect/Service/Event/Plugin mechanisms; RFC-0018 runtime
+  leases/fencing, worker registry, and scheduler recovery belong to future
+  `ailh-operations`/existing `ailh-persistence` plugin capabilities.
 - Owner/interface/dependency boundaries: [Future RFC Module Map](future-module-map.md).
 
 ### M37 — Agent run lifecycle and domain model convergence (baseline)
@@ -276,11 +282,14 @@ Implementation tasks remain tracked in M37–M48.
 ### M47 — Deployment, operations, and high availability (baseline)
 
 - [ ] Add `ailh-operations`: deployment/upgrade/backup/restore/rolling/
-  blue-green primitives, supervision, worker registration, scheduler recovery
-  coordination and explicit HA ownership/failover.
+  blue-green primitives, supervision, runtime lease/fencing coordination,
+  worker registry, scheduler recovery coordination and explicit HA
+  ownership/failover; operate through host-owned Runtime instance lifecycle
+  (`ailh-boot`/`ailh-services`) and `ailh-persistence` lease records.
 - [ ] Promote runtime leases/epoch fencing and health/readiness into
   lifecycle-coordinated operations while keeping single-node local execution
-  the default; optional relational persistence backends remain opt-in.
+  the default; optional relational persistence backends remain opt-in; Kernel
+  adds no runtime manager, lease, scheduler, or worker-registry primitives.
 - Owner/interface/dependency boundaries: [Future RFC Module Map](future-module-map.md).
 
 ### M48 — Skills, tool discovery, and capability marketplace (baseline)
