@@ -10,7 +10,7 @@
 | Version | 0.1.0 |
 | Created | 2026-12-22 |
 | Scope | Common Lisp-native Agent Harness |
-| Dependent Specifications | RFC-0001, RFC-0002, RFC-0003, RFC-0004, RFC-0005, RFC-0008, RFC-0009, RFC-0011, RFC-0012, RFC-0013, RFC-0014, RFC-0015, RFC-0020, RFC-0021, RFC-0023 |
+| Dependent Specifications | RFC-0008, RFC-0009, RFC-0012, RFC-0014, RFC-0015, RFC-0021, RFC-0023 |
 | Architecture | Modular Monolith implementation layers with All-Plugin Runtime composition |
 | Core Modules | Governance, Human Oversight, Policy Lifecycle, Risk Management, Approval, Compliance |
 

@@ -565,3 +565,26 @@
       (dolist (banned '("make-agent-instance" "initialize-agent"))
         (is (not (search banned (cdr entry)))
             "RFC ~A still uses legacy Agent API ~A" (car entry) banned)))))
+
+(test rfc-dependencies-declare-direct-contracts-only
+  (let ((expected '((14 . (5 6 7 8 9 11 12 13))
+                    (16 . (2 5 7 8 9 12 14 15 23 24 25))
+                    (17 . (6 8 9 11 12 14 15))
+                    (18 . (5 8 12 15 17 25 28))
+                    (19 . (6 7 8 9 12 13 14 15 16 17 18 25))
+                    (20 . (7 8 9 11 12 14 15 17 18))
+                    (21 . (5 8 9 11 12 14 15 17))
+                    (22 . (8 9 12 13 14 15 21 23))
+                    (23 . (8 9 11 12 13 14 15))
+                    (24 . (8 9 12 14 15 21 23)))))
+    (dolist (entry expected)
+      (let* ((number (car entry))
+             (file (find number (%r0-rfc-pathnames)
+                         :key #'%r0-rfc-number))
+             (deps (remove-duplicates
+                    (loop for line in (%r0-rfc-dependency-lines file)
+                          append (%r0-rfc-numbers-in-line line)))))
+        (is (equal (sort (copy-list deps) #'<)
+                   (sort (copy-list (cdr entry)) #'<))
+            "RFC-~4,'0D must declare only direct contract dependencies; got ~S"
+            number deps)))))

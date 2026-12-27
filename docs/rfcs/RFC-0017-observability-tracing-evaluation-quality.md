@@ -6,7 +6,7 @@
 - **Target Implementation**: Common Lisp / SBCL / CLOS
 - **Architecture**: Modular Monolith implementation layers with All-Plugin Runtime composition
 - **Persistence**: PostgreSQL
-- **Dependencies**: RFC-0001, RFC-0002, RFC-0003, RFC-0004, RFC-0005, RFC-0006, RFC-0008, RFC-0009, RFC-0011, RFC-0012, RFC-0013, RFC-0014, RFC-0015, RFC-0016
+- **Dependencies**: RFC-0006, RFC-0008, RFC-0009, RFC-0011, RFC-0012, RFC-0014, RFC-0015
 - **Related RFCs**: RFC-0006 Model Gateway, RFC-0009 Agent Runtime, RFC-0011 Multi-Agent Orchestration, RFC-0012 Execution Backend and Security Isolation, RFC-0013 Memory Architecture, RFC-0014 Agent DSL, RFC-0015 Persistence Substrate, RFC-0016 Development Environment and REPL Integration, RFC-0025 Lisp Image and Live Programming
 
 ---

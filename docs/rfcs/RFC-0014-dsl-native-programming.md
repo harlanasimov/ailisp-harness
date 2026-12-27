@@ -10,7 +10,7 @@
 - **Macro System:** Common Lisp Macros
 - **Module System:** ASDF
 - **Architecture:** Modular Monolith implementation layers with All-Plugin Runtime composition
-- **Dependencies:** RFC-0001, RFC-0002, RFC-0003, RFC-0004, RFC-0005, RFC-0006, RFC-0008, RFC-0009, RFC-0011, RFC-0012, RFC-0013
+- **Dependencies:** RFC-0005, RFC-0006, RFC-0007, RFC-0008, RFC-0009, RFC-0011, RFC-0012, RFC-0013
 
 ---
 
@@ -2189,7 +2189,7 @@ The initial implementation of RFC-0014 must at least satisfy:
 14. Definition updates support atomic switching.
 15. Active Runs use immutable Definition Snapshots.
 16. Definitions can be inspected and debugged through the REPL.
-17. The DSL can integrate with RFC-0001 through RFC-0013.
+17. The DSL can integrate with the direct contract RFCs declared in its dependency header.
 18. Untrusted code cannot bypass RFC-0012 through the DSL.
 19. Security Policies and Capabilities are not allowed to bypass authorization through ordinary DSL updates.
 20. Failed Definition updates can be rolled back.

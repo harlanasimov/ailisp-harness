@@ -9,7 +9,7 @@
 - **Object Model**: CLOS
 - **Architecture**: Modular Monolith implementation layers with All-Plugin Runtime composition
 - **Persistence**: PostgreSQL
-- **Dependencies**: RFC-0001, RFC-0002, RFC-0003, RFC-0004, RFC-0005, RFC-0006, RFC-0008, RFC-0009, RFC-0011, RFC-0012, RFC-0013, RFC-0014, RFC-0015, RFC-0016, RFC-0017, RFC-0018, RFC-0019, RFC-0020, RFC-0021
+- **Dependencies**: RFC-0008, RFC-0009, RFC-0012, RFC-0013, RFC-0014, RFC-0015, RFC-0021, RFC-0023
 
 ---
 

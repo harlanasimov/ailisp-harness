@@ -7,7 +7,7 @@
 - **Architecture**: Modular Monolith implementation layers with All-Plugin Runtime composition + Isolated Execution Workers
 - **Primary Database**: PostgreSQL
 - **Deployment Model**: Single Node → Multi-Node → High Availability
-- **Dependencies**: RFC-0001, RFC-0002, RFC-0003, RFC-0004, RFC-0005, RFC-0006, RFC-0008, RFC-0009, RFC-0011, RFC-0012, RFC-0013, RFC-0014, RFC-0015, RFC-0016, RFC-0017
+- **Dependencies**: RFC-0005, RFC-0008, RFC-0012, RFC-0015, RFC-0017, RFC-0025, RFC-0028
 
 ---
 
@@ -15,7 +15,7 @@
 
 This RFC defines the production deployment, operations and maintenance, release and upgrade, high availability, fault recovery, and capacity management architecture for AILisp Harness.
 
-RFC-0001 through RFC-0017 have established the core capabilities of AILisp Harness:
+The foundational and capability RFCs have established the core capabilities of AILisp Harness:
 
 - Runtime Architecture.
 - Model Gateway.

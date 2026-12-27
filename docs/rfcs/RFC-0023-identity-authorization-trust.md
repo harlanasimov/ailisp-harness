@@ -10,7 +10,7 @@
 | Version | 0.1.0 |
 | Created Date | 2026-12-22 |
 | Scope | Common Lisp-native Agent Harness |
-| Dependencies | RFC-0001, RFC-0002, RFC-0003, RFC-0004, RFC-0005, RFC-0008, RFC-0009, RFC-0011, RFC-0012, RFC-0013, RFC-0014, RFC-0015, RFC-0016, RFC-0017, RFC-0018, RFC-0020, RFC-0021, RFC-0022 |
+| Dependencies | RFC-0008, RFC-0009, RFC-0011, RFC-0012, RFC-0013, RFC-0014, RFC-0015 |
 | Architecture | Modular Monolith implementation layers with All-Plugin Runtime composition |
 | Core Modules | Identity, Authorization, Trust, Tenant, Delegation, Governance |
 
@@ -58,7 +58,7 @@ An Agent cannot declare its own identity, create permissions, elevate its trust 
 
 ## 2.1 Problems Faced by Existing Agent Architectures
 
-RFC-0001 - RFC-0022 have established infrastructure including Agent Runtime, Tools, Plugins, Memory, Workflow, Execution, Skills, and the Marketplace.
+Existing Harness infrastructure includes Agent Runtime, Tools, Plugins, Memory, Workflow, Execution, Skills, and the Marketplace.
 
 However, these modules require a unified security subject system.
 

@@ -69,6 +69,7 @@ service-provider domains rather than hardwired runtime modules.
 
 - Canonical filename: `RFC-NNNN-topic.md`.
 - RFC numbering follows architecture and implementation dependency order; insert new RFCs in dependency order with a documented migration when renumbering is required.
+- RFC `Dependencies` / `Depends On` headers list only the contract RFCs directly consumed by that RFC's normative interfaces; background, integration, or later references belong in relationship sections or `Related Specifications`, not in the dependency list.
 - RFCs retain consistent heading structure, section numbering, and fenced code blocks.
 - Code, diagrams, protocol fields, identifiers, and DSL examples remain unchanged.
 - RFC-0000–0001, RFC-0002–0007, RFC-0009–0010, and RFC-0025–0030 were drafted in English; RFC-0008 and RFC-0011–0024 were originally drafted in Chinese and translated to English. The English `.md` files are canonical.

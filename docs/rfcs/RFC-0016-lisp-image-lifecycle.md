@@ -7,8 +7,8 @@
 - **Created:** 2026-12-22
 - **Target Implementation:** Common Lisp / SBCL / CLOS
 - **Architecture:** Modular Monolith implementation layers with All-Plugin Runtime composition
-- **Dependencies:** RFC-0001, RFC-0002, RFC-0003, RFC-0004, RFC-0005, RFC-0008, RFC-0009, RFC-0012, RFC-0014, RFC-0015
-- **Related Specifications:** RFC-0017 Observability, RFC-0018 Deployment and Operations, RFC-0019 Developer Experience and Workbench, RFC-0023 Identity and Authorization, RFC-0024 Governance, RFC-0025 Lisp Image and Live Programming, RFC-0028 Execution Recovery, RFC-0030 Runtime Isolation
+- **Dependencies:** RFC-0002, RFC-0005, RFC-0007, RFC-0008, RFC-0009, RFC-0012, RFC-0014, RFC-0015, RFC-0023, RFC-0024, RFC-0025
+- **Related Specifications:** RFC-0017 Observability, RFC-0018 Deployment and Operations, RFC-0019 Developer Experience and Workbench, RFC-0028 Execution Recovery, RFC-0030 Runtime Isolation
 
 ## 1. Abstract
 
