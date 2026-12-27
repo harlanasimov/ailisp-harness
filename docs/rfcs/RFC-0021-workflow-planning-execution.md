@@ -17,7 +17,7 @@
 
 This document defines the Agent Workflow, Planning, and Durable Execution system of the AILisp Harness.
 
-Agent Runtime (RFC-0007) is responsible for the execution loop of a single Agent Run; Multi-Agent Orchestration (RFC-0011) is responsible for coordination among multiple Agents; Persistence and Recovery (RFC-0015) is responsible for persisted state, event recording, and recovery mechanisms.
+Agent Runtime (RFC-0009) is responsible for the execution loop of a single Agent Run; Multi-Agent Orchestration (RFC-0011) is responsible for coordination among multiple Agents; Persistence and Recovery (RFC-0015) is responsible for persisted state, event recording, and recovery mechanisms.
 
 However, complex tasks typically span multiple Agent Runs, Tool Invocations, external systems, human approvals, and long time windows. A single Agent Loop or a simple task queue is insufficient to manage these tasks reliably.
 
@@ -55,7 +55,7 @@ Core principle:
 
 ## 2.1 A Single Agent Run Is Not Equivalent to a Complex Task
 
-The Agent Run defined in RFC-0007 is suitable for executing a relatively complete Agent task.
+The Agent Run defined in RFC-0009 is suitable for executing a relatively complete Agent task.
 
 However, a complex task may contain:
 
@@ -157,7 +157,7 @@ RFC-0021 MUST implement:
 
 This RFC does not attempt to:
 
-1. Replace the Agent Loop of RFC-0007.
+1. Replace the Agent Loop of RFC-0009.
 2. Replace the Multi-Agent Coordination of RFC-0011.
 3. Redefine the persistence and event log protocols of RFC-0015.
 4. Redefine the Security Manager of RFC-0012.
@@ -251,7 +251,7 @@ Relationship between Task and Workflow Step:
 - One Task may be associated with multiple Agent Runs, for example when it is reassigned after a failure.
 - One Workflow may contain multiple Tasks.
 
-The business state of a Task follows the definitions in RFC-0007 and RFC-0015.
+The business state of a Task follows the definitions in RFC-0009 and RFC-0015.
 
 ## 4.6 Durable Execution
 
@@ -2625,8 +2625,8 @@ workflow_recovery_records
 | Plan | Planning Service |
 | Step Instance | Workflow Service |
 | Activity | Workflow Activity Manager |
-| Agent Run | RFC-0007 / RFC-0015 |
-| Task | RFC-0007 / RFC-0015 |
+| Agent Run | RFC-0009 / RFC-0015 |
+| Task | RFC-0009 / RFC-0015 |
 | Event Log | RFC-0015 |
 | Checkpoint | RFC-0015 / Workflow Service |
 | Approval | Approval Manager |
@@ -3484,7 +3484,7 @@ Once the RFC-0021 implementation is complete, at least the following MUST be sat
 |---|---|
 | RFC-0001 | Runtime, Scheduler, Event Bus, Service Architecture |
 | RFC-0006 | Model Gateway, Message IR, Planner Model Calls |
-| RFC-0007 | Agent Runtime, Agent Run, Context, Checkpoint |
+| RFC-0009 | Agent Runtime, Agent Run, Context, Checkpoint |
 | RFC-0008 | Workflow Engine, Activity, Planner Plugin |
 | RFC-0011 | Multi-Agent Coordination, Task Delegation, Handoff |
 | RFC-0012 | Capability, Policy, Execution Profile, Approval Security |

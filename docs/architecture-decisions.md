@@ -232,7 +232,7 @@ Capability, and discovery never grants invocation permission.
 
 ## D25 — Execute agents as bounded Runs with replaceable Agent Loops
 
-RFC-0009 separates Agent definition from Run execution: every Run has unique
+RFC-0007 separates Agent definition from Run execution: every Run has unique
 identity, lifecycle, Context, Scope, cancellation signal, execution limits,
 observable events, and a terminal state. The Run Manager owns lifecycle
 validation and cleanup; Agent Loop implementations are replaceable through
@@ -427,7 +427,7 @@ canonical `:version`/`:configuration`/`:bundles`/`:plugins` format.
 
 ## D40 — Make the Run Manager the sole owner of Run lifecycle state
 
-RFC-0009 replaces the baseline `agent-run-state`/`src/agent/lifecycle/registry.lisp`
+RFC-0007 replaces the baseline `agent-run-state`/`src/agent/lifecycle/registry.lisp`
 Run state with a versioned `:run-manager` service contract in
 `ailh-agent-protocol`, implemented by `ailh-agent-runtime` and provided by the
 `:core/run-manager` plugin. `:agent-registry` owns immutable Agent definitions
@@ -465,7 +465,7 @@ not implicitly delete associated entities; retention policies are explicit.
 
 ## D42 — Put model gateway, agent runtime, and context behind service/effect contracts
 
-RFC-0006/0007 contracts are provider-neutral and effect-mediated. `ailh-llm`
+RFC-0006/0009 contracts are provider-neutral and effect-mediated. `ailh-llm`
 owns message IR, model request/response/stream, capability negotiation,
 gateway/routing/middleware and provider-registry protocols; concrete provider
 payloads/credentials stay in `ailh-llm-providers` plugins. `ailh-agent-runtime`

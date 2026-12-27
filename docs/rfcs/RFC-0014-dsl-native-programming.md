@@ -239,7 +239,7 @@ For example:
 
 This declares the Agent's model, tools, and memory scope.
 
-The concrete Agent Loop is still implemented by RFC-0007.
+The concrete Agent Loop is still implemented by RFC-0009.
 
 ### 4.2 Runtime Should Be Object-Oriented
 
@@ -705,7 +705,7 @@ An Agent Definition should contain:
 
 An Agent Definition does not directly store runtime state.
 
-Agent Instances and Agent Runs are managed by RFC-0007.
+Agent Instances and Agent Runs are managed by RFC-0009.
 
 ### 7.3 Agent Composition
 
@@ -762,7 +762,7 @@ Run:
   :input "Research Lisp Machine architecture.")
 ```
 
-The detailed semantics of the run interface follow RFC-0007.
+The detailed semantics of the run interface follow RFC-0009.
 
 ---
 

@@ -236,10 +236,10 @@ modules are created only when their RFC phase starts.
 | `ailh-llm-providers` | L2 provider | Retain | Model providers (RFC-0006) | Concrete provider adapters; never imported by core capability packages |
 | `ailh-agent-protocol` | L2 protocol | Retain | Agent Run protocol (RFC-0007/0009) | Stable Run Manager / Agent Loop / delegation contracts |
 | `ailh-agent` | L2 | Rename, merge | Agent Runtime (RFC-0007/0009) | Rename to `ailh-agent-runtime`; merge `ailh-agent-lifecycle` into it |
-| `ailh-agent-lifecycle` | L2 | Merge, delete | Agent Runtime (RFC-0009) | Merge definitions/instances/runs/manager/scheduler into `ailh-agent-runtime` |
-| `ailh-agent-codec` | L2 | Retain | Session/agent codecs (RFC-0009/0015) | Event and session codec contracts remain independent from runtime implementation |
-| `ailh-context` | L2 | Retain | Context management (RFC-0007) | Prompt sections, budgets, compaction/spill, workspace instructions |
-| `ailh-context-bridge` | L2 | Retain | Context governor (RFC-0007) | Session/event specializations and context controller plugin |
+| `ailh-agent-lifecycle` | L2 | Merge, delete | Agent Runtime (RFC-0007) | Merge definitions/instances/runs/manager/scheduler into `ailh-agent-runtime` |
+| `ailh-agent-codec` | L2 | Retain | Session/agent codecs (RFC-0007/0015) | Event and session codec contracts remain independent from runtime implementation |
+| `ailh-context` | L2 | Retain | Context management (RFC-0009) | Prompt sections, budgets, compaction/spill, workspace instructions |
+| `ailh-context-bridge` | L2 | Retain | Context governor (RFC-0009) | Session/event specializations and context controller plugin |
 | `ailh-session` | L2 | Retain (decouple) | Session domain (RFC-0010) | Remove `ailh-agent`/`ailh-llm` dependencies; Session is independent of Run state |
 | `ailh-content` | L2 | Retain | Artifact/Content domain (RFC-0010) | Owns content/artifact identity, stores, spill, and attachment contracts; remove `ailh-llm` dependency |
 | `ailh-workspace` | L2 | New | Workspace domain (RFC-0010) | Separate module for Workspace identity, ownership, resources, and lifecycle |
@@ -449,9 +449,9 @@ evaluate identity or policy; authorization and governance remain separate and
 only narrow or deny. No new protocol, registry, package, or feature
 implementation is part of this seam definition.
 
-### Runtime architecture contracts and seams (RFC-0002–RFC-0005, RFC-0009–RFC-0010, RFC-0025–RFC-0030)
+### Runtime architecture contracts and seams (RFC-0002–RFC-0005, RFC-0007–RFC-0010, RFC-0025–RFC-0030)
 
-RFC-0002–RFC-0005 and RFC-0009–RFC-0010, together with RFC-0025–RFC-0030,
+RFC-0002–RFC-0005 and RFC-0007–RFC-0010, together with RFC-0025–RFC-0030,
 define the kernel, plugin-runtime, composition, agent-run, domain-model,
 live-programming, self-modification, recursive-inference, recovery,
 capability-discovery, and isolation contracts that refine the current
@@ -468,7 +468,7 @@ security boundaries.
 | RFC-0008 | Plugin packaging, manifest schema, lifecycle entry points, dependency ordering, and controlled recovery | `ailh-kernel` manifest/plugin-manager/loader, `ailh-boot` core catalog and plugin tree, `ailh-management` plugin store; R2 manifest v2 plus discovery/register/resolve/initialize/activate/deactivate/stop/unload/restart/recover |
 | RFC-0004 | Service registry lifecycle/replacement and typed event dispatch/delivery semantics | `ailh-kernel` registry/event bus, `ailh-event-catalog`; R3 implements explicit service states/dependency constraints/consumer-impact replacement, event metadata/filters/async dispatch/failure isolation/authorization, and explicit in-memory delivery semantics |
 | RFC-0005 | Plugin composition, profiles, bundles, configuration precedence, lock manifests, profile switching | `ailh-boot` (composition/lock/profile switching), `ailh-config`, narrow `ailh-management`; R4 implements Bundle/Profile/Composition/Plan/Lock models, deterministic recursive bundle resolution, fixed five-tier precedence, governed resolution, life-cycle activation/deactivation, diff-based profile switching with active-execution protection and rollback, and schema-version 1 lock manifests; `ailh-services` is the runtime-config consumer and canonical profile-file facade |
-| RFC-0009 | Agent run lifecycle, run manager, replaceable agent loop, limits, run events | `ailh-agent-protocol`; baseline `ailh-agent`/`ailh-agent-lifecycle`, target `ailh-agent-runtime` |
+| RFC-0007 | Agent run lifecycle, run manager, replaceable agent loop, limits, run events | `ailh-agent-protocol`; baseline `ailh-agent`/`ailh-agent-lifecycle`, target `ailh-agent-runtime` |
 | RFC-0010 | Session, workspace, task, and artifact domain model | `ailh-session`, `ailh-content`, `ailh-persistence`; target `ailh-workspace` and `ailh-task`; `ailh-orchestration` consumes `ailh-task` |
 | RFC-0025 | Lisp image lifecycle, live programming, definition management, runtime introspection | `ailh-kernel` introspection; future `ailh-image` and `ailh-devtools` |
 | RFC-0026 | Governed self-modification, validation pipeline, deployment, rollback/recovery | future `ailh-change` over `ailh-image`, `ailh-security`, `ailh-governance`, and `ailh-persistence` |
@@ -700,7 +700,7 @@ manifest, and effective services. Example profiles use the canonical
 The Phase 2 service, event, effect, domain, and module contracts are frozen in
 [Phase 2 contracts](phase-2-contracts.md) and ADR D40–D45:
 
-- RFC-0009 defines `:run-manager` as the sole Run lifecycle authority over the
+- RFC-0007 defines `:run-manager` as the sole Run lifecycle authority over the
   `created → queued → starting → running ↔ waiting → finalizing` state machine,
   terminal outcomes (`completed`, `failed`, `cancelled`, `timed-out`),
   replaceable `:agent-loop`, Run events, Scope/cancellation cleanup, and bounded
@@ -709,7 +709,7 @@ The Phase 2 service, event, effect, domain, and module contracts are frozen in
   (`ailh-task`), and Artifact (`ailh-content`) as independent L2 domains with
   stable-ID links; Artifact stays in `ailh-content` and no `ailh-artifact`
   package is added.
-- RFC-0006/0007 route model requests, tool calls, context snapshots, and Agent
+- RFC-0006/0009 route model requests, tool calls, context snapshots, and Agent
   Runtime operations through `:model-gateway`, `:context-controller`,
   `:tool-executor`, and Effect contracts; providers remain replaceable plugins.
 - RFC-0012/0030 separate Security Manager authorization, Execution Service
@@ -963,7 +963,7 @@ typed event handling, health reporting, and reversible cleanup.
   refinements for the minimal kernel, plugin lifecycle, and service/event
   contracts (RFC-0002–RFC-0004), profiles/bundles and capability discovery
   (RFC-0005/RFC-0029), agent runs, domain entities, recursive inference, and
-  checkpoint/undo/recovery (RFC-0009/RFC-0010/RFC-0027/RFC-0028), and live
+  checkpoint/undo/recovery (RFC-0007/RFC-0010/RFC-0027/RFC-0028), and live
   programming, self-modification, and runtime isolation
   (RFC-0025/RFC-0026/RFC-0030) remain future modules mapped in the
   [Future RFC Module Map](future-module-map.md).

@@ -8,7 +8,7 @@
 - **Target Implementation:** Common Lisp / SBCL / CLOS
 - **Primary Database:** PostgreSQL
 - **Architecture:** Modular Monolith implementation layers with All-Plugin Runtime composition
-- **Dependencies:** RFC-0001, RFC-0006, RFC-0007, RFC-0008, RFC-0011, RFC-0012, RFC-0013, RFC-0014
+- **Dependencies:** RFC-0001, RFC-0006, RFC-0009, RFC-0008, RFC-0011, RFC-0012, RFC-0013, RFC-0014
 
 ---
 
@@ -64,7 +64,7 @@ The system MUST support:
 
 This RFC is not responsible for:
 
-- Redefining the complete execution loop of the Agent Runtime (RFC-0007).
+- Redefining the complete execution loop of the Agent Runtime (RFC-0009).
 - Redefining Multi-Agent Orchestration (RFC-0011).
 - Redefining Tool Security and Execution Isolation (RFC-0012).
 - Redefining Memory Retrieval and the Knowledge Graph (RFC-0013).
@@ -242,7 +242,7 @@ At minimum, the following must be persisted:
 - Recovery Attempt
 - Idempotency Record
 
-Agent Runtime objects defined by RFC-0007 must be associated with these persistent records through stable IDs.
+Agent Runtime objects defined by RFC-0009 must be associated with these persistent records through stable IDs.
 
 ---
 
@@ -462,7 +462,7 @@ CREATE TABLE tasks (
 );
 ```
 
-Task states are constrained by the lifecycles defined in RFC-0007 and RFC-0011.
+Task states are constrained by the lifecycles defined in RFC-0009 and RFC-0011.
 
 The database must reject illegal state transitions, at least by enforcing validation at the Repository layer.
 
@@ -2206,14 +2206,14 @@ The Event Log and Immutable Definition Snapshots must not be modified through or
 |---|---|
 | RFC-0001 | Runtime Lifecycle, Event Bus, Runtime Context |
 | RFC-0006 | Message IR, Model Request/Response, Stream Event Protocol |
-| RFC-0007 | Agent Run, Turn, Step, Context Snapshot, Checkpoint, Handoff |
+| RFC-0009 | Agent Run, Turn, Step, Context Snapshot, Checkpoint, Handoff |
 | RFC-0008 | Plugin Lifecycle, Plugin Version, Migration |
 | RFC-0011 | Multi-Agent Task, Workflow, Coordination, Handoff |
 | RFC-0012 | Execution Session, Security Audit, Capability, Reconciliation |
 | RFC-0013 | Memory Record, Episode, Knowledge Graph, Consolidation |
 | RFC-0014 | Definition, Definition Snapshot, DSL, Live Programming |
 
-### 22.1 RFC-0007
+### 22.1 RFC-0009
 
 The Agent Runtime no longer treats in-memory Agent Run state as the sole state.
 

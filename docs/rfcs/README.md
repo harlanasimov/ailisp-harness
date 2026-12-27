@@ -16,7 +16,7 @@ quality and governance capabilities (RFC-0006–RFC-0024), and live programming,
 evolution, recursive inference, recovery, capability discovery and production
 isolation (RFC-0025–RFC-0030). Later RFCs build on the contracts and boundaries
 defined earlier unless their relationship section explicitly narrows the scope.
-The runtime architecture series (RFC-0002–RFC-0005, RFC-0009–RFC-0010,
+The runtime architecture series (RFC-0002–RFC-0005, RFC-0007–RFC-0010,
 RFC-0025–RFC-0030) remains consistent with the All-Plugin composition model.
 Phase 2 implementation interfaces derived from RFC-0006, RFC-0007, RFC-0009,
 RFC-0010, RFC-0012, RFC-0015, RFC-0021, RFC-0022, RFC-0028, and RFC-0030 are
@@ -39,9 +39,9 @@ service-provider domains rather than hardwired runtime modules.
 | RFC-0004 | [RFC-0004](./RFC-0004-service-event.md) | Service Registry and Event System | Proposed |
 | RFC-0005 | [RFC-0005](./RFC-0005-profiles-bundles.md) | Plugin Composition, Profiles and Bundles | Proposed |
 | RFC-0006 | [RFC-0006](./RFC-0006-gateway-provider.md) | Model Gateway and Provider Protocol | Draft |
-| RFC-0007 | [RFC-0007](./RFC-0007-runtime-context.md) | Agent Runtime and Context Management | Draft |
+| RFC-0007 | [RFC-0007](./RFC-0007-agent-runtime-lifecycle.md) | Agent Execution Runtime and Run Lifecycle | Proposed |
 | RFC-0008 | [RFC-0008](./RFC-0008-plugin-lifecycle.md) | Plugin Packaging and Lifecycle | Draft |
-| RFC-0009 | [RFC-0009](./RFC-0009-agent-runtime-lifecycle.md) | Agent Execution Runtime and Run Lifecycle | Proposed |
+| RFC-0009 | [RFC-0009](./RFC-0009-runtime-context.md) | Agent Runtime and Context Management | Draft |
 | RFC-0010 | [RFC-0010](./RFC-0010-session-workspace-task.md) | Session, Workspace, Task and Artifact Domain Model | Proposed |
 | RFC-0011 | [RFC-0011](./RFC-0011-orchestration-coordination.md) | Multi-Agent Orchestration and Coordination | Draft |
 | RFC-0012 | [RFC-0012](./RFC-0012-execution-isolation.md) | Execution Backend and Security Isolation | Draft |

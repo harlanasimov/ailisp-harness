@@ -2359,7 +2359,7 @@ test_artifact_references
 | Test Result | Test Service |
 | Evaluation Result | RFC-0017 Evaluation Service |
 | Trace | RFC-0017 Observability |
-| Agent Run | RFC-0007 / RFC-0015 |
+| Agent Run | RFC-0009 / RFC-0015 |
 | Definition | RFC-0014 |
 | Fault Experiment | Fault Injection Service |
 | Execution Session | RFC-0012 |
@@ -2877,7 +2877,7 @@ After the implementation of RFC-0020 is complete, the following must be satisfie
 |---|---|
 | RFC-0001 | Runtime Architecture, Event Bus, Dependency Management |
 | RFC-0006 | Model Provider Contract, Message IR, Stream Testing |
-| RFC-0007 | Agent Loop, State Machine, Context, Checkpoint |
+| RFC-0009 | Agent Loop, State Machine, Context, Checkpoint |
 | RFC-0008 | Plugin Contract, Lifecycle Testing |
 | RFC-0011 | Multi-Agent Coordination, Handoff Testing |
 | RFC-0012 | Security Testing, Capability, Execution Isolation |

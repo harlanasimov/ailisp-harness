@@ -140,7 +140,7 @@
    #:subagent-run-result-tool-call-count #:subagent-run-result-budget-exceeded-p #:subagent-run-result-agent #:subagent-run-result-context
    #:make-isolated-subagent-context #:run-subagent #:run-subagent-tasks #:subagent-run-result-name
    #:subagent-run-result-session-id #:subagent-run-result-depth #:subagent-run-result-forked-p
-   ;; Task DAG and RFC-0007 task lifecycle
+   ;; Task DAG and RFC-0010 task lifecycle
    #:task-result #:make-task-result #:task-result-task-id #:task-result-status
    #:task-result-content #:task-result-artifacts #:task-result-metadata #:task-result-from-plist
    #:task-record #:task-id #:task-title #:task-description #:task-status

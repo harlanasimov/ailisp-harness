@@ -2867,7 +2867,7 @@ Reason:
 
 The following RFCs SHOULD build on this specification:
 
-- **RFC-0007:** Agent Runtime and Context Management.
+- **RFC-0009:** Agent Runtime and Context Management.
 - **RFC-0008:** Plugin Packaging and Lifecycle.
 - **RFC-0011:** Multi-Agent Orchestration.
 - **RFC-0012:** Execution Backend and Security.

@@ -6,7 +6,7 @@
 - **Architecture:** Modular Monolith implementation layers with All-Plugin Runtime composition; shared Runtime, multi-Agent, task-oriented Orchestration
 - **Object Model:** CLOS
 - **Persistence:** PostgreSQL
-- **Dependencies:** RFC-0001, RFC-0006, RFC-0007, RFC-0008
+- **Dependencies:** RFC-0001, RFC-0006, RFC-0009, RFC-0008
 
 ---
 
@@ -197,7 +197,7 @@ This RFC defines:
 
 | Area | Specification |
 |---|---|
-| Single-Agent lifecycle and Agent Loop | RFC-0007 |
+| Single-Agent lifecycle and Agent Loop | RFC-0009 |
 | Plugin Packaging and Lifecycle | RFC-0008 |
 | Model Provider and Message IR | RFC-0006 |
 | Tool execution and permissions | Tool Runtime / RFC-0012 |
@@ -277,7 +277,7 @@ The Multi-Agent Runtime consists of the following components:
               |           |           |
            Agent A     Agent B     Agent C
               |           |           |
-           Agent Runtime (RFC-0007)
+           Agent Runtime (RFC-0009)
                           |
                   Shared Runtime Services
                           |
@@ -318,7 +318,7 @@ Responsible for controlling the entire multi-Agent collaboration flow.
 
 ### Agent Runtime
 
-The actual execution engine of each Agent, defined by RFC-0007.
+The actual execution engine of each Agent, defined by RFC-0009.
 
 ---
 
@@ -1081,7 +1081,7 @@ Delegation must create a formal Task Assignment.
 
 Handoff means the transfer of execution control from one Agent Run to another Agent Run.
 
-Handoff must follow RFC-0007.
+Handoff must follow RFC-0009.
 
 ```text
 Agent A Run
@@ -1563,7 +1563,7 @@ When an Agent fails:
 7. Notify the Coordinator.
 8. Publish an event.
 
-If an Agent crashes while performing external side effects, the Idempotency and Indeterminate Execution handling rules of RFC-0007 must be followed.
+If an Agent crashes while performing external side effects, the Idempotency and Indeterminate Execution handling rules of RFC-0009 must be followed.
 
 ---
 
@@ -1889,7 +1889,7 @@ It will be extended later based on actual recovery requirements.
                :policy policy)
 ```
 
-The Checkpoint, state transition, and recovery of the actual Handoff are executed by the Agent Runtime interfaces of RFC-0007.
+The Checkpoint, state transition, and recovery of the actual Handoff are executed by the Agent Runtime interfaces of RFC-0009.
 
 ---
 
@@ -2248,9 +2248,9 @@ multi-agent.protocol
        +---- orchestration
 ```
 
-The Multi-Agent modules depend on the Agent Runtime Protocol of RFC-0007.
+The Multi-Agent modules depend on the Agent Runtime Protocol of RFC-0009.
 
-RFC-0007 must not depend in reverse on the Multi-Agent Orchestration implementation.
+RFC-0009 must not depend in reverse on the Multi-Agent Orchestration implementation.
 
 ---
 
@@ -2515,7 +2515,7 @@ Cross-process and remote Agent collaboration is supported.
 | Scheduling | Shared Scheduler |
 | Communication | Structured Message Protocol |
 | Message Delivery | At-least-once + Idempotency |
-| Handoff | RFC-0007 Handoff Contract |
+| Handoff | RFC-0009 Handoff Contract |
 | Shared Context | Versioned Artifacts |
 | Aggregation | Pluggable Aggregator |
 | Supervision | Agent Supervisor |
@@ -2541,7 +2541,7 @@ RFC-0008: Plugin Lifecycle        RFC-0006: Model Gateway
        +----------------+---------------+
                         |
                         v
-                RFC-0007: Agent Runtime
+                RFC-0009: Agent Runtime
                         |
                         v
              RFC-0011: Multi-Agent

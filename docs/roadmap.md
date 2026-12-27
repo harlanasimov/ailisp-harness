@@ -60,9 +60,9 @@ definition are recorded in [Architecture decisions](architecture-decisions.md).
 | RFC-0004 | Service registry and event system | Refactored | R3 implements closed service lifecycle states (Registered/Initialized/Available/Unavailable/Failed/Unregistered, only Available resolvable), full service definition fields, required/optional dependency constraints and cycle detection, controlled replacement with compatibility/consumer-impact checks and fail-safe behavior, governance authorizers, immutable runtime-event metadata, event contract validation, subscription filters/priorities/cleanup, synchronous and asynchronous dispatch, handler failure isolation/reporting, and explicit in-memory delivery semantics |
 | RFC-0005 | Plugin composition, profiles, bundles | Refactored | R4 implements Bundle/Profile/Composition/Plan/Lock Manifest models, recursive versioned bundle resolution, fixed five-tier configuration precedence (Plugin Defaults → Bundle → Profile → Environment → Explicit Runtime Overrides), deterministic dependency/conflict resolution, governed activation with approval hooks, lifecycle activation/deactivation, diff-based profile switching with active-execution protection and rollback, and safe lock-manifest round-trip generation; R5 converges canonical profile-file loading, runtime config assembly, and host composition into `ailh-services`/`ailh-boot`; accepted by `:ailh-composition`, `:ailh-management-m24`, and host composition tests |
 | RFC-0006 | Model Gateway and provider protocol | Baseline | Gateway, message IR, block streaming, providers, credentials, routing/fallback, retries, capability catalogs, token/cost, multimodal blocks |
-| RFC-0007 | Agent Runtime and context management | Baseline | Event-sourced agent loop, state machine, hooks/controls, context governance/budgets/compaction/artifacts, runtime protocol |
+| RFC-0007 | Agent run lifecycle | Baseline | Agent definitions/instances/runs, manager, scheduler, pause/resume, checkpoints, recovery, middleware exist; full Run Manager state set/events (starting/waiting/finalizing/timed out) remain |
 | RFC-0008 | Plugin packaging and lifecycle | Refactored | R2 manifest v2 (Kernel compatibility, dependencies, lifecycle entry points, provided/consumed services, published/subscribed events, configuration, capabilities, permissions, metadata), Plugin Manager Discover/Register/Resolve/Initialize/Activate/Deactivate/Stop/Unload/Restart/Recover, deterministic dependency ordering/cycle detection, shutdown timeouts, failure isolation, controlled recovery, transactional replace/upgrade, and plugin store/management |
-| RFC-0009 | Agent run lifecycle | Baseline | Agent definitions/instances/runs, manager, scheduler, pause/resume, checkpoints, recovery, middleware exist; full Run Manager state set/events (starting/waiting/finalizing/timed out) remain |
+| RFC-0009 | Agent Runtime and context management | Baseline | Event-sourced agent loop, state machine, hooks/controls, context governance/budgets/compaction/artifacts, runtime protocol |
 | RFC-0010 | Session/Workspace/Task/Artifact domain | Baseline | Session log/projections/replay/fork/export, content/artifact stores, task records exist; first-class Workspace domain/lifecycle and retention policy remain |
 | RFC-0011 | Multi-agent orchestration | Baseline | Task DAGs, planning/jobs, groups, coordination strategies, budgets, handoffs, supervisors, blackboard, security-aware selection |
 | RFC-0012 | Execution backend and security isolation | Baseline | Execution service/backends/profiles/quotas, container/remote protocol models, sandbox policy, terminal/browser/computer/worktree adapters exist; concrete container/remote transports and OS-enforced quotas remain |
@@ -87,11 +87,11 @@ definition are recorded in [Architecture decisions](architecture-decisions.md).
 
 ## Phase 2 contract design (R6 — design complete)
 
-R6 freezes the Phase 2 interfaces and ADRs before implementation: RFC-0009 Run
+R6 freezes the Phase 2 interfaces and ADRs before implementation: RFC-0007 Run
 Manager state/events/API replacing the baseline Run registry state; RFC-0010
 Session/Workspace/Task/Artifact ownership including independent
 `ailh-workspace`/`ailh-task` and Artifact staying in `ailh-content`; RFC-0006/
-0007 model gateway/runtime/context under service/event/effect contracts;
+0009 model gateway/runtime/context under service/event/effect contracts;
 RFC-0012/0030 execution backend vs isolation provider boundaries; RFC-0015/0028
 persistence vs recovery boundaries; and RFC-0021/0022 workflow/tool/skill
 adaptation. See [Phase 2 contracts](phase-2-contracts.md) and ADRs D40–D45.
@@ -160,7 +160,7 @@ Implementation tasks remain tracked in M37–M48.
   pause/resume/checkpoint/recovery.
 - [x] Session log/projections/replay/fork/export, content/artifact stores, task
   records.
-- [ ] Align Run lifecycle states/events with RFC-0009
+- [ ] Align Run lifecycle states/events with RFC-0007
   (created/queued/starting/running/waiting/finalizing/terminal including
   timed-out) and independent Run Manager API.
 - [ ] Add first-class `ailh-workspace` domain entity, ownership/access rules,

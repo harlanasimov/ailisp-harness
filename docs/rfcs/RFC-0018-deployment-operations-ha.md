@@ -792,7 +792,7 @@ LIMIT 1;
 
 After claiming a task, the Owner, Lease, and status change must be written in the same transaction.
 
-Actual field and status names should remain consistent with the persistence definitions in RFC-0007 and RFC-0015.
+Actual field and status names should remain consistent with the persistence definitions in RFC-0009 and RFC-0015.
 
 ### 8.3 Task Execution Semantics
 
@@ -1449,7 +1449,7 @@ After restoring the database, the following must be executed:
 
 ### 14.1 Recovery Principles
 
-Agent Run recovery must follow RFC-0007 and RFC-0015.
+Agent Run recovery must follow RFC-0009 and RFC-0015.
 
 This RFC is responsible for integrating it into the deployment fault-handling process.
 
@@ -2639,7 +2639,7 @@ Objective: Establish a complete production operations system.
 |---|---|
 | RFC-0001 | Image, Runtime, Plugin, and basic lifecycle |
 | RFC-0006 | Model Provider Failover, Rate Limit, and Gateway Health |
-| RFC-0007 | Agent Run, Task, Checkpoint, and Recovery |
+| RFC-0009 | Agent Run, Task, Checkpoint, and Recovery |
 | RFC-0008 | Plugin Version, Compatibility, and Lifecycle |
 | RFC-0011 | Multi-Agent Task Ownership and Coordination |
 | RFC-0012 | Worker Isolation, Security Policy, and Execution Reconciliation |

@@ -9,7 +9,7 @@
 - **Object System:** CLOS
 - **Persistence:** PostgreSQL
 - **Architecture:** Modular Monolith implementation layers with All-Plugin Runtime composition
-- **Dependencies:** RFC-0001, RFC-0006, RFC-0007, RFC-0008, RFC-0011, RFC-0012
+- **Dependencies:** RFC-0001, RFC-0006, RFC-0009, RFC-0008, RFC-0011, RFC-0012
 
 ---
 
@@ -102,7 +102,7 @@ This RFC is not responsible for:
 - Allowing an Agent to access other Agents' memory without restriction.
 - Treating Memory as the Agent's sole source of knowledge.
 
-The capabilities above are supported by the infrastructure provided by RFC-0006, RFC-0007, RFC-0008, RFC-0011, and RFC-0012, respectively.
+The capabilities above are supported by the infrastructure provided by RFC-0006, RFC-0009, RFC-0008, RFC-0011, and RFC-0012, respectively.
 
 ---
 
@@ -242,7 +242,7 @@ Characteristics:
 
 Working Memory can be kept in memory or persisted through Context Snapshots and Checkpoints.
 
-It is consistent with `agent-context` and `context-snapshot` in RFC-0007.
+It is consistent with `agent-context` and `context-snapshot` in RFC-0009.
 
 **Working Memory is not equivalent to Conversation History.**
 
@@ -809,7 +809,7 @@ An Episode Event should retain:
 - Result.
 - Related Tool Execution ID.
 
-### 6.3 Integration with RFC-0007
+### 6.3 Integration with RFC-0009
 
 The Agent Runtime should generate an Episode Event when the following events occur:
 
@@ -1483,11 +1483,11 @@ Reranking must not alter the provenance and credibility information of memory.
 
 ## 11. Memory Context Assembly
 
-### 11.1 Integration with RFC-0007
+### 11.1 Integration with RFC-0009
 
 The Memory System does not directly modify Agent Context.
 
-It provides retrieval results, and the Context Manager in RFC-0007 decides how to incorporate them into `agent-context` and `context-snapshot`.
+It provides retrieval results, and the Context Manager in RFC-0009 decides how to incorporate them into `agent-context` and `context-snapshot`.
 
 ```text
 Agent Run
@@ -2931,7 +2931,7 @@ The initial implementation of RFC-0013 must at least satisfy:
 14. Can perform Scope and ACL checks.
 15. Can prevent unauthorized cross-Agent reads.
 16. Can prevent unauthorized cross-Tenant reads.
-17. Can provide retrieval results through the RFC-0007 Context Manager.
+17. Can provide retrieval results through the RFC-0009 Context Manager.
 18. Can integrate with the RFC-0012 Security Manager.
 19. Deletion operations can handle original records, indexes, and derived memory.
 20. Index failure does not cause loss of the original memory.
@@ -3101,18 +3101,18 @@ Particular attention must be paid to the unauthorized memory leakage rate, whose
 |---|---|
 | RFC-0001 Architecture | Runtime, Event Bus, Persistence, Scheduler |
 | RFC-0006 Model Gateway | Embedding, Summarization, Extraction, Reranking |
-| RFC-0007 Agent Runtime | Agent Context, Context Snapshot, Run, Turn, Checkpoint |
+| RFC-0009 Agent Runtime | Agent Context, Context Snapshot, Run, Turn, Checkpoint |
 | RFC-0008 Plugin System | Memory Provider, Vector Store, Embedding Plugin |
 | RFC-0011 Multi-Agent | Agent Scope, Task Scope, Shared Memory, Delegation |
 | RFC-0012 Execution and Security | Capability, ACL, Secret Protection, Artifact Store |
 
-### 27.1 RFC-0007 Integration
+### 27.1 RFC-0009 Integration
 
 The Memory System provides memory to the Context Manager through `retrieve-context`.
 
 The Memory System is not responsible for building the final Message IR.
 
-The final model context remains the responsibility of RFC-0007 and RFC-0006.
+The final model context remains the responsibility of RFC-0009 and RFC-0006.
 
 ### 27.2 RFC-0008 Integration
 
@@ -3165,7 +3165,7 @@ RFC-0013 establishes the following final principles:
 12. Handoff does not represent a Memory Access Grant.
 13. Memory Retrieval must obey the Security Manager.
 14. Memory Content can never override System Policy.
-15. The Memory System connects to Agent Context through the RFC-0007 Context Manager.
+15. The Memory System connects to Agent Context through the RFC-0009 Context Manager.
 16. The Memory System must support idempotent writes, asynchronous indexing, and reliable deletion.
 17. The initial architecture remains a single-machine runtime composed through the bootstrap host and a service-driven All-Plugin tree and does not prematurely introduce unnecessary distributed infrastructure.
 

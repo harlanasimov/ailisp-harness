@@ -340,7 +340,7 @@ The implementation is compliant when:
 | RFC-0002 | Defines the Minimal Kernel and Runtime Architecture |
 | RFC-0003 | Defines Plugin Lifecycle, Context, Scope, and Effects |
 | RFC-0005 | Defines Plugin Composition, Profiles, and Bundles |
-| RFC-0009 | Defines Agent Execution Runtime and Run Lifecycle |
+| RFC-0007 | Defines Agent Execution Runtime and Run Lifecycle |
 
 This RFC defines image and live-programming contracts. Agent self-modification, autonomous code evolution, and advanced recovery strategies SHOULD be specified separately.
 

@@ -74,7 +74,7 @@ This RFC is not responsible for:
 - Redefining the Agent DSL (RFC-0014).
 - Redefining Definition Snapshots (RFC-0015).
 - Redefining Plugin Manifests and Plugin Lifecycle (RFC-0008).
-- Redefining the Agent Run State Machine (RFC-0007).
+- Redefining the Agent Run State Machine (RFC-0009).
 - Redefining the Execution Sandbox (RFC-0012).
 - Providing a secure sandbox for arbitrary Common Lisp code.
 - Guaranteeing lossless hot updates for arbitrary CLOS Class changes.

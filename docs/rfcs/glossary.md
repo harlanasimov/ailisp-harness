@@ -60,7 +60,7 @@ Primary sources: RFC-0001, RFC-0008, RFC-0014, RFC-0016.
 | **Bootstrap Host** | Capability-free non-plugin host (`ailh-boot`) that creates the kernel/context/plugin catalog, resolves profiles/bundles/patches, boots and shuts down the plugin tree, and launches UI/protocol modes. | RFC-0001, RFC-0008 |
 | **All-Plugin Architecture** | Runtime composition model in which every replaceable product capability is provided by a built-in core plugin or extension plugin in a service-driven plugin tree, while only the bootstrap host, kernel/platform/foundation, and protocol libraries remain non-plugin. | RFC-0001, RFC-0008 |
 | **Runtime Context** | A scoped dependency-injection context owned by the kernel or a plugin/agent scope, bound to the authoritative service registry or a scoped registry overlay; it does not store services as context keys. | RFC-0001 |
-| **Context** | An explicit scoped container for execution data or dependency injection; qualify it when needed, e.g. Runtime Context, Agent Execution Context, Shared Context. Service resolution uses the bound service registry. | RFC-0001, RFC-0006, RFC-0007, RFC-0003 |
+| **Context** | An explicit scoped container for execution data or dependency injection; qualify it when needed, e.g. Runtime Context, Agent Execution Context, Shared Context. Service resolution uses the bound service registry. | RFC-0001, RFC-0006, RFC-0009, RFC-0003 |
 | **Service Registry** | Authoritative registry of versioned service definitions with dependency injection, scoped parent/child overlays, and protected-contract enforcement; contexts bind to it rather than storing services under context keys. | RFC-0001, RFC-0008, RFC-0004 |
 | **Dependency Injection (DI)** | Explicitly supplying dependencies through plugins, injected constructors, and scoped contexts/service registries instead of global mutable state. | RFC-0001 |
 | **Effect** | A declared controlled operation submitted through an Effect Handler/Pipeline with explicit owner, Context, Scope, authorization/policy checks, and audit/trace; use `Side Effect` for external mutations. Reversible cleanup resources are `cleanup`/`scope-resource`, not Effect. | RFC-0001, RFC-0003 |
@@ -113,7 +113,7 @@ Primary sources: RFC-0006.
 | **Model Router** | Component selecting a provider/model using routing policy and capability requirements. | RFC-0006 |
 | **Routing Policy** | Rules governing model selection, capability matching, and fallback. | RFC-0006 |
 | **Fallback** | Controlled switch to another provider or model after an eligible failure. | RFC-0006 |
-| **Retry / Timeout / Cancellation** | Re-attempting an eligible failure, bounding wait time, and cooperatively aborting an operation. | RFC-0006, RFC-0007 |
+| **Retry / Timeout / Cancellation** | Re-attempting an eligible failure, bounding wait time, and cooperatively aborting an operation. | RFC-0006, RFC-0009 |
 | **Message IR** | Normalized, provider-independent message representation; the common input/output contract for the gateway. | RFC-0006 |
 | **Message** | A role-tagged conversation item composed of one or more content blocks. | RFC-0006 |
 | **Content Block** | A structured part of a message: text, image, audio, video, document, structured JSON, refusal, or untrusted content. | RFC-0006 |
@@ -130,29 +130,29 @@ Primary sources: RFC-0006.
 
 ### 3.3 Agent Runtime, Context, and Orchestration
 
-Primary sources: RFC-0007, RFC-0011, RFC-0014, RFC-0021.
+Primary sources: RFC-0009, RFC-0011, RFC-0014, RFC-0021.
 
 | English | Definition | RFC |
 | --- | --- | --- |
-| **Agent** | An independent intelligent execution entity; an Agent is who performs work, while a Task is what work is done. | RFC-0007, RFC-0011 |
-| **Agent Definition** | Static declaration of agent identity, configuration, capabilities, and policies. | RFC-0007, RFC-0014 |
-| **Agent Instance** | A running instance of an Agent Definition with concrete execution state. | RFC-0007 |
-| **Agent Session** | A persistent conversation and execution context spanning multiple turns/runs; distinct from the Session domain entity (RFC-0010). | RFC-0007, RFC-0010 |
-| **Agent Execution Context** | The per-run context containing messages, tools, budget, execution state, and correlation identifiers. | RFC-0007, RFC-0003 |
+| **Agent** | An independent intelligent execution entity; an Agent is who performs work, while a Task is what work is done. | RFC-0009, RFC-0011 |
+| **Agent Definition** | Static declaration of agent identity, configuration, capabilities, and policies. | RFC-0009, RFC-0014 |
+| **Agent Instance** | A running instance of an Agent Definition with concrete execution state. | RFC-0009 |
+| **Agent Session** | A persistent conversation and execution context spanning multiple turns/runs; distinct from the Session domain entity (RFC-0010). | RFC-0009, RFC-0010 |
+| **Agent Execution Context** | The per-run context containing messages, tools, budget, execution state, and correlation identifiers. | RFC-0009, RFC-0003 |
 | **Agent Runtime** | Runtime that executes agents with explicit lifecycle, context management, cancellation, checkpoints, and recovery. | RFC-0007, RFC-0009 |
 | **Agent Loop** | Bounded loop of model steps, tool steps, and observations with stop conditions and budget enforcement. | RFC-0007, RFC-0009 |
-| **Agent State Machine / Task State Machine** | Explicit state and transition models for an agent instance vs a task; keep Agent and Task states separate. | RFC-0007, RFC-0011 |
-| **Turn / Step** | A Turn is one model invocation plus its tool handling; a Step is an individual model step or tool step inside a turn. | RFC-0007 |
-| **Agent Run** | A single execution of an agent for a task, composed of turns, steps, model calls, tool calls, and recovery points. | RFC-0007, RFC-0017, RFC-0009 |
-| **Conversation / Final Response** | Ordered message sequence maintained by the agent vs the result returned when the loop terminates. | RFC-0007 |
-| **Context Management** | Assembling, budgeting, compressing, and selecting context for model calls. | RFC-0007 |
-| **Context Window** | The usable context/token budget for a model call. | RFC-0007, RFC-0013 |
-| **Context Assembly** | Building model input from instructions, messages, tools, memory, and task state. | RFC-0007, RFC-0013 |
-| **Prompt** | Instructions and data presented to the model; prompts are not a security or governance boundary. | RFC-0007, RFC-0024 |
-| **Compaction** | Summarizing, pruning, or spilling context to fit budget while preserving essential state. | RFC-0007 |
-| **Budget** | Explicit limits on turns, tokens, time, cost, or execution resources. | RFC-0007, RFC-0012, RFC-0027 |
-| **Hook / Middleware** | Extension callback at defined execution points vs composable wrapper around execution operations. | RFC-0007, RFC-0014 |
-| **Handoff** | Explicit transfer of control and sufficient context between agents; distinct from Delegation. | RFC-0007, RFC-0011 |
+| **Agent State Machine / Task State Machine** | Explicit state and transition models for an agent instance vs a task; keep Agent and Task states separate. | RFC-0009, RFC-0011 |
+| **Turn / Step** | A Turn is one model invocation plus its tool handling; a Step is an individual model step or tool step inside a turn. | RFC-0009 |
+| **Agent Run** | A single execution of an agent for a task, composed of turns, steps, model calls, tool calls, and recovery points. | RFC-0009, RFC-0017, RFC-0007 |
+| **Conversation / Final Response** | Ordered message sequence maintained by the agent vs the result returned when the loop terminates. | RFC-0009 |
+| **Context Management** | Assembling, budgeting, compressing, and selecting context for model calls. | RFC-0009 |
+| **Context Window** | The usable context/token budget for a model call. | RFC-0009, RFC-0013 |
+| **Context Assembly** | Building model input from instructions, messages, tools, memory, and task state. | RFC-0009, RFC-0013 |
+| **Prompt** | Instructions and data presented to the model; prompts are not a security or governance boundary. | RFC-0009, RFC-0024 |
+| **Compaction** | Summarizing, pruning, or spilling context to fit budget while preserving essential state. | RFC-0009 |
+| **Budget** | Explicit limits on turns, tokens, time, cost, or execution resources. | RFC-0009, RFC-0012, RFC-0027 |
+| **Hook / Middleware** | Extension callback at defined execution points vs composable wrapper around execution operations. | RFC-0009, RFC-0014 |
+| **Handoff** | Explicit transfer of control and sufficient context between agents; distinct from Delegation. | RFC-0009, RFC-0011 |
 | **Delegation** | Entrusting a scoped task or subset of authority to another agent or subject; use Delegation consistently. | RFC-0011, RFC-0023 |
 | **Agent Registry / Agent Factory** | Registry of agent descriptors vs component that creates agent instances. | RFC-0011 |
 | **Agent Descriptor / Agent Group** | Metadata describing an agent's role and constraints vs a group of agents with an explicit collaboration relationship. | RFC-0011 |
@@ -181,15 +181,15 @@ Primary sources: RFC-0007, RFC-0011, RFC-0014, RFC-0021.
 
 ### 3.4 Tools, Execution, Security, and Isolation
 
-Primary sources: RFC-0007, RFC-0012, RFC-0022.
+Primary sources: RFC-0009, RFC-0012, RFC-0022.
 
 | English | Definition | RFC |
 | --- | --- | --- |
 | **Tool** | A callable operation unit exposed through a standard interface; Tool describes the operation, not the full task strategy. | RFC-0022 |
-| **Tool Runtime** | Runtime layer that executes and governs tools independently of specific execution backends. | RFC-0001, RFC-0007 |
-| **Tool Definition / Tool Call / Tool Result** | Schema and metadata vs structured invocation vs structured output or error. | RFC-0006, RFC-0007, RFC-0022 |
+| **Tool Runtime** | Runtime layer that executes and governs tools independently of specific execution backends. | RFC-0001, RFC-0009 |
+| **Tool Definition / Tool Call / Tool Result** | Schema and metadata vs structured invocation vs structured output or error. | RFC-0006, RFC-0009, RFC-0022 |
 | **Tool Choice** | Model request policy controlling whether and how tools may be called. | RFC-0006 |
-| **Tool Registry** | Registry of available tool definitions. | RFC-0007 |
+| **Tool Registry** | Registry of available tool definitions. | RFC-0009 |
 | **Tool Execution Pipeline** | The runtime pipeline applying validation, authorization, approval, sandbox, retry, and output handling to tool execution. | RFC-0001, RFC-0012 |
 | **Tool Permission** | Declarative authorization requirements attached to a tool. | RFC-0012 |
 | **Permission** | An allowed operation or access granted by authorization and policy. | RFC-0012, RFC-0023 |
@@ -357,13 +357,13 @@ Primary sources: RFC-0002, RFC-0003, RFC-0004, RFC-0005, RFC-0029.
 
 ### 3.9 Agent Runs, Domain Entities, Recursive Inference, and Recovery
 
-Primary sources: RFC-0009, RFC-0010, RFC-0027, RFC-0028.
+Primary sources: RFC-0007, RFC-0010, RFC-0027, RFC-0028.
 
 | English | Definition | RFC |
 | --- | --- | --- |
-| **Run / Run Manager** | One bounded Agent execution with explicit lifecycle, Context, Scope, limits, and outcome vs the component creating, scheduling, tracking, cancelling, and finalizing Runs. | RFC-0009 |
-| **Run Lifecycle State** | Created → Queued → Starting → Running ↔ Waiting → Finalizing → Completed, Failed, Cancelled, or TimedOut; terminal Runs never transition back to active states. | RFC-0009 |
-| **Execution Step / Model Invocation / Tool Invocation** | One logical step within a Run vs one interaction with a model provider vs one requested tool operation; each has independent identity and traceability. | RFC-0009 |
+| **Run / Run Manager** | One bounded Agent execution with explicit lifecycle, Context, Scope, limits, and outcome vs the component creating, scheduling, tracking, cancelling, and finalizing Runs. | RFC-0007 |
+| **Run Lifecycle State** | Created → Queued → Starting → Running ↔ Waiting → Finalizing → Completed, Failed, Cancelled, or TimedOut; terminal Runs never transition back to active states. | RFC-0007 |
+| **Execution Step / Model Invocation / Tool Invocation** | One logical step within a Run vs one interaction with a model provider vs one requested tool operation; each has independent identity and traceability. | RFC-0007 |
 | **Session (Domain Entity)** | Continuous interaction context between users/clients and Agents organizing conversation history, execution references, metadata, and lifecycle; may contain multiple Runs and Tasks and is not a single Run. | RFC-0010 |
 | **Workspace (Domain Entity)** | Isolated working environment organizing resources, artifacts, tasks, configuration, and access boundaries; owned by `ailh-workspace`; may be shared across Sessions/Tasks/Runs and is not a specific filesystem implementation. | RFC-0010 |
 | **Task (Domain Entity)** | Bounded unit of work with objective, dependencies, completion criteria, status lifecycle, and associated Runs and Artifacts; owned by `ailh-task`; a Run failure does not automatically imply Task failure. | RFC-0010 |

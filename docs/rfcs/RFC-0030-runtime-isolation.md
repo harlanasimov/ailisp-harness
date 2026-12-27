@@ -4,7 +4,7 @@
 - **Status:** Proposed
 - **Category:** Security and Runtime Architecture
 - **Version:** 1.0
-- **Depends On:** RFC-0023, RFC-0024, RFC-0002, RFC-0003, RFC-0005, RFC-0009, RFC-0010, RFC-0026, RFC-0028, RFC-0029
+- **Depends On:** RFC-0023, RFC-0024, RFC-0002, RFC-0003, RFC-0005, RFC-0007, RFC-0010, RFC-0026, RFC-0028, RFC-0029
 
 ## 1. Abstract
 
@@ -311,7 +311,7 @@ An implementation conforms to this RFC when:
 - **RFC-0002:** Defines the Minimal Kernel and Runtime Architecture.
 - **RFC-0003:** Defines Plugin Lifecycle, Context, Scope, and Effects.
 - **RFC-0005:** Defines Plugin Composition, Profiles, and Bundles.
-- **RFC-0009:** Defines Agent Execution Runtime and Run Lifecycle.
+- **RFC-0007:** Defines Agent Execution Runtime and Run Lifecycle.
 - **RFC-0010:** Defines Session, Workspace, Task, and Artifact.
 - **RFC-0026:** Defines Self-Modification, Code Validation, and Recovery.
 - **RFC-0028:** Defines Execution Checkpoint, Undo, and Recovery.

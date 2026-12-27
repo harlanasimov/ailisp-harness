@@ -96,7 +96,7 @@ and a contract-specific payload; unknown types fail closed.
 | `:workflow/activity-dispatch` | Workflow activity handler | Activity type, input references, idempotency key |
 | `:event/publish-durable` | Persistence outbox handler | Aggregate, durable event, transaction context |
 
-## 2. RFC-0009 — Run Manager, State Machine, Events, and API
+## 2. RFC-0007 — Run Manager, State Machine, Events, and API
 
 ### 2.1 Module ownership and dependency direction
 
@@ -324,7 +324,7 @@ that service without changing the Run Manager or Kernel.
 
 ### 2.5 Run event contracts
 
-RFC-0009 dotted event names map to namespaced keyword event types registered
+RFC-0007 dotted event names map to namespaced keyword event types registered
 through `ailh-event-catalog`. Every event payload includes `:run-id`,
 `:agent-id`, optional `:session-id`/`:task-id`/`:workspace-id`, `:state`,
 `:timestamp`, and correlation/causation metadata from the event envelope.
@@ -565,7 +565,7 @@ validate payloads through `ailh-event-catalog`. Domain repositories use
 persistence protocols only; each domain owns its record codec and schema
 version, and no domain directly imports a storage backend.
 
-## 4. RFC-0006/0007 — Model Gateway, Agent Runtime, and Context Contracts
+## 4. RFC-0006/0009 — Model Gateway, Agent Runtime, and Context Contracts
 
 ### 4.1 Module ownership
 

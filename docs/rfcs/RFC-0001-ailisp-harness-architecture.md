@@ -465,7 +465,7 @@ deactivates/stops plugins in reverse dependency order with bounded timeouts,
 closes scopes, and reports unresolved failures. Kernel and platform packages
 start and stop without loading any product plugin.
 
-## 7.2 Run Lifecycle (RFC-0009)
+## 7.2 Run Lifecycle (RFC-0007)
 
 Agent definitions are immutable registry records, not execution state. The
 `:run-manager` service is the sole authority for bounded Agent execution (Run)
@@ -537,7 +537,7 @@ Agent Runtime is a composed capability implemented by built-in plugins, not a
 kernel component. Core contracts are:
 
 - `:agent-registry`: immutable Agent Definitions and version lookup.
-- `:run-manager`: sole Run lifecycle authority (RFC-0009).
+- `:run-manager`: sole Run lifecycle authority (RFC-0007).
 - `:agent-loop`: replaceable loop strategy consuming a Run, Context, limits,
   model gateway, tool executor, and context controller.
 - `:context-controller`: context assembly, snapshots, budgets, and compaction.
@@ -552,7 +552,7 @@ providers or execute tools directly, and it MUST NOT recurse without bounds.
 
 Agent Definitions are independent from Sessions, Workspaces, Tasks, and Runs.
 Sessions/Workspaces/Tasks/Artifacts are domain services (RFC-0010); context
-manager modules and snapshots are specified by RFC-0007.
+manager modules and snapshots are specified by RFC-0009.
 
 ---
 
@@ -574,7 +574,7 @@ boundaries and records audit/trace metadata.
 
 ---
 
-# 11. Tool and Skill Architecture (RFC-0007, RFC-0022)
+# 11. Tool and Skill Architecture (RFC-0009, RFC-0022)
 
 Tool definitions are separated from execution. `:core/tool-registry` publishes
 definitions with name, description, input schema, permission requirements, and
@@ -1306,7 +1306,7 @@ define kernel execution, plugin lifecycle, service/event, and composition
 contracts that this document summarizes. RFC-0006–RFC-0030 define model,
 agent, session/workspace/task, orchestration, execution/isolation,
 persistence/recovery, workflow/tools/skills, security/governance, DSL,
-observability, and experience domains. RFC-0009 is authoritative for Run
+observability, and experience domains. RFC-0007 is authoritative for Run
 lifecycle; RFC-0010 for Session/Workspace/Task/Artifact ownership. Where an
 older summary in this document conflicts with a dedicated RFC, the dedicated
 RFC governs.

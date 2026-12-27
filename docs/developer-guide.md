@@ -302,7 +302,7 @@ Existing shared contracts are the attachment points for future modules:
 - Observability/evaluation seams use `ailh-observability`,
   `provenance-record`, `cost-record`, `future-evaluation`, and
   `future-quality` through injected hooks and session-event consumers.
-- Runtime architecture seams (RFC-0002–RFC-0005, RFC-0009–RFC-0010,
+- Runtime architecture seams (RFC-0002–RFC-0005, RFC-0007–RFC-0010,
   RFC-0025–RFC-0030) build on kernel
   context/service/event/scope/effect/plugin-lifecycle contracts,
   `ailh-event-catalog` descriptors, `ailh-boot` composition,

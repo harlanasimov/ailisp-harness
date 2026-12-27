@@ -40,7 +40,7 @@ The core design goal is:
 
 The Workbench must follow the responsibility boundaries of the existing RFCs:
 
-- RFC-0007 is responsible for the Agent Runtime.
+- RFC-0009 is responsible for the Agent Runtime.
 - RFC-0012 is responsible for execution security and permission isolation.
 - RFC-0013 is responsible for the Memory Architecture.
 - RFC-0014 is responsible for the Definition DSL.
@@ -825,7 +825,7 @@ Inspector MUST display:
 
 ## 7.4 Context Inspection
 
-Context Inspector MUST be based on the Context Snapshot of RFC-0007 and the Message IR of RFC-0006.
+Context Inspector MUST be based on the Context Snapshot of RFC-0009 and the Message IR of RFC-0006.
 
 Displayed content:
 
@@ -3124,7 +3124,7 @@ After the implementation of RFC-0019 is complete, at least the following must be
 |---|---|
 | RFC-0001 | Core Architecture, Runtime Context, Event Bus |
 | RFC-0006 | Message IR, Model Gateway, Stream Event |
-| RFC-0007 | Agent Runtime, Agent Run, Context Snapshot, Handoff |
+| RFC-0009 | Agent Runtime, Agent Run, Context Snapshot, Handoff |
 | RFC-0008 | Plugin Lifecycle, Workbench Extensions |
 | RFC-0011 | Multi-Agent Inspection, Task Coordination |
 | RFC-0012 | Security Manager, Capability, Execution Profile |

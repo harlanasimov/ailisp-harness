@@ -7,7 +7,7 @@
 - **Persistence:** Persistence service/backend plugins (RFC-0015/RFC-0028)
 - **Primary Object Model:** CLOS
 - **Package Management:** ASDF + manifest v2 plugin packages
-- **Dependencies:** RFC-0001, RFC-0002, RFC-0003, RFC-0004, RFC-0005, RFC-0006, RFC-0007
+- **Dependencies:** RFC-0001, RFC-0002, RFC-0003, RFC-0004, RFC-0005, RFC-0006, RFC-0009
 
 ---
 
@@ -898,8 +898,8 @@ pass.
 | RFC-0004 | Service Registry and Event System contracts used by plugins |
 | RFC-0005 | Profiles, Bundles, Composition Manager and configuration precedence |
 | RFC-0006 | Model Gateway/provider contract implemented by model provider plugins |
-| RFC-0007 | Agent Runtime/Context contracts implemented by agent core plugins |
-| RFC-0009 | Run lifecycle owned by `:run-manager` core plugin |
+| RFC-0009 | Agent Runtime/Context contracts implemented by agent core plugins |
+| RFC-0007 | Run lifecycle owned by `:run-manager` core plugin |
 | RFC-0010 | Session/Workspace/Task/Artifact domain ownership |
 | RFC-0012, RFC-0030 | Execution backend and isolation provider boundaries |
 | RFC-0015, RFC-0028 | Persistence and recovery boundaries |

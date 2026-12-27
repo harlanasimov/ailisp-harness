@@ -158,7 +158,7 @@ Establish a unified Identity and Trust Plane:
 
 This RFC does not redefine:
 
-- Agent Loop and Agent lifecycle: RFC-0007.
+- Agent Loop and Agent lifecycle: RFC-0009.
 - Plugin installation and lifecycle: RFC-0008.
 - Multi-Agent orchestration and collaboration protocols: RFC-0011.
 - Execution Sandbox and execution isolation: RFC-0012.
@@ -2216,7 +2216,7 @@ core plugins in the All-Plugin tree (RFC-0008).
 
 Runtime Context must carry a verified Principal Context and Tenant Context.
 
-## 19.2 RFC-0007 Agent Runtime
+## 19.2 RFC-0009 Agent Runtime
 
 Every Agent Run must be bound to:
 

@@ -7,7 +7,7 @@
 - **Architecture**: Modular Monolith implementation layers with All-Plugin Runtime composition
 - **Persistence**: PostgreSQL
 - **Dependencies**: RFC-0001 to RFC-0016
-- **Related RFCs**: RFC-0006 Model Gateway, RFC-0007 Agent Runtime, RFC-0011 Multi-Agent Orchestration, RFC-0012 Execution Backend and Security Isolation, RFC-0013 Memory Architecture, RFC-0014 Agent DSL, RFC-0015 Persistence and Runtime Recovery, RFC-0016 Lisp Image Lifecycle
+- **Related RFCs**: RFC-0006 Model Gateway, RFC-0009 Agent Runtime, RFC-0011 Multi-Agent Orchestration, RFC-0012 Execution Backend and Security Isolation, RFC-0013 Memory Architecture, RFC-0014 Agent DSL, RFC-0015 Persistence and Runtime Recovery, RFC-0016 Lisp Image Lifecycle
 
 ---
 
@@ -1093,7 +1093,7 @@ The same Child Cost MUST NOT be counted more than once during aggregation.
 
 ### 8.4 Budget Observability
 
-Budget limits and resource limits from RFC-0007 and RFC-0012 MUST be correlatable to Metrics and Traces.
+Budget limits and resource limits from RFC-0009 and RFC-0012 MUST be correlatable to Metrics and Traces.
 
 The system SHOULD support:
 
@@ -2988,7 +2988,7 @@ After RFC-0017 is implemented, it must satisfy at least the following acceptance
 |---|---|
 | RFC-0001 | Runtime, Plugin, Event Bus, and infrastructure observability |
 | RFC-0006 | Model Gateway, Provider, Token Usage, and Streaming Trace |
-| RFC-0007 | Agent Run, Turn, Step, Context, Checkpoint, and Handoff |
+| RFC-0009 | Agent Run, Turn, Step, Context, Checkpoint, and Handoff |
 | RFC-0008 | Plugin Lifecycle, Plugin Health, and Exporter Plugin |
 | RFC-0011 | Multi-Agent Trace, Task Coordination, and Collaboration Quality |
 | RFC-0012 | Security Decision, Execution Trace, Capability, and Audit |
@@ -2997,7 +2997,7 @@ After RFC-0017 is implemented, it must satisfy at least the following acceptance
 | RFC-0015 | Event Log, Outbox, Checkpoint, Recovery, and Replay |
 | RFC-0016 | Image Lifecycle, Runtime Lifecycle, Live Update, and REPL Debugging |
 
-### 24.1 Integration with RFC-0007
+### 24.1 Integration with RFC-0009
 
 The Agent Runtime MUST call the Observability API during the Run, Turn, and Step lifecycle.
 

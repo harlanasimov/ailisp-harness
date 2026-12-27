@@ -187,7 +187,7 @@ This RFC is not responsible for:
 - Replacing the Plugin Lifecycle of RFC-0008.
 - Replacing the Definition Registry of RFC-0014.
 - Replacing the Workflow Engine of RFC-0021.
-- Replacing the Agent Runtime of RFC-0007.
+- Replacing the Agent Runtime of RFC-0009.
 - Providing a complete code sandbox.
 - Guaranteeing that the content of third-party Skills is absolutely trustworthy.
 - Guaranteeing that Tool Providers are always online.
@@ -2898,7 +2898,7 @@ Sensitive configuration and Secrets must not enter event Payloads.
 
 ## 25.1 Agent Definition
 
-The Agent Definition of RFC-0007 may declare:
+The Agent Definition of RFC-0009 may declare:
 
 - Required Skills.
 - Optional Skills.
@@ -3441,7 +3441,7 @@ Once RFC-0022 is implemented, at least the following must be satisfied:
 |---|---|
 | RFC-0001 | Runtime, Plugin, Service Architecture |
 | RFC-0006 | Model Gateway, Tool Calling Protocol |
-| RFC-0007 | Agent Runtime, Context Assembly, Tool Invocation |
+| RFC-0009 | Agent Runtime, Context Assembly, Tool Invocation |
 | RFC-0008 | Plugin Packaging, Provider Lifecycle |
 | RFC-0011 | Multi-Agent Capability Sharing and Delegation |
 | RFC-0012 | Capability Authorization, Execution Security, Trust Boundaries |

@@ -4,7 +4,7 @@
 - **Status:** Proposed
 - **Category:** Lisp Runtime and Governance
 - **Version:** 1.0
-- **Depends On:** RFC-0002, RFC-0003, RFC-0023, RFC-0024, RFC-0009, RFC-0025
+- **Depends On:** RFC-0002, RFC-0003, RFC-0023, RFC-0024, RFC-0007, RFC-0025
 
 ## 1. Abstract
 
@@ -303,7 +303,7 @@ An implementation conforms to this RFC when:
 - **RFC-0003:** Defines Plugin Lifecycle, Context, Scope, and Effects.
 - **RFC-0023:** Defines Identity, Authorization, and Trust Management.
 - **RFC-0024:** Defines Governance, Human Oversight, and Policy Lifecycle Management.
-- **RFC-0009:** Defines Agent Execution Runtime and Run Lifecycle.
+- **RFC-0007:** Defines Agent Execution Runtime and Run Lifecycle.
 - **RFC-0025:** Defines Lisp Image, Live Programming, and Runtime Introspection.
 
 This RFC builds upon RFC-0025 by defining how runtime evolution is validated, authorized, deployed, and recovered.

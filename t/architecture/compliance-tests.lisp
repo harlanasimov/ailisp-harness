@@ -540,7 +540,7 @@
                      "RFC-0013" "RFC-0014" "RFC-0017" "RFC-0019"
                      "RFC-0020" "RFC-0022" "RFC-0023" "RFC-0024" "RFC-0016"
                      "RFC-0018" "RFC-0002" "RFC-0003" "RFC-0004"
-                     "RFC-0005" "RFC-0009" "RFC-0010" "RFC-0025"
+                     "RFC-0005" "RFC-0007" "RFC-0010" "RFC-0025"
                      "RFC-0026" "RFC-0027" "RFC-0028" "RFC-0029"
                      "RFC-0030" "ailh-memory" "ailh-dsl" "ailh-evaluation"
                      "ailh-testing" "ailh-devtools" "ailh-identity"
@@ -552,7 +552,7 @@
     (is (search "future-module-map.md" architecture))
     (is (search "future-module-map.md" roadmap))
     (is (search "future-module-map.md" developer-guide))
-    (is (search "Runtime architecture contracts and seams (RFC-0002–RFC-0005, RFC-0009–RFC-0010, RFC-0025–RFC-0030)"
+    (is (search "Runtime architecture contracts and seams (RFC-0002–RFC-0005, RFC-0007–RFC-0010, RFC-0025–RFC-0030)"
                 architecture))
     (is (search "RFC-0002–RFC-0005" developer-guide))
     (is (>= (%compliance-count-occurrences "future-module-map.md" roadmap) 5)

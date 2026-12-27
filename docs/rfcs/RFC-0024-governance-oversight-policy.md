@@ -143,7 +143,7 @@ The goals of this RFC are:
 
 This RFC does not redefine:
 
-- Agent Loop: RFC-0007.
+- Agent Loop: RFC-0009.
 - Multi-Agent Orchestration: RFC-0011.
 - Execution Isolation: RFC-0012.
 - Memory Architecture: RFC-0013.

@@ -41,7 +41,7 @@ The implementation MUST follow these principles:
 | Workspace | Represents an isolated environment containing resources and working data |
 | Task | Represents a bounded unit of work with explicit objectives and outcomes |
 | Artifact | Represents a persistent output or resource produced, referenced, or consumed during execution |
-| Run | Represents one execution instance of an Agent, as defined in RFC-0009 |
+| Run | Represents one execution instance of an Agent, as defined in RFC-0007 |
 
 ### 3.2 Entity Relationships
 
@@ -378,7 +378,7 @@ The implementation is compliant when:
 | RFC-0003 | Defines Plugin Lifecycle, Context, Scope, and Effects |
 | RFC-0004 | Defines Service Registry and Event System |
 | RFC-0005 | Defines Plugin Composition, Profiles, and Bundles |
-| RFC-0009 | Defines Agent Execution Runtime and Run Lifecycle |
+| RFC-0007 | Defines Agent Execution Runtime and Run Lifecycle |
 
 This RFC defines domain entities and their relationships. Conversation message schemas, workflow orchestration, Memory implementation, and Artifact storage backends SHOULD be specified separately.
 

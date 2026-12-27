@@ -7,7 +7,7 @@
 - **Object Model:** CLOS
 - **Initial Deployment:** Single-machine bootstrap host + service-driven All-Plugin tree
 - **Persistence:** PostgreSQL
-- **Dependencies:** RFC-0001, RFC-0006, RFC-0007, RFC-0008, RFC-0011
+- **Dependencies:** RFC-0001, RFC-0006, RFC-0009, RFC-0008, RFC-0011
 
 ---
 
@@ -185,7 +185,7 @@ This RFC defines:
 
 | Area | Specification |
 |---|---|
-| Agent Lifecycle | RFC-0007 |
+| Agent Lifecycle | RFC-0009 |
 | Agent-to-Agent Coordination | RFC-0011 |
 | Plugin Lifecycle | RFC-0008 |
 | Model Provider | RFC-0006 |
@@ -2552,7 +2552,7 @@ RFC-0008: Plugin Lifecycle   RFC-0006: Model Gateway
        +------------+-------------+
                     |
                     v
-             RFC-0007: Agent Runtime
+             RFC-0009: Agent Runtime
                     |
                     v
           RFC-0011: Multi-Agent
