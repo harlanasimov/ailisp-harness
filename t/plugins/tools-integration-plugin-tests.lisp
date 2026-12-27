@@ -7,7 +7,7 @@
   (let ((path (merge-pathnames name directory)))
     (m24-write-file
      path
-     (format nil "(:id ~S :workspace-root ~S :workspace-directory ~S :plugin-bundles ~S :plugins ~A)~%"
+     (format nil "(:id ~S :configuration (:workspace-root ~S :workspace-directory ~S) :bundles ~S :plugins ~A)~%"
              name (namestring workspace) (namestring workspace) bundles plugins))
     path))
 
@@ -475,7 +475,7 @@
       (ensure-directories-exist workspace)
       (m24-write-file
        profile
-       (format nil "(:id \"scoped-tools-disabled\" :workspace-root ~S :workspace-directory ~S :plugin-bundles (:core-base :core-tools) :plugins ((:id :core/builtin-tools :plugin :core/builtin-tools :disabled t) (:id :core/tool-executor :plugin :core/tool-executor :config (:workspace-root ~S))))~%"
+       (format nil "(:id \"scoped-tools-disabled\" :configuration (:workspace-root ~S :workspace-directory ~S) :bundles (:core-base :core-tools) :plugins ((:id :core/builtin-tools :plugin :core/builtin-tools :disabled t) (:id :core/tool-executor :plugin :core/tool-executor :config (:workspace-root ~S))))~%"
                (namestring workspace) (namestring workspace) (namestring workspace)))
       (unwind-protect
            (let* ((fixture (scoped-build-host directory profile))

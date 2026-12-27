@@ -48,6 +48,7 @@
   (test-sbcl-command))
 
 (defun pa-write-profile (pathname plist)
+  (setf plist (canonical-test-profile-plist plist))
   (ensure-directories-exist pathname)
   (with-open-file (stream pathname :direction :output
                                    :if-exists :supersede

@@ -23,7 +23,7 @@
   (list :id id
         :workspace-root (namestring workspace)
         :workspace-directory (namestring workspace)
-        :plugin-bundles '(:core-base)
+        :bundles '(:core-base)
         :start-plugins t
         :provider-id provider-id
         :model (or model (getf (first providers) :model))

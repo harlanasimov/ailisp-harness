@@ -508,8 +508,9 @@ warnings; see [Acceptance](acceptance.md) and [Performance](performance.md).
 - **Observability:** OTLP export is synchronous HTTP JSON (no gRPC/protobuf or
   queued retries); trace/span IDs are deterministic derivatives of session
   events.
-- **Plugins and profiles:** plugins execute trusted in-process Lisp;
-  `:trusted-plugins` plus manifest permissions gate protected services. The
+- **Plugins and profiles:** plugins execute trusted in-process Lisp; profile
+  `:governance (:trusted-plugins ...)` plus manifest permissions gate protected
+  services. The
   local plugin store is copy/list based without marketplace or signatures.
   Profiles are trusted operator files—protect permissions and prefer credential
   references.

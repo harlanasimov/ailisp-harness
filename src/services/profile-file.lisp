@@ -20,12 +20,8 @@
    (config-field-spec :composition :enum :choices '(:headless :tui :serve) :normalizer :keyword)
    (config-field-spec :plugins :list :element-type :plist :allow-nil t
       :description "Layered plugin rows merged by row id into the effective plugin tree.")
-   (config-field-spec :plugin-bundles :list :allow-nil t
-      :description "Legacy-friendly core bundle selection mapped to Profile :BUNDLES.")
-   (config-field-spec :disabled-plugin-bundles :list :allow-nil t
-      :description "Built-in core plugin bundles disabled from the effective plugin tree.")
    (config-field-spec :trusted-plugins :list :allow-nil t
-      :description "External plugin ids explicitly trusted to provide or replace protected services.")))
+      :description "Resolved trust policy carried in effective composition configuration; profile files declare trust under :GOVERNANCE.")))
 
 (register-default-config-domain :profile-control
   :description "Profile composition control keys removed from effective runtime values."
@@ -54,17 +50,20 @@
   "All keys accepted in a profile layer or explicit patch overlay.")
 
 (defparameter +profile-file-model-keys+
-  '(:id :name :version :description :source :bundles :plugins :configuration :config
-    :runtime :plugin-defaults :governance :environment-compatibility :metadata
-    :extends :patches)
-  "RFC-0005 Profile definition keys accepted at profile-file top level.")
+  '(:id :name :version :description :source :bundles :plugins :configuration
+    :governance :environment-compatibility :metadata :extends :patches :composition)
+  "Canonical RFC-0005 Profile definition keys accepted at profile-file top level.")
+
+(defparameter +profile-legacy-configuration-keys+
+  '(:plugin-bundles :disabled-plugin-bundles :trusted-plugins)
+  "Legacy flat composition keys rejected inside profile :CONFIGURATION.")
 
 (defparameter +profile-file-configurable-keys+
   (remove-duplicates
    (append (config-schema-domain-keys (default-config-schema-registry) :profile-management)
            (config-schema-domain-keys (default-config-schema-registry) :runtime))
    :test #'eq)
-  "Configuration keys allowed in profile top level or :CONFIGURATION.")
+  "Configuration keys allowed inside profile :CONFIGURATION.")
 
 (defparameter +shipped-profile-configurations+
   (list
@@ -251,7 +250,12 @@
     (%profile-error "Profile configuration must be a safe keyword property list."
                     :layer layer :source source))
   (loop for (key value) on plist by #'cddr
-        do (unless (member key +profile-file-configurable-keys+ :test #'eq)
+        do (when (member key +profile-legacy-configuration-keys+ :test #'eq)
+             (%profile-error
+              (format nil "Legacy profile configuration key ~S is not part of the canonical schema. [layer ~S, key ~S, source ~A]"
+                      key layer key source)
+              :layer layer :key key :source source))
+           (unless (member key +profile-file-configurable-keys+ :test #'eq)
              (%profile-error
               (format nil "Unknown profile configuration key ~S. [layer ~S, key ~S, source ~A]"
                       key layer key source)
@@ -265,11 +269,14 @@
 
 (defun validate-profile-plist (plist &key (allow-control-keys t) (source nil)
                                         (layer :profile))
-  "Validate a raw profile file PLIST and return a detached copy.
+  "Validate a raw canonical RFC-0005 profile file PLIST and return a detached copy.
 
-Supports RFC-0005 Profile model keys plus configuration keys from the shared
-profile/runtime schema. Unknown keys and unsafe values signal
-INVALID-MANAGEMENT-PROFILE with layer/key/source context."
+Profiles accept only canonical top-level model sections (:ID, :VERSION,
+:CONFIGURATION, :BUNDLES, :PLUGINS, :GOVERNANCE, :EXTENDS, :PATCHES, and
+descriptive metadata). Flat runtime/composition keys and legacy aliases such as
+:PLUGIN-BUNDLES, :DISABLED-PLUGIN-BUNDLES, :CONFIG, :RUNTIME, or top-level
+configuration fields signal INVALID-MANAGEMENT-PROFILE with layer/key/source
+context."
   (unless (%proper-keyword-plist-p plist)
     (%profile-error
      (format nil "Profile must be a safe property list. [layer ~S, source ~A]"
@@ -284,8 +291,8 @@ INVALID-MANAGEMENT-PROFILE with layer/key/source context."
                  (format nil "Profile control key ~S is not allowed here. [layer ~S, key ~S, source ~A]"
                          key layer key source)
                  :layer layer :key key :source source))
-              (unless (or (member key '(:configuration :config :runtime :plugin-defaults
-                                         :governance :environment-compatibility :metadata
+              (unless (or (member key '(:configuration :governance
+                                         :environment-compatibility :metadata
                                          :extends :patches)
                                   :test #'eq)
                           (config-safe-value-p value))
@@ -293,24 +300,20 @@ INVALID-MANAGEMENT-PROFILE with layer/key/source context."
                  (format nil "Profile value for ~S is not safe data. [layer ~S, key ~S, source ~A]"
                          key layer key source)
                  :layer layer :key key :source source)))
-             ((member key +profile-file-configurable-keys+ :test #'eq)
-              (unless (config-safe-value-p value)
-                (%profile-error
-                 (format nil "Profile value for ~S is not safe data. [layer ~S, key ~S, source ~A]"
-                         key layer key source)
-                 :layer layer :key key :source source)))
-             (t (%profile-error
-                 (format nil "Unknown profile key ~S. [layer ~S, key ~S, source ~A]"
-                         key layer key source)
-                 :layer layer :key key :source source))))
+             (t (if (or (member key +profile-keys+ :test #'eq)
+                        (member key +profile-legacy-configuration-keys+ :test #'eq))
+                    (%profile-error
+                     (format nil "Flat or legacy profile key ~S is not part of the canonical RFC-0005 schema; move runtime settings into :CONFIGURATION, bundle selection into :BUNDLES, plugin rows into :PLUGINS, and trust policy into :GOVERNANCE. [layer ~S, key ~S, source ~A]"
+                             key layer key source)
+                     :layer layer :key key :source source)
+                    (%profile-error
+                     (format nil "Unknown profile key ~S is not part of the canonical RFC-0005 schema. [layer ~S, key ~S, source ~A]"
+                             key layer key source)
+                     :layer layer :key key :source source)))))
   (copy-tree plist))
 
 (defun %profile-default-bundles (core-catalog)
   (copy-list (core-plugin-catalog-default-bundle-ids core-catalog)))
-
-(defun %profile-bundle-disabled-p (bundle disabled)
-  (let ((value (if (listp bundle) (or (getf bundle :id) (getf bundle :bundle)) bundle)))
-    (member value disabled :test #'eq)))
 
 (defun %validate-profile-configuration-values (configuration source layer)
   (ailh-config:validate-config-plist
@@ -328,87 +331,59 @@ INVALID-MANAGEMENT-PROFILE with layer/key/source context."
         :key (getf context :key)
         :source (or (getf context :source) source))))))
 
+(defun %profile-strip-control-composition (configuration)
+  (loop for (key value) on configuration by #'cddr
+        unless (eq key :composition)
+          append (list key value)))
+
 (defun %profile-raw-to-intermediate (raw source core-catalog &key (layer :profile))
   (validate-profile-plist raw :allow-control-keys t :source source :layer layer)
-  (let ((config '())
-        (plugins-marker nil)
+  (let ((plugins-marker nil)
         (plugins '())
-        (nested-config '())
-        (runtime '())
-        (plugin-defaults '())
+        (configuration '())
         (governance '())
         (environment-compatibility '())
         (metadata '())
         (bundles-supplied-p nil)
-        (bundles '())
-        (plugin-bundles-supplied-p nil)
-        (plugin-bundles '())
-        (disabled-bundles '())
-        (trusted-plugins-supplied-p nil)
-        (trusted-plugins nil))
-    (dolist (key '(:id :name :version :description :source)) nil)
+        (bundles '()))
     (loop for (key value) on raw by #'cddr
           do (cond
                ((eq key :plugins)
                 (setf plugins-marker t plugins value))
                ((eq key :configuration)
-                (setf nested-config (%profile-deep-merge nested-config value)))
-               ((eq key :config)
-                (setf nested-config (%profile-deep-merge nested-config value)))
-               ((eq key :runtime) (setf runtime value))
-               ((eq key :plugin-defaults) (setf plugin-defaults value))
+                (setf configuration
+                      (%profile-deep-merge configuration value)))
                ((eq key :governance) (setf governance value))
-               ((eq key :environment-compatibility) (setf environment-compatibility value))
+               ((eq key :environment-compatibility)
+                (setf environment-compatibility value))
                ((eq key :metadata) (setf metadata value))
-               ((eq key :bundles) (setf bundles-supplied-p t bundles value))
-               ((eq key :plugin-bundles)
-                (setf plugin-bundles-supplied-p t plugin-bundles value))
-               ((eq key :disabled-plugin-bundles) (setf disabled-bundles value))
-               ((eq key :trusted-plugins)
-                (setf trusted-plugins-supplied-p t trusted-plugins value))
+               ((eq key :bundles)
+                (setf bundles-supplied-p t bundles value))
                ((member key '(:extends :patches :composition :id :name :version
                                :description :source)
                         :test #'eq) nil)
-               (t (setf config (append config (list key value))))))
-    (when nested-config
-      (%validate-profile-config-keys nested-config source :configuration))
-    (let* ((base-bundles
-             (cond
-               (bundles-supplied-p (copy-tree bundles))
-               (plugin-bundles-supplied-p (copy-tree plugin-bundles))
-               (t (%profile-default-bundles core-catalog))))
-           (effective-bundles
-             (if disabled-bundles
-                 (remove-if (lambda (bundle)
-                              (%profile-bundle-disabled-p bundle disabled-bundles))
-                            base-bundles)
-                 base-bundles))
-           (merged-governance (copy-tree governance)))
-      (when trusted-plugins-supplied-p
-        (setf merged-governance
-              (let ((copy merged-governance))
-                (setf (getf copy :trusted-plugins) (copy-list trusted-plugins))
-                copy)))
-      (let ((effective-configuration
-              (if nested-config
-                  (%profile-deep-merge config nested-config)
-                  config)))
-        (when effective-configuration
-          (%validate-profile-configuration-values
-           effective-configuration source layer))
-        (list :id (getf raw :id)
-            :name (getf raw :name)
-            :version (or (getf raw :version) "1.0.0")
-            :description (getf raw :description)
-            :source (or (getf raw :source) source)
-            :bundles effective-bundles
-            :plugins (if plugins-marker plugins '())
-            :configuration effective-configuration
-            :runtime runtime
-            :plugin-defaults plugin-defaults
-            :governance merged-governance
-            :environment-compatibility environment-compatibility
-            :metadata metadata)))))
+               (t (%profile-error
+                   (format nil "Unsupported profile key ~S. [layer ~S, key ~S, source ~A]"
+                           key layer key source)
+                   :layer layer :key key :source source))))
+    (setf configuration (%profile-strip-control-composition configuration))
+    (when configuration
+      (%validate-profile-config-keys configuration source layer))
+    (when configuration
+      (%validate-profile-configuration-values configuration source layer))
+    (list :id (getf raw :id)
+          :name (getf raw :name)
+          :version (or (getf raw :version) "1.0.0")
+          :description (getf raw :description)
+          :source (or (getf raw :source) source)
+          :bundles (if bundles-supplied-p
+                       (copy-tree bundles)
+                       (%profile-default-bundles core-catalog))
+          :plugins (if plugins-marker plugins '())
+          :configuration configuration
+          :governance (copy-tree governance)
+          :environment-compatibility environment-compatibility
+          :metadata metadata)))
 
 (defun %profile-path-value-list (value label source)
   (cond
@@ -534,10 +509,12 @@ values; explicit PATCHES are applied last."
          (composition-name
            (%keyword-or-clean-symbol
             (or composition
-                (let ((value (if (or (stringp source) (pathnamep source))
-                                 (let ((raw (read-safe-profile-file (merge-pathnames source base-directory))))
-                                   (getf raw :composition))
-                                 (getf source :composition))))
+                (let* ((raw (if (or (stringp source) (pathnamep source))
+                                (read-safe-profile-file
+                                 (merge-pathnames source base-directory))
+                                source))
+                       (value (or (getf raw :composition)
+                                  (getf (getf raw :configuration) :composition))))
                   (%keyword-or-clean-symbol value)))))
          (shipped (find composition-name +shipped-profile-configurations+
                         :key (lambda (entry) (getf entry :name)) :test #'eq))

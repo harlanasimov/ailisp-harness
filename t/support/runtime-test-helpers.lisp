@@ -53,7 +53,50 @@
               (get-output-stream-string output)
               (get-output-stream-string error-output)))))
 
+(defun canonical-test-profile-plist (plist)
+  "Return PLIST adapted to canonical RFC-0005 profile sections for test fixtures.
+
+Flat runtime/profile keys are moved into :CONFIGURATION, legacy :PLUGIN-BUNDLES
+becomes :BUNDLES, and :TRUSTED-PLUGINS moves into :GOVERNANCE. Unknown keys are
+left intact so rejection tests remain meaningful."
+  (let ((result '())
+        (configuration '()))
+    (loop for tail on plist by #'cddr
+          for key = (first tail)
+          for value = (second tail)
+          do (cond
+               ((eq key :plugin-bundles)
+                (setf result (append result (list :bundles value))))
+               ((eq key :disabled-plugin-bundles)
+                ;; Legacy disabled-bundle list has no canonical profile field.
+                nil)
+               ((eq key :trusted-plugins)
+                (let ((governance (copy-list (getf result :governance))))
+                  (setf (getf governance :trusted-plugins) value
+                        (getf result :governance) governance)))
+               ((eq key :config)
+                (setf configuration
+                      (append configuration (copy-tree value))))
+               ((and (member key ailh-services:+profile-keys+ :test #'eq)
+                     (not (member key '(:plugins :extends :patches :composition
+                                         :governance :configuration :metadata
+                                         :environment-compatibility)
+                                  :test #'eq)))
+                (setf configuration
+                      (append configuration (list key value))))
+               (t
+                (setf result (append result (list key value))))))
+    (when configuration
+      (let ((existing (getf result :configuration)))
+        (if (loop for tail on result by #'cddr
+                  thereis (eq (first tail) :configuration))
+            (setf (getf result :configuration)
+                  (append (copy-tree existing) configuration))
+            (setf result (append result (list :configuration configuration))))))
+    result))
+
 (defun m19-write-profile (pathname plist)
+  (setf plist (canonical-test-profile-plist plist))
   (with-open-file (stream pathname :direction :output
                                    :if-exists :supersede
                                    :if-does-not-exist :create

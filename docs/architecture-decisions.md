@@ -55,7 +55,7 @@ High-risk contracts (security, execution, and session/persistence backends)
 are protected contracts registered by the bootstrap host. Every registration
 path checks trusted plugin identity, declared manifest permissions, and
 compatible contract versions. External replacement requires explicit profile
-`:trusted-plugins` authorization; security, execution, approval, and
+`:governance (:trusted-plugins ...)` authorization; security, execution, approval, and
 governance decisions remain separate.
 
 ## D7 — Use safe manifests, transactional lifecycle, and explicit cleanup

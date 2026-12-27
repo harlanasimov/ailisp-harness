@@ -21,7 +21,7 @@
       (ensure-directories-exist workspace)
       (m24-write-file
        profile
-       (format nil "(:id \"control-orchestration-service\" :workspace-root ~S :workspace-directory ~S :session-directory nil :plugin-bundles (:core-base :core-orchestration) :start-plugins t)~%"
+       (format nil "(:id \"control-orchestration-service\" :configuration (:workspace-root ~S :workspace-directory ~S :session-directory nil :start-plugins t) :bundles (:core-base :core-orchestration))~%"
                (namestring workspace) (namestring workspace)))
       (unwind-protect
            (progn
@@ -64,7 +64,7 @@
        "(:id :demo-workflow :description \"Demo workflow\" :steps ((:id :first :description \"First\" :prompt \"Do {{input}}\")))")
       (m24-write-file
        profile
-       (format nil "(:id \"host-composition-prod\" :workspace-root ~S :workspace-directory ~S :session-directory nil :allow-network-p t :approval-policy :never :sandbox-mode :workspace-write :plugin-bundles (:core-base :core-orchestration) :start-plugins t :plugins ((:id :core/builtin-tools :plugin :core/builtin-tools :config (:web-config (:enabled t :search-backend :none))) (:id :core/context-budgets :plugin :core/context-budgets :config (:context-window 4096 :output-reserve 128 :pressure-threshold 0.6 :critical-threshold 0.85)) (:id :core/context-compaction :plugin :core/context-compaction :config (:keep-recent-turns 2 :keep-recent-events 3 :prune-tool-results-p nil :keep-recent-tool-results 1 :max-summary-chars 512 :spill-max-inline-bytes 128 :spill-preview-bytes 32 :spill-enabled-p nil))) :artifact-directory ~S :attachment-directory ~S)~%"
+       (format nil "(:id \"host-composition-prod\" :configuration (:workspace-root ~S :workspace-directory ~S :session-directory nil :allow-network-p t :approval-policy :never :sandbox-mode :workspace-write :start-plugins t :artifact-directory ~S :attachment-directory ~S) :bundles (:core-base :core-orchestration) :plugins ((:id :core/builtin-tools :plugin :core/builtin-tools :config (:web-config (:enabled t :search-backend :none))) (:id :core/context-budgets :plugin :core/context-budgets :config (:context-window 4096 :output-reserve 128 :pressure-threshold 0.6 :critical-threshold 0.85)) (:id :core/context-compaction :plugin :core/context-compaction :config (:keep-recent-turns 2 :keep-recent-events 3 :prune-tool-results-p nil :keep-recent-tool-results 1 :max-summary-chars 512 :spill-max-inline-bytes 128 :spill-preview-bytes 32 :spill-enabled-p nil))))~%"
                (namestring workspace) (namestring workspace)
                (namestring artifacts) (namestring attachments)))
       (unwind-protect
@@ -238,7 +238,7 @@
        (format nil "(:id :hello :system \"ailh-plugin-hello\" :factory \"AILH-PLUGIN-HELLO:MAKE-HELLO-PLUGIN\" :description \"External metadata probe.\" :version \"1.0.0\" :kernel-compatibility (:min-version \"0.3.1\") :manifest-version 2 :dependencies (:required nil :optional nil) :provides (:services ((:id :hello/greeting :version \"1.0\")) :events nil) :consumes (:services nil :events nil) :configuration nil :capabilities nil :permissions nil :metadata (:runtime-config (:bindings ((:config-key :greeting :source :runtime-id) (:config-key :punctuation :constant \"?\")))))~%"))
       (m24-write-file
        profile
-       (format nil "(:id \"external-meta-profile\" :workspace-root ~S :workspace-directory ~S :session-directory nil :plugin-bundles (:core-base) :start-plugins t :plugins ((:id :hello-row :plugin :hello)))~%"
+       (format nil "(:id \"external-meta-profile\" :configuration (:workspace-root ~S :workspace-directory ~S :session-directory nil :start-plugins t) :bundles (:core-base) :plugins ((:id :hello-row :plugin :hello)))~%"
                (namestring workspace) (namestring workspace)))
       (with-runtime-adapter (adapter)
         (unwind-protect
@@ -260,7 +260,7 @@
       (ensure-directories-exist workspace)
       (m24-write-file
        profile
-       (format nil "(:id \"host-composition-explicit\" :workspace-root ~S :workspace-directory ~S :session-directory nil :plugin-bundles (:core-base) :plugins ((:id :core/context-budgets :plugin :core/context-budgets :config (:context-window 2048 :output-reserve 64 :pressure-threshold 0.5 :critical-threshold 0.8))) :start-plugins t)~%"
+       (format nil "(:id \"host-composition-explicit\" :configuration (:workspace-root ~S :workspace-directory ~S :session-directory nil :start-plugins t) :bundles (:core-base) :plugins ((:id :core/context-budgets :plugin :core/context-budgets :config (:context-window 2048 :output-reserve 64 :pressure-threshold 0.5 :critical-threshold 0.8))))~%"
                (namestring workspace) (namestring workspace)))
       (unwind-protect
            (progn
@@ -290,7 +290,7 @@
       (ensure-directories-exist workspace)
       (m24-write-file
        profile
-       (format nil "(:id \"host-composition-empty-tree\" :workspace-root ~S :workspace-directory ~S :session-directory nil :plugin-bundles nil :plugins nil :start-plugins t)~%"
+       (format nil "(:id \"host-composition-empty-tree\" :configuration (:workspace-root ~S :workspace-directory ~S :session-directory nil :start-plugins t) :bundles nil :plugins nil)~%"
                (namestring workspace) (namestring workspace)))
       (unwind-protect
            (progn

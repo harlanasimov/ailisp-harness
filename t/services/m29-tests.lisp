@@ -206,7 +206,7 @@
       (ensure-directories-exist workspace)
       (m24-write-file
        profile-file
-       (format nil "(:id \"diag-profile\" :workspace-root ~S :workspace-directory ~S)~%"
+       (format nil "(:id \"diag-profile\" :configuration (:workspace-root ~S :workspace-directory ~S))~%"
                (namestring workspace) (namestring workspace)))
       (let ((loaded (load-headless-profile profile-file)))
         (unwind-protect

@@ -63,8 +63,8 @@ Key runtime rules:
 3. Plugin activation follows kernel service dependencies. Missing required
    services fail closed, and protected services (security, execution, approval,
    policy, session persistence, and execution/storage backends) require
-   declared permissions plus explicit profile `:trusted-plugins` authorization
-   for external providers.
+   declared permissions plus explicit profile `:governance (:trusted-plugins ...)`
+   authorization for external providers.
 4. Consumers depend on versioned service contracts and scoped kernel lookups,
    never on concrete core plugin classes. `runtime` and application services
    resolve the composed services rather than constructing replaceable
@@ -135,7 +135,11 @@ Profile composition fields are `:version`, `:configuration`, `:bundles`, and
 selection and safety keys such as
 `:provider-id`, `:model`, workspace paths, sandbox/approval policy,
 `:max-turns`, and timeout limits remain profile settings; capability settings
-live in plugin-row `:config`. Secrets are references (environment variables or
+live in plugin-row `:config`. Flat runtime/profile keys and legacy aliases are
+rejected; resolution records composition state history from `(:declared
+:resolved)` through `(:validated :prepared :activated :deactivated)` with the
+plan history tracking `(:resolved :validated :prepared :activated
+:deactivated)` in lockstep. Secrets are references (environment variables or
 secret providers), never literal profile values. Diagnostic/dump surfaces
 redact schema-marked secrets and literal header/environment values while
 runtime accessors retain real values.
@@ -402,7 +406,7 @@ Protected contracts are registered by the bootstrap host in the kernel and
 enforced on every registration path (including scoped overlays and direct
 registry calls). Built-in core providers are trusted by construction;
 external providers must declare the required manifest permission, compatible
-contract version, and be listed in profile `:trusted-plugins`. Disabling a
+contract version, and be listed in profile `:governance (:trusted-plugins ...)`. Disabling a
 required backend/provider fails closed.
 
 ### Service lifecycle and event delivery semantics

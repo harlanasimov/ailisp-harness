@@ -269,7 +269,7 @@ constructors.
    `+protected-service-contracts+` must exist with matching ID, version,
    category, and required permission; protected inventory entries must declare
    `:protected t` and a permission. External replacement still requires
-   explicit profile `:trusted-plugins` authorization.
+   explicit profile `:governance (:trusted-plugins ...)` authorization.
 
 ## 4. Architecture guard behavior
 

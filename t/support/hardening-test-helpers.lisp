@@ -31,6 +31,7 @@
               (get-output-stream-string error-output)))))
 
 (defun m18-write-profile (pathname plist)
+  (setf plist (canonical-test-profile-plist plist))
   (with-open-file (stream pathname :direction :output
                                    :if-exists :supersede
                                    :if-does-not-exist :create

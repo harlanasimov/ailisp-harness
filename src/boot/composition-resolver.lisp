@@ -747,27 +747,30 @@
                           effective-environment-name policy governance-report))
                        (lock-manifest (make-composition-lock-manifest lock-data))
                        (composition
-                         (make-instance 'composition
-                                        :id profile-id
-                                        :profile profile-object
-                                        :profile-version
-                                        (getf profile-data :version)
-                                        :bundles
-                                        (getf bundle-resolution :resolved-bundles)
-                                        :plugins plugin-entries
-                                        :activation-order activation-order
-                                        :plugin-tree plugin-tree
-                                        :configuration effective-config
-                                        :configuration-layers normalized-layers
-                                        :governance-policy policy
-                                        :governance-report governance-report
-                                        :environment-name
-                                        effective-environment-name
-                                        :lock-manifest lock-manifest
-                                        :plan nil
-                                        :state :resolved
-                                        :schema (composition-manager-schema manager)
-                                        :source (getf profile-data :source))))
+                         (%composition-transition
+                          (make-instance 'composition
+                                         :id profile-id
+                                         :profile profile-object
+                                         :profile-version
+                                         (getf profile-data :version)
+                                         :bundles
+                                         (getf bundle-resolution :resolved-bundles)
+                                         :plugins plugin-entries
+                                         :activation-order activation-order
+                                         :plugin-tree plugin-tree
+                                         :configuration effective-config
+                                         :configuration-layers normalized-layers
+                                         :governance-policy policy
+                                         :governance-report governance-report
+                                         :environment-name
+                                         effective-environment-name
+                                         :lock-manifest lock-manifest
+                                         :plan nil
+                                         :state :declared
+                                         :schema (composition-manager-schema manager)
+                                         :source (getf profile-data :source))
+                          :resolved
+                          :operation 'resolve-composition)))
                   (let ((plan
                           (make-instance 'composition-plan
                                          :composition composition

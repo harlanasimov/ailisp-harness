@@ -611,7 +611,7 @@ overrides instead of mutating shared executor hooks.")
                           directory)))
           (%all-plugin-compliance-write-text
            pathname
-           (format nil "(:id \"compliance-bundle-~(~A~)\" :workspace-root ~S :workspace-directory ~S :session-directory nil :plugin-bundles ~S :start-plugins t)~%"
+           (format nil "(:id \"compliance-bundle-~(~A~)\" :configuration (:workspace-root ~S :workspace-directory ~S :session-directory nil :start-plugins t) :bundles ~S)~%"
                    bundle (namestring directory) (namestring directory)
                    selection))
           (let ((profile (test-compose-bootstrap-profile
@@ -721,7 +721,7 @@ overrides instead of mutating shared executor hooks.")
                (pathname (merge-pathnames "alternate-providers.sexp" directory)))
           (%all-plugin-compliance-write-text
            pathname
-           (format nil "(:id \"compliance-alternate-providers\" :workspace-root ~S :workspace-directory ~S :session-directory nil :plugin-bundles ~S :plugins ((:id :provider/content-memory :plugin :provider/content-file :replace t :config (:directory ~S)) (:id :provider/attachment-memory :plugin :provider/attachment-file :replace t :config (:directory ~S)) (:id :provider/session-memory :plugin :provider/session-file :replace t :config (:directory ~S)) (:id :provider/persistence-memory :plugin :provider/persistence-file :replace t :config (:directory ~S))) :start-plugins t)~%"
+           (format nil "(:id \"compliance-alternate-providers\" :configuration (:workspace-root ~S :workspace-directory ~S :session-directory nil :start-plugins t) :bundles ~S :plugins ((:id :provider/content-memory :plugin :provider/content-file :replace t :config (:directory ~S)) (:id :provider/attachment-memory :plugin :provider/attachment-file :replace t :config (:directory ~S)) (:id :provider/session-memory :plugin :provider/session-file :replace t :config (:directory ~S)) (:id :provider/persistence-memory :plugin :provider/persistence-file :replace t :config (:directory ~S))))~%"
                    (namestring directory) (namestring directory) selection
                    (namestring directory) (namestring directory)
                    (namestring directory) (namestring directory)))

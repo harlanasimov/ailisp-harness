@@ -265,7 +265,7 @@
                             raw)))))
 
 (defun make-profile (&key id name (version +bundle-default-version+) description
-                          bundles plugins configuration config runtime
+                          bundles plugins configuration runtime
                           plugin-defaults governance
                           environment-compatibility metadata source extends)
   "Create and validate a PROFILE definition."
@@ -326,7 +326,7 @@
     (when (and source (not (stringp source)))
       (error 'invalid-composition
              :reason (format nil "Profile source must be NIL or a string, got ~S." source)))
-    (let ((merged-configuration (or configuration config)))
+    (let ((merged-configuration configuration))
       (make-instance 'profile
                      :id normalized-id
                      :name (if name
@@ -370,9 +370,8 @@
     ((and (listp value) (evenp (length value)) value)
      (let* ((plist (copy-list value))
             (allowed '(:id :name :version :description :bundles :plugins
-                       :configuration :config :runtime :plugin-defaults
-                       :governance :environment-compatibility :metadata
-                       :source :extends))
+                       :configuration :governance :environment-compatibility
+                       :metadata :source :extends))
             (seen '()))
        (loop for (key nil) on plist by #'cddr
              do (unless (member key allowed :test #'eq)

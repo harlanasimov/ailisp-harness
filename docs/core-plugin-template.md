@@ -48,7 +48,7 @@ The security core plugin publishes the canonical `:security-manager`,
 `:audit-service`, and `:security-pipeline` contracts from one protected
 descriptor with `:security`, `:policy`, and `:approval` permissions; deprecated
 alias IDs are not published. External providers of any protected contract
-require explicit profile `:trusted-plugins` authorization.
+require explicit profile `:governance (:trusted-plugins ...)` authorization.
 
 ### 1.2 Context and system-prompt plugins
 
@@ -323,7 +323,7 @@ row without editing consumers.
   and an absolute `:directory` to select file storage.
 - External replacement of a built-in row requires `:replace t`; protected
   contracts additionally require manifest permissions and explicit profile
-  `:trusted-plugins` authorization.
+  `:governance (:trusted-plugins ...)` authorization.
 - Plugin stop/shutdown/rollback must remove or restore services, provider
   registry entries, and owned resources.
 - Runtime agents resolve scoped `:tool`, `:prompt`, `:skill`, and `:provider`

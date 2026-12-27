@@ -244,7 +244,7 @@
       (flet ((trim (pathname)
                (string-right-trim "/" (namestring pathname))))
         (m24-write-file profile-without-directory (format nil "(:id \"default-session\")~%"))
-        (m24-write-file profile-memory (format nil "(:id \"memory-session\" :session-directory nil)~%"))
+        (m24-write-file profile-memory (format nil "(:id \"memory-session\" :configuration (:session-directory nil))~%"))
         (let ((adapter (ailh-platform:make-fake-runtime-adapter
                         :environment
                         (list (cons "HOME" (namestring home))))))

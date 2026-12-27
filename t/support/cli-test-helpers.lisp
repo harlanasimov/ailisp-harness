@@ -216,17 +216,18 @@
     (m19-write-profile
      raw-profile
      (list :id "m21-cli"
-           :workspace-root (namestring workspace-root)
-           :workspace-directory (namestring workspace-root)
-           :session-directory nil
-           :sandbox-mode (or sandbox-mode :workspace-write)
-           :approval-policy (or approval-policy :ask)
-           :additional-roots (mapcar #'namestring additional-roots)
-           :max-turns max-turns
-           :provider-id :fake
-           :model "fake-model"
-           :plugin-bundles '(:core-base :core-orchestration)
-           :start-plugins t
+           :configuration
+           (list :workspace-root (namestring workspace-root)
+                 :workspace-directory (namestring workspace-root)
+                 :session-directory nil
+                 :sandbox-mode (or sandbox-mode :workspace-write)
+                 :approval-policy (or approval-policy :ask)
+                 :additional-roots (mapcar #'namestring additional-roots)
+                 :max-turns max-turns
+                 :provider-id :fake
+                 :model "fake-model"
+                 :start-plugins t)
+           :bundles '(:core-base :core-orchestration)
            :plugins
            (append
             (list (list :id :core/builtin-tools

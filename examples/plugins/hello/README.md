@@ -101,8 +101,8 @@ plugin store, while only active `:plugins` rows are loaded:
 
 For an external plugin that replaces a protected service (security, execution,
 approval, policy, capability, audit, session persistence, or execution backend
-providers), add its plugin id to `:trusted-plugins` and declare the required
-permissions in `plugin.sexp`; otherwise composition/activation fails closed.
+providers), add its plugin id to `:governance (:trusted-plugins (...))` and
+declare the required permissions in `plugin.sexp`; otherwise composition/activation fails closed.
 Publish a versioned kernel service contract from the plugin manifest.
 
 ## Copying as a new plugin
@@ -120,5 +120,5 @@ updating:
 4. exported symbols and tests. Keep `:system` and `:dependencies` aligned with
    the systems whose APIs the plugin actually imports.
 5. a profile `:plugins` row (with `:service-binding`, `:config`, and
-   `:trusted-plugins` when protected services are involved) to activate it
+   `:governance (:trusted-plugins (...))` when protected services are involved) to activate it
    through the bootstrap-host plugin tree.

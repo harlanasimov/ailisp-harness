@@ -6,7 +6,7 @@
   (let ((path (merge-pathnames name directory)))
     (m24-write-file
      path
-     (format nil "(:id ~S :workspace-root ~S :workspace-directory ~S :plugin-bundles (:core-base :core-context) :plugins ~A)~%"
+     (format nil "(:id ~S :configuration (:workspace-root ~S :workspace-directory ~S) :bundles (:core-base :core-context) :plugins ~A)~%"
              name (namestring workspace) (namestring workspace) plugins))
     path))
 

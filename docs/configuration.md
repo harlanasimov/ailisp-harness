@@ -118,7 +118,9 @@ provider, web, MCP, and context plugin rows. A minimal shape is:
 web/MCP/LSP servers, skills, workflows, and context budget/compaction settings
 are selected through plugin bundles and rows. Flat runtime capability keys
 (for example `:mcp-servers`, `:lsp-servers`, `:web`, `:skill-directories`, or
-`:context`) are rejected. Explicit-tree profiles set `:start-plugins t` in
+`:context`) are rejected, as are legacy flat bundle-selection keys,
+profile-level `:config`/`:runtime`/`:plugin-defaults`, and legacy trust or
+bundle aliases inside `:configuration`; trust belongs under `:governance`. Explicit-tree profiles set `:start-plugins t` in
 `:configuration` to start the composed plugin tree during boot. External plugin descriptors for an
 explicit tree are discovered from the default per-user plugin store
 (`$HOME/.ailisp-harness/plugins/`, or `$XDG_DATA_HOME/ailisp-harness/plugins/`
@@ -182,8 +184,10 @@ when `XDG_DATA_HOME` is set); only active `:plugins` rows are loaded.
   independent; disabling `:core/orchestration` removes the
   `:orchestration-runtime` service and orchestration features are unavailable
   in the composed runtime.
-- `:trusted-plugins` is an optional list of external plugin ids explicitly
-  trusted to provide or replace protected services (security, execution,
+- Profile files declare trust as `:governance (:trusted-plugins (...))`,
+  carried into effective configuration as `:trusted-plugins`: an optional list
+  of external plugin ids explicitly trusted to provide or replace protected
+  services (security, execution,
   approval, policy, capability, audit, execution usage ledger, execution
   backend providers, session persistence). It is additive, has no implicit
   default, and merges by replacing the previous layer's list (duplicate or

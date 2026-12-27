@@ -343,14 +343,12 @@ through the shared %COMPOSE-HEADLESS-PROFILE path."
 
 (defun %profile-explicit-plugin-selection-p (profile)
   (or (not (null (profile-plugins profile)))
-      ;; A profile file that selected/disabled bundles is explicit.
+      ;; A profile file that declared canonical :BUNDLES selection is explicit.
       (let ((source (profile-source profile)))
         (and (stringp source)
              (probe-file source)
              (let ((raw (read-safe-profile-file (pathname source))))
-               (or (config-plist-key-p raw :plugin-bundles)
-                   (config-plist-key-p raw :bundles)
-                   (config-plist-key-p raw :disabled-plugin-bundles)))))))
+               (config-plist-key-p raw :bundles))))))
 
 (defun %headless-profile-base-configuration (profile)
   (copy-tree (profile-configuration profile)))

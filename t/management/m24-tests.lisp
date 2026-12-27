@@ -12,17 +12,17 @@
       (ensure-directories-exist workspace)
       (m24-write-file
        parent
-       (format nil "(:id \"parent\" :workspace-root ~S :workspace-directory ~S :sandbox-mode :workspace-write :time-context (:enabled t :timezones (:utc)))~%"
+       (format nil "(:id \"parent\" :configuration (:workspace-root ~S :workspace-directory ~S :sandbox-mode :workspace-write :time-context (:enabled t :timezones (:utc))))~%"
                (namestring workspace) (namestring workspace)))
       (m24-write-file
        child
-       "(:id \"m24\" :extends \"base.sexp\" :composition :tui :time-context (:market-session-p nil) :max-turns 10)")
+       "(:id \"m24\" :extends \"base.sexp\" :composition :tui :configuration (:time-context (:market-session-p nil) :max-turns 10))")
       (m24-write-file
        patch1
-       "(:approval-policy :never :max-turns 20 :time-context (:enabled nil))")
+       "(:configuration (:approval-policy :never :max-turns 20 :time-context (:enabled nil)))")
       (m24-write-file
        patch2
-       "(:allow-network-p t :plugin-bundles (:core-base :core-orchestration) :start-plugins t :plugins ((:id :core/context-budgets :plugin :core/context-budgets :config (:context-window 8192 :pressure-threshold 0.8))))")
+       "(:bundles (:core-base :core-orchestration) :configuration (:allow-network-p t :start-plugins t) :plugins ((:id :core/context-budgets :plugin :core/context-budgets :config (:context-window 8192 :pressure-threshold 0.8))))")
       (let* ((composition (compose-profile :profile-path child
                                           :patches (list patch1 patch2)
                                           :base-directory directory))
@@ -133,7 +133,7 @@
         (let ((plain (merge-pathnames "plain.sexp" directory)))
           (m24-write-file
            plain
-           (format nil "(:id \"plain\" :workspace-root ~S :workspace-directory ~S)~%"
+           (format nil "(:id \"plain\" :configuration (:workspace-root ~S :workspace-directory ~S))~%"
                    (namestring workspace) (namestring workspace)))
           (let* ((served (load-headless-profile plain :composition :serve))
                  (config (runtime-config (headless-profile-runtime served))))
@@ -393,7 +393,7 @@
         (ensure-directories-exist workspace)
         (m24-write-file
          profile
-         (format nil "(:id \"m24-plugin-profile\" :workspace-root ~S :workspace-directory ~S :plugin-bundles (:core-base) :plugins ((:id :hello-row :plugin :hello :service-binding :hello/greeting :config (:greeting \"Hello\" :recipient \"Tree\" :punctuation \"!\"))) :start-plugins t :max-turns 4)~%"
+         (format nil "(:id \"m24-plugin-profile\" :configuration (:workspace-root ~S :workspace-directory ~S :start-plugins t :max-turns 4) :bundles (:core-base) :plugins ((:id :hello-row :plugin :hello :service-binding :hello/greeting :config (:greeting \"Hello\" :recipient \"Tree\" :punctuation \"!\"))))~%"
                  (namestring workspace) (namestring workspace)))
         (ailh-platform:with-runtime-adapter (adapter)
           (multiple-value-bind (code output error)
@@ -576,7 +576,7 @@
         (let ((profile (merge-pathnames "profile.sexp" directory)))
           (m24-write-file
            profile
-           (format nil "(:id \"m24-health-cli\" :workspace-root ~S :workspace-directory ~S :plugin-bundles (:core-base) :plugins ((:id :hello-row :plugin :hello :service-binding :hello/greeting :config (:greeting \"Hello\" :recipient \"Tree\" :punctuation \"!\"))) :start-plugins t :max-turns 4)~%"
+           (format nil "(:id \"m24-health-cli\" :configuration (:workspace-root ~S :workspace-directory ~S :start-plugins t :max-turns 4) :bundles (:core-base) :plugins ((:id :hello-row :plugin :hello :service-binding :hello/greeting :config (:greeting \"Hello\" :recipient \"Tree\" :punctuation \"!\"))))~%"
                    (namestring workspace) (namestring workspace)))
           (ailh-platform:with-runtime-adapter (adapter)
           (multiple-value-bind (code output error)
@@ -808,14 +808,14 @@
          (merge-pathnames name plugin-target)))
       (m24-write-file
        profile
-       (format nil "(:id \"plugin-tree\" :workspace-root ~S :workspace-directory ~S :plugin-bundles (:core-base :core-observability) :start-plugins t :plugins ((:id :core/workspace-instructions :plugin :hello :replace t :config (:greeting \"Hey\"))))~%"
+       (format nil "(:id \"plugin-tree\" :configuration (:workspace-root ~S :workspace-directory ~S :start-plugins t) :bundles (:core-base :core-observability) :plugins ((:id :core/workspace-instructions :plugin :hello :replace t :config (:greeting \"Hey\"))))~%"
                (namestring workspace) (namestring workspace)))
       (m24-write-file
        patch
        "(:plugins ((:id :core/observability :plugin :core/observability :disabled t) (:id :core/workspace-instructions :plugin :hello :config (:recipient \"Ada\"))))")
       (m24-write-file
        activation-profile
-       (format nil "(:id \"plugin-activation\" :workspace-root ~S :workspace-directory ~S :plugin-bundles (:core-base) :plugins ((:id :core/workspace-instructions :plugin :core/workspace-instructions :disabled t) (:id :hello-row :plugin :hello :config (:greeting \"Hi\" :recipient \"Ada\") :service-binding :hello/greeting)) :start-plugins t)~%"
+       (format nil "(:id \"plugin-activation\" :configuration (:workspace-root ~S :workspace-directory ~S :start-plugins t) :bundles (:core-base) :plugins ((:id :core/workspace-instructions :plugin :core/workspace-instructions :disabled t) (:id :hello-row :plugin :hello :config (:greeting \"Hi\" :recipient \"Ada\") :service-binding :hello/greeting)))~%"
                (namestring workspace) (namestring workspace)))
       (let* ((composition (compose-profile
                            :profile-path profile
@@ -898,7 +898,7 @@
       (let ((explicit-empty (merge-pathnames "plugin-explicit-empty.sexp" directory)))
         (m24-write-file
          explicit-empty
-         (format nil "(:id \"plugin-explicit-empty\" :workspace-root ~S :workspace-directory ~S :plugin-bundles (:core-base) :start-plugins t :plugins nil)~%"
+         (format nil "(:id \"plugin-explicit-empty\" :configuration (:workspace-root ~S :workspace-directory ~S :start-plugins t) :bundles (:core-base) :plugins nil)~%"
                  (namestring workspace) (namestring workspace)))
         (let ((loaded (ailh-platform:with-runtime-adapter (adapter)
                         (load-headless-profile explicit-empty))))

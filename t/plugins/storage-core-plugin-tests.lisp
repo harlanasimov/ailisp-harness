@@ -40,7 +40,7 @@
   (let ((path (merge-pathnames name directory)))
     (m24-write-file
      path
-     (format nil "(:id ~S :plugin-bundles ~S)~%" name bundles))
+     (format nil "(:id ~S :bundles ~S)~%" name bundles))
     path))
 
 (defun storage-write-form (directory name text)

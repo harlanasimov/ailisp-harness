@@ -74,16 +74,17 @@
              (explicit
                (and raw
                     (or (getf raw :plugins)
-                        (getf raw :plugin-bundles)
                         (getf raw :bundles)
                         (some (lambda (patch)
                                 (handler-case
                                     (let ((form (ailh-services:read-safe-profile-file patch)))
-                                      (or (getf form :plugins) (getf form :plugin-bundles)))
+                                      (or (getf form :plugins) (getf form :bundles)))
                                   (error () nil)))
                               patches))))
              (name (or composition
-                       (let ((value (and raw (getf raw :composition))))
+                       (let ((value (and raw
+                                         (or (getf raw :composition)
+                                             (getf (getf raw :configuration) :composition)))))
                          (cond ((keywordp value) value)
                                ((stringp value) (intern (string-upcase (substitute #\- #\_ value)) :keyword))
                                (t (intern (string-upcase (or (getf raw :id) "profile")) :keyword)))))))

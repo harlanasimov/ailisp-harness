@@ -100,7 +100,7 @@ capability/audit, execution service and backends, persistence/session
 backends, and related host-controlled boundaries. Built-in providers are
 trusted by construction; external providers must declare the required manifest
 permission and compatible contract version and be listed in explicit profile
-`:trusted-plugins`.
+`:governance (:trusted-plugins ...)`.
 
 Service contract consumers depend only on interface systems and must not depend
 on concrete implementation systems. `./scripts/check-all-plugin-boundaries.sh`

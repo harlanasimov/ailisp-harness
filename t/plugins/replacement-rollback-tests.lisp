@@ -48,7 +48,7 @@
   (let ((path (merge-pathnames "replacement-base.sexp" directory)))
     (m24-write-file
      path
-     (format nil "(:id \"replacement-base\" :plugin-bundles (:core-base) :plugins ((:id :replacement-provider :plugin :provider/deepseek :config (:provider-id :primary :model \"deepseek-chat\")) (:id :replacement-skills :plugin :core/skills :config (:skill-directories (~S) :layer-name :base-skills :priority 10)) (:id :replacement-observability :plugin :core/observability :config (:service-name \"base-sink\" :otlp-endpoint \"http://127.0.0.1:4318/v1/logs\"))))~%"
+     (format nil "(:id \"replacement-base\" :bundles (:core-base) :plugins ((:id :replacement-provider :plugin :provider/deepseek :config (:provider-id :primary :model \"deepseek-chat\")) (:id :replacement-skills :plugin :core/skills :config (:skill-directories (~S) :layer-name :base-skills :priority 10)) (:id :replacement-observability :plugin :core/observability :config (:service-name \"base-sink\" :otlp-endpoint \"http://127.0.0.1:4318/v1/logs\"))))~%"
              (namestring (uiop:ensure-directory-pathname skills-directory))))
     path))
 

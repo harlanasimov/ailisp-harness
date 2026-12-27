@@ -58,14 +58,15 @@
      path
      (append
       (list :id id
-            :workspace-root (namestring workspace)
-            :workspace-directory (namestring workspace)
-            :session-directory (namestring sessions)
-            :sandbox-mode :workspace-write
-            :approval-policy approval-policy
-            :allow-network-p nil
-            :plugin-bundles '(:core-base)
-            :start-plugins t)
+            :configuration
+            (list :workspace-root (namestring workspace)
+                  :workspace-directory (namestring workspace)
+                  :session-directory (namestring sessions)
+                  :sandbox-mode :workspace-write
+                  :approval-policy approval-policy
+                  :allow-network-p nil
+                  :start-plugins t)
+            :bundles '(:core-base))
       (when mcp-servers
         (list :plugins
               (list (list :id :core/mcp

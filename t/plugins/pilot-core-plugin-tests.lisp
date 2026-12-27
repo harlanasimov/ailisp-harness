@@ -213,7 +213,7 @@
                ailh-kernel:+ailisp-harness-version+))
       (m24-write-file
        profile
-       (format nil "(:id \"pilot-profile\" :plugin-bundles (:core-base :core-skills :core-providers) :plugins ((:id :custom/observability-row :plugin :core/observability :service-binding :observability-hooks) (:id :provider/openai-compatible :plugin :provider/openai-compatible :disabled t) (:id :core/skills :plugin :core/skills :config (:skill-directories (~S) :layer-name :pilot :priority 7))))~%"
+       (format nil "(:id \"pilot-profile\" :bundles (:core-base :core-skills :core-providers) :plugins ((:id :custom/observability-row :plugin :core/observability :service-binding :observability-hooks) (:id :provider/openai-compatible :plugin :provider/openai-compatible :disabled t) (:id :core/skills :plugin :core/skills :config (:skill-directories (~S) :layer-name :pilot :priority 7))))~%"
                skills-directory))
       (m24-write-file
        patch

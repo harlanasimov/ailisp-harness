@@ -204,14 +204,15 @@
               (*package* (find-package '#:keyword)))
           (prin1
            (list :id id
-                 :workspace-root (namestring workspace)
-                 :workspace-directory (namestring workspace)
-                 :session-directory nil
-                 :sandbox-mode :workspace-write
-                 :approval-policy :never
-                 :allow-network-p t
-                 :plugin-bundles '(:core-base)
-                 :start-plugins t
+                 :configuration
+                 (list :workspace-root (namestring workspace)
+                       :workspace-directory (namestring workspace)
+                       :session-directory nil
+                       :sandbox-mode :workspace-write
+                       :approval-policy :never
+                       :allow-network-p t
+                       :start-plugins t)
+                 :bundles '(:core-base)
                  :plugins
                  (list
                   (list :id :core/builtin-tools

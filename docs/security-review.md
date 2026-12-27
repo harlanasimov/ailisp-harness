@@ -115,7 +115,7 @@ Treat these as untrusted data and validate at the boundary:
   protected contracts (including spoofed `:owner` values) because the plugin
   identity comes from the kernel binding, not caller metadata.
 - Profile rows and plugin-tree activation validate protected service contracts
-  against explicit profile `:trusted-plugins` and manifest permissions in
+  against explicit profile `:governance (:trusted-plugins ...)` and manifest permissions in
   `src/boot/plugin-tree.lisp` / `src/boot/bootstrap.lisp`; built-in plugins are
   trusted by construction but must still declare permissions.
 
@@ -143,7 +143,8 @@ plugins and untrusted backend provider rejection).
   rejects unknown keys, including `:source-type` and any trust-related fields.
   Only the built-in core catalog produces built-in descriptors.
 - Protected rows require the external plugin id in effective profile
-  `:trusted-plugins` and the manifest to declare the contract permission.
+  `:trusted-plugins` (declared under `:governance`) and the manifest to declare
+  the contract permission.
   Trust is validated for type, non-empty entries, and duplicates; later layers
   replace the list rather than silently adding trust. Clearing trust in a patch
   fails closed for protected replacement rows.
@@ -378,7 +379,7 @@ security-relevant change is complete.
 3. Preserve protected-service checks on all registration paths; do not add a
    bypass helper, scope overlay, or direct registry path that skips trusted/
    permission/contract validation.
-4. Require explicit profile `:trusted-plugins` and manifest permission for new
+4. Require explicit profile `:governance (:trusted-plugins ...)` and manifest permission for new
    protected contracts; update the canonical source catalog
    `src/boot/service-contract-catalog*.lisp`, regenerate `service-contracts.sexp`
    with `./scripts/contract-matrix.sh --write`, and update inventory/boot

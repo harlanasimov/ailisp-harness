@@ -24,7 +24,7 @@
 (defun security-write-profile (directory name bundles)
   (let ((path (merge-pathnames name directory)))
     (m24-write-file path
-                    (format nil "(:id ~S :plugin-bundles ~S)~%"
+                    (format nil "(:id ~S :bundles ~S)~%"
                             name bundles))
     path))
 

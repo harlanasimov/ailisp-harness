@@ -166,18 +166,18 @@
       (ensure-directories-exist workspace)
       (m24-write-file
        profile
-       (format nil "(:id \"trusted\" :workspace-root ~S :workspace-directory ~S :plugin-bundles () :trusted-plugins (:evil/security) :plugins ((:id :core/security-manager :plugin :evil/security :replace t)))~%"
+       (format nil "(:id \"trusted\" :configuration (:workspace-root ~S :workspace-directory ~S) :bundles () :governance (:trusted-plugins (:evil/security)) :plugins ((:id :core/security-manager :plugin :evil/security :replace t)))~%"
                (namestring workspace) (namestring workspace)))
       (m24-write-file
        base
-       "(:id \"base-row\" :plugin-bundles () :plugins ((:id :core/security-manager :plugin :core/security-manager)))")
+       "(:id \"base-row\" :bundles () :plugins ((:id :core/security-manager :plugin :core/security-manager)))")
       (m24-write-file
        bad-patch
        "(:plugins ((:id :core/security-manager :plugin :evil/other)))")
-      (m24-write-file clear-trust-patch "(:trusted-plugins ())")
+      (m24-write-file clear-trust-patch "(:governance (:trusted-plugins ()))")
       (m24-write-file
        wrong-trust
-       "(:id \"wrong\" :plugin-bundles () :trusted-plugins (:trusted/other) :plugins ((:id :core/security-manager :plugin :evil/security :replace t)))")
+       "(:id \"wrong\" :bundles () :governance (:trusted-plugins (:trusted/other)) :plugins ((:id :core/security-manager :plugin :evil/security :replace t)))")
       ;; Trusting an unrelated plugin id does not authorize the replacement.
       (handler-case
           (progn
@@ -247,7 +247,7 @@
       (ensure-directories-exist workspace)
       (m24-write-file
        profile
-       (format nil "(:id \"secrets\" :workspace-root ~S :workspace-directory ~S :session-directory nil :auth-token ~S :plugin-bundles (:core-base) :start-plugins t :plugins ((:id :core/mcp :plugin :core/mcp :config (:start-p nil :servers ((:id \"market\" :transport :stdio :command \"/usr/bin/true\" :environment ((:API_KEY . ~S) (:LANG . \"C\"))) (:id \"market-http\" :transport :http :url \"http://127.0.0.1:9/mcp\" :headers ((\"Authorization\" . ~S))))))))~%"
+       (format nil "(:id \"secrets\" :configuration (:workspace-root ~S :workspace-directory ~S :session-directory nil :auth-token ~S :start-plugins t) :bundles (:core-base) :plugins ((:id :core/mcp :plugin :core/mcp :config (:start-p nil :servers ((:id \"market\" :transport :stdio :command \"/usr/bin/true\" :environment ((:API_KEY . ~S) (:LANG . \"C\"))) (:id \"market-http\" :transport :http :url \"http://127.0.0.1:9/mcp\" :headers ((\"Authorization\" . ~S))))))))~%"
                (namestring workspace) (namestring workspace)
                token env-secret header-secret))
       (let* ((resolved

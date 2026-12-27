@@ -7,7 +7,7 @@
   (let ((path (merge-pathnames name directory)))
     (m24-write-file
      path
-     (format nil "(:id ~S :workspace-root ~S :workspace-directory ~S :plugin-bundles ~S :plugins ~A)~%"
+     (format nil "(:id ~S :configuration (:workspace-root ~S :workspace-directory ~S) :bundles ~S :plugins ~A)~%"
              name (namestring workspace) (namestring workspace) bundles plugins))
     path))
 
@@ -46,7 +46,7 @@
   (let ((profile (merge-pathnames "orchestration-core.sexp" directory)))
     (m24-write-file
      profile
-     (format nil "(:id \"orchestration-core\" :workspace-root ~S :workspace-directory ~S :plugin-bundles (:core-base :core-orchestration) :plugins ((:id :core/skills :plugin :core/skills :config (:skill-directories (~S) :layer-name :orchestration :priority 5)) (:id :core/workflow :plugin :core/workflow :config (:workflow-directories (~S))) (:id :core/orchestration-scheduler :plugin :core/orchestration-scheduler :config (:max-concurrent 2 :policy :priority)) (:id :core/subagent-manager :plugin :core/subagent-manager :config (:max-active-subagents 3 :max-depth 1))))~%"
+     (format nil "(:id \"orchestration-core\" :configuration (:workspace-root ~S :workspace-directory ~S) :bundles (:core-base :core-orchestration) :plugins ((:id :core/skills :plugin :core/skills :config (:skill-directories (~S) :layer-name :orchestration :priority 5)) (:id :core/workflow :plugin :core/workflow :config (:workflow-directories (~S))) (:id :core/orchestration-scheduler :plugin :core/orchestration-scheduler :config (:max-concurrent 2 :policy :priority)) (:id :core/subagent-manager :plugin :core/subagent-manager :config (:max-active-subagents 3 :max-depth 1))))~%"
              (namestring workspace)
              (namestring workspace)
              (namestring (uiop:ensure-directory-pathname
@@ -495,7 +495,7 @@
       (ensure-directories-exist workspace)
       (m24-write-file
        profile
-       (format nil "(:id \"orchestration-disabled\" :workspace-root ~S :workspace-directory ~S :plugin-bundles (:core-base :core-orchestration) :plugins ((:id :core/orchestration-scheduler :plugin :core/orchestration-scheduler :disabled t) (:id :core/orchestration :plugin :core/orchestration :disabled t)))~%"
+       (format nil "(:id \"orchestration-disabled\" :configuration (:workspace-root ~S :workspace-directory ~S) :bundles (:core-base :core-orchestration) :plugins ((:id :core/orchestration-scheduler :plugin :core/orchestration-scheduler :disabled t) (:id :core/orchestration :plugin :core/orchestration :disabled t)))~%"
                (namestring workspace) (namestring workspace)))
       (unwind-protect
            (let* ((fixture (orchestration-build-host directory profile))

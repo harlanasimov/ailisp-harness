@@ -604,3 +604,59 @@
     (is (null (kernel-plugins (ailh-boot:bootstrap-host-kernel host))))
     (is (eq :created (ailh-boot:bootstrap-host-state host)))
     (ailh-boot:bootstrap-shutdown host)))
+
+(test composition-lifecycle-records-declared-through-deactivated-state-history
+  (let* ((descriptor (r4-bare-descriptor :r4/state-probe))
+         (manager (r4-manager :descriptors (list descriptor)))
+         (host (r4-host manager)))
+    (ailh-boot:register-profile
+     manager
+     (ailh-boot:make-profile :id :r4/lifecycle-state
+                             :plugins '(:r4/state-probe)))
+    (unwind-protect
+         (let ((composition (ailh-boot:resolve-composition
+                             manager :r4/lifecycle-state)))
+           (is (eq :resolved (ailh-boot:composition-state composition)))
+           (is (equal '(:declared :resolved)
+                      (ailh-boot:composition-state-history composition)))
+           (is (eq :resolved
+                   (ailh-boot:composition-plan-state
+                    (ailh-boot:composition-plan composition))))
+           (is (equal '(:resolved)
+                      (ailh-boot:composition-plan-state-history
+                       (ailh-boot:composition-plan composition))))
+           (ailh-boot:validate-composition composition)
+           (is (eq :validated (ailh-boot:composition-state composition)))
+           (is (equal '(:declared :resolved :validated)
+                      (ailh-boot:composition-state-history composition)))
+           (is (equal '(:resolved :validated)
+                      (ailh-boot:composition-plan-state-history
+                       (ailh-boot:composition-plan composition))))
+           (ailh-boot:prepare-composition composition :validate nil)
+           (is (eq :prepared (ailh-boot:composition-state composition)))
+           (is (equal '(:declared :resolved :validated :prepared)
+                      (ailh-boot:composition-state-history composition)))
+           (is (equal '(:resolved :validated :prepared)
+                      (ailh-boot:composition-plan-state-history
+                       (ailh-boot:composition-plan composition))))
+           (ailh-boot:activate-composition host composition)
+           (is (eq :activated (ailh-boot:composition-state composition)))
+           (is (equal '(:declared :resolved :validated :prepared :activated)
+                      (ailh-boot:composition-state-history composition)))
+           (is (equal '(:resolved :validated :prepared :activated)
+                      (ailh-boot:composition-plan-state-history
+                       (ailh-boot:composition-plan composition))))
+           (is (eq composition
+                   (ailh-boot:prepare-composition composition :validate nil)))
+           (is (eq :activated
+                   (ailh-boot:composition-plan-state
+                    (ailh-boot:composition-plan composition))))
+           (ailh-boot:deactivate-composition host composition)
+           (is (eq :deactivated (ailh-boot:composition-state composition)))
+           (is (equal '(:declared :resolved :validated :prepared :activated
+                        :deactivated)
+                      (ailh-boot:composition-state-history composition)))
+           (is (equal '(:resolved :validated :prepared :activated :deactivated)
+                      (ailh-boot:composition-plan-state-history
+                       (ailh-boot:composition-plan composition)))))
+      (ailh-boot:bootstrap-shutdown host))))

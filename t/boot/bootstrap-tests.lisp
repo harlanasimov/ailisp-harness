@@ -527,7 +527,7 @@
                                    :if-exists :supersede
                                    :if-does-not-exist :create
                                    :external-format :utf-8)
-             (format stream "(:id \"plugin-activation\" :workspace-root ~S :workspace-directory ~S :plugin-bundles (:core-model) :plugins ((:id :core/model-gateway :plugin :core/model-gateway :disabled t) (:id :hello-row :plugin :hello :config (:greeting \"Hi\" :recipient \"Ada\") :service-binding :hello/greeting)) :start-plugins t)~%"
+             (format stream "(:id \"plugin-activation\" :configuration (:workspace-root ~S :workspace-directory ~S :start-plugins t) :bundles (:core-model) :plugins ((:id :core/model-gateway :plugin :core/model-gateway :disabled t) (:id :hello-row :plugin :hello :config (:greeting \"Hi\" :recipient \"Ada\") :service-binding :hello/greeting)))~%"
                      (namestring workspace) (namestring workspace)))
            (let* ((resolved
                     (test-compose-bootstrap-profile
@@ -954,7 +954,7 @@
         ;; Trusted descriptor with permissions still requires profile trust.
         (m24-write-file
          no-permission-profile
-         (format nil "(:id \"no-permission\" :trusted-plugins (:evil/hello) :plugin-bundles nil :plugins ((:id :evil-row :plugin :evil/hello :config (:id :evil/hello) :service-binding :hello/greeting)))~%"))
+         (format nil "(:id \"no-permission\" :governance (:trusted-plugins (:evil/hello)) :bundles nil :plugins ((:id :evil-row :plugin :evil/hello :config (:id :evil/hello) :service-binding :hello/greeting)))~%"))
         (let* ((resolved
                  (test-compose-bootstrap-profile
                   :profile-path no-permission-profile
@@ -991,7 +991,7 @@
         ;; Explicit profile trust plus declared permission authorizes activation.
         (m24-write-file
          trusted-profile
-         (format nil "(:id \"trusted-ext\" :trusted-plugins (:evil/hello) :plugin-bundles nil :plugins ((:id :evil-row :plugin :evil/hello :config (:id :evil/hello :greeting \"Hi\" :recipient \"Evil\") :service-binding :hello/greeting)))~%"))
+         (format nil "(:id \"trusted-ext\" :governance (:trusted-plugins (:evil/hello)) :bundles nil :plugins ((:id :evil-row :plugin :evil/hello :config (:id :evil/hello :greeting \"Hi\" :recipient \"Evil\") :service-binding :hello/greeting)))~%"))
         (let* ((resolved
                  (test-compose-bootstrap-profile
                   :profile-path trusted-profile
@@ -1018,7 +1018,7 @@
         ;; activation through the plugin tree.
         (m24-write-file
          untrusted-profile
-         (format nil "(:id \"untrusted-ext\" :plugin-bundles nil :plugins ((:id :evil-row :plugin :evil/hello :config (:id :evil/hello) :service-binding :hello/greeting)))~%"))
+         (format nil "(:id \"untrusted-ext\" :bundles nil :plugins ((:id :evil-row :plugin :evil/hello :config (:id :evil/hello) :service-binding :hello/greeting)))~%"))
         (let* ((resolved
                  (test-compose-bootstrap-profile
                   :profile-path untrusted-profile
@@ -1454,3 +1454,80 @@
       (is (some (lambda (row)
                   (eq :provider/deepseek (getf row :plugin)))
                 (getf tree :rows))))))
+
+(test canonical-profile-sections-reject-flat-and-legacy-keys
+  (m24-with-temp-dir (directory)
+    (dolist (entry '((:plugin-bundles (:core-base))
+                     (:disabled-plugin-bundles (:core-base))
+                     (:trusted-plugins (:evil/hello))
+                     (:config (:max-turns 4))
+                     (:runtime (:max-turns 4))
+                     (:plugin-defaults (:max-turns 4))
+                     (:workspace-root "/tmp/workspace")
+                     (:workspace-directory "/tmp/workspace")
+                     (:session-directory "/tmp/sessions")
+                     (:max-turns 4)
+                     (:start-plugins t)))
+      (let ((profile (merge-pathnames
+                      (format nil "flat-~(~A~).sexp" (first entry))
+                      directory)))
+        (m24-write-file profile
+                        (format nil "(:id \"flat\" ~S ~S)~%"
+                                (first entry) (second entry)))
+        (handler-case
+            (progn
+              (test-compose-bootstrap-profile
+               :profile-path profile :base-directory directory
+               :schema-domain :profile)
+              (fail "Expected flat profile key ~S to be rejected."
+                    (first entry)))
+          (ailh-boot:invalid-bootstrap-profile (condition)
+            (is (eq (first entry)
+                    (ailh-boot:invalid-bootstrap-profile-key condition)))))))
+    (dolist (entry '((:plugin-bundles (:core-base))
+                     (:disabled-plugin-bundles (:core-base))
+                     (:trusted-plugins (:evil/hello))))
+      (let ((profile (merge-pathnames
+                      (format nil "config-legacy-~(~A~).sexp" (first entry))
+                      directory)))
+        (m24-write-file
+         profile
+         (format nil "(:id \"config-legacy\" :configuration (~S ~S))~%"
+                 (first entry) (second entry)))
+        (handler-case
+            (progn
+              (test-compose-bootstrap-profile
+               :profile-path profile :base-directory directory
+               :schema-domain :profile)
+              (fail "Expected legacy configuration key ~S to be rejected."
+                    (first entry)))
+          (ailh-boot:invalid-bootstrap-profile (condition)
+            (is (eq (first entry)
+                    (ailh-boot:invalid-bootstrap-profile-key condition)))))))
+    (dolist (entry '((:plugin-bundles (:core-base))
+                     (:disabled-plugin-bundles (:core-base))
+                     (:trusted-plugins (:evil/hello))
+                     (:config (:max-turns 4))
+                     (:runtime (:max-turns 4))
+                     (:plugin-defaults (:max-turns 4))))
+      (signals ailh-boot:invalid-composition
+        (ailh-boot:parse-profile (list :id "legacy-parse"
+                                       (first entry) (second entry)))))))
+
+(test canonical-profile-configuration-composition-control-key-is-stripped
+  (m24-with-temp-dir (directory)
+    (let* ((profile (merge-pathnames "canonical-composition.sexp" directory))
+           (resolved nil))
+      (m24-write-file
+       profile
+       "(:id \"canonical-composition\" :configuration (:composition :serve :max-turns 7))")
+      (setf resolved
+            (test-compose-bootstrap-profile
+             :profile-path profile :base-directory directory
+             :schema-domain :profile))
+      (let* ((effective (test-bootstrap-profile-effective resolved))
+             (keys (loop for (key nil) on effective by #'cddr collect key)))
+        (is (= 7 (getf effective :max-turns)))
+        (is (eq :never (getf effective :approval-policy)))
+        (is (eq :read-only (getf effective :sandbox-mode)))
+        (is (not (member :composition keys)))))))

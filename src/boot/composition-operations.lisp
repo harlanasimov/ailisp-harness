@@ -34,7 +34,11 @@ Return the validated COMPOSITION. Signals composition conditions on failure."
      (case (composition-state target)
        (:resolved
         (%composition-transition target :validated
-                                 :operation 'validate-composition))
+                                 :operation 'validate-composition)
+        (let ((plan (composition-plan target)))
+          (when (and plan
+                     (eq (composition-plan-state plan) :resolved))
+            (%set-composition-plan-state plan :validated))))
        ((:validated :prepared :activated :deactivated) target)
        (otherwise
         (error 'invalid-composition
@@ -63,7 +67,9 @@ Return the validated COMPOSITION. Signals composition conditions on failure."
   (case (composition-state composition)
     (:validated
      (%composition-transition composition :prepared
-                              :operation 'prepare-composition))
+                              :operation 'prepare-composition)
+     (when (composition-plan composition)
+       (%set-composition-plan-state (composition-plan composition) :prepared)))
     ((:prepared :activated :deactivated) nil)
     (otherwise
      (error 'invalid-composition
@@ -71,8 +77,6 @@ Return the validated COMPOSITION. Signals composition conditions on failure."
             :profile-id (profile-id (composition-profile composition))
             :reason (format nil "Composition cannot be prepared from state ~S."
                             (composition-state composition)))))
-  (when (composition-plan composition)
-    (%set-composition-plan-state (composition-plan composition) :prepared))
   composition)
 
 (defun %composition-or-plan-plugin-entries (value)
@@ -571,9 +575,10 @@ COMPOSITION."
                       :test #'eq))))
     (when (eq (composition-state target-composition) :activated)
       (%composition-transition target-composition :deactivated
-                               :operation 'deactivate-composition))
-    (when (composition-plan target-composition)
-      (%set-composition-plan-state (composition-plan target-composition) :deactivated))
+                               :operation 'deactivate-composition)
+      (when (composition-plan target-composition)
+        (%set-composition-plan-state (composition-plan target-composition)
+                                     :deactivated)))
     (setf (%bootstrap-host-active-composition target-host) nil
           (%bootstrap-host-composition-plan target-host) nil
           (%bootstrap-host-composition-lock-manifest target-host) nil)
