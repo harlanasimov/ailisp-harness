@@ -354,6 +354,34 @@
     :run/timed-out)
    :protected nil :permissions nil :notes
    "RFC-0007 canonical Run Manager service core plugin owning Run creation, lookup, scheduling coordination, state transitions, cancellation/timeout, active tracking, result reporting, and finalization cleanup; resolves :agent-registry and :agent-loop through the service registry and optional persistence/outbox stores.")
+  (:id :workspace-service :contract-version "1.0" :status :active :kind :core-service
+   :category nil :owner-system "ailh-workspace" :interface-system "ailh-workspace"
+   :implementation-systems nil :provider-plugin :core/workspace :required-services nil
+   :optional-services nil :consumer-systems nil :composition-systems nil :events
+   (:kernel/service-available :kernel/service-unavailable :kernel/service-rebound
+    :workspace/created :workspace/activated :workspace/suspended :workspace/archived
+    :workspace/deleted)
+   :protected nil :permissions nil :notes
+   "RFC-0010 Workspace domain service core plugin owning Workspace identity, lifecycle, ownership/tenant metadata, resource references, access policy, and retention rules.")
+  (:id :task-service :contract-version "1.0" :status :active :kind :core-service
+   :category nil :owner-system "ailh-task" :interface-system "ailh-task"
+   :implementation-systems nil :provider-plugin :core/task :required-services nil
+   :optional-services nil :consumer-systems nil :composition-systems nil :events
+   (:kernel/service-available :kernel/service-unavailable :kernel/service-rebound
+    :task/created :task/ready :task/started :task/completed :task/failed :task/cancelled
+    :task/blocked)
+   :protected nil :permissions nil :notes
+   "RFC-0010 Task domain service core plugin owning Task identity, objective, dependency DAG, lifecycle, completion criteria, and Run/Artifact references.")
+  (:id :artifact-service :contract-version "1.0" :status :active :kind :core-service
+   :category nil :owner-system "ailh-content" :interface-system "ailh-content"
+   :implementation-systems nil :provider-plugin :core/content-store :required-services
+   nil :optional-services (:content-store) :consumer-systems nil :composition-systems nil
+   :events
+   (:kernel/service-available :kernel/service-unavailable :kernel/service-rebound
+    :artifact/created :artifact/available :artifact/superseded :artifact/archived
+    :artifact/deleted)
+   :protected nil :permissions nil :notes
+   "RFC-0010 Artifact domain service core plugin owning artifact metadata, lifecycle, version lineage, provenance, integrity, retention, and content-store references.")
   (:id :context-controller :contract-version "1.0" :status :active :kind :core-service
    :category nil :owner-system "ailh-agent-protocol" :interface-system
    "ailh-agent-protocol" :implementation-systems ("ailh-context-bridge") :provider-plugin

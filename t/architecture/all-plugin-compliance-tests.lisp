@@ -124,13 +124,13 @@
         (%run-all-plugin-boundary-check nil)
       (is (= 0 code))
       (is (string= "" error-output))
-      (is (search "Roles: protocol=11 host/application=7 core=20 protocol/provider=2 plugin=1"
+      (is (search "Roles: protocol=11 host/application=7 core=22 protocol/provider=2 plugin=1"
                   output))
       (is (search "Host allowlist: 7 reviewed packages" output))
       (is (search "Host core plugin exceptions: none" output))
       (is (search "Package cycles: none" output))
       (is (search "Plugin manifest cycles: none" output))
-      (is (search "Service contracts: 57 (active=57, reserved=0, planned=0)"
+      (is (search "Service contracts: 60 (active=60, reserved=0, planned=0)"
                   output))
       (is (search "Service contract dependency cycles: none" output))
       (is (search "Violations: none" output)))
@@ -259,6 +259,7 @@
       "src/content/plugin.lisp")
     ("MAKE-MEMORY-SESSION-BACKEND"
       "src/orchestration/subagent-runtime.lisp"
+      "src/session/domain.lisp"
       "src/session/file-backend.lisp"
       "src/session/plugin.lisp")
     ("MAKE-MODEL-GATEWAY"
@@ -356,7 +357,7 @@
     (is (equal allowed actual)
         "direct constructor sites must match the reviewed allowlist; unexpected=~S stale=~S"
         unexpected stale)
-    (is (= 68 (length actual)))
+    (is (= 69 (length actual)))
     ;; Seeded scan sanity: a new direct constructor call is detected, while
     ;; definitions, quoted symbols, function designators, strings, and nested
     ;; bindings are handled without false positives/negatives.
@@ -463,6 +464,8 @@ overrides instead of mutating shared executor hooks.")
     ("ailh-orchestration-runtime" . "t/plugins/orchestration-core-plugin-tests.lisp")
     ("ailh-security" . "t/plugins/security-execution-plugin-tests.lisp")
     ("ailh-session" . "t/plugins/storage-core-plugin-tests.lisp")
+    ("ailh-task" . "t/task/domain-tests.lisp")
+    ("ailh-workspace" . "t/workspace/domain-tests.lisp")
     ("ailh-skills" . "t/plugins/pilot-core-plugin-tests.lisp")
     ("ailh-tools" . "t/plugins/tools-integration-plugin-tests.lisp")
     ("ailh-workflow" . "t/plugins/orchestration-core-plugin-tests.lisp"))

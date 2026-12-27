@@ -171,3 +171,7 @@
           (dolist (fiber fibers)
             (unless (fiber-completed-p fiber)
               (fiber-cancel fiber)))))))
+
+(defun workflow-task-terminal-state-p (status)
+  "Return true when STATUS is terminal for an RFC-0010 Task."
+  (task-terminal-state-p status))

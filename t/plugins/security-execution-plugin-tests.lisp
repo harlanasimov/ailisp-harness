@@ -81,7 +81,7 @@
          (local-process
            (ailh-boot:core-plugin-catalog-find-descriptor
             catalog :provider/execution-local-process)))
-    (is (= 49 (length descriptor-ids)))
+    (is (= 51 (length descriptor-ids)))
     (dolist (id '(:core/security-manager :core/execution-usage-ledger
                   :core/execution-service :core/execution
                   :provider/execution-local-process
@@ -92,7 +92,7 @@
                   :provider/browser-adapter
                   :provider/computer-use-adapter))
       (is (member id descriptor-ids :test #'eq)))
-    (is (= 34 (length (getf base :plugin-ids))))
+    (is (= 36 (length (getf base :plugin-ids))))
     (is (= 13 (length (getf tools :plugin-ids))))
     (is (= 11 (length (getf execution :plugin-ids))))
     (dolist (bundle (list base tools execution))

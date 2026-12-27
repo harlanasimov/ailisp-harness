@@ -11,6 +11,9 @@
                 #:harness-error
                 #:+ailisp-harness-version+
                 #:context
+                #:context-metadata
+                #:context-kernel
+                #:kernel-emit-event
                 #:plugin
                 #:plugin-id
                 #:plugin-config-spec
@@ -35,7 +38,8 @@
                 #:with-lock
                 #:utf8-octet-length
                 #:utf8-string-to-octets
-                #:utf8-octets-to-string)
+                #:utf8-octets-to-string
+                #:platform-universal-time)
   (:documentation "Shared content contracts: artifact identity/locator/media/digest metadata, content stores and spill policy, bounded attachments, base64/media helpers, and content-block adapters. Independent of session internals.")
   (:export
    ;; Conditions
@@ -100,6 +104,72 @@
    #:artifact-metadata
    #:artifact-reference
    #:artifact-to-plist
+   ;; RFC-0010 artifact lifecycle, versioning, provenance, and service
+   #:+artifact-states+
+   #:+artifact-terminal-states+
+   #:+artifact-transition-table+
+   #:artifact-state-p
+   #:artifact-terminal-state-p
+   #:valid-artifact-transition-p
+   #:artifact-state
+   #:artifact-name
+   #:artifact-description
+   #:artifact-type
+   #:artifact-content-reference
+   #:artifact-version
+   #:artifact-provenance
+   #:artifact-integrity
+   #:artifact-owner
+   #:artifact-created-at
+   #:artifact-updated-at
+   #:artifact-archived-at
+   #:artifact-retention
+   #:artifact-supersedes
+   #:artifact-superseded-by
+   #:+artifact-service-contract-version+
+   #:artifact-domain-error
+   #:artifact-domain-error-reason
+   #:unknown-artifact
+   #:unknown-artifact-artifact-id
+   #:duplicate-artifact
+   #:duplicate-artifact-artifact-id
+   #:invalid-artifact-transition
+   #:invalid-artifact-transition-artifact-id
+   #:invalid-artifact-transition-from
+   #:invalid-artifact-transition-to
+   #:invalid-artifact-transition-reason
+   #:artifact-access-denied
+   #:artifact-access-denied-artifact-id
+   #:artifact-access-denied-action
+   #:artifact-access-denied-reason
+   #:artifact-retention-conflict
+   #:artifact-retention-conflict-artifact-id
+   #:artifact-retention-conflict-policy
+   #:artifact-store
+   #:memory-artifact-store
+   #:make-artifact-store
+   #:make-memory-artifact-store
+   #:artifact-store-get
+   #:artifact-store-put
+   #:artifact-store-delete
+   #:artifact-store-list
+   #:artifact-store-exists-p
+   #:artifact-service
+   #:make-artifact-service
+   #:artifact-service-store
+   #:artifact-service-report
+   #:create-artifact
+   #:get-artifact
+   #:find-artifact
+   #:list-artifacts
+   #:update-artifact
+   #:activate-artifact
+   #:transition-artifact
+   #:version-artifact
+   #:archive-artifact
+   #:delete-artifact
+   #:verify-artifact
+   #:artifact-describe
    #:content-store
    #:content-store-put
    #:content-store-get

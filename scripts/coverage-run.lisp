@@ -30,6 +30,8 @@
                       "ailh-context-bridge"
                       "ailh-persistence"
                       "ailh-session"
+                      "ailh-workspace"
+                      "ailh-task"
                       "ailh-orchestration"
                       "ailh-orchestration-runtime-protocol"
                       "ailh-orchestration-runtime"

@@ -5,6 +5,9 @@
                 #:harness-error
                 #:+ailisp-harness-version+
                 #:context
+                #:context-metadata
+                #:context-kernel
+                #:kernel-emit-event
                 #:plugin
                 #:plugin-id
                 #:plugin-config-spec
@@ -151,7 +154,9 @@
                 #:platform-sync-file
                 #:platform-sync-stream
                 #:platform-sync-directory
-                #:platform-universal-time)
+                #:platform-universal-time
+                #:make-lock
+                #:with-lock)
   (:import-from #:ailh-event-catalog
                 #:current-event-catalog
                 #:register-event-handler
@@ -177,6 +182,25 @@ with in-memory and S-expression file implementations.")
    #:session-message-count
    #:session-step-count
    #:session-from-agent
+   ;; RFC-0010 Session aggregate lifecycle and stable references
+   #:+session-domain-states+
+   #:+session-terminal-states+
+   #:+session-transition-table+
+   #:session-state-p
+   #:session-terminal-state-p
+   #:valid-session-transition-p
+   #:session-state
+   #:session-participants
+   #:session-agent-ids
+   #:session-run-ids
+   #:session-task-ids
+   #:session-workspace-ids
+   #:session-history-ref
+   #:session-history
+   #:session-created-at
+   #:session-updated-at
+   #:session-closed-at
+   #:session-version
    ;; Inspection and replay
    #:session-summary
    #:describe-session
@@ -287,6 +311,30 @@ with in-memory and S-expression file implementations.")
    #:+session-backend-service-contract-version+
    #:+session-backend-provider-service-contract-version+
    #:session-service
+   #:session-service-domain-store
+   #:session-domain-store
+   #:memory-session-domain-store
+   #:make-session-domain-store
+   #:make-memory-session-domain-store
+   #:session-domain-store-get
+   #:session-domain-store-put
+   #:session-domain-store-delete
+   #:session-domain-store-list
+   #:session-domain-store-exists-p
+   #:create-session
+   #:get-session
+   #:find-session
+   #:list-sessions
+   #:activate-session
+   #:idle-session
+   #:close-session
+   #:archive-session
+   #:attach-session-run
+   #:attach-session-task
+   #:attach-session-agent
+   #:attach-session-workspace
+   #:project-session-history
+   #:session-domain-describe
    #:make-session-service
    #:session-service-backend
    #:session-service-report
@@ -348,4 +396,13 @@ with in-memory and S-expression file implementations.")
    #:session-plugin-composition-incompatible-reason
    #:session-plugin-composition-incompatible-recorded
    #:session-plugin-composition-incompatible-current
-   #:session-plugin-composition-incompatible-mismatches))
+   #:session-plugin-composition-incompatible-mismatches
+   #:invalid-session-transition
+   #:invalid-session-transition-session-id
+   #:invalid-session-transition-from
+   #:invalid-session-transition-to
+   #:invalid-session-transition-reason
+   #:session-access-denied
+   #:session-access-denied-session-id
+   #:session-access-denied-action
+   #:session-access-denied-reason))

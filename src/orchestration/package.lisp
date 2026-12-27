@@ -107,6 +107,8 @@
                 #:session-log-model-messages
                 #:agent-cancelled
                 #:tool-execution-cancelled)
+  (:import-from #:ailh-task
+                #:task-terminal-state-p)
   (:import-from #:ailh-session
                 #:session-backend
                 #:session-service

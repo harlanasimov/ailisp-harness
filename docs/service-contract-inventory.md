@@ -119,6 +119,9 @@ Dependencies are service IDs.
 | `:agent-loop` | `1.0` active | `ailh-agent` / `ailh-agent` | `:core/agent-loop` / — | — / — | No | `ailh-agent-lifecycle`, `ailh-orchestration`, `ailh-services` (`C`) |
 | `:agent-manager` | `1.0` active | `ailh-agent-lifecycle` / `ailh-agent-lifecycle` | `:core/agent-manager` / — | `:agent-registry`, `:agent-loop`, `:model-gateway`, `:tool-registry`, `:tool-executor` / `:persistence-service` | No | `ailh-services` (`C`) |
 | `:run-manager` | `1.0` active | `ailh-agent-protocol` / `ailh-agent-protocol` | `:core/run-manager` / `ailh-agent-runtime` | `:agent-registry`, `:agent-loop` / `:persistence-service` | No | `ailh-services` (`C`) |
+| `:workspace-service` | `1.0` active | `ailh-workspace` / `ailh-workspace` | `:core/workspace` / — | — / — | No | provider-only replacement contract |
+| `:task-service` | `1.0` active | `ailh-task` / `ailh-task` | `:core/task` / — | — / — | No | provider-only replacement contract |
+| `:artifact-service` | `1.0` active | `ailh-content` / `ailh-content` | `:core/content-store` / — | — / `:content-store` | No | provider-only replacement contract |
 | `:context-controller` | `1.0` active | `ailh-agent-protocol` / `ailh-agent-protocol` | `:core/context` / `ailh-context-bridge` | `:context-budgets`, `:context-compaction`, `:context-spill`, `:content-store` / — | No | `ailh-agent`, `ailh-services` (`C`) |
 | `:session-persistence` | `1.0` active | `ailh-session` / `ailh-session` | `:core/session` / — | `:session-backend-provider` / `:persistence-service` | Yes (`:session-persistence`) | `ailh-application`, `ailh-control`, `ailh-observability`, `ailh-orchestration`, `ailh-orchestration-runtime`, `ailh-services`, `ailh-skills`, `ailh-workflow` (`C`) |
 | `:session-backend` | `1.0` active | `ailh-session` / `ailh-session` | `:core/session` / — | `:session-backend-provider` / — | Yes (`:session-persistence`) | `ailh-application`, `ailh-control`, `ailh-orchestration`, `ailh-orchestration-runtime`, `ailh-services` (`C`) |
@@ -202,8 +205,8 @@ profile/patch rules (`:disabled t`, `:replace t`); for example
 `:provider/execution-*` rows can be replaced by alternate backend providers.
 
 <!-- generated-service-contract-summary:start -->
-The core catalog contains 49 built-in descriptors and the service contract
-inventory contains 57 contracts (57 active, 0 reserved, 0 planned), including
+The core catalog contains 51 built-in descriptors and the service contract
+inventory contains 60 contracts (60 active, 0 reserved, 0 planned), including
 21 protected contracts. The table above and these counts are generated from
 the canonical service contract source catalog and the built-in core catalog by
 `scripts/contract-matrix.sh --write`. The generated machine-readable artifact is

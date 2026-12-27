@@ -31,7 +31,9 @@
 ;;; Content store core plugin and providers
 
 (defclass content-store-core-plugin (plugin)
-  ((store :initarg :store :initform nil :accessor content-store-plugin-store))
+  ((store :initarg :store :initform nil :accessor content-store-plugin-store)
+   (artifact-service :initarg :artifact-service :initform nil
+                     :accessor content-store-plugin-artifact-service))
   (:documentation "Core plugin providing the :CONTENT-STORE service.
 
 The plugin resolves a configured :CONTENT-STORE-BACKEND provider plugin and
@@ -47,7 +49,9 @@ publishes the store as a kernel service with scope-owned cleanup."))
                  :kernel-min-version +ailisp-harness-version+
                  :provided-services
                  (list (list :id :content-store
-                             :version +content-store-service-contract-version+))
+                             :version +content-store-service-contract-version+)
+                       (list :id :artifact-service
+                             :version +artifact-service-contract-version+))
                  :required-services
                  (list (list :id :content-store-backend
                              :contract-version
@@ -70,6 +74,15 @@ publishes the store as a kernel service with scope-owned cleanup."))
                                            :content-store-backend store)))
                   store)))
     (setf (content-store-plugin-store plugin) store)
+    (let ((artifact-service
+            (or (content-store-plugin-artifact-service plugin)
+                (make-artifact-service :content-store store))))
+      (setf (content-store-plugin-artifact-service plugin) artifact-service)
+      (plugin-provide-service :artifact-service
+                              :value artifact-service
+                              :scope :singleton
+                              :contract-version
+                              +artifact-service-contract-version+))
     (plugin-provide-service :content-store
                             :value store
                             :scope :singleton

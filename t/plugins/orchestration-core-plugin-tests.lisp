@@ -75,12 +75,12 @@
          (orchestration
            (ailh-boot:core-plugin-catalog-find-descriptor
             catalog :core/orchestration)))
-    (is (= 49 (length descriptor-ids)))
+    (is (= 51 (length descriptor-ids)))
     (dolist (id '(:core/workflow :core/orchestration-scheduler
                   :core/subagent-manager :core/orchestration))
       (is (member id descriptor-ids :test #'eq)))
     (is (member :core-orchestration bundle-ids :test #'eq))
-    (is (= 34 (length (getf base :plugin-ids))))
+    (is (= 36 (length (getf base :plugin-ids))))
     (is (getf assembly :ok))
     (dolist (id '(:core/workflow :core/orchestration-scheduler
                   :core/subagent-manager :core/orchestration))

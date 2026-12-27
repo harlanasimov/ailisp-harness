@@ -21,20 +21,33 @@
 
 (defclass session-service ()
   ((backend :initarg :backend
-            :reader session-service-backend))
+            :reader session-service-backend)
+   (domain-store :initarg :domain-store
+                 :initform nil
+                 :reader session-service-domain-store)
+   (domain-lock :initform (make-lock :name "session-service-domain")
+                :reader %session-service-domain-lock)
+   (domain-id-counter :initform 0 :accessor %session-service-domain-id-counter))
   (:documentation "Durable session service wrapping a session backend.
 
 The service exposes durable session lifecycle helpers plus projection, replay,
 fork, and export operations without requiring consumers to resolve backend
 implementations directly."))
 
-(defun make-session-service (&key backend)
-  "Create a SESSION-SERVICE over BACKEND."
+(defun make-session-service (&key backend domain-store)
+  "Create a SESSION-SERVICE over BACKEND and an optional Session domain store."
   (unless (typep backend 'session-backend)
     (error 'invalid-session-store
            :reason (format nil "Session service requires a SESSION-BACKEND, got ~S."
                            backend)))
-  (make-instance 'session-service :backend backend))
+  (when (and domain-store (not (typep domain-store 'session-domain-store)))
+    (error 'invalid-session-store
+           :reason (format nil "Session domain store must be a SESSION-DOMAIN-STORE, got ~S."
+                           domain-store)))
+  (make-instance 'session-service
+                 :backend backend
+                 :domain-store (or domain-store
+                                   (make-memory-session-domain-store))))
 
 (defun session-service-report (service)
   "Return a safe diagnostic plist describing SERVICE."

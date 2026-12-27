@@ -40,7 +40,9 @@ Production packages are grouped by runtime role. Every package declares one
 | L2 Capability domain | `ailh-builtins` | `src/builtins/`, `ailh-builtins.asd` | Built-in filesystem/search/shell/web tools and web configuration; `:core/builtin-tools` |
 | L2 Capability domain | `ailh-persistence` | `src/persistence/`, `ailh-persistence.asd` | Persistence protocols, codecs, snapshots, and backend contracts; `:core/persistence` |
 | L2 Capability domain | `ailh-session` | `src/session/`, `ailh-session.asd` | Session model/log/projection/replay/fork/export, composition metadata, durable/memory backends; `:core/session` |
-| L2 Capability domain | `ailh-content` | `src/content/`, `ailh-content.asd` | Content/artifact identity, stores, spill policy, and attachment contracts; `:core/content-store`, `:core/attachment-store` |
+| L2 Capability domain | `ailh-workspace` | `src/workspace/`, `ailh-workspace.asd` | RFC-0010 Workspace identity, lifecycle, ownership/tenant metadata, resource references, retention, access policy; `:core/workspace` |
+| L2 Capability domain | `ailh-task` | `src/task/`, `ailh-task.asd` | RFC-0010 Task identity, dependency DAG, lifecycle, completion criteria, Run/Artifact references; `:core/task` |
+| L2 Capability domain | `ailh-content` | `src/content/`, `ailh-content.asd` | Content/artifact identity/lifecycle/version/provenance, stores, spill policy, and attachment contracts; `:core/content-store`, `:core/attachment-store` |
 | L2 Capability domain | `ailh-agent-protocol` | `src/agent/protocol/`, `ailh-agent-protocol.asd` | Stable agent service/protocol contracts and delegation interfaces |
 | L2 Capability domain | `ailh-agent` | `src/agent/`, `ailh-agent.asd` | Conversation/trace events, hooks/controls, bounded model/tool loop, turn/step state, protocol implementation; `:core/agent-loop` |
 | L2 Capability domain | `ailh-agent-codec` | `src/agent/codec/`, `ailh-agent-codec.asd` | Agent event/session codec contracts |

@@ -66,7 +66,9 @@ The current allowlist is empty: core plugins are owned by core packages.")
     "ailh-security"
     "ailh-session"
     "ailh-skills"
+    "ailh-task"
     "ailh-tools"
+    "ailh-workspace"
     "ailh-workflow")
   "Built-in core capability packages providing core plugin implementations and
 versioned service contracts.")

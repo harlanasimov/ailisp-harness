@@ -135,6 +135,14 @@
   :in :ailh
   :description "Session snapshots, stores, serialization, and replay tests.")
 
+(def-suite :ailh-task
+  :in :ailh
+  :description "RFC-0010 Task domain, lifecycle, dependency DAG, completion criteria, and authorization tests.")
+
+(def-suite :ailh-workspace
+  :in :ailh
+  :description "RFC-0010 Workspace domain, lifecycle, resource references, retention, and authorization tests.")
+
 (def-suite :ailh-session-m9
   :in :ailh-session
   :description "Durable session handles, recovery, migrations, queries, forks, and fixtures tests.")

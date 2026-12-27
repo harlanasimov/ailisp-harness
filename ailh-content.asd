@@ -13,5 +13,6 @@
    (:file "base64")
    (:file "media")
    (:file "content-store")
+   (:file "artifact-service")
    (:file "attachment-store")
    (:file "plugin")))

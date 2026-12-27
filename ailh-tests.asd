@@ -69,7 +69,8 @@
    (:module "content"
     :pathname "content"
     :serial t
-    :components ((:file "content-tests")))
+    :components ((:file "content-tests")
+                 (:file "artifact-domain-tests")))
    (:module "security"
     :pathname "security"
     :serial t
@@ -114,7 +115,16 @@
                  (:file "persistence-adapter-contract-tests")
                  (:file "m25-multimodal-tests")
                  (:file "m33-tests")
+                 (:file "domain-tests")
                  (:file "persistence-conformance-tests")))
+   (:module "workspace"
+    :pathname "workspace"
+    :serial t
+    :components ((:file "domain-tests")))
+   (:module "task"
+    :pathname "task"
+    :serial t
+    :components ((:file "domain-tests")))
    (:module "orchestration"
     :pathname "orchestration"
     :serial t

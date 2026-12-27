@@ -79,7 +79,8 @@
                  "ailh-llm-providers" "ailh-observability"
                  "ailh-orchestration" "ailh-orchestration-runtime"
                  "ailh-orchestration-runtime-protocol" "ailh-persistence" "ailh-security"
-                 "ailh-session" "ailh-skills" "ailh-tools" "ailh-workflow")
+                 "ailh-session" "ailh-skills" "ailh-tools" "ailh-task" "ailh-workspace"
+                 "ailh-workflow")
     (:application "ailh-application" "ailh-boot" "ailh-control"
                   "ailh-management"
                   "ailh-protocols" "ailh-services")

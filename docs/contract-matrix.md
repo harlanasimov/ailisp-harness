@@ -10,12 +10,12 @@ Regenerate with `./scripts/contract-matrix.sh --write`; verify with `--check`.
 
 | Metric | Value |
 | --- | ---: |
-| Inventory contracts | 57 |
-| Core-catalog contract entries | 52 |
+| Inventory contracts | 60 |
+| Core-catalog contract entries | 55 |
 | Protected contracts | 21 |
-| Event descriptors | 79 |
-| Key events | 62 |
-| Schema-bearing descriptors | 62 |
+| Event descriptors | 100 |
+| Key events | 83 |
+| Schema-bearing descriptors | 83 |
 | Generated issues | 0 |
 
 ## 2. Service contract matrix
@@ -61,6 +61,9 @@ Regenerate with `./scripts/contract-matrix.sh --write`; verify with `--check`.
 | `:agent-loop` | `1.0` | `:active` | `:core-service` | no | `:core/agent-loop` | — | — | `ailh-agent` / `ailh-agent` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | `ailh-agent-lifecycle`, `ailh-orchestration`, `ailh-services` |
 | `:agent-manager` | `1.0` | `:active` | `:core-service` | no | `:core/agent-manager` | `:agent-registry`, `:agent-loop`, `:model-gateway`, `:tool-registry`, `:tool-executor` | `:persistence-service` | `ailh-agent-lifecycle` / `ailh-agent-lifecycle` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | `ailh-services` |
 | `:run-manager` | `1.0` | `:active` | `:core-service` | no | `:core/run-manager` | `:agent-registry`, `:agent-loop` | `:persistence-service` | `ailh-agent-protocol` / `ailh-agent-protocol` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound`, `:run/created`, `:run/queued`, `:run/started`, `:run/step-started`, `:run/step-completed`, `:run/waiting`, `:run/resumed`, `:run/finalizing`, `:run/cancelled`, `:run/completed`, `:run/failed`, `:run/timed-out` | `ailh-services` |
+| `:workspace-service` | `1.0` | `:active` | `:core-service` | no | `:core/workspace` | — | — | `ailh-workspace` / `ailh-workspace` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound`, `:workspace/created`, `:workspace/activated`, `:workspace/suspended`, `:workspace/archived`, `:workspace/deleted` | — |
+| `:task-service` | `1.0` | `:active` | `:core-service` | no | `:core/task` | — | — | `ailh-task` / `ailh-task` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound`, `:task/created`, `:task/ready`, `:task/started`, `:task/completed`, `:task/failed`, `:task/cancelled`, `:task/blocked` | — |
+| `:artifact-service` | `1.0` | `:active` | `:core-service` | no | `:core/content-store` | — | `:content-store` | `ailh-content` / `ailh-content` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound`, `:artifact/created`, `:artifact/available`, `:artifact/superseded`, `:artifact/archived`, `:artifact/deleted` | — |
 | `:context-controller` | `1.0` | `:active` | `:core-service` | no | `:core/context` | `:context-budgets`, `:context-compaction`, `:context-spill`, `:content-store` | — | `ailh-agent-protocol` / `ailh-agent-protocol` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | `ailh-agent`, `ailh-services` |
 | `:session-persistence` | `1.0` | `:active` | `:core-service` | yes | `:core/session` | `:session-backend-provider` | `:persistence-service` | `ailh-session` / `ailh-session` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | `ailh-application`, `ailh-control`, `ailh-observability`, `ailh-orchestration`, `ailh-orchestration-runtime`, `ailh-services`, `ailh-skills`, `ailh-workflow` |
 | `:session-backend` | `1.0` | `:active` | `:core-service` | yes | `:core/session` | `:session-backend-provider` | — | `ailh-session` / `ailh-session` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | `ailh-application`, `ailh-control`, `ailh-orchestration`, `ailh-orchestration-runtime`, `ailh-services` |
@@ -100,6 +103,11 @@ Dispatch modes declared: `:cascade`, `:emit`.
 | `:agent/handoff-requested` | 1 | `:runtime-event` | `:agent-runtime` | yes | `:emit` | yes | — | schema + dispatch mode + payload |
 | `:approval` | 1 | `:session-event` | `:agent` | yes | — | yes | encode/decode | schema + dispatch mode + payload |
 | `:artifact` | 1 | `:session-event` | `:agent` | no | — | — | encode/decode | descriptor presence |
+| `:artifact/archived` | 1 | `:runtime-event` | `:agent-runtime` | yes | `:emit` | yes | — | schema + dispatch mode + payload |
+| `:artifact/available` | 1 | `:runtime-event` | `:agent-runtime` | yes | `:emit` | yes | — | schema + dispatch mode + payload |
+| `:artifact/created` | 1 | `:runtime-event` | `:agent-runtime` | yes | `:emit` | yes | — | schema + dispatch mode + payload |
+| `:artifact/deleted` | 1 | `:runtime-event` | `:agent-runtime` | yes | `:emit` | yes | — | schema + dispatch mode + payload |
+| `:artifact/superseded` | 1 | `:runtime-event` | `:agent-runtime` | yes | `:emit` | yes | — | schema + dispatch mode + payload |
 | `:assistant-attempt-end` | 1 | `:session-event` | `:agent` | no | — | — | encode/decode | descriptor presence |
 | `:assistant-attempt-start` | 1 | `:session-event` | `:agent` | no | — | — | encode/decode | descriptor presence |
 | `:assistant-stream` | 1 | `:session-event` | `:agent` | no | — | — | encode/decode | descriptor presence |
@@ -157,8 +165,19 @@ Dispatch modes declared: `:cascade`, `:emit`.
 | `:sandbox` | 1 | `:session-event` | `:agent` | yes | — | yes | encode/decode | schema + dispatch mode + payload |
 | `:security/approval` | 1 | `:kernel-event` | `:security` | yes | `:cascade` | yes | — | schema + dispatch mode + payload |
 | `:security/policy` | 1 | `:kernel-event` | `:security` | yes | `:cascade` | yes | — | schema + dispatch mode + payload |
+| `:session/activated` | 1 | `:runtime-event` | `:agent-runtime` | yes | `:emit` | yes | — | schema + dispatch mode + payload |
+| `:session/closed` | 1 | `:runtime-event` | `:agent-runtime` | yes | `:emit` | yes | — | schema + dispatch mode + payload |
+| `:session/created` | 1 | `:runtime-event` | `:agent-runtime` | yes | `:emit` | yes | — | schema + dispatch mode + payload |
+| `:session/idle` | 1 | `:runtime-event` | `:agent-runtime` | yes | `:emit` | yes | — | schema + dispatch mode + payload |
 | `:step-end` | 1 | `:session-event` | `:agent` | no | — | — | encode/decode | descriptor presence |
 | `:step-start` | 1 | `:session-event` | `:agent` | no | — | — | encode/decode | descriptor presence |
+| `:task/blocked` | 1 | `:runtime-event` | `:agent-runtime` | yes | `:emit` | yes | — | schema + dispatch mode + payload |
+| `:task/cancelled` | 1 | `:runtime-event` | `:agent-runtime` | yes | `:emit` | yes | — | schema + dispatch mode + payload |
+| `:task/completed` | 1 | `:runtime-event` | `:agent-runtime` | yes | `:emit` | yes | — | schema + dispatch mode + payload |
+| `:task/created` | 1 | `:runtime-event` | `:agent-runtime` | yes | `:emit` | yes | — | schema + dispatch mode + payload |
+| `:task/failed` | 1 | `:runtime-event` | `:agent-runtime` | yes | `:emit` | yes | — | schema + dispatch mode + payload |
+| `:task/ready` | 1 | `:runtime-event` | `:agent-runtime` | yes | `:emit` | yes | — | schema + dispatch mode + payload |
+| `:task/started` | 1 | `:runtime-event` | `:agent-runtime` | yes | `:emit` | yes | — | schema + dispatch mode + payload |
 | `:tool-call` | 1 | `:session-event` | `:agent` | no | — | — | encode/decode | descriptor presence |
 | `:tool-guard` | 1 | `:session-event` | `:agent` | yes | — | yes | encode/decode | schema + dispatch mode + payload |
 | `:tool-intent` | 1 | `:session-event` | `:agent` | yes | — | yes | encode/decode | schema + dispatch mode + payload |
@@ -171,6 +190,11 @@ Dispatch modes declared: `:cascade`, `:emit`.
 | `:tool/started` | 1 | `:runtime-event` | `:agent-runtime` | yes | `:emit` | yes | — | schema + dispatch mode + payload |
 | `:turn-end` | 1 | `:session-event` | `:agent` | no | — | — | encode/decode | descriptor presence |
 | `:turn-start` | 1 | `:session-event` | `:agent` | no | — | — | encode/decode | descriptor presence |
+| `:workspace/activated` | 1 | `:runtime-event` | `:agent-runtime` | yes | `:emit` | yes | — | schema + dispatch mode + payload |
+| `:workspace/archived` | 1 | `:runtime-event` | `:agent-runtime` | yes | `:emit` | yes | — | schema + dispatch mode + payload |
+| `:workspace/created` | 1 | `:runtime-event` | `:agent-runtime` | yes | `:emit` | yes | — | schema + dispatch mode + payload |
+| `:workspace/deleted` | 1 | `:runtime-event` | `:agent-runtime` | yes | `:emit` | yes | — | schema + dispatch mode + payload |
+| `:workspace/suspended` | 1 | `:runtime-event` | `:agent-runtime` | yes | `:emit` | yes | — | schema + dispatch mode + payload |
 
 ## 5. Key event payload schemas and dispatch invariants
 
@@ -229,6 +253,46 @@ Dispatch modes declared: `:cascade`, `:emit`.
 - dispatch mode: — (codec event)
 - codec: encode/decode
 - payload schema: (PLIST TAG APPROVAL ALLOW-UNKNOWN-P T FIELDS ((TOOL-CALL-ID STRING REQUIRED-P T) (TOOL-ID SYMBOL REQUIRED-P T) (PHASE KEYWORD REQUIRED-P T) (APPROVED-P BOOLEAN REQUIRED-P T) (REASON (OR STRING NULL) REQUIRED-P T) (ARGUMENTS LIST REQUIRED-P T)))
+
+### `:artifact/archived`
+
+- version: 1
+- owner/category: :agent-runtime / :runtime-event
+- dispatch mode: `:emit`
+- codec: —
+- payload schema: (PLIST ALLOW-UNKNOWN-P T FIELDS ((RUN-ID ANY REQUIRED-P NIL) (AGENT-ID ANY REQUIRED-P NIL) (DEFINITION-ID ANY REQUIRED-P NIL) (VERSION ANY REQUIRED-P NIL) (CONTEXT-ID ANY REQUIRED-P NIL) (STEP-ID ANY REQUIRED-P NIL) (HANDOFF-ID ANY REQUIRED-P NIL) (STATE ANY REQUIRED-P NIL) (OUTCOME ANY REQUIRED-P NIL) (STATUS ANY REQUIRED-P NIL) (KIND ANY REQUIRED-P NIL) (SEQUENCE ANY REQUIRED-P NIL) ...))
+
+### `:artifact/available`
+
+- version: 1
+- owner/category: :agent-runtime / :runtime-event
+- dispatch mode: `:emit`
+- codec: —
+- payload schema: (PLIST ALLOW-UNKNOWN-P T FIELDS ((RUN-ID ANY REQUIRED-P NIL) (AGENT-ID ANY REQUIRED-P NIL) (DEFINITION-ID ANY REQUIRED-P NIL) (VERSION ANY REQUIRED-P NIL) (CONTEXT-ID ANY REQUIRED-P NIL) (STEP-ID ANY REQUIRED-P NIL) (HANDOFF-ID ANY REQUIRED-P NIL) (STATE ANY REQUIRED-P NIL) (OUTCOME ANY REQUIRED-P NIL) (STATUS ANY REQUIRED-P NIL) (KIND ANY REQUIRED-P NIL) (SEQUENCE ANY REQUIRED-P NIL) ...))
+
+### `:artifact/created`
+
+- version: 1
+- owner/category: :agent-runtime / :runtime-event
+- dispatch mode: `:emit`
+- codec: —
+- payload schema: (PLIST ALLOW-UNKNOWN-P T FIELDS ((RUN-ID ANY REQUIRED-P NIL) (AGENT-ID ANY REQUIRED-P NIL) (DEFINITION-ID ANY REQUIRED-P NIL) (VERSION ANY REQUIRED-P NIL) (CONTEXT-ID ANY REQUIRED-P NIL) (STEP-ID ANY REQUIRED-P NIL) (HANDOFF-ID ANY REQUIRED-P NIL) (STATE ANY REQUIRED-P NIL) (OUTCOME ANY REQUIRED-P NIL) (STATUS ANY REQUIRED-P NIL) (KIND ANY REQUIRED-P NIL) (SEQUENCE ANY REQUIRED-P NIL) ...))
+
+### `:artifact/deleted`
+
+- version: 1
+- owner/category: :agent-runtime / :runtime-event
+- dispatch mode: `:emit`
+- codec: —
+- payload schema: (PLIST ALLOW-UNKNOWN-P T FIELDS ((RUN-ID ANY REQUIRED-P NIL) (AGENT-ID ANY REQUIRED-P NIL) (DEFINITION-ID ANY REQUIRED-P NIL) (VERSION ANY REQUIRED-P NIL) (CONTEXT-ID ANY REQUIRED-P NIL) (STEP-ID ANY REQUIRED-P NIL) (HANDOFF-ID ANY REQUIRED-P NIL) (STATE ANY REQUIRED-P NIL) (OUTCOME ANY REQUIRED-P NIL) (STATUS ANY REQUIRED-P NIL) (KIND ANY REQUIRED-P NIL) (SEQUENCE ANY REQUIRED-P NIL) ...))
+
+### `:artifact/superseded`
+
+- version: 1
+- owner/category: :agent-runtime / :runtime-event
+- dispatch mode: `:emit`
+- codec: —
+- payload schema: (PLIST ALLOW-UNKNOWN-P T FIELDS ((RUN-ID ANY REQUIRED-P NIL) (AGENT-ID ANY REQUIRED-P NIL) (DEFINITION-ID ANY REQUIRED-P NIL) (VERSION ANY REQUIRED-P NIL) (CONTEXT-ID ANY REQUIRED-P NIL) (STEP-ID ANY REQUIRED-P NIL) (HANDOFF-ID ANY REQUIRED-P NIL) (STATE ANY REQUIRED-P NIL) (OUTCOME ANY REQUIRED-P NIL) (STATUS ANY REQUIRED-P NIL) (KIND ANY REQUIRED-P NIL) (SEQUENCE ANY REQUIRED-P NIL) ...))
 
 ### `:context/assembled`
 
@@ -606,6 +670,94 @@ Dispatch modes declared: `:cascade`, `:emit`.
 - codec: —
 - payload schema: (PLIST ALLOW-UNKNOWN-P T FIELDS ((MANAGER ANY REQUIRED-P T) (REQUEST ANY REQUIRED-P T)))
 
+### `:session/activated`
+
+- version: 1
+- owner/category: :agent-runtime / :runtime-event
+- dispatch mode: `:emit`
+- codec: —
+- payload schema: (PLIST ALLOW-UNKNOWN-P T FIELDS ((RUN-ID ANY REQUIRED-P NIL) (AGENT-ID ANY REQUIRED-P NIL) (DEFINITION-ID ANY REQUIRED-P NIL) (VERSION ANY REQUIRED-P NIL) (CONTEXT-ID ANY REQUIRED-P NIL) (STEP-ID ANY REQUIRED-P NIL) (HANDOFF-ID ANY REQUIRED-P NIL) (STATE ANY REQUIRED-P NIL) (OUTCOME ANY REQUIRED-P NIL) (STATUS ANY REQUIRED-P NIL) (KIND ANY REQUIRED-P NIL) (SEQUENCE ANY REQUIRED-P NIL) ...))
+
+### `:session/closed`
+
+- version: 1
+- owner/category: :agent-runtime / :runtime-event
+- dispatch mode: `:emit`
+- codec: —
+- payload schema: (PLIST ALLOW-UNKNOWN-P T FIELDS ((RUN-ID ANY REQUIRED-P NIL) (AGENT-ID ANY REQUIRED-P NIL) (DEFINITION-ID ANY REQUIRED-P NIL) (VERSION ANY REQUIRED-P NIL) (CONTEXT-ID ANY REQUIRED-P NIL) (STEP-ID ANY REQUIRED-P NIL) (HANDOFF-ID ANY REQUIRED-P NIL) (STATE ANY REQUIRED-P NIL) (OUTCOME ANY REQUIRED-P NIL) (STATUS ANY REQUIRED-P NIL) (KIND ANY REQUIRED-P NIL) (SEQUENCE ANY REQUIRED-P NIL) ...))
+
+### `:session/created`
+
+- version: 1
+- owner/category: :agent-runtime / :runtime-event
+- dispatch mode: `:emit`
+- codec: —
+- payload schema: (PLIST ALLOW-UNKNOWN-P T FIELDS ((RUN-ID ANY REQUIRED-P NIL) (AGENT-ID ANY REQUIRED-P NIL) (DEFINITION-ID ANY REQUIRED-P NIL) (VERSION ANY REQUIRED-P NIL) (CONTEXT-ID ANY REQUIRED-P NIL) (STEP-ID ANY REQUIRED-P NIL) (HANDOFF-ID ANY REQUIRED-P NIL) (STATE ANY REQUIRED-P NIL) (OUTCOME ANY REQUIRED-P NIL) (STATUS ANY REQUIRED-P NIL) (KIND ANY REQUIRED-P NIL) (SEQUENCE ANY REQUIRED-P NIL) ...))
+
+### `:session/idle`
+
+- version: 1
+- owner/category: :agent-runtime / :runtime-event
+- dispatch mode: `:emit`
+- codec: —
+- payload schema: (PLIST ALLOW-UNKNOWN-P T FIELDS ((RUN-ID ANY REQUIRED-P NIL) (AGENT-ID ANY REQUIRED-P NIL) (DEFINITION-ID ANY REQUIRED-P NIL) (VERSION ANY REQUIRED-P NIL) (CONTEXT-ID ANY REQUIRED-P NIL) (STEP-ID ANY REQUIRED-P NIL) (HANDOFF-ID ANY REQUIRED-P NIL) (STATE ANY REQUIRED-P NIL) (OUTCOME ANY REQUIRED-P NIL) (STATUS ANY REQUIRED-P NIL) (KIND ANY REQUIRED-P NIL) (SEQUENCE ANY REQUIRED-P NIL) ...))
+
+### `:task/blocked`
+
+- version: 1
+- owner/category: :agent-runtime / :runtime-event
+- dispatch mode: `:emit`
+- codec: —
+- payload schema: (PLIST ALLOW-UNKNOWN-P T FIELDS ((RUN-ID ANY REQUIRED-P NIL) (AGENT-ID ANY REQUIRED-P NIL) (DEFINITION-ID ANY REQUIRED-P NIL) (VERSION ANY REQUIRED-P NIL) (CONTEXT-ID ANY REQUIRED-P NIL) (STEP-ID ANY REQUIRED-P NIL) (HANDOFF-ID ANY REQUIRED-P NIL) (STATE ANY REQUIRED-P NIL) (OUTCOME ANY REQUIRED-P NIL) (STATUS ANY REQUIRED-P NIL) (KIND ANY REQUIRED-P NIL) (SEQUENCE ANY REQUIRED-P NIL) ...))
+
+### `:task/cancelled`
+
+- version: 1
+- owner/category: :agent-runtime / :runtime-event
+- dispatch mode: `:emit`
+- codec: —
+- payload schema: (PLIST ALLOW-UNKNOWN-P T FIELDS ((RUN-ID ANY REQUIRED-P NIL) (AGENT-ID ANY REQUIRED-P NIL) (DEFINITION-ID ANY REQUIRED-P NIL) (VERSION ANY REQUIRED-P NIL) (CONTEXT-ID ANY REQUIRED-P NIL) (STEP-ID ANY REQUIRED-P NIL) (HANDOFF-ID ANY REQUIRED-P NIL) (STATE ANY REQUIRED-P NIL) (OUTCOME ANY REQUIRED-P NIL) (STATUS ANY REQUIRED-P NIL) (KIND ANY REQUIRED-P NIL) (SEQUENCE ANY REQUIRED-P NIL) ...))
+
+### `:task/completed`
+
+- version: 1
+- owner/category: :agent-runtime / :runtime-event
+- dispatch mode: `:emit`
+- codec: —
+- payload schema: (PLIST ALLOW-UNKNOWN-P T FIELDS ((RUN-ID ANY REQUIRED-P NIL) (AGENT-ID ANY REQUIRED-P NIL) (DEFINITION-ID ANY REQUIRED-P NIL) (VERSION ANY REQUIRED-P NIL) (CONTEXT-ID ANY REQUIRED-P NIL) (STEP-ID ANY REQUIRED-P NIL) (HANDOFF-ID ANY REQUIRED-P NIL) (STATE ANY REQUIRED-P NIL) (OUTCOME ANY REQUIRED-P NIL) (STATUS ANY REQUIRED-P NIL) (KIND ANY REQUIRED-P NIL) (SEQUENCE ANY REQUIRED-P NIL) ...))
+
+### `:task/created`
+
+- version: 1
+- owner/category: :agent-runtime / :runtime-event
+- dispatch mode: `:emit`
+- codec: —
+- payload schema: (PLIST ALLOW-UNKNOWN-P T FIELDS ((RUN-ID ANY REQUIRED-P NIL) (AGENT-ID ANY REQUIRED-P NIL) (DEFINITION-ID ANY REQUIRED-P NIL) (VERSION ANY REQUIRED-P NIL) (CONTEXT-ID ANY REQUIRED-P NIL) (STEP-ID ANY REQUIRED-P NIL) (HANDOFF-ID ANY REQUIRED-P NIL) (STATE ANY REQUIRED-P NIL) (OUTCOME ANY REQUIRED-P NIL) (STATUS ANY REQUIRED-P NIL) (KIND ANY REQUIRED-P NIL) (SEQUENCE ANY REQUIRED-P NIL) ...))
+
+### `:task/failed`
+
+- version: 1
+- owner/category: :agent-runtime / :runtime-event
+- dispatch mode: `:emit`
+- codec: —
+- payload schema: (PLIST ALLOW-UNKNOWN-P T FIELDS ((RUN-ID ANY REQUIRED-P NIL) (AGENT-ID ANY REQUIRED-P NIL) (DEFINITION-ID ANY REQUIRED-P NIL) (VERSION ANY REQUIRED-P NIL) (CONTEXT-ID ANY REQUIRED-P NIL) (STEP-ID ANY REQUIRED-P NIL) (HANDOFF-ID ANY REQUIRED-P NIL) (STATE ANY REQUIRED-P NIL) (OUTCOME ANY REQUIRED-P NIL) (STATUS ANY REQUIRED-P NIL) (KIND ANY REQUIRED-P NIL) (SEQUENCE ANY REQUIRED-P NIL) ...))
+
+### `:task/ready`
+
+- version: 1
+- owner/category: :agent-runtime / :runtime-event
+- dispatch mode: `:emit`
+- codec: —
+- payload schema: (PLIST ALLOW-UNKNOWN-P T FIELDS ((RUN-ID ANY REQUIRED-P NIL) (AGENT-ID ANY REQUIRED-P NIL) (DEFINITION-ID ANY REQUIRED-P NIL) (VERSION ANY REQUIRED-P NIL) (CONTEXT-ID ANY REQUIRED-P NIL) (STEP-ID ANY REQUIRED-P NIL) (HANDOFF-ID ANY REQUIRED-P NIL) (STATE ANY REQUIRED-P NIL) (OUTCOME ANY REQUIRED-P NIL) (STATUS ANY REQUIRED-P NIL) (KIND ANY REQUIRED-P NIL) (SEQUENCE ANY REQUIRED-P NIL) ...))
+
+### `:task/started`
+
+- version: 1
+- owner/category: :agent-runtime / :runtime-event
+- dispatch mode: `:emit`
+- codec: —
+- payload schema: (PLIST ALLOW-UNKNOWN-P T FIELDS ((RUN-ID ANY REQUIRED-P NIL) (AGENT-ID ANY REQUIRED-P NIL) (DEFINITION-ID ANY REQUIRED-P NIL) (VERSION ANY REQUIRED-P NIL) (CONTEXT-ID ANY REQUIRED-P NIL) (STEP-ID ANY REQUIRED-P NIL) (HANDOFF-ID ANY REQUIRED-P NIL) (STATE ANY REQUIRED-P NIL) (OUTCOME ANY REQUIRED-P NIL) (STATUS ANY REQUIRED-P NIL) (KIND ANY REQUIRED-P NIL) (SEQUENCE ANY REQUIRED-P NIL) ...))
+
 ### `:tool-guard`
 
 - version: 1
@@ -663,6 +815,46 @@ Dispatch modes declared: `:cascade`, `:emit`.
 - payload schema: (PLIST ALLOW-UNKNOWN-P T FIELDS ((TOOL-ID (OR KEYWORD NULL) REQUIRED-P T) (REQUEST ANY REQUIRED-P T) (EXECUTION-CONTEXT ANY)))
 
 ### `:tool/started`
+
+- version: 1
+- owner/category: :agent-runtime / :runtime-event
+- dispatch mode: `:emit`
+- codec: —
+- payload schema: (PLIST ALLOW-UNKNOWN-P T FIELDS ((RUN-ID ANY REQUIRED-P NIL) (AGENT-ID ANY REQUIRED-P NIL) (DEFINITION-ID ANY REQUIRED-P NIL) (VERSION ANY REQUIRED-P NIL) (CONTEXT-ID ANY REQUIRED-P NIL) (STEP-ID ANY REQUIRED-P NIL) (HANDOFF-ID ANY REQUIRED-P NIL) (STATE ANY REQUIRED-P NIL) (OUTCOME ANY REQUIRED-P NIL) (STATUS ANY REQUIRED-P NIL) (KIND ANY REQUIRED-P NIL) (SEQUENCE ANY REQUIRED-P NIL) ...))
+
+### `:workspace/activated`
+
+- version: 1
+- owner/category: :agent-runtime / :runtime-event
+- dispatch mode: `:emit`
+- codec: —
+- payload schema: (PLIST ALLOW-UNKNOWN-P T FIELDS ((RUN-ID ANY REQUIRED-P NIL) (AGENT-ID ANY REQUIRED-P NIL) (DEFINITION-ID ANY REQUIRED-P NIL) (VERSION ANY REQUIRED-P NIL) (CONTEXT-ID ANY REQUIRED-P NIL) (STEP-ID ANY REQUIRED-P NIL) (HANDOFF-ID ANY REQUIRED-P NIL) (STATE ANY REQUIRED-P NIL) (OUTCOME ANY REQUIRED-P NIL) (STATUS ANY REQUIRED-P NIL) (KIND ANY REQUIRED-P NIL) (SEQUENCE ANY REQUIRED-P NIL) ...))
+
+### `:workspace/archived`
+
+- version: 1
+- owner/category: :agent-runtime / :runtime-event
+- dispatch mode: `:emit`
+- codec: —
+- payload schema: (PLIST ALLOW-UNKNOWN-P T FIELDS ((RUN-ID ANY REQUIRED-P NIL) (AGENT-ID ANY REQUIRED-P NIL) (DEFINITION-ID ANY REQUIRED-P NIL) (VERSION ANY REQUIRED-P NIL) (CONTEXT-ID ANY REQUIRED-P NIL) (STEP-ID ANY REQUIRED-P NIL) (HANDOFF-ID ANY REQUIRED-P NIL) (STATE ANY REQUIRED-P NIL) (OUTCOME ANY REQUIRED-P NIL) (STATUS ANY REQUIRED-P NIL) (KIND ANY REQUIRED-P NIL) (SEQUENCE ANY REQUIRED-P NIL) ...))
+
+### `:workspace/created`
+
+- version: 1
+- owner/category: :agent-runtime / :runtime-event
+- dispatch mode: `:emit`
+- codec: —
+- payload schema: (PLIST ALLOW-UNKNOWN-P T FIELDS ((RUN-ID ANY REQUIRED-P NIL) (AGENT-ID ANY REQUIRED-P NIL) (DEFINITION-ID ANY REQUIRED-P NIL) (VERSION ANY REQUIRED-P NIL) (CONTEXT-ID ANY REQUIRED-P NIL) (STEP-ID ANY REQUIRED-P NIL) (HANDOFF-ID ANY REQUIRED-P NIL) (STATE ANY REQUIRED-P NIL) (OUTCOME ANY REQUIRED-P NIL) (STATUS ANY REQUIRED-P NIL) (KIND ANY REQUIRED-P NIL) (SEQUENCE ANY REQUIRED-P NIL) ...))
+
+### `:workspace/deleted`
+
+- version: 1
+- owner/category: :agent-runtime / :runtime-event
+- dispatch mode: `:emit`
+- codec: —
+- payload schema: (PLIST ALLOW-UNKNOWN-P T FIELDS ((RUN-ID ANY REQUIRED-P NIL) (AGENT-ID ANY REQUIRED-P NIL) (DEFINITION-ID ANY REQUIRED-P NIL) (VERSION ANY REQUIRED-P NIL) (CONTEXT-ID ANY REQUIRED-P NIL) (STEP-ID ANY REQUIRED-P NIL) (HANDOFF-ID ANY REQUIRED-P NIL) (STATE ANY REQUIRED-P NIL) (OUTCOME ANY REQUIRED-P NIL) (STATUS ANY REQUIRED-P NIL) (KIND ANY REQUIRED-P NIL) (SEQUENCE ANY REQUIRED-P NIL) ...))
+
+### `:workspace/suspended`
 
 - version: 1
 - owner/category: :agent-runtime / :runtime-event

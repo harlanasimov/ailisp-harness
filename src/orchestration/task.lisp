@@ -92,7 +92,8 @@
 
 (defun task-terminal-status-p (status)
   "Return true when STATUS is a terminal RFC-0010 task state."
-  (member status +task-terminal-statuses+ :test #'eq))
+  (or (member status +task-terminal-statuses+ :test #'eq)
+      (task-terminal-state-p status)))
 
 (defun valid-task-transition-p (task-or-from &optional (old-or-to nil old-or-to-supplied-p) new)
   "Return true when a task may move to NEW from OLD.

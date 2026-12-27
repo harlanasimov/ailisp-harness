@@ -63,7 +63,7 @@ definition are recorded in [Architecture decisions](architecture-decisions.md).
 | RFC-0007 | Agent run lifecycle | Refactored | `ailh-agent-protocol` defines canonical Run states/transitions, Run limits/counters/results, Agent Loop contract, Run Manager contract, and Run conditions; `ailh-agent-runtime` implements the RFC-0007 Run Manager, lifecycle/limits/timeout/cancellation/finalization cleanup, Run events/persistence, and `:core/run-manager` service plugin; legacy agent definitions/instances/runs remain compatible in `ailh-agent-lifecycle` |
 | RFC-0008 | Plugin packaging and Plugin Manager | Refactored | R2 manifest v2 (Kernel compatibility, dependencies, lifecycle entry points, provided/consumed services, published/subscribed events, configuration, capabilities, permissions, metadata), `define-plugin` declarative DSL, Plugin Manager Discover/Register/Resolve/Initialize/Activate/Deactivate/Stop/Unload/Restart/Replace/Recover, lifecycle health/migrate entry points, health-changed/replaced lifecycle events, deterministic dependency ordering/cycle detection, shutdown timeouts, failure isolation, controlled recovery, transactional replace/upgrade, and plugin store/management |
 | RFC-0009 | Agent Runtime and context management | Refactored | Immutable Agent Definition registry API (`get-agent-definition`, `validate-agent-definition`, `register-agent-definition-version`), deterministic immutable Context Snapshot/segments/sources/provenance/untrusted marking/window checks in `ailh-context`, run-level context controller contracts, handoff transfer model/state machine/orchestration over `:run-manager`, `define-agent`/`define-agent-policy` DSL, and RFC runtime event contracts; default Agent Loop implements the RFC-0007 loop contract |
-| RFC-0010 | Session/Workspace/Task/Artifact domain | Baseline | Session log/projections/replay/fork/export, content/artifact stores, task records exist; first-class Workspace domain/lifecycle and retention policy remain |
+| RFC-0010 | Session/Workspace/Task/Artifact domain | Refactored | `ailh-session` Session aggregate lifecycle/relationships, new `ailh-workspace` Workspace domain, new `ailh-task` Task domain with dependency DAG/completion criteria/retry, and `ailh-content` Artifact lifecycle/version/provenance/retention with replaceable stores and `:workspace-service`/`:task-service`/`:artifact-service` contracts; `ailh-orchestration` and `ailh-workflow` consume `ailh-task`; RFC-0010 domain events and authorization/ownership/retention checks |
 | RFC-0011 | Multi-agent orchestration | Partial | K11 scheduler, coordination/debate callbacks, and managed subagents use managed Kernel Fibers with explicit Context/Scope ownership; task DAGs, planning/jobs, groups, budgets, handoffs, supervisors, blackboard, and security-aware selection remain baseline |
 | RFC-0012 | Execution backend and security isolation | Baseline | Execution service/backends/profiles/quotas, container/remote protocol models, sandbox policy, terminal/browser/computer/worktree adapters exist; concrete container/remote transports and OS-enforced quotas remain |
 | RFC-0013 | Memory and knowledge | Planned | Session-level persistence only; no `ailh-memory` subsystem |
@@ -186,9 +186,10 @@ Implementation tasks remain tracked in M37–M48.
 - [ ] Align Run lifecycle states/events with RFC-0007
   (created/queued/starting/running/waiting/finalizing/terminal including
   timed-out) and independent Run Manager API.
-- [ ] Add first-class `ailh-workspace` domain entity, ownership/access rules,
-  lifecycle, and cross-entity stable references/retention policies for
-  RFC-0010.
+- [x] Add first-class `ailh-workspace` and `ailh-task` domain entities,
+  ownership/access rules, lifecycles, dependency DAG/completion criteria,
+  cross-entity stable references/retention policies, and Session/Artifact
+  lifecycle/provenance/versioning for RFC-0010.
 - Owner/interface/dependency boundaries: [Future RFC Module Map](future-module-map.md).
 
 ### M38 — Identity, authorization, trust, and governance (baseline)

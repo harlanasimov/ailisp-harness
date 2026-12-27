@@ -38,7 +38,9 @@
                        :core/agent-registry
                        :core/agent-loop
                        :core/agent-manager
-                       :core/run-manager)
+                       :core/run-manager
+                       :core/workspace
+                       :core/task)
          :default-enabled-p t)
    (list :id :core-context
          :description "Prompt, context governance, content, and attachment core plugins."

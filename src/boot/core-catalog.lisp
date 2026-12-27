@@ -1,8 +1,6 @@
 (in-package #:ailh-boot)
-
 (defun builtin-core-plugin-manifests ()
   "Return fresh built-in core plugin manifest property lists.
-
 These manifests are compiled into the bootstrap host so built-in plugins are
 discoverable without user plugin directories. External manifests cannot claim
 the :BUILT-IN source type."
@@ -100,9 +98,10 @@ the :BUILT-IN source type."
                  (:id :content-store :contract-version "1.0")))
      (manifest :core/content-store
                "AILH-CONTENT:MAKE-CONTENT-STORE-CORE-PLUGIN"
-               "Built-in core content store capability plugin."
+               "Built-in core content and artifact service capability plugin."
                :system "ailh-content"
-               :provided-services '((:id :content-store :version "1.0"))
+               :provided-services '((:id :content-store :version "1.0")
+                                    (:id :artifact-service :version "1.0"))
                :required-consumed-services
                '((:id :content-store-backend :contract-version "1.0")))
      (manifest :provider/content-memory
@@ -429,6 +428,8 @@ the :BUILT-IN source type."
                :runtime-config-bindings '((:config-key :runtime-id :source :runtime-id))
                :required-consumed-services '((:id :agent-registry :contract-version "1.0") (:id :agent-loop :contract-version "1.0"))
                :provided-services '((:id :run-manager :version "1.0")))
+     (manifest :core/workspace "AILH-WORKSPACE:MAKE-WORKSPACE-CORE-PLUGIN" "Built-in RFC-0010 Workspace domain plugin." :system "ailh-workspace" :provided-services '((:id :workspace-service :version "1.0")))
+     (manifest :core/task "AILH-TASK:MAKE-TASK-CORE-PLUGIN" "Built-in RFC-0010 Task domain plugin." :system "ailh-task" :provided-services '((:id :task-service :version "1.0")))
      (manifest :core/observability
                "AILH-OBSERVABILITY:MAKE-OBSERVABILITY-CORE-PLUGIN"
                "Built-in observability hooks core plugin."
@@ -515,7 +516,6 @@ the :BUILT-IN source type."
                '((:id :provider-registry :contract-version "1.0"))
                :optional-consumed-services
                '((:id :credential-provider :contract-version "1.0"))))))
-
 (defun %builtin-descriptor-from-manifest (manifest)
   (unless (and (listp manifest) (evenp (length manifest)) manifest)
     (error 'invalid-core-plugin-catalog

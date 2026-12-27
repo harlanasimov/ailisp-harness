@@ -205,7 +205,8 @@ Every production package is owned by an ASDF system and assigned to a layer:
 - L2 Capability domains: `ailh-llm`, `ailh-llm-providers`,
   `ailh-security`, `ailh-execution-core`, `ailh-execution-adapters`,
   `ailh-tools`, `ailh-builtins`, `ailh-persistence`, `ailh-session`,
-  `ailh-content`, `ailh-agent-protocol`, `ailh-agent`, `ailh-agent-codec`,
+  `ailh-workspace`, `ailh-task`, `ailh-content`, `ailh-agent-protocol`,
+  `ailh-agent`, `ailh-agent-codec`,
   `ailh-context`, `ailh-context-bridge`, `ailh-agent-lifecycle`,
   `ailh-agent-runtime`, `ailh-orchestration`, `ailh-orchestration-runtime-protocol`,
   `ailh-orchestration-runtime`, `ailh-workflow`, `ailh-skills`,
@@ -376,9 +377,11 @@ Existing shared contracts are the attachment points for future modules:
   context/service/event/scope/effect/plugin-lifecycle contracts,
   `ailh-event-catalog` descriptors, `ailh-boot` composition,
   `ailh-agent-protocol` run contracts, `ailh-persistence` snapshots, and
-  `ailh-security` hooks; future owners are `ailh-capability`, `ailh-workspace`,
-  `ailh-inference`, `ailh-recovery`, `ailh-change`, and `ailh-isolation` as
-  mapped in the [Future RFC Module Map](future-module-map.md).
+  `ailh-security` hooks; RFC-0010 domain owners `ailh-session`, `ailh-workspace`,
+  `ailh-task`, and `ailh-content` are implemented with replaceable stores;
+  future owners are `ailh-capability`, `ailh-inference`, `ailh-recovery`,
+  `ailh-change`, and `ailh-isolation` as mapped in the
+  [Future RFC Module Map](future-module-map.md).
 - Future RFC modules and owner modules are mapped in the
   [Future RFC Module Map](future-module-map.md).
 

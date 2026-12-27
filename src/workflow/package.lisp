@@ -95,6 +95,8 @@
                 #:charge-budget
                 #:check-budget
                 #:orchestration-budget-exceeded)
+  (:import-from #:ailh-task
+                #:task-terminal-state-p)
   (:import-from #:ailh-skills
                 #:skill-registry
                 #:skill-registry-missing

@@ -79,3 +79,61 @@
              (format stream "Attachment not found: ~A"
                      (or (attachment-not-found-locator condition) "(unknown)"))))
   (:documentation "Signaled when an attachment locator/id is not present in the store."))
+
+(define-condition artifact-domain-error (content-error)
+  ((reason :initarg :reason :reader artifact-domain-error-reason))
+  (:report (lambda (condition stream)
+             (format stream "Artifact domain error: ~A"
+                     (artifact-domain-error-reason condition))))
+  (:documentation "Base condition for RFC-0010 Artifact registry errors."))
+
+(define-condition unknown-artifact (artifact-domain-error)
+  ((artifact-id :initarg :artifact-id :reader unknown-artifact-artifact-id))
+  (:report (lambda (condition stream)
+             (format stream "Unknown artifact ~S." (unknown-artifact-artifact-id condition))))
+  (:documentation "Signaled when an Artifact metadata record is missing."))
+
+(define-condition duplicate-artifact (artifact-domain-error)
+  ((artifact-id :initarg :artifact-id :reader duplicate-artifact-artifact-id))
+  (:report (lambda (condition stream)
+             (format stream "Artifact ~S already exists."
+                     (duplicate-artifact-artifact-id condition))))
+  (:documentation "Signaled when creating an Artifact with an existing id."))
+
+(define-condition invalid-artifact-transition (artifact-domain-error)
+  ((artifact-id :initarg :artifact-id
+                :reader invalid-artifact-transition-artifact-id)
+   (from :initarg :from :reader invalid-artifact-transition-from)
+   (to :initarg :to :reader invalid-artifact-transition-to)
+   (reason :initarg :reason :initform nil
+           :reader invalid-artifact-transition-reason))
+  (:report (lambda (condition stream)
+             (format stream "Invalid artifact transition for ~S: ~S -> ~S~@[ (~A)~]."
+                     (invalid-artifact-transition-artifact-id condition)
+                     (invalid-artifact-transition-from condition)
+                     (invalid-artifact-transition-to condition)
+                     (invalid-artifact-transition-reason condition))))
+  (:documentation "Signaled when an Artifact lifecycle transition is invalid."))
+
+(define-condition artifact-access-denied (artifact-domain-error)
+  ((artifact-id :initarg :artifact-id
+                :reader artifact-access-denied-artifact-id)
+   (action :initarg :action :reader artifact-access-denied-action)
+   (reason :initarg :reason :reader artifact-access-denied-reason))
+  (:report (lambda (condition stream)
+             (format stream "Artifact ~S access denied for ~S: ~A"
+                     (artifact-access-denied-artifact-id condition)
+                     (artifact-access-denied-action condition)
+                     (artifact-access-denied-reason condition))))
+  (:documentation "Signaled when authorization/ownership policy denies an Artifact operation."))
+
+(define-condition artifact-retention-conflict (artifact-domain-error)
+  ((artifact-id :initarg :artifact-id
+                :reader artifact-retention-conflict-artifact-id)
+   (policy :initarg :policy :initform nil
+           :reader artifact-retention-conflict-policy))
+  (:report (lambda (condition stream)
+             (format stream "Artifact ~S deletion is blocked by retention policy ~S."
+                     (artifact-retention-conflict-artifact-id condition)
+                     (artifact-retention-conflict-policy condition))))
+  (:documentation "Signaled when Artifact deletion conflicts with retention metadata."))

@@ -4,8 +4,8 @@
 | --- | --- |
 | RFC | 0010 |
 | Title | Session, Workspace, Task and Artifact Domain Model |
-| Status | Proposed |
-| Implementation | Baseline |
+| Status | Accepted |
+| Implementation | Refactored |
 | Category | Agent Runtime |
 | Version | 1.0.0 |
 | Depends On | RFC-0002, RFC-0003, RFC-0004, RFC-0005, RFC-0007 |

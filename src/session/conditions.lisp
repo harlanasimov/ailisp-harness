@@ -129,3 +129,30 @@
              (format stream "Session plugin composition is incompatible: ~A"
                      (session-plugin-composition-incompatible-reason condition))))
   (:documentation "Signaled when replay, fork, or import cannot validate a session's recorded plugin composition against the current composition."))
+
+(define-condition invalid-session-transition (session-error)
+  ((session-id :initarg :session-id
+               :reader invalid-session-transition-session-id)
+   (from :initarg :from :reader invalid-session-transition-from)
+   (to :initarg :to :reader invalid-session-transition-to)
+   (reason :initarg :reason :initform nil
+           :reader invalid-session-transition-reason))
+  (:report (lambda (condition stream)
+             (format stream "Invalid session transition for ~S: ~S -> ~S~@[ (~A)~]."
+                     (invalid-session-transition-session-id condition)
+                     (invalid-session-transition-from condition)
+                     (invalid-session-transition-to condition)
+                     (invalid-session-transition-reason condition))))
+  (:documentation "Signaled when a Session lifecycle transition or closed-session mutation is rejected."))
+
+(define-condition session-access-denied (session-error)
+  ((session-id :initarg :session-id
+               :reader session-access-denied-session-id)
+   (action :initarg :action :reader session-access-denied-action)
+   (reason :initarg :reason :reader session-access-denied-reason))
+  (:report (lambda (condition stream)
+             (format stream "Session ~S access denied for ~S: ~A"
+                     (session-access-denied-session-id condition)
+                     (session-access-denied-action condition)
+                     (session-access-denied-reason condition))))
+  (:documentation "Signaled when authorization or governance policy denies a Session operation."))

@@ -1,65 +1,388 @@
 (in-package #:ailh-content)
 
+(defparameter +artifact-states+
+  '(:created :available :superseded :archived :deleted)
+  "RFC-0010 Artifact lifecycle states.")
+
+(defparameter +artifact-terminal-states+
+  '(:deleted)
+  "Artifact states with no outgoing transitions.")
+
+(defparameter +artifact-transition-table+
+  '((:created :available :superseded :archived)
+    (:available :superseded :archived)
+    (:superseded :archived)
+    (:archived :deleted))
+  "Allowed RFC-0010 Artifact lifecycle transitions.")
+
+(defun artifact-state-p (state)
+  "Return true when STATE is a canonical Artifact lifecycle state."
+  (member state +artifact-states+ :test #'eq))
+
+(defun artifact-terminal-state-p (state)
+  "Return true when STATE is terminal."
+  (member state +artifact-terminal-states+ :test #'eq))
+
+(defun valid-artifact-transition-p (artifact-or-from &optional (old-or-to nil old-or-to-supplied-p) new)
+  "Return true when an Artifact may transition between states."
+  (let* ((old (if (and old-or-to-supplied-p new) old-or-to artifact-or-from))
+         (target (if (and old-or-to-supplied-p new) new old-or-to)))
+    (cond
+      ((or (not (artifact-state-p old)) (not (artifact-state-p target))) nil)
+      ((eq old target) t)
+      (t (member target (cdr (assoc old +artifact-transition-table+)) :test #'eq)))))
+
+(defun %domain-artifact-id-p (value)
+  (and (stringp value)
+       (plusp (length value))
+       (<= (length value) 256)
+       (every (lambda (character)
+                (or (graphic-char-p character)
+                    (not (member character '(#\Newline #\Return #\Tab) :test #'char=))))
+              value)
+       (not (member value '("." "..") :test #'string=))))
+
+(defun %artifact-safe-data-p (value)
+  (cond
+    ((null value) t)
+    ((or (keywordp value) (eq value t)) t)
+    ((and (symbolp value) value) t)
+    ((or (stringp value) (realp value) (characterp value)) t)
+    ((and (vectorp value) (not (stringp value))) (every #'%artifact-safe-data-p value))
+    ((consp value) (and (%proper-list-p value) (every #'%artifact-safe-data-p value)))
+    (t nil)))
+
+(defun %copy-artifact-data (value)
+  (cond
+    ((null value) nil)
+    ((stringp value) (copy-seq value))
+    ((consp value) (cons (%copy-artifact-data (car value))
+                         (%copy-artifact-data (cdr value))))
+    ((and (vectorp value) (not (stringp value))) (copy-seq value))
+    (t value)))
+
 (defclass artifact ()
   ((id :initarg :id
+       :initarg :artifact-id
        :reader artifact-id)
    (kind :initarg :kind
+         :initarg :artifact-type
          :initform :artifact
          :reader artifact-kind)
    (locator :initarg :locator
+            :initform nil
             :reader artifact-locator)
    (media-type :initarg :media-type
                :initform "text/plain"
                :reader artifact-media-type)
    (size :initarg :size
+         :initform 0
          :reader artifact-size)
    (digest :initarg :digest
+           :initform nil
            :reader artifact-digest)
    (metadata :initarg :metadata
              :initform nil
-             :reader %artifact-metadata))
-  (:documentation "Immutable metadata record for content held in a CONTENT-STORE."))
+             :reader %artifact-metadata)
+   (state :initarg :state
+          :initform :created
+          :reader %artifact-state)
+   (name :initarg :name
+         :initform nil
+         :reader %artifact-name)
+   (description :initarg :description
+                :initform nil
+                :reader %artifact-description)
+   (content-reference :initarg :content-reference
+                      :initform nil
+                      :reader %artifact-content-reference)
+   (version :initarg :version
+            :initform 1
+            :reader %artifact-version)
+   (provenance :initarg :provenance
+               :initform nil
+               :reader %artifact-provenance)
+   (integrity :initarg :integrity
+              :initform nil
+              :reader %artifact-integrity)
+   (owner :initarg :owner
+          :initform nil
+          :reader %artifact-owner)
+   (created-at :initarg :created-at
+               :initform nil
+               :reader %artifact-created-at)
+   (updated-at :initarg :updated-at
+               :initform nil
+               :reader %artifact-updated-at)
+   (archived-at :initarg :archived-at
+                :initform nil
+                :reader %artifact-archived-at)
+   (retention :initarg :retention
+              :initform nil
+              :reader %artifact-retention)
+   (supersedes :initarg :supersedes
+               :initform nil
+               :reader %artifact-supersedes)
+   (superseded-by :initarg :superseded-by
+                  :initform nil
+                  :reader %artifact-superseded-by)
+   (domain-record-p :initarg :domain-record-p
+                    :initform nil
+                    :reader %artifact-domain-record-p))
+  (:documentation "Immutable metadata record for content held in a CONTENT-STORE,
+extended with RFC-0010 artifact lifecycle, version, provenance, integrity, and
+retention metadata."))
+
+(defun artifact-state (artifact)
+  "Return ARTIFACT's RFC-0010 lifecycle state."
+  (check-type artifact artifact)
+  (%artifact-state artifact))
+
+(defun artifact-name (artifact)
+  "Return ARTIFACT's name, or NIL."
+  (check-type artifact artifact)
+  (%artifact-name artifact))
+
+(defun artifact-description (artifact)
+  "Return ARTIFACT's description, or NIL."
+  (check-type artifact artifact)
+  (%artifact-description artifact))
+
+(defun artifact-type (artifact)
+  "Return ARTIFACT's logical type/kind."
+  (check-type artifact artifact)
+  (artifact-kind artifact))
+
+(defun artifact-content-reference (artifact)
+  "Return ARTIFACT's content reference."
+  (check-type artifact artifact)
+  (%copy-artifact-data (%artifact-content-reference artifact)))
+
+(defun artifact-version (artifact)
+  "Return ARTIFACT's version number."
+  (check-type artifact artifact)
+  (%artifact-version artifact))
+
+(defun artifact-provenance (artifact)
+  "Return a fresh copy of ARTIFACT's provenance metadata."
+  (check-type artifact artifact)
+  (%copy-artifact-data (%artifact-provenance artifact)))
+
+(defun artifact-integrity (artifact)
+  "Return a fresh copy of ARTIFACT's integrity metadata."
+  (check-type artifact artifact)
+  (%copy-artifact-data (%artifact-integrity artifact)))
+
+(defun artifact-owner (artifact)
+  "Return ARTIFACT's owner identifier, or NIL."
+  (check-type artifact artifact)
+  (let ((owner (%artifact-owner artifact)))
+    (if (stringp owner) (copy-seq owner) owner)))
+
+(defun artifact-created-at (artifact)
+  "Return ARTIFACT's creation timestamp."
+  (check-type artifact artifact)
+  (%artifact-created-at artifact))
+
+(defun artifact-updated-at (artifact)
+  "Return ARTIFACT's update timestamp."
+  (check-type artifact artifact)
+  (%artifact-updated-at artifact))
+
+(defun artifact-archived-at (artifact)
+  "Return ARTIFACT's archive timestamp, or NIL."
+  (check-type artifact artifact)
+  (%artifact-archived-at artifact))
+
+(defun artifact-retention (artifact)
+  "Return a fresh copy of ARTIFACT's retention policy."
+  (check-type artifact artifact)
+  (%copy-artifact-data (%artifact-retention artifact)))
+
+(defun artifact-supersedes (artifact)
+  "Return the artifact id superseded by ARTIFACT, or NIL."
+  (check-type artifact artifact)
+  (%artifact-supersedes artifact))
+
+(defun artifact-superseded-by (artifact)
+  "Return the artifact id that supersedes ARTIFACT, or NIL."
+  (check-type artifact artifact)
+  (%artifact-superseded-by artifact))
+
+(defun %copy-artifact (artifact &key id kind locator state name description
+                                     content-reference version provenance
+                                     integrity owner created-at updated-at
+                                     archived-at retention supersedes
+                                     superseded-by metadata domain-record-p)
+  (make-instance 'artifact
+                 :domain-record-p (if domain-record-p t t)
+                 :id (copy-seq (or id (artifact-id artifact)))
+                 :kind (or kind (artifact-kind artifact))
+                 :locator (or locator (artifact-locator artifact))
+                 :media-type (artifact-media-type artifact)
+                 :size (artifact-size artifact)
+                 :digest (artifact-digest artifact)
+                 :metadata (or metadata (artifact-metadata artifact))
+                 :state (or state (artifact-state artifact))
+                 :name (or name (artifact-name artifact))
+                 :description (or description (artifact-description artifact))
+                 :content-reference (or content-reference
+                                         (artifact-content-reference artifact))
+                 :version (or version (artifact-version artifact))
+                 :provenance (or provenance (artifact-provenance artifact))
+                 :integrity (or integrity (artifact-integrity artifact))
+                 :owner (or owner (artifact-owner artifact))
+                 :created-at (or created-at (artifact-created-at artifact))
+                 :updated-at (or updated-at (artifact-updated-at artifact))
+                 :archived-at (or archived-at (artifact-archived-at artifact))
+                 :retention (or retention (artifact-retention artifact))
+                 :supersedes (or supersedes (artifact-supersedes artifact))
+                 :superseded-by (or superseded-by
+                                     (artifact-superseded-by artifact))))
+
+(defun %artifact-domain-record-detected-p (artifact)
+  (or (%artifact-domain-record-p artifact)
+      (not (eq (artifact-state artifact) :available))
+      (artifact-name artifact)
+      (artifact-description artifact)
+      (artifact-content-reference artifact)
+      (artifact-provenance artifact)
+      (artifact-integrity artifact)
+      (artifact-owner artifact)
+      (artifact-supersedes artifact)
+      (artifact-superseded-by artifact)
+      (> (artifact-version artifact) 1)))
 
 (defmethod initialize-instance :after ((artifact artifact) &key)
-  (let ((id (artifact-id artifact))
-        (kind (artifact-kind artifact))
-        (locator (artifact-locator artifact))
-        (media-type (artifact-media-type artifact))
-        (size (artifact-size artifact))
-        (digest (artifact-digest artifact))
-        (metadata (artifact-metadata artifact)))
+  (let* ((id (artifact-id artifact))
+         (kind (artifact-kind artifact))
+         (locator (artifact-locator artifact))
+         (media-type (artifact-media-type artifact))
+         (size (artifact-size artifact))
+         (digest (artifact-digest artifact))
+         (metadata (artifact-metadata artifact))
+         (state (artifact-state artifact))
+         (version (artifact-version artifact))
+         (domain-p (%artifact-domain-record-detected-p artifact)))
     (unless (artifact-id-p id)
-      (error 'invalid-artifact
-             :reason (format nil "Artifact id must satisfy the content-id contract, got ~S." id)))
-    (unless (and kind (symbolp kind))
-      (error 'invalid-artifact :reason "Artifact kind must be a non-nil symbol."))
-    (unless (and (artifact-locator-p locator)
+      (if (and domain-p (%domain-artifact-id-p id))
+          nil
+          (error 'invalid-artifact
+                 :reason (format nil "Artifact id must satisfy the content-id contract, got ~S." id))))
+    (unless (and kind (or (symbolp kind) (and domain-p (stringp kind) (plusp (length kind)))))
+      (error 'invalid-artifact :reason "Artifact kind/type must be a non-nil symbol or domain type string."))
+    (unless (and locator (artifact-locator-p locator)
                  (string= (artifact-locator-id locator) id))
-      (error 'invalid-artifact
-             :reason (format nil "Artifact locator ~S must match ~A." locator
-                             (make-artifact-locator id))))
+      (unless domain-p
+        (error 'invalid-artifact
+               :reason (format nil "Artifact locator ~S must match ~A." locator
+                               (make-artifact-locator id)))))
     (unless (artifact-media-type-p media-type)
       (error 'invalid-artifact :reason "Artifact media type must be a non-empty media-type string."))
     (unless (and (integerp size) (>= size 0))
       (error 'invalid-artifact
              :reason (format nil "Artifact size must be a non-negative integer, got ~S." size)))
-    (unless (artifact-digest-p digest)
+    (unless (or (artifact-digest-p digest)
+                (and domain-p (null digest)))
       (error 'invalid-artifact :reason "Artifact digest must be a 16-character hexadecimal digest."))
     (unless (%plist-p metadata)
       (error 'invalid-artifact :reason "Artifact metadata must be a property list."))
-    (setf (slot-value artifact 'metadata) (copy-list metadata))))
+    (unless (artifact-state-p state)
+      (error 'invalid-artifact
+             :reason (format nil "Artifact state must be one of ~S, got ~S."
+                             +artifact-states+ state)))
+    (unless (and (integerp version) (plusp version))
+      (error 'invalid-artifact
+             :reason (format nil "Artifact version must be a positive integer, got ~S."
+                             version)))
+    (unless (or (null (artifact-name artifact))
+                (stringp (artifact-name artifact)))
+      (error 'invalid-artifact :reason "Artifact name must be NIL or a string."))
+    (unless (or (null (artifact-description artifact))
+                (stringp (artifact-description artifact)))
+      (error 'invalid-artifact :reason "Artifact description must be NIL or a string."))
+    (unless (or (null (artifact-content-reference artifact))
+                (%artifact-safe-data-p (artifact-content-reference artifact)))
+      (error 'invalid-artifact :reason "Artifact content reference must be safe data."))
+    (unless (or (null (artifact-provenance artifact))
+                (%artifact-safe-data-p (artifact-provenance artifact)))
+      (error 'invalid-artifact :reason "Artifact provenance must be safe data."))
+    (unless (or (null (artifact-integrity artifact))
+                (%artifact-safe-data-p (artifact-integrity artifact)))
+      (error 'invalid-artifact :reason "Artifact integrity metadata must be safe data."))
+    (unless (or (null (artifact-owner artifact))
+                (and (stringp (artifact-owner artifact))
+                     (plusp (length (artifact-owner artifact))))
+                (and (symbolp (artifact-owner artifact))
+                     (artifact-owner artifact) (not (eq (artifact-owner artifact) t))))
+      (error 'invalid-artifact :reason "Artifact owner must be NIL, a non-empty string, or a symbol."))
+    (unless (or (null (artifact-retention artifact))
+                (%artifact-safe-data-p (artifact-retention artifact)))
+      (error 'invalid-artifact :reason "Artifact retention policy must be safe data."))
+    (unless (or (null (artifact-supersedes artifact))
+                (%domain-artifact-id-p (artifact-supersedes artifact)))
+      (error 'invalid-artifact :reason "Artifact supersedes must be NIL or a safe artifact id string."))
+    (unless (or (null (artifact-superseded-by artifact))
+                (%domain-artifact-id-p (artifact-superseded-by artifact)))
+      (error 'invalid-artifact :reason "Artifact superseded-by must be NIL or a safe artifact id string."))
+    (setf (slot-value artifact 'metadata) (copy-list metadata)
+          (slot-value artifact 'content-reference)
+          (%copy-artifact-data (artifact-content-reference artifact))
+          (slot-value artifact 'provenance)
+          (%copy-artifact-data (artifact-provenance artifact))
+          (slot-value artifact 'integrity)
+          (%copy-artifact-data (artifact-integrity artifact))
+          (slot-value artifact 'retention)
+          (%copy-artifact-data (artifact-retention artifact)))))
 
-(defun make-artifact (&key id kind (locator (when id (make-artifact-locator id)))
-                           (media-type "text/plain") size digest metadata)
-  "Create a validated ARTIFACT."
-  (make-instance 'artifact
-                 :id id
-                 :kind kind
-                 :locator locator
-                 :media-type media-type
-                 :size size
-                 :digest digest
-                 :metadata metadata))
+(defun make-artifact (&key (id nil id-supplied-p) artifact-id kind artifact-type
+                           (locator nil locator-supplied-p)
+                           (media-type "text/plain") (size nil size-supplied-p)
+                           digest metadata (state nil state-supplied-p)
+                           name description content-reference (version 1)
+                           provenance integrity owner created-at updated-at
+                           retention supersedes superseded-by domain-record-p)
+  "Create a validated ARTIFACT entity or legacy content metadata record."
+  (let* ((id (if id-supplied-p id artifact-id))
+         (kind (or kind artifact-type :artifact))
+         (domain-p (or domain-record-p state-supplied-p name description
+                       content-reference provenance integrity owner
+                       supersedes superseded-by))
+         (locator (cond
+                    (locator-supplied-p locator)
+                    ((and id (artifact-id-p id)) (make-artifact-locator id))
+                    (t nil)))
+         (digest (or digest
+                     (when domain-p
+                       (content-digest (list :artifact-id id
+                                             :kind kind
+                                             :content-reference content-reference)))))
+         (size (cond
+                 (size-supplied-p size)
+                 (domain-p 0)
+                 (t nil))))
+    (make-instance 'artifact
+                   :id id
+                   :kind kind
+                   :locator locator
+                   :media-type media-type
+                   :size size
+                   :digest digest
+                   :metadata metadata
+                   :state (if state-supplied-p state (if domain-p :created :available))
+                   :name name
+                   :description description
+                   :content-reference content-reference
+                   :version version
+                   :provenance provenance
+                   :integrity integrity
+                   :owner owner
+                   :created-at created-at
+                   :updated-at updated-at
+                   :retention retention
+                   :supersedes supersedes
+                   :superseded-by superseded-by
+                   :domain-record-p domain-p)))
 
 (defun artifact-metadata (artifact)
   "Return a fresh copy of ARTIFACT's metadata plist."
@@ -71,21 +394,39 @@
   (check-type artifact artifact)
   (list :artifact-id (artifact-id artifact)
         :kind (artifact-kind artifact)
+        :artifact-type (artifact-type artifact)
         :locator (artifact-locator artifact)
         :media-type (artifact-media-type artifact)
         :size (artifact-size artifact)
         :digest (artifact-digest artifact)
+        :state (artifact-state artifact)
+        :version (artifact-version artifact)
         :metadata (artifact-metadata artifact)))
 
 (defun artifact-to-plist (artifact)
-  "Return the agent artifact-event payload plist for ARTIFACT."
+  "Return the artifact-event payload plist for ARTIFACT."
   (check-type artifact artifact)
   (list :id (artifact-id artifact)
+        :artifact-id (artifact-id artifact)
         :kind (artifact-kind artifact)
+        :artifact-type (artifact-type artifact)
         :locator (artifact-locator artifact)
         :media-type (artifact-media-type artifact)
         :size (artifact-size artifact)
         :digest (artifact-digest artifact)
+        :state (artifact-state artifact)
+        :name (artifact-name artifact)
+        :description (artifact-description artifact)
+        :content-reference (artifact-content-reference artifact)
+        :version (artifact-version artifact)
+        :provenance (artifact-provenance artifact)
+        :integrity (artifact-integrity artifact)
+        :owner (artifact-owner artifact)
+        :created-at (artifact-created-at artifact)
+        :updated-at (artifact-updated-at artifact)
+        :retention (artifact-retention artifact)
+        :supersedes (artifact-supersedes artifact)
+        :superseded-by (artifact-superseded-by artifact)
         :metadata (artifact-metadata artifact)))
 
 (defun %artifact-locator-id (locator-or-artifact)

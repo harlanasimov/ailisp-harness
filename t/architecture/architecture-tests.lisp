@@ -201,7 +201,6 @@
                            "token-meter-request-estimate"
                            "session-handle-projection"
                            "save-session-fixture"
-                           "task-state"
                            "--session-id")))
     (dolist (pathname (%m30-source-files))
       (let ((source (uiop:read-file-string pathname)))

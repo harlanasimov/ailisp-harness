@@ -80,7 +80,28 @@
     :agent/handoff-completed
     :agent/handoff-failed
     :agent/definition-registered
-    :agent/definition-version-registered)
+    :agent/definition-version-registered
+    :session/created
+    :session/activated
+    :session/idle
+    :session/closed
+    :workspace/created
+    :workspace/activated
+    :workspace/suspended
+    :workspace/archived
+    :workspace/deleted
+    :task/created
+    :task/ready
+    :task/started
+    :task/completed
+    :task/failed
+    :task/cancelled
+    :task/blocked
+    :artifact/created
+    :artifact/available
+    :artifact/superseded
+    :artifact/archived
+    :artifact/deleted)
   "RFC-0007 and RFC-0009 runtime event types published through the Event Dispatcher.")
 
 (defparameter +rfc-runtime-event-payload-schema+
@@ -117,6 +138,24 @@
              (:child-run-id :any :required-p nil)
              (:task-id :any :required-p nil)
              (:session-id :any :required-p nil)
+             (:workspace-id :any :required-p nil)
+             (:artifact-id :any :required-p nil)
+             (:artifact-type :any :required-p nil)
+             (:participants :any :required-p nil)
+             (:agent-ids :any :required-p nil)
+             (:run-ids :any :required-p nil)
+             (:task-ids :any :required-p nil)
+             (:workspace-ids :any :required-p nil)
+             (:depends-on :any :required-p nil)
+             (:result-ref :any :required-p nil)
+             (:superseded-by :any :required-p nil)
+             (:content-reference :any :required-p nil)
+             (:integrity :any :required-p nil)
+             (:provenance :any :required-p nil)
+             (:owner :any :required-p nil)
+             (:tenant-id :any :required-p nil)
+             (:retention :any :required-p nil)
+             (:retention-policy :any :required-p nil)
              (:metadata :any :required-p nil)))
   "Permissive payload schema for RFC-0007/0009 runtime events; common identity fields are recognized while event-specific fields remain open.")
 
