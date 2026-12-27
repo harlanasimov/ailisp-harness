@@ -305,6 +305,19 @@
                :source source)
               (error condition)))))))
 
+(defun runtime-config-from-composition (effective &key
+                                                     (base-directory (uiop:getcwd))
+                                                     (id "default")
+                                                     (source "composition"))
+  "Parse a resolved composition effective configuration plist into RUNTIME-CONFIGURATION.
+
+EFFECTIVE is the plist returned by COMPOSITION-CONFIGURATION; composition
+control fields are ignored by the shared runtime schema."
+  (runtime-config-from-profile-plist effective
+                                     :base-directory base-directory
+                                     :id id
+                                     :source source))
+
 (defun runtime-config-with-permission-overrides (config &key
                                                           (sandbox-mode nil sandbox-mode-p)
                                                           (approval-policy nil approval-policy-p)

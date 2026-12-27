@@ -367,6 +367,7 @@
    #:runtime-configuration
    #:make-runtime-config
    #:runtime-config-from-profile-plist
+   #:runtime-config-from-composition
    #:runtime-config-with-permission-overrides
    #:runtime-config-schema
    #:runtime-config-effective-plist

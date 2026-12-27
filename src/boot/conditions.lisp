@@ -162,3 +162,159 @@
   "Return the copied diagnostic issues for fail-fast CONDITION."
   (check-type condition bootstrap-fail-fast-error)
   (copy-tree (bootstrap-error-issues condition)))
+
+(define-condition bundle-error (bootstrap-error)
+  ((bundle-id :initarg :bundle-id :initform nil
+              :reader bundle-error-bundle-id)
+   (dependency :initarg :dependency :initform nil
+               :reader bundle-error-dependency))
+  (:report (lambda (condition stream)
+             (format stream "Bundle error~@[ ~S~]~@[ (dependency ~S)~]: ~A"
+                     (bundle-error-bundle-id condition)
+                     (bundle-error-dependency condition)
+                     (bootstrap-error-reason condition))))
+  (:documentation "Base condition for bundle definition, resolution, and version errors."))
+
+(define-condition invalid-bundle (bundle-error)
+  ()
+  (:documentation "Signaled for malformed or unsafe bundle definitions."))
+
+(define-condition duplicate-bundle (bundle-error)
+  ()
+  (:documentation "Signaled when registering a bundle id that already exists."))
+
+(define-condition unknown-bundle (bundle-error)
+  ()
+  (:documentation "Signaled when resolving a bundle id that is not registered."))
+
+(define-condition bundle-version-incompatible (bundle-error)
+  ((required-version :initarg :required-version :initform nil
+                     :reader bundle-version-incompatible-required-version)
+   (actual-version :initarg :actual-version :initform nil
+                   :reader bundle-version-incompatible-actual-version))
+  (:documentation "Signaled when a bundle version does not satisfy a dependency constraint."))
+
+(define-condition bundle-dependency-cycle (bundle-error)
+  ((cycle :initarg :cycle :initform nil
+          :reader bundle-dependency-cycle-cycle))
+  (:report (lambda (condition stream)
+             (format stream "Bundle dependency cycle detected: ~{~S~^ -> ~}."
+                     (bundle-dependency-cycle-cycle condition))))
+  (:documentation "Signaled when bundle references form a dependency cycle."))
+
+(define-condition composition-error (bootstrap-error)
+  ((profile-id :initarg :profile-id :initform nil
+               :reader composition-error-profile-id)
+   (composition-id :initarg :composition-id :initform nil
+                   :reader composition-error-composition-id)
+   (plugin-id :initarg :plugin-id :initform nil
+              :reader composition-error-plugin-id)
+   (bundle-id :initarg :bundle-id :initform nil
+              :reader composition-error-bundle-id))
+  (:report (lambda (condition stream)
+             (format stream "Composition error~@[ (profile ~S)~]~@[ (plugin ~S)~]~@[ (bundle ~S)~]: ~A"
+                     (composition-error-profile-id condition)
+                     (composition-error-plugin-id condition)
+                     (composition-error-bundle-id condition)
+                     (bootstrap-error-reason condition))))
+  (:documentation "Base condition for profile, composition plan, lock manifest, and switch errors."))
+
+(define-condition invalid-composition (composition-error)
+  ()
+  (:documentation "Signaled when a composition definition is malformed or invalid."))
+
+(define-condition duplicate-profile (composition-error)
+  ()
+  (:documentation "Signaled when registering a profile id that already exists."))
+
+(define-condition unknown-profile (composition-error)
+  ()
+  (:documentation "Signaled when resolving a profile id that is not registered."))
+
+(define-condition profile-dependency-cycle (composition-error)
+  ((cycle :initarg :cycle :initform nil
+          :reader profile-dependency-cycle-cycle))
+  (:report (lambda (condition stream)
+             (format stream "Profile inheritance cycle detected: ~{~S~^ -> ~}."
+                     (profile-dependency-cycle-cycle condition))))
+  (:documentation "Signaled when profile :EXTENDS references form a cycle."))
+
+(define-condition composition-conflict (composition-error)
+  ((conflicts :initarg :conflicts :initform nil
+              :reader composition-conflict-conflicts))
+  (:report (lambda (condition stream)
+             (format stream "Composition conflict~@[ (profile ~S)~]: ~A~@[ ~S~]"
+                     (composition-error-profile-id condition)
+                     (bootstrap-error-reason condition)
+                     (composition-conflict-conflicts condition))))
+  (:documentation "Signaled when plugins, bundles, rows, or services conflict in a composition."))
+
+(define-condition composition-dependency-cycle (composition-error)
+  ((plugin-ids :initarg :plugin-ids :initform nil
+               :reader composition-dependency-cycle-plugin-ids))
+  (:report (lambda (condition stream)
+             (format stream "Composition dependency cycle: ~{~S~^ -> ~}."
+                     (composition-dependency-cycle-plugin-ids condition))))
+  (:documentation "Signaled when plugin dependency declarations form a cycle."))
+
+(define-condition composition-missing-plugin (composition-error)
+  ()
+  (:documentation "Signaled when a selected plugin cannot be found in configured catalogs."))
+
+(define-condition composition-missing-dependency (composition-error)
+  ((dependency :initarg :dependency :initform nil
+               :reader composition-missing-dependency-dependency))
+  (:documentation "Signaled when a selected plugin requires a missing plugin dependency."))
+
+(define-condition composition-version-incompatible (composition-error)
+  ((required-version :initarg :required-version :initform nil
+                     :reader composition-version-incompatible-required-version)
+   (actual-version :initarg :actual-version :initform nil
+                   :reader composition-version-incompatible-actual-version))
+  (:documentation "Signaled when a plugin or bundle version violates a composition constraint."))
+
+(define-condition composition-lock-manifest-error (composition-error)
+  ((source :initarg :source :initform nil
+           :reader composition-lock-manifest-error-source))
+  (:documentation "Signaled when a composition lock manifest cannot be read or validated."))
+
+(define-condition composition-governance-violation (composition-error)
+  ((policy :initarg :policy :initform nil
+           :reader composition-governance-violation-policy)
+   (details :initarg :details :initform nil
+            :reader composition-governance-violation-details))
+  (:report (lambda (condition stream)
+             (format stream "Composition governance violation~@[ (policy ~S)~]~@[ (plugin ~S)~]: ~A"
+                     (composition-governance-violation-policy condition)
+                     (composition-error-plugin-id condition)
+                     (bootstrap-error-reason condition))))
+  (:documentation "Signaled when composition violates governance or environment policy."))
+
+(define-condition composition-approval-denied (composition-governance-violation)
+  ()
+  (:documentation "Signaled when runtime activation approval denies a composition plan."))
+
+(define-condition profile-switch-error (composition-error)
+  ((cause :initarg :cause :initform nil
+          :reader profile-switch-error-cause)
+   (rollback-errors :initarg :rollback-errors :initform nil
+                    :reader profile-switch-error-rollback-errors)
+   (from-profile :initarg :from-profile :initform nil
+                 :reader profile-switch-error-from-profile)
+   (to-profile :initarg :to-profile :initform nil
+               :reader profile-switch-error-to-profile))
+  (:documentation "Signaled when applying a profile switch fails after validation."))
+
+(define-condition profile-switch-protected-execution (profile-switch-error)
+  ((plugin-ids :initarg :plugin-ids :initform nil
+               :reader profile-switch-protected-execution-plugin-ids)
+   (executions :initarg :executions :initform nil
+               :reader profile-switch-protected-execution-executions))
+  (:report (lambda (condition stream)
+             (format stream "Profile switch would terminate active executions for plugin(s) ~{~S~^, ~}."
+                     (profile-switch-protected-execution-plugin-ids condition))))
+  (:documentation "Signaled when a profile switch would terminate active executions of removed plugins."))
+
+(define-condition profile-switch-rollback-error (profile-switch-error)
+  ()
+  (:documentation "Signaled when a failed profile switch could not fully restore the previous composition."))

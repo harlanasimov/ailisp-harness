@@ -3,7 +3,8 @@
 
 (defun make-bootstrap-host
     (&key context kernel config profile effective-profile profile-path composition
-          profile-plugin-tree catalog core-catalog)
+          profile-plugin-tree catalog core-catalog composition-manager
+          active-composition composition-plan composition-lock-manifest)
   "Create and return a BOOTSTRAP-HOST.
 
 When PROFILE is a BOOTSTRAP-PROFILE its effective values, path, and composition
@@ -62,7 +63,11 @@ bound to it; CATALOG defaults to an empty plugin catalog."
                                              (copy-tree profile-plugin-tree))
                    :trusted-plugins trusted-plugins
                    :profile-path path
-                   :composition composition-name)))
+                   :composition composition-name
+                   :composition-manager composition-manager
+                   :active-composition active-composition
+                   :composition-plan composition-plan
+                   :composition-lock-manifest composition-lock-manifest)))
 
 (defun bootstrap-shutdown-p (host)
   "Return true when HOST has been shut down."

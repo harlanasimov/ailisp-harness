@@ -86,6 +86,13 @@ All-Plugin runtime composition:
 - `ailh-boot` is the capability-free bootstrap host: it creates the
   kernel/context/plugin catalog, resolves layered profiles/bundles/patches into
   an effective plugin tree, boots/shuts down the tree, and launches host modes.
+  R4 adds the Bundle/Profile/Composition Manager with deterministic resolution,
+  fixed five-tier configuration precedence, governed activation/deactivation,
+  diff-based profile switching with rollback, and schema-version 1 composition
+  lock manifests. `ailh-management:resolve-profile-composition` bridges
+  management profiles into that manager, and
+  `ailh-runtime:runtime-config-from-composition` parses resolved effective
+  configuration into runtime config.
 - `ailh-kernel`, `ailh-platform`, and `ailh-foundation` (`ailh-config`) are
   non-plugin primitives shared by the host and plugins.
 - Protocol/service-definition libraries define stable generic functions,

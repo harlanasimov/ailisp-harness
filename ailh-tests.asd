@@ -25,7 +25,8 @@
    (:module "boot"
     :pathname "boot"
     :serial t
-    :components ((:file "bootstrap-tests")))
+    :components ((:file "bootstrap-tests")
+                 (:file "composition-tests")))
    (:module "kernel"
     :pathname "kernel"
     :serial t

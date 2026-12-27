@@ -7,9 +7,17 @@
   :in :ailh
   :description "Bootstrap host profile composition, plugin-tree lifecycle, and host-mode launch tests.")
 
+(def-suite :ailh-composition
+  :in :ailh-boot
+  :description "R4 Bundle, Profile, Composition Manager, composition lock manifest, governance, and profile switching tests.")
+
 (def-suite :ailh-context
   :in :ailh
   :description "Context dependency-injection container tests.")
+
+(def-suite :ailh-composition
+  :in :ailh-boot
+  :description "R4 Bundle, Profile, Composition Manager, composition lock manifest, governance, and profile switching tests.")
 
 (def-suite :ailh-context-governance
   :in :ailh-context
@@ -492,6 +500,10 @@ Return true when all tests pass."
 (def-suite :ailh-security-execution-plugins
   :in :ailh
   :description "Protected security and execution core plugin tests.")
+
+(def-suite :ailh-composition
+  :in :ailh-boot
+  :description "R4 Bundle, Profile, Composition Manager, composition lock manifest, governance, and profile switching tests.")
 
 (def-suite :ailh-context-plugins
   :in :ailh

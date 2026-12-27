@@ -58,7 +58,7 @@ definition are recorded in [Architecture decisions](architecture-decisions.md).
 | RFC-0002 | Minimal kernel and runtime | Refactored | R1 refactored execution Fibers/Supervisors/cancellation in `ailh-kernel` + `ailh-platform`, structured Context metadata, resource-based Scope cleanup, and the controlled Effect handler pipeline; R3 completed explicit service lifecycle/definition/dependency/replacement semantics and event metadata/filter/sync-async dispatch/delivery semantics while keeping the kernel capability-free |
 | RFC-0003 | Plugin lifecycle, context, scope, effects | Refactored | R1 refactored structured Context, resource owner/scope resources, deterministic cleanup, and Effect Handler/Pipeline contracts; R2 completed the Discovered→Unloaded lifecycle state machine, plugin manager operations, manifest service/event declarations, dependency-aware shutdown, and failure-isolation acceptance |
 | RFC-0004 | Service registry and event system | Refactored | R3 implements closed service lifecycle states (Registered/Initialized/Available/Unavailable/Failed/Unregistered, only Available resolvable), full service definition fields, required/optional dependency constraints and cycle detection, controlled replacement with compatibility/consumer-impact checks and fail-safe behavior, governance authorizers, immutable runtime-event metadata, event contract validation, subscription filters/priorities/cleanup, synchronous and asynchronous dispatch, handler failure isolation/reporting, and explicit in-memory delivery semantics |
-| RFC-0005 | Plugin composition, profiles, bundles | Baseline | Layered profiles/patches, `:plugin-bundles`, core bundles, trusted plugins, composition metadata and plugin management exist; lock manifest and profile-switch API remain |
+| RFC-0005 | Plugin composition, profiles, bundles | Refactored | R4 implements Bundle/Profile/Composition/Plan/Lock Manifest models, recursive versioned bundle resolution, fixed five-tier configuration precedence (Plugin Defaults → Bundle → Profile → Environment → Explicit Runtime Overrides), deterministic dependency/conflict resolution, governed activation with approval hooks, lifecycle activation/deactivation, diff-based profile switching with active-execution protection and rollback, and safe lock-manifest round-trip generation; accepted by `:ailh-composition` tests |
 | RFC-0006 | Model Gateway and provider protocol | Baseline | Gateway, message IR, block streaming, providers, credentials, routing/fallback, retries, capability catalogs, token/cost, multimodal blocks |
 | RFC-0007 | Agent Runtime and context management | Baseline | Event-sourced agent loop, state machine, hooks/controls, context governance/budgets/compaction/artifacts, runtime protocol |
 | RFC-0008 | Plugin packaging and lifecycle | Refactored | R2 manifest v2 (Kernel compatibility, dependencies, lifecycle entry points, provided/consumed services, published/subscribed events, configuration, capabilities, permissions, metadata), Plugin Manager Discover/Register/Resolve/Initialize/Activate/Deactivate/Stop/Unload/Restart/Recover, deterministic dependency ordering/cycle detection, shutdown timeouts, failure isolation, controlled recovery, transactional replace/upgrade, and plugin store/management |
@@ -120,8 +120,17 @@ definition are recorded in [Architecture decisions](architecture-decisions.md).
   unique scope ids/status/cancellation/resources, and controlled
   Effect/EffectHandler/EffectPipeline execution with policy, authorization,
   cancellation, deadline, and audit metadata.
-- [ ] Add composition lock manifests, profile-switch API, and bundle version
-  validation for RFC-0005.
+- [x] R4: RFC-0005 Composition Manager rewrite: Bundle/Profile/Composition/
+  Composition Plan/Composition Lock Manifest models, recursive versioned bundle
+  resolution with constraint/cycle/duplicate validation and deterministic
+  digests, fixed five-tier configuration precedence, profile `:extends`
+  inheritance, deterministic activation ordering, dependency/version/conflict/
+  missing-plugin validation, governance allowlists/denylists/approved
+  versions/capabilities/environment/config permissions/fail-closed activation
+  approval, activate/deactivate lifecycle, profile switching diff and
+  dependency-safe order with active-execution protection and failure rollback,
+  schema-version 1 lock manifest read/write, and management/runtime integration;
+  verified by the `:ailh-composition` suite.
 - Owner/interface/dependency boundaries: [Future RFC Module Map](future-module-map.md).
 
 ### M37 — Agent run lifecycle and domain model convergence (baseline)

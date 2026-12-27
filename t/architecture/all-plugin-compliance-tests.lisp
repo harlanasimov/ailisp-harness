@@ -265,6 +265,7 @@
       "src/orchestration-runtime/plugin.lisp")
     ("MAKE-PLUGIN-CATALOG"
       "src/boot/bootstrap.lisp"
+      "src/boot/composition-model.lisp"
       "src/management/plugins.lisp")
     ("MAKE-PROFILE-APPLICATION-SERVICE"
       "src/cli/context.lisp"
@@ -350,7 +351,7 @@
     (is (equal allowed actual)
         "direct constructor sites must match the reviewed allowlist; unexpected=~S stale=~S"
         unexpected stale)
-    (is (= 61 (length actual)))
+    (is (= 62 (length actual)))
     ;; Seeded scan sanity: a new direct constructor call is detected, while
     ;; definitions, quoted symbols, function designators, strings, and nested
     ;; bindings are handled without false positives/negatives.

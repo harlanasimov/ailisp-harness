@@ -29,6 +29,17 @@
    (trusted-plugins :initarg :trusted-plugins :initform '()
                     :reader %bootstrap-host-trusted-plugins)
    (failure-diagnostics :initform nil :accessor %bootstrap-host-failure-diagnostics)
+   (composition-manager :initarg :composition-manager :initform nil
+                        :accessor %bootstrap-host-composition-manager)
+   (active-composition :initarg :active-composition :initform nil
+                       :accessor %bootstrap-host-active-composition)
+   (composition-plan :initarg :composition-plan :initform nil
+                     :accessor %bootstrap-host-composition-plan)
+   (composition-lock-manifest :initarg :composition-lock-manifest
+                              :initform nil
+                              :accessor %bootstrap-host-composition-lock-manifest)
+   (profile-switch-history :initform '()
+                           :accessor %bootstrap-host-profile-switch-history)
    (lock :initform (make-lock :name "bootstrap-host")
          :reader %bootstrap-host-lock))
   (:documentation "Capability-free bootstrap host owning a context, kernel, plugin catalog, plugin tree lifecycle, and host-mode launchers.
@@ -55,3 +66,29 @@ dependency order, and launches registered host modes."))
                                    required))))
          (and (= available-major required-major)
               (>= (compare-versions available required) 0)))))
+
+
+(defun bootstrap-host-composition-manager (host)
+  "Return HOST's bound COMPOSITION-MANAGER, or NIL."
+  (check-type host bootstrap-host)
+  (%bootstrap-host-composition-manager host))
+
+(defun bootstrap-host-active-composition (host)
+  "Return HOST's active COMPOSITION, or NIL."
+  (check-type host bootstrap-host)
+  (%bootstrap-host-active-composition host))
+
+(defun bootstrap-host-composition-plan (host)
+  "Return HOST's active composition plan, or NIL."
+  (check-type host bootstrap-host)
+  (%bootstrap-host-composition-plan host))
+
+(defun bootstrap-host-composition-lock-manifest (host)
+  "Return HOST's active composition lock manifest, or NIL."
+  (check-type host bootstrap-host)
+  (%bootstrap-host-composition-lock-manifest host))
+
+(defun bootstrap-host-profile-switch-history (host)
+  "Return HOST's profile switch history in chronological order."
+  (check-type host bootstrap-host)
+  (reverse (copy-list (%bootstrap-host-profile-switch-history host))))

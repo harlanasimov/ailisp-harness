@@ -81,6 +81,7 @@
                 #:config-layer-priority
                 #:config-layer-source
                 #:config-layer-values
+                #:config-plist-key-p
                 #:config-plist-set
                 #:config-proper-plist-p
                 #:config-resolve-pathname
@@ -150,6 +151,7 @@
    #:validate-profile-plist
    #:compose-profile
    #:profile-composition-dump
+   #:resolve-profile-composition
    #:default-profile-config-dump
    #:profile-config-schema
    #:profile-directory-value

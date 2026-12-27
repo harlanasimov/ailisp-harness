@@ -325,12 +325,16 @@ foundation configuration validation; otherwise enforce safe proper plist data."
     (&key profile-path patches composition
           (base-directory (uiop:getcwd))
           core-catalog
-          schema-domain)
+          schema-domain
+          plugin-defaults environment overrides)
   "Compose shipped defaults, composition, profile chain, and patch overlays.
 
 Returns a validated BOOTSTRAP-PROFILE. PROFILE-PATH may be NIL.
 Bundles/patches are resolved against BASE-DIRECTORY. Composition selection
-comes from COMPOSITION, then profile :COMPOSITION, then :HEADLESS."
+comes from COMPOSITION, then profile :COMPOSITION, then :HEADLESS.
+Optional PLUGIN-DEFAULTS, ENVIRONMENT, and OVERRIDES layers follow the fixed
+RFC-0005 precedence order: plugin defaults < profile < environment < explicit
+runtime overrides."
   (let* ((cwd (uiop:ensure-directory-pathname base-directory))
          (effective-schema-domain (%bootstrap-active-schema-domain schema-domain))
          (core-catalog (or core-catalog (default-core-plugin-catalog)))
@@ -374,6 +378,12 @@ comes from COMPOSITION, then profile :COMPOSITION, then :HEADLESS."
              (format nil "shipped composition ~(~A~)" composition-name)
              (getf entry :values))
             layers)
+      (when plugin-defaults
+        (setf priority 7)
+        (push (%bootstrap-profile-layer
+               :plugin-defaults priority "plugin defaults"
+               plugin-defaults)
+              layers))
       (setf priority 10)
       (let ((profile-count 0)
             (patch-count 0)
@@ -412,6 +422,17 @@ comes from COMPOSITION, then profile :COMPOSITION, then :HEADLESS."
                    priority (getf entry :source) (getf entry :values))
                   layers)
             (incf priority)))
+        (when environment
+          (push (%bootstrap-profile-layer
+                 :environment-configuration priority
+                 "environment configuration" environment)
+                layers)
+          (incf priority))
+        (when overrides
+          (push (%bootstrap-profile-layer
+                 :explicit-runtime-overrides priority
+                 "explicit runtime overrides" overrides)
+                layers))
         (let* ((ordered (nreverse layers))
                (effective (%bootstrap-resolve-effective
                            ordered effective-schema-domain))

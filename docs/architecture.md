@@ -86,6 +86,14 @@ engine and the bootstrap host:
 4. profile-local `:patches`;
 5. explicit CLI `--patch` overlays.
 
+The R4 Composition Manager resolves Profile/Bundle composition with the fixed
+RFC-0005 precedence `Plugin Defaults -> Bundle Configuration -> Profile
+Configuration -> Environment Configuration -> Explicit Runtime Overrides`;
+each tier is an ordered `composition-configuration-layer` with a fingerprint in
+the lock manifest. The legacy `compose-bootstrap-profile` path keeps shipped
+defaults/composition layers and accepts optional `:plugin-defaults`,
+`:environment`, and `:overrides` layers in the same relative order.
+
 Profile composition fields are `:plugin-bundles`, `:disabled-plugin-bundles`,
 `:trusted-plugins`, and `:plugins`. Runtime selection and safety keys such as
 `:provider-id`, `:model`, workspace paths, sandbox/approval policy,
@@ -457,7 +465,7 @@ security boundaries.
 | RFC-0003 | Plugin lifecycle, context, scope, resource ownership, and effect-handler pipeline | `ailh-kernel` plugin manager, manifest, lifecycle/scopes/controls, `ailh-boot` activation transaction; R1 uses `resource-owner`/`scope-resource` for cleanup and Effect/Effect Handler/Effect Pipeline for controlled operations; R2 provides the full discover-to-unload state machine and manifest declarations |
 | RFC-0008 | Plugin packaging, manifest schema, lifecycle entry points, dependency ordering, and controlled recovery | `ailh-kernel` manifest/plugin-manager/loader, `ailh-boot` core catalog and plugin tree, `ailh-management` plugin store; R2 manifest v2 plus discovery/register/resolve/initialize/activate/deactivate/stop/unload/restart/recover |
 | RFC-0004 | Service registry lifecycle/replacement and typed event dispatch/delivery semantics | `ailh-kernel` registry/event bus, `ailh-event-catalog`; R3 implements explicit service states/dependency constraints/consumer-impact replacement, event metadata/filters/async dispatch/failure isolation/authorization, and explicit in-memory delivery semantics |
-| RFC-0005 | Plugin composition, profiles, bundles, configuration precedence, lock manifests, profile switching | `ailh-boot` (composition/lock/profile switching), `ailh-config`, narrow `ailh-management`; `ailh-runtime` is deleted |
+| RFC-0005 | Plugin composition, profiles, bundles, configuration precedence, lock manifests, profile switching | `ailh-boot` (composition/lock/profile switching), `ailh-config`, narrow `ailh-management`; R4 implements Bundle/Profile/Composition/Plan/Lock models, deterministic recursive bundle resolution, fixed five-tier precedence, governed resolution, life-cycle activation/deactivation, diff-based profile switching with active-execution protection and rollback, and schema-version 1 lock manifests; `ailh-runtime` remains the runtime-config consumer |
 | RFC-0009 | Agent run lifecycle, run manager, replaceable agent loop, limits, run events | `ailh-agent-protocol`; baseline `ailh-agent`/`ailh-agent-lifecycle`, target `ailh-agent-runtime` |
 | RFC-0010 | Session, workspace, task, and artifact domain model | `ailh-session`, `ailh-content`, `ailh-persistence`; target `ailh-workspace` and `ailh-task`; `ailh-orchestration` consumes `ailh-task` |
 | RFC-0025 | Lisp image lifecycle, live programming, definition management, runtime introspection | `ailh-kernel` introspection; future `ailh-image` and `ailh-devtools` |
@@ -519,10 +527,12 @@ update the package layer map and documentation guards before adding code.
 
 - `compose-bootstrap-profile` resolves layered profile files, `:extends`
   chains, composition names, `:patches` overlays, built-in bundles, and active
-  plugin rows through the shared safe config reader/validator/resolver.
+  plugin rows through the shared safe config reader/validator/resolver, with
+  optional `:plugin-defaults`, `:environment`, and `:overrides` layers.
 - `make-bootstrap-host` creates or adopts a context, kernel, and plugin catalog
-  and holds the resolved profile, effective tree, lifecycle state, mode, and
-  mode history.
+  and holds the resolved profile, effective tree, lifecycle state, mode, mode
+  history, and optional R4 composition manager/active composition/plan/lock
+  manifest/profile-switch history slots.
 - `bootstrap-discover-plugins` registers descriptors; core catalog assembly
   provides built-in descriptors (`:built-in` source type) and core bundles;
   external `plugin.sexp` descriptors default to `:external`.
@@ -614,6 +624,56 @@ usable; `plugin-manager-recover` and transactional replacement provide
 controlled recovery. A blocked plugin with unavailable required services
 remains Resolved with structured waiting reasons; optional-service degradation
 stays Activated and is reported through health plus degraded/recovered events.
+
+### Composition, profiles, and bundles (R4)
+
+`ailh-boot` owns the RFC-0005 composition contracts while remaining
+capability-free:
+
+- **Models:** `bundle`/`bundle-registry`, `profile`/`profile-registry`,
+  `composition-manager`, `composition`, `composition-plan`, and
+  `composition-lock-manifest`. `define-bundle`/`define-profile` are thin
+  declarative macros over `make-bundle`/`make-profile` and the manager
+  registries.
+- **Bundles:** versioned plugin/bundle references with constraints (`:version`,
+  `:exact-version`, `:min-version`, `:max-version`, exclusive bounds,
+  compatible-major, or operator expressions such as `>= 1.0.0`/`^2.0.0`),
+  recursive resolution with duplicate/unknown/version/cycle validation,
+  deterministic resolution order and digests, configuration layers, and
+  reproducibility from resolved versions.
+- **Composition resolution:** profile `:extends` inheritance, recursive bundle
+  plugin selection, dependency auto-resolution and cycle/missing/version
+  conflict detection, core/external catalog conflict checks, deterministic
+  topological activation order with lexical tie-breaking, and plugin-tree
+  composition through the shared `compose-bootstrap-plugin-tree`.
+- **Configuration:** five fixed precedence tiers are represented as ordered
+  `composition-configuration-layer` instances (priorities 0/1000/2000/3000/4000):
+  Plugin Defaults, Bundle Configuration (including bundle plugin rows), Profile
+  Configuration, Environment Configuration, and Explicit Runtime Overrides.
+  Deep merging preserves higher-priority keys; secrets remain references and
+  lock manifests store configuration fingerprints rather than values.
+- **Lock manifests:** schema version 1 contains profile metadata, resolved
+  bundles and exact plugin versions, dependencies, configuration layer
+  descriptors/fingerprints, compatibility/environment metadata, governance
+  report/fingerprint, and a deterministic top-level digest; safe S-expression
+  write/read helpers preserve the digest on round-trip.
+- **Governance:** plugin/bundle allowlists and denylists, approved plugin
+  version constraints, required capabilities/permissions, environment
+  restrictions, plugin configuration key permissions, and fail-closed runtime
+  activation approval hooks are evaluated before a composition can be
+  activated; lock manifests record the policy fingerprint and report.
+- **Lifecycle and switching:** `activate-composition`, `deactivate-composition`,
+  `composition-diff`, `plan-profile-switch`, and `switch-profile` perform
+  lifecycle transitions through the kernel plugin manager. Profile switching
+  diffs shared/added/removed plugins, computes dependency-safe add/remove
+  order, refuses to terminate active executions for removed plugins unless
+  explicitly allowed, preserves shared plugins, and rolls back unloads/loads
+  on failure while recording history on the bootstrap host. Deactivation
+  unloads active plugins in reverse dependency order.
+- **Integration:** `ailh-management` exposes `resolve-profile-composition` to
+  resolve composed management profiles through the Composition Manager, and
+  `ailh-runtime:runtime-config-from-composition` consumes resolved effective
+  configuration without depending on `ailh-boot`.
 
 ### Kernel execution model (R1)
 

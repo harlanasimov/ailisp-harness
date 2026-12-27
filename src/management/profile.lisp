@@ -178,7 +178,8 @@
                  :values (copy-tree (config-layer-values layer))))
 
 (defun compose-profile (&key profile-path patches composition
-                              (base-directory (uiop:getcwd)))
+                              (base-directory (uiop:getcwd))
+                              plugin-defaults environment overrides)
   "Compose shipped defaults, composition, profile chain, and patch overlays.
 
 Delegates profile/bundle/patch resolution and layer merging to the
@@ -191,7 +192,10 @@ used by application/profile diagnostics."
              :patches patches
              :composition composition
              :base-directory base-directory
-             :schema-domain :profile)))
+             :schema-domain :profile
+             :plugin-defaults plugin-defaults
+             :environment environment
+             :overrides overrides)))
       (make-instance 'profile-composition
                      :layers (mapcar #'%management-layer-from-config-layer
                                      (ailh-boot:bootstrap-profile-layers resolved))
@@ -208,6 +212,65 @@ used by application/profile diagnostics."
                      :plugin-tree-explicit-p
                      (ailh-boot:bootstrap-profile-plugin-tree-explicit-p
                       resolved)))))
+
+(defun resolve-profile-composition (composition &key manager environment
+                                                  overrides runtime-overrides
+                                                  plugin-defaults governance
+                                                  approval-hook schema-domain)
+  "Resolve a management PROFILE-COMPOSITION through the R4 Composition Manager.
+
+Returns a boot COMPOSITION with deterministic plan, lock manifest, and
+effective configuration. The composed plugin rows are converted to R4 profile
+plugin entries while preserving the same kernel implementation."
+  (check-type composition profile-composition)
+  (let* ((effective (profile-composition-effective composition))
+         (rows (let ((value (getf effective :plugins)))
+                 (if (listp value) value '())))
+         (configuration (copy-tree effective))
+         (manager (or manager
+                      (ailh-boot:make-composition-manager
+                       :schema-domain (or schema-domain :profile))))
+         (name (profile-composition-name composition))
+         (profile-id (cond
+                       ((keywordp name) name)
+                       ((symbolp name)
+                        (intern (string-upcase (symbol-name name)) :keyword))
+                       (t (intern (string-upcase (princ-to-string name)) :keyword))))
+         (profile-plugins
+           (loop for row in rows
+                 for plugin-id = (or (getf row :plugin) (getf row :id))
+                 when plugin-id
+                   collect (append
+                            (list :id (or (getf row :id) plugin-id)
+                                  :plugin plugin-id)
+                            (when (getf row :disabled) (list :disabled t))
+                            (when (getf row :replace) (list :replace t))
+                            (when (config-plist-key-p row :config)
+                              (list :config (getf row :config)))))))
+    ;; Remove raw old-format rows from the profile configuration layer; the
+    ;; converted profile plugin entries carry the same configuration.
+    (let ((clean '()))
+      (loop for (key value) on configuration by #'cddr
+            unless (eq key :plugins)
+              do (setf clean (append clean (list key value))))
+      (setf configuration clean))
+    (let ((profile (ailh-boot:make-profile
+                    :id profile-id
+                    :version "1.0.0"
+                    :configuration configuration
+                    :plugins profile-plugins
+                    :source (and (profile-composition-path composition)
+                                 (namestring
+                                  (profile-composition-path composition))))))
+      (ailh-boot:resolve-composition
+       manager profile
+       :environment environment
+       :runtime-overrides runtime-overrides
+       :overrides overrides
+       :plugin-defaults plugin-defaults
+       :governance governance
+       :approval-hook approval-hook
+       :schema-domain (or schema-domain :profile)))))
 
 (defun profile-composition-dump (composition)
   "Return a safe deterministic dump of COMPOSITION layers and effective values.

@@ -468,18 +468,22 @@ during merge."
     rows))
 
 (defun compose-bootstrap-plugin-tree
-    (layers &key (catalog (default-core-plugin-catalog)))
+    (layers &key (catalog (default-core-plugin-catalog))
+                  (default-bundles :default))
   "Compose an effective plugin tree from ordered profile LAYERS.
 
 LAYERS are config layers with already-normalized values. Bundle rows come from
-CATALOG's selected core bundles; explicit profile/patch rows are merged by row
+CATALOG's selected core bundles unless DEFAULT-BUNDLES is a list (NIL disables
+implicit default core bundles); explicit profile/patch rows are merged by row
 id, preserving provenance and enforcing replacement authorization and
 service-binding/plugin conflicts. Activation order is deliberately not encoded
 in row order; the bootstrap host activates rows through kernel dependency and
 service resolution."
   (check-type catalog core-plugin-catalog)
   (let ((selected-bundles
-          (core-plugin-catalog-default-bundle-ids catalog))
+          (if (eq default-bundles :default)
+              (core-plugin-catalog-default-bundle-ids catalog)
+              (copy-list default-bundles)))
         (disabled-bundles '())
         (trusted-plugins (%collect-trusted-plugin-ids layers)))
     (dolist (layer layers)

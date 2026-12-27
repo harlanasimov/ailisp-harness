@@ -216,9 +216,18 @@ RFC-0005 requires declarative Profiles and Bundles, deterministic dependency
 resolution, configuration precedence (Plugin Defaults → Bundle → Profile →
 Environment → Explicit Runtime Overrides), validated composition lock
 manifests, controlled profile switching, and one shared kernel implementation
-across profiles. RFC-0029 adds capability contracts, discovery/resolution, and
-reproducible composition plans; a Runtime Capability is distinct from an
-authorization Capability, and discovery never grants invocation permission.
+across profiles. R4 realizes this in `ailh-boot` as Bundle/Profile/Composition/
+Composition Plan/Composition Lock Manifest models plus a Composition Manager
+that resolves deterministically, validates dependencies/conflicts/governance
+before activation, applies lifecycle operations through the kernel plugin
+manager, protects active executions during profile switching, and rolls back
+failed switches while recording history. Lock manifests are schema-version 1
+deterministic S-expression data containing versions, dependencies,
+configuration fingerprints, compatibility/governance metadata, and a digest;
+configuration values themselves (especially secrets) are never serialized.
+RFC-0029 adds capability contracts, discovery/resolution, and reproducible
+composition plans; a Runtime Capability is distinct from an authorization
+Capability, and discovery never grants invocation permission.
 
 ## D25 — Execute agents as bounded Runs with replaceable Agent Loops
 
