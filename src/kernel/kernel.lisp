@@ -555,18 +555,35 @@ in ordering. Ties are broken by registration order."
 (defun %handle-service-registry-change (kernel change)
   (service-handles-registry-changed kernel change)
   (let* ((change-type (getf change :type))
-         (event-type (if (eq change-type :registered)
-                         :kernel/service-available
-                         :kernel/service-unavailable))
-         (data (list :service-id (getf change :id)
-                     :contract-version (getf change :contract-version)
-                     :owner (getf change :owner))))
-    (dispatch-event (kernel-event-bus kernel)
-                    (make-runtime-event event-type :data data :kernel kernel)
-                    :mode :emit
-                    :kernel kernel
-                    :diagnostics-context (kernel-context kernel))
-    (%request-service-reconciliation kernel)))
+         (state (getf change :state))
+         (availability-change-p
+           (or (member change-type
+                       '(:available :unavailable :failed :unregistered :replaced)
+                       :test #'eq)
+               (and state (member state
+                                  '(:available :unavailable :failed :unregistered)
+                                  :test #'eq))))
+         (available-p
+           (if (eq change-type :replaced)
+               (eq state :available)
+               (eq change-type :available))))
+    (when availability-change-p
+      (let ((event-type (if available-p
+                            :kernel/service-available
+                            :kernel/service-unavailable))
+            (data (list :service-id (getf change :id)
+                        :contract-version (getf change :contract-version)
+                        :owner (getf change :owner)
+                        :state state)))
+        (dispatch-event (kernel-event-bus kernel)
+                        (make-runtime-event event-type
+                                            :data data
+                                            :source :kernel
+                                            :kernel kernel)
+                        :mode :emit
+                        :kernel kernel
+                        :diagnostics-context (kernel-context kernel))
+        (%request-service-reconciliation kernel)))))
 
 (defun %request-service-reconciliation (kernel)
   (when (kernel-running-p kernel)

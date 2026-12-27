@@ -55,9 +55,9 @@ definition are recorded in [Architecture decisions](architecture-decisions.md).
 | --- | --- | --- | --- |
 | RFC-0000 | Common Lisp engineering standard | Refactored | Engineering, naming, and documentation standards enforced by architecture/compliance suites |
 | RFC-0001 | AILisp Harness architecture | Partial | All-Plugin runtime: bootstrap host, kernel/platform/foundation, core and extension plugins, host modes |
-| RFC-0002 | Minimal kernel and runtime | Partial | R1 refactored execution Fibers/Supervisors/cancellation in `ailh-kernel` + `ailh-platform`, structured Context metadata, resource-based Scope cleanup, and the controlled Effect handler pipeline; service lifecycle/event delivery and remaining kernel contract details continue |
+| RFC-0002 | Minimal kernel and runtime | Refactored | R1 refactored execution Fibers/Supervisors/cancellation in `ailh-kernel` + `ailh-platform`, structured Context metadata, resource-based Scope cleanup, and the controlled Effect handler pipeline; R3 completed explicit service lifecycle/definition/dependency/replacement semantics and event metadata/filter/sync-async dispatch/delivery semantics while keeping the kernel capability-free |
 | RFC-0003 | Plugin lifecycle, context, scope, effects | Refactored | R1 refactored structured Context, resource owner/scope resources, deterministic cleanup, and Effect Handler/Pipeline contracts; R2 completed the Discovered→Unloaded lifecycle state machine, plugin manager operations, manifest service/event declarations, dependency-aware shutdown, and failure-isolation acceptance |
-| RFC-0004 | Service registry and event system | Baseline | Scoped service registry, dependency resolution, provider replacement, typed event catalog and sync/async/cascade dispatch exist; explicit service lifecycle states and delivery-guarantee documentation remain |
+| RFC-0004 | Service registry and event system | Refactored | R3 implements closed service lifecycle states (Registered/Initialized/Available/Unavailable/Failed/Unregistered, only Available resolvable), full service definition fields, required/optional dependency constraints and cycle detection, controlled replacement with compatibility/consumer-impact checks and fail-safe behavior, governance authorizers, immutable runtime-event metadata, event contract validation, subscription filters/priorities/cleanup, synchronous and asynchronous dispatch, handler failure isolation/reporting, and explicit in-memory delivery semantics |
 | RFC-0005 | Plugin composition, profiles, bundles | Baseline | Layered profiles/patches, `:plugin-bundles`, core bundles, trusted plugins, composition metadata and plugin management exist; lock manifest and profile-switch API remain |
 | RFC-0006 | Model Gateway and provider protocol | Baseline | Gateway, message IR, block streaming, providers, credentials, routing/fallback, retries, capability catalogs, token/cost, multimodal blocks |
 | RFC-0007 | Agent Runtime and context management | Baseline | Event-sourced agent loop, state machine, hooks/controls, context governance/budgets/compaction/artifacts, runtime protocol |
@@ -106,8 +106,16 @@ definition are recorded in [Architecture decisions](architecture-decisions.md).
   legacy state machine and manifest fields removed; dependency ordering/cycle
   detection, dependency-aware shutdown, bounded shutdown timeouts, failure
   isolation, and controlled recovery accepted.
-- [ ] Add explicit service lifecycle states and event delivery-guarantee
-  metadata for RFC-0004.
+- [x] R3: Service Registry and Event System rewrite (RFC-0004): explicit
+  service lifecycle states and transitions, definition contract/interface/
+  implementation/version/owner/configuration/metadata fields, required/optional
+  dependency constraints and cycle detection, controlled replacement with
+  consumer-impact analysis and fail-safe rejection, governance authorizers,
+  immutable event metadata, contract validation, subscription filters and
+  priorities, scope/owner cleanup, sync/async dispatch with deterministic
+  waiting, handler failure isolation/reporting, and documented in-memory
+  delivery semantics; verified by the `:ailh-service-event` suite and full
+  quality gate.
 - [x] R1: structured Context fields with arbitrary context-key DI removed,
   unique scope ids/status/cancellation/resources, and controlled
   Effect/EffectHandler/EffectPipeline execution with policy, authorization,

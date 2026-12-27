@@ -17,85 +17,6 @@
 (defparameter +missing-service-definition+ (list :missing-service-definition)
   "Sentinel cached in child registry effective-definition lookups for absence.")
 
-(defclass service-definition ()
-  ((id :initarg :id
-       :reader service-definition-id)
-   (dependencies :initarg :dependencies
-                 :initform '()
-                 :reader service-definition-dependencies)
-   (inject :initarg :inject
-           :initform nil
-           :reader service-definition-inject)
-   (factory :initarg :factory
-            :initform nil
-            :reader service-definition-factory)
-   (value :initarg :value
-          :initform nil
-          :reader service-definition-value)
-   (value-supplied-p :initarg :value-supplied-p
-                     :initform nil
-                     :reader %service-definition-value-supplied-p)
-   (scope :initarg :scope
-          :initform :singleton
-          :reader service-definition-scope)
-   (owner :initarg :owner
-          :initform nil
-          :reader service-definition-owner)
-   (contract-version :initarg :contract-version
-                     :initform "1.0"
-                     :reader service-definition-contract-version)
-   (cache :initform (make-hash-table :test #'eq)
-          :reader %service-definition-cache)
-   (cache-lock :initform (make-lock :name "service-definition-cache")
-               :reader %service-definition-cache-lock))
-  (:documentation "Definition of a named injectable service.
-
-Exactly one of :FACTORY or :VALUE is supplied. FACTORY is called with
-(DEPENDENCY-PLIST CONTEXT); DEPENDENCY-PLIST maps injection keys to resolved
-dependency values. Singleton cache entries are keyed by resolving registry so
-child registries with local overrides never share cached parent values."))
-
-(defun %validate-service-dependencies (dependencies)
-  (unless (listp dependencies)
-    (error 'invalid-service-definition
-           :reason (format nil "Service dependencies must be a list, got ~S."
-                           dependencies)))
-  (dolist (dependency dependencies)
-    (unless (and dependency (symbolp dependency))
-      (error 'invalid-service-definition
-             :reason (format nil "Service dependency must be a non-nil symbol, got ~S."
-                             dependency))))
-  (copy-list dependencies))
-
-(defun %normalize-service-inject (inject dependencies)
-  (cond
-    ((null inject)
-     (loop for dependency in dependencies
-           append (list dependency dependency)))
-    ((and (listp inject) (evenp (length inject)))
-     (let ((seen '()))
-       (loop for (key service-id) on inject by #'cddr
-             do (unless (and key (symbolp key))
-                  (error 'invalid-service-definition
-                         :reason (format nil "Service injection key must be a non-nil symbol, got ~S."
-                                         key)))
-                (unless (and service-id (symbolp service-id))
-                  (error 'invalid-service-definition
-                         :reason (format nil "Service injection target must be a non-nil symbol, got ~S."
-                                         service-id)))
-                (unless (member service-id dependencies :test #'eq)
-                  (error 'invalid-service-definition
-                         :reason (format nil "Injected service ~S is not listed in :DEPENDENCIES."
-                                         service-id)))
-                (when (member key seen :test #'eq)
-                  (error 'invalid-service-definition
-                         :reason (format nil "Duplicate service injection key ~S." key)))
-                (push key seen))
-       (copy-list inject)))
-    (t
-     (error 'invalid-service-definition
-            :reason "Service :INJECT must be a property list mapping keys to dependency ids."))))
-
 (defclass service-registry ()
   ((parent :initarg :parent
            :initform nil
@@ -122,6 +43,9 @@ child registries with local overrides never share cached parent values."))
                      :reader %service-registry-definition-cache)
    (cache-generation :initform 0
                      :accessor %service-registry-cache-generation)
+   (authorizer :initarg :authorize
+               :initform nil
+               :reader service-registry-authorizer)
    (lock :initform (make-lock :name "service-registry")
          :reader %service-registry-lock))
   (:documentation "Registry of named services with explicit dependency injection.
@@ -131,7 +55,7 @@ definitions for lookups and resolution without mutating the parent; removing
 or disposing local definitions restores parent lookup. An isolated registry is
 a strict lookup boundary and does not fall back to its parent."))
 
-(defun make-service-registry (&key parent definitions (isolated nil))
+(defun make-service-registry (&key parent definitions (isolated nil) authorize)
   "Create an empty service registry, optionally inheriting from PARENT.
 
 DEFINITIONS is optional; use SERVICE-REGISTRY-REGISTER to add services.
@@ -139,12 +63,14 @@ When ISOLATED is true, the registry remains linked to PARENT for ownership and
 kernel inheritance but does not fall back to parent definitions."
   (check-type parent (or null service-registry))
   (check-type isolated boolean)
+  (check-type authorize (or null function))
   (when definitions
     (error 'invalid-service-definition
            :reason "Use SERVICE-REGISTRY-REGISTER to add service definitions."))
   (let ((registry (make-instance 'service-registry
                                  :parent parent
                                  :isolated isolated
+                                 :authorize authorize
                                  :kernel (and parent (%service-registry-kernel parent)))))
     (when parent
       (with-lock ((%service-registry-lock parent))
@@ -272,13 +198,40 @@ AVAILABLE must be greater than or equal to REQUIRED."
           (append (%service-registry-listeners registry) (list listener))))
   listener)
 
-(defun %service-registry-notify-listeners (registry type id definition)
+(defun %service-registry-authorize
+    (registry operation service-id &key context owner reason)
+  (let ((authorizer (service-registry-authorizer registry)))
+    (when authorizer
+      (let ((decision
+              (funcall authorizer
+                       (list :operation operation
+                             :service-id service-id
+                             :owner owner
+                             :context context
+                             :reason reason))))
+        (unless decision
+          (error 'service-authorization-denied
+                 :service-id service-id
+                 :operation operation
+                 :reason (or reason
+                             "Service registry authorizer denied the operation."))))))
+  t)
+
+(defun %service-registry-notify-listeners (registry type id definition
+                                           &key previous-contract-version
+                                             previous-owner previous-state)
   (when definition
     (let* ((change (list :type type
+                         :state (service-definition-state definition)
                          :id id
                          :contract-version
                          (service-definition-contract-version definition)
-                         :owner (service-definition-owner definition)))
+                         :contract (service-definition-contract definition)
+                         :interface (service-definition-interface definition)
+                         :owner (service-definition-owner definition)
+                         :previous-contract-version previous-contract-version
+                         :previous-owner previous-owner
+                         :previous-state previous-state))
            (listeners
              (with-lock ((%service-registry-lock registry))
                (copy-list (%service-registry-listeners registry)))))
@@ -294,6 +247,64 @@ AVAILABLE must be greater than or equal to REQUIRED."
                                         :change change))))))))
       change)))
 
+(defun %service-transition-allowed-p (from to)
+  (or (eq to :failed)
+      (member to (cdr (assoc from +service-state-transitions+)) :test #'eq)))
+
+(defun %service-definition-transition
+    (registry definition new-state &key operation notify (condition nil))
+  (let ((current (service-definition-state definition)))
+    (when (eq current new-state)
+      (return-from %service-definition-transition definition))
+    (unless (%service-transition-allowed-p current new-state)
+      (error 'invalid-service-state-transition
+             :service-id (service-definition-id definition)
+             :from-state current
+             :to-state new-state
+             :operation operation))
+    (with-lock ((%service-definition-lock definition))
+      (setf (%service-definition-state definition) new-state
+            (%service-definition-state-history definition)
+            (append (%service-definition-state-history definition)
+                    (list new-state)))
+      (when (eq new-state :failed)
+        (setf (%service-definition-failure-condition definition)
+              (or condition (%service-definition-failure-condition definition)))))
+    (when notify
+      (%service-registry-notify-listeners registry new-state
+                                          (service-definition-id definition)
+                                          definition
+                                          :previous-state current))
+    definition))
+
+(defun %service-definition-mark-failed (registry definition operation condition)
+  (when (and (typep definition 'service-definition)
+             (not (eq (service-definition-state definition) :failed)))
+    (%service-definition-transition registry definition :failed
+                                    :operation operation
+                                    :condition condition
+                                    :notify t)
+    (%service-registry-clear-cache registry))
+  (error condition))
+
+(defun %service-definition-mark-unregistered (registry definition)
+  (with-lock ((%service-definition-lock definition))
+    (let ((current (%service-definition-state definition)))
+      (unless (eq current :unregistered)
+        (when (eq current :available)
+          (setf (%service-definition-state definition) :unavailable
+                (%service-definition-state-history definition)
+                (append (%service-definition-state-history definition)
+                        (list :unavailable))))
+        (setf (%service-definition-state definition) :unregistered
+              (%service-definition-state-history definition)
+              (append (%service-definition-state-history definition)
+                      (list :unregistered))))))
+  (%service-registry-notify-listeners registry :unregistered
+                                      (service-definition-id definition)
+                                      definition)
+  definition)
+
 (defun %service-registry-remove-local (registry id definition)
   (let ((removed nil))
     (with-lock ((%service-registry-lock registry))
@@ -305,7 +316,7 @@ AVAILABLE must be greater than or equal to REQUIRED."
           (setf removed t))))
     (when removed
       (%service-registry-clear-cache registry)
-      (%service-registry-notify-listeners registry :unregistered id definition))
+      (%service-definition-mark-unregistered registry definition))
     removed))
 
 (defun %service-registry-dispose-local (registry)
@@ -322,86 +333,402 @@ AVAILABLE must be greater than or equal to REQUIRED."
     (setf entries (nreverse entries))
     (%service-registry-clear-cache registry)
     (dolist (entry entries)
-      (%service-registry-notify-listeners registry :unregistered
-                                          (car entry) (cdr entry)))
+      (%service-definition-mark-unregistered registry (cdr entry)))
     (length entries)))
 
-(defun service-registry-register (registry id &key dependencies inject factory
-                                               (value nil value-supplied-p)
-                                               (scope :singleton) owner
-                                               (contract-version "1.0")
-                                               (own-resource-p t))
+(defun %service-dependency-constraint-p (available declaration)
+  (let ((contract-version (getf declaration :contract-version))
+        (min-version (getf declaration :min-version))
+        (max-version (getf declaration :max-version)))
+    (and (or (null contract-version)
+             (service-contract-version-compatible-p
+              available contract-version))
+         (or (null min-version)
+             (>= (compare-versions available min-version) 0))
+         (or (null max-version)
+             (<= (compare-versions available max-version) 0)))))
+
+(defun %service-dependency-constraint-description (declaration)
+  (or (getf declaration :contract-version)
+      (let ((min (getf declaration :min-version))
+            (max (getf declaration :max-version)))
+        (cond
+          ((and min max) (format nil ">=~A <=~A" min max))
+          (min (format nil ">=~A" min))
+          (max (format nil "<=~A" max))
+          (t "1.0")))))
+
+(defun %find-service-dependency-cycle (registry id &optional (path '()))
+  (if (member id path :test #'eq)
+      (append (reverse path) (list id))
+      (let ((definition (service-registry-find registry id)))
+        (when definition
+          (loop for declaration in
+                  (%service-definition-required-dependency-declarations definition)
+                for dependency = (getf declaration :id)
+                for cycle = (%find-service-dependency-cycle
+                             registry dependency (cons id path))
+                when cycle return cycle)))))
+
+(defun %validate-service-dependency-declarations
+    (registry service-id required-declarations optional-declarations
+     &key require-available)
+  (dolist (declaration required-declarations)
+    (let* ((dependency-id (getf declaration :id))
+           (dependency (service-registry-find registry dependency-id)))
+      (unless dependency
+        (error 'missing-service-dependency
+               :service-id service-id
+               :dependency dependency-id))
+      (when (and require-available
+                 (not (service-definition-available-p dependency)))
+        (error 'service-unavailable
+               :service-id dependency-id
+               :state (service-definition-state dependency)))
+      (let ((available-version
+              (service-definition-contract-version dependency)))
+        (unless (%service-dependency-constraint-p available-version declaration)
+          (error 'service-compatibility-error
+                 :service-id service-id
+                 :dependency dependency-id
+                 :required-version
+                 (%service-dependency-constraint-description declaration)
+                 :actual-version available-version
+                 :reason
+                 (format nil "Required dependency ~S version ~A does not satisfy ~A."
+                         dependency-id available-version
+                         (%service-dependency-constraint-description declaration)))))))
+  (dolist (declaration optional-declarations)
+    (let* ((dependency-id (getf declaration :id))
+           (dependency (service-registry-find registry dependency-id)))
+      (when dependency
+        (let ((available-version
+                (service-definition-contract-version dependency)))
+          (unless (%service-dependency-constraint-p available-version declaration)
+            (error 'service-compatibility-error
+                   :service-id service-id
+                   :dependency dependency-id
+                   :required-version
+                   (%service-dependency-constraint-description declaration)
+                   :actual-version available-version
+                   :reason
+                   (format nil "Optional dependency ~S version ~A does not satisfy ~A."
+                           dependency-id available-version
+                           (%service-dependency-constraint-description declaration))))))))
+  t)
+
+(defun %find-service-dependency-cycle-with-override
+    (registry id override-declarations &optional (path '()))
+  (if (member id path :test #'eq)
+      (append (reverse path) (list id))
+      (let* ((definition (service-registry-find registry id))
+             (declarations
+               (if (and definition (eq (service-definition-id definition) id)
+                        override-declarations)
+                   override-declarations
+                   (and definition
+                        (%service-definition-required-dependency-declarations
+                         definition)))))
+        (when declarations
+          (loop for declaration in declarations
+                for dependency = (getf declaration :id)
+                for cycle = (%find-service-dependency-cycle-with-override
+                             registry dependency nil (cons id path))
+                when cycle return cycle)))))
+
+(defun %validate-service-definition-dependencies
+    (registry definition &key require-available)
+  (let ((service-id (service-definition-id definition)))
+    (%validate-service-dependency-declarations
+     registry service-id
+     (%service-definition-required-dependency-declarations definition)
+     (%service-definition-optional-dependency-declarations definition)
+     :require-available require-available)
+    (let ((cycle (%find-service-dependency-cycle-with-override
+                  registry service-id
+                  (%service-definition-required-dependency-declarations
+                   definition))))
+      (when cycle
+        (error 'service-dependency-cycle :service-ids cycle)))
+    t))
+
+(defun %require-local-service-definition (registry id)
+  (or (%service-registry-local-definition registry id)
+      (error 'unknown-service :service-id id)))
+
+(defun service-registry-state (registry id)
+  "Return service ID's lifecycle state as visible from REGISTRY."
+  (check-type registry service-registry)
+  (let ((definition (service-registry-find registry id)))
+    (unless definition
+      (error 'unknown-service :service-id id))
+    (service-definition-state definition)))
+
+(defun service-registry-available-p (registry id)
+  "Return true when local service ID exists and is AVAILABLE."
+  (check-type registry service-registry)
+  (let ((definition (service-registry-find registry id)))
+    (and definition (service-definition-available-p definition))))
+
+(defun service-available-p (registry id)
+  "Alias for SERVICE-REGISTRY-AVAILABLE-P."
+  (service-registry-available-p registry id))
+
+(defun service-registry-initialize (registry id)
+  "Initialize service ID, validating declared dependencies and cycles."
+  (check-type registry service-registry)
+  (let ((definition (%require-local-service-definition registry id)))
+    (unless (eq (service-definition-state definition) :registered)
+      (error 'invalid-service-state-transition
+             :service-id id
+             :from-state (service-definition-state definition)
+             :to-state :initialized
+             :operation 'service-registry-initialize))
+    (handler-case
+        (progn
+          (%validate-service-definition-dependencies
+           registry definition :require-available nil)
+          (%service-definition-transition
+           registry definition :initialized
+           :operation 'service-registry-initialize :notify t)
+          (%service-registry-clear-cache registry)
+          definition)
+      (error (condition)
+        (unless (typep condition 'invalid-service-state-transition)
+          (%service-definition-mark-failed
+           registry definition 'service-registry-initialize condition))
+        (error condition)))))
+
+(defun service-registry-activate (registry id)
+  "Activate service ID into AVAILABLE state after dependency validation."
+  (check-type registry service-registry)
+  (let ((definition (%require-local-service-definition registry id)))
+    (unless (member (service-definition-state definition)
+                    '(:initialized :unavailable) :test #'eq)
+      (error 'invalid-service-state-transition
+             :service-id id
+             :from-state (service-definition-state definition)
+             :to-state :available
+             :operation 'service-registry-activate))
+    (handler-case
+        (progn
+          (%validate-service-definition-dependencies
+           registry definition :require-available t)
+          (%service-definition-transition
+           registry definition :available
+           :operation 'service-registry-activate :notify t)
+          (%service-registry-clear-cache registry)
+          definition)
+      (error (condition)
+        (unless (typep condition 'invalid-service-state-transition)
+          (%service-definition-mark-failed
+           registry definition 'service-registry-activate condition))
+        (error condition)))))
+
+(defun service-registry-deactivate (registry id)
+  "Move AVAILABLE service ID to UNAVAILABLE, making it unresolvable."
+  (check-type registry service-registry)
+  (let ((definition (%require-local-service-definition registry id)))
+    (unless (eq (service-definition-state definition) :available)
+      (error 'invalid-service-state-transition
+             :service-id id
+             :from-state (service-definition-state definition)
+             :to-state :unavailable
+             :operation 'service-registry-deactivate))
+    (%service-registry-clear-cache registry)
+    (%service-definition-transition
+     registry definition :unavailable
+     :operation 'service-registry-deactivate :notify t)
+    definition))
+
+(defun service-registry-fail (registry id &optional condition)
+  "Mark service ID FAILED, preventing resolution until unregistered/recovered."
+  (check-type registry service-registry)
+  (let ((definition (%require-local-service-definition registry id)))
+    (%service-registry-clear-cache registry)
+    (when (not (eq (service-definition-state definition) :failed))
+      (%service-definition-transition
+       registry definition :failed
+       :operation 'service-registry-fail
+       :condition condition :notify t))
+    definition))
+
+(defun %normalize-service-designator (value label)
+  (unless (or (null value) (symbolp value) (stringp value))
+    (error 'invalid-service-definition
+           :reason (format nil "~A must be NIL, a symbol, or a string, got ~S."
+                           label value)))
+  value)
+
+(defun service-registry-register
+    (registry id &key dependencies required-dependencies optional-dependencies
+                 dependency-requirements inject factory
+                 (value nil value-supplied-p) (scope :singleton) owner
+                 contract interface implementation
+                 (version nil version-supplied-p)
+                 (contract-version nil contract-version-supplied-p)
+                 configuration metadata
+                 (auto-activate t) (own-resource-p t))
   "Register a service definition ID in REGISTRY and return an EFFECT that
 unregisters it when disposed.
 
-DEPENDENCIES is a list of service ids resolved before this service. INJECT,
-when supplied, is a plist mapping factory argument keys to dependency ids; by
-default each dependency is injected under its own id. FACTORY is called with
+DEPENDENCIES/REQUIRED-DEPENDENCIES declare required dependencies and
+OPTIONAL-DEPENDENCIES declare optional dependencies. Entries may be symbols or
+property lists with :ID and optional :CONTRACT-VERSION/:VERSION/:MIN-VERSION/
+:MAX-VERSION constraints. DEPENDENCY-REQUIREMENTS accepts entries carrying a
+:REQUIRED boolean. INJECT maps factory argument keys to dependency ids; by
+default every dependency is injected under its own id. FACTORY is called with
 (DEPENDENCY-PLIST CONTEXT) and VALUE supplies a constant service; specify
-exactly one. SCOPE is :SINGLETON (cached first resolution) or :TRANSIENT
-(resolved on every lookup). OWNER is optional metadata (for example a plugin
-id). A local definition shadows a parent registry definition while registered.
+exactly one. SCOPE is :SINGLETON (cached first resolution) or :TRANSIENT.
+OWNER identifies the owning plugin/runtime component. CONTRACT, INTERFACE,
+IMPLEMENTATION, CONTRACT-VERSION/VERSION, CONFIGURATION, and METADATA describe
+the service definition. AUTO-ACTIVATE defaults true and advances a validly
+formed definition through :REGISTERED -> :INITIALIZED -> :AVAILABLE without
+eager dependency validation; pass NIL for explicit lifecycle operations.
+
 When OWN-RESOURCE-P is true and a resource owner is active, the returned
 resource is also owned by that owner."
   (check-type registry service-registry)
   (unless (and id (symbolp id))
     (error 'invalid-service-definition
            :reason (format nil "Service id must be a non-nil symbol, got ~S." id)))
-  (unless (%service-contract-version-valid-p contract-version)
-    (error 'invalid-service-definition
-           :reason (format nil "Service contract version must be a dotted numeric string, got ~S."
-                           contract-version)))
-  (let ((kernel (%service-registry-kernel registry)))
-    (when kernel
-      (%enforce-protected-service-provision kernel id contract-version
-                                            *current-plugin-id*)))
-  (when (%service-registry-local-definition registry id)
-    (error 'duplicate-service :service-id id))
-  (unless (member scope '(:singleton :transient) :test #'eq)
-    (error 'invalid-service-definition
-           :reason (format nil "Service scope must be :SINGLETON or :TRANSIENT, got ~S."
-                           scope)))
-  (let* ((raw-factory factory)
-         (factory (when raw-factory (%normalize-service-factory raw-factory))))
-    (when (and raw-factory (null factory))
+  (let* ((effective-contract-version
+           (cond
+             ((and version-supplied-p contract-version-supplied-p
+                   (not (string= version contract-version)))
+              (error 'invalid-service-definition
+                     :reason (format nil "Conflicting service :VERSION ~S and :CONTRACT-VERSION ~S."
+                                     version contract-version)))
+             (version-supplied-p version)
+             (contract-version-supplied-p contract-version)
+             (t "1.0"))))
+    (%validate-service-version effective-contract-version "Service contract version")
+    (let ((kernel (%service-registry-kernel registry)))
+      (%service-registry-authorize registry :register id
+                                   :owner owner
+                                   :context (and kernel (kernel-context kernel)))
+      (when kernel
+        (%enforce-protected-service-provision kernel id
+                                              effective-contract-version
+                                              *current-plugin-id*)))
+    (when (%service-registry-local-definition registry id)
+      (error 'duplicate-service :service-id id))
+    (unless (member scope '(:singleton :transient) :test #'eq)
       (error 'invalid-service-definition
-             :reason (format nil "Service factory must be a function or fbound symbol, got ~S."
-                             raw-factory)))
-    (when (and factory value-supplied-p)
-      (error 'invalid-service-definition
-             :reason "Specify exactly one of :FACTORY or :VALUE for a service."))
-    (when (and (null factory) (not value-supplied-p))
-      (error 'invalid-service-definition
-             :reason "Service definition requires :FACTORY or :VALUE."))
-    (let* ((dependencies (%validate-service-dependencies dependencies))
-           (inject (%normalize-service-inject inject dependencies))
-           (definition
-             (make-instance 'service-definition
-                            :id id
-                            :dependencies dependencies
-                            :inject inject
-                            :factory factory
-                            :value value
-                            :value-supplied-p value-supplied-p
-                            :scope scope
-                            :owner owner
-                            :contract-version contract-version))
-           (effect (make-scope-resource
-                    (lambda ()
-                      (%service-registry-remove-local registry id definition))
-                    :description (format nil "service ~S" id)
-                    :owner owner)))
-      (with-lock ((%service-registry-lock registry))
-        (when (nth-value 1 (gethash id (%service-registry-definitions registry)))
-          (error 'duplicate-service :service-id id))
-        (setf (gethash id (%service-registry-definitions registry)) definition)
-        (setf (%service-registry-order registry)
-              (append (%service-registry-order registry) (list id))))
-      (%service-registry-clear-cache registry)
-      (%service-registry-notify-listeners registry :registered id definition)
-      (when own-resource-p
-        (own-resource-in-current-owner effect))
-      effect)))
+             :reason (format nil "Service scope must be :SINGLETON or :TRANSIENT, got ~S."
+                             scope)))
+    (let* ((raw-factory factory)
+           (factory (when raw-factory (%normalize-service-factory raw-factory))))
+      (when (and raw-factory (null factory))
+        (error 'invalid-service-definition
+               :reason (format nil "Service factory must be a function or fbound symbol, got ~S."
+                               raw-factory)))
+      (when (and factory value-supplied-p)
+        (error 'invalid-service-definition
+               :reason "Specify exactly one of :FACTORY or :VALUE for a service."))
+      (when (and (null factory) (not value-supplied-p))
+        (error 'invalid-service-definition
+               :reason "Service definition requires :FACTORY or :VALUE."))
+      (dolist (entry (list (cons ":DEPENDENCIES" dependencies)
+                           (cons ":REQUIRED-DEPENDENCIES"
+                                 required-dependencies)
+                           (cons ":OPTIONAL-DEPENDENCIES"
+                                 optional-dependencies)
+                           (cons ":DEPENDENCY-REQUIREMENTS"
+                                 dependency-requirements)))
+        (unless (or (null (cdr entry)) (listp (cdr entry)))
+          (error 'invalid-service-definition
+                 :reason (format nil "Service ~A must be a list, got ~S."
+                                 (car entry) (cdr entry)))))
+      (let* ((requirements
+               (%normalize-service-dependency-requirements
+                (or dependency-requirements '())))
+             (raw-required (append (or dependencies '())
+                                   (or required-dependencies '())))
+             (raw-optional (copy-list (or optional-dependencies '())))
+             (validated-requirements
+               (mapcar (lambda (entry)
+                         (let ((required-p (getf entry :required t))
+                               (copy (copy-tree entry)))
+                           (remf copy :required)
+                           (list required-p copy)))
+                       requirements)))
+        (dolist (req validated-requirements)
+          (if (first req)
+              (setf raw-required (append raw-required (list (second req))))
+              (setf raw-optional (append raw-optional (list (second req))))))
+        (multiple-value-bind (required-declarations optional-declarations)
+            (%validate-service-dependencies raw-required raw-optional)
+          (let ((required-ids (%dependency-declaration-ids required-declarations))
+                (optional-ids (%dependency-declaration-ids optional-declarations)))
+            (let ((seen '()))
+              (dolist (dep-id (append required-ids optional-ids))
+                (when (member dep-id seen :test #'eq)
+                  (error 'invalid-service-definition
+                         :reason (format nil "Duplicate service dependency ~S." dep-id)))
+                (push dep-id seen)))
+            (let* ((inject (%normalize-service-inject
+                            inject required-ids optional-ids))
+                   (resolved-contract
+                     (%normalize-service-designator
+                      (or contract interface id) "Service contract"))
+                   (resolved-interface
+                     (%normalize-service-designator
+                      (or interface contract id) "Service interface"))
+                   (resolved-implementation
+                     (or implementation
+                         (if value-supplied-p value factory)))
+                   (resolved-configuration
+                     (%normalize-service-metadata-plist configuration
+                                                       ":CONFIGURATION"))
+                   (resolved-metadata
+                     (%normalize-service-metadata-plist metadata ":METADATA"))
+                   (definition
+                     (make-instance 'service-definition
+                                    :id id
+                                    :dependencies required-ids
+                                    :required-dependency-declarations
+                                    required-declarations
+                                    :optional-dependency-declarations
+                                    optional-declarations
+                                    :inject inject
+                                    :factory factory
+                                    :value value
+                                    :value-supplied-p value-supplied-p
+                                    :scope scope
+                                    :owner owner
+                                    :contract resolved-contract
+                                    :interface resolved-interface
+                                    :implementation resolved-implementation
+                                    :contract-version effective-contract-version
+                                    :configuration resolved-configuration
+                                    :metadata resolved-metadata
+                                    :state :registered
+                                    :state-history '(:registered)))
+                   (effect (make-scope-resource
+                            (lambda ()
+                              (%service-registry-remove-local
+                               registry id definition))
+                            :description (format nil "service ~S" id)
+                            :owner owner)))
+              (with-lock ((%service-registry-lock registry))
+                (when (nth-value 1 (gethash id (%service-registry-definitions registry)))
+                  (error 'duplicate-service :service-id id))
+                (setf (gethash id (%service-registry-definitions registry)) definition)
+                (setf (%service-registry-order registry)
+                      (append (%service-registry-order registry) (list id))))
+              (%service-registry-clear-cache registry)
+              (%service-registry-notify-listeners registry :registered id definition)
+              (when auto-activate
+                (%service-definition-transition
+                 registry definition :initialized
+                 :operation 'service-registry-register :notify t)
+                (%service-definition-transition
+                 registry definition :available
+                 :operation 'service-registry-register :notify t))
+              (when own-resource-p
+                (own-resource-in-current-owner effect))
+              effect)))))))
 
 (defun service-definition-value-supplied-p (definition)
   "Return true when DEFINITION supplies a constant :VALUE rather than a factory."
@@ -476,26 +803,53 @@ parent definition; removing a local override restores parent lookup."
         (%service-registry-remove-local registry id definition)
         nil)))
 
-(defun %resolve-service-dependency (registry dependency parent stack context)
-  (let ((definition (service-registry-find registry dependency)))
+(defun %resolve-service-dependency
+    (registry declaration parent stack context)
+  (let* ((dependency (getf declaration :id))
+         (definition (service-registry-find registry dependency)))
     (unless definition
       (error 'missing-service-dependency
              :service-id parent
-             :dependency dependency)))
-  (service-registry-resolve registry dependency :context context :stack stack))
+             :dependency dependency))
+    (unless (service-definition-available-p definition)
+      (error 'service-unavailable
+             :service-id dependency
+             :state (service-definition-state definition)))
+    (let ((actual-version (service-definition-contract-version definition)))
+      (unless (%service-dependency-constraint-p actual-version declaration)
+        (error 'service-compatibility-error
+               :service-id parent
+               :dependency dependency
+               :required-version
+               (%service-dependency-constraint-description declaration)
+               :actual-version actual-version
+               :reason
+               (format nil "Dependency ~S version ~A does not satisfy ~A."
+                       dependency actual-version
+                       (%service-dependency-constraint-description declaration)))))
+    (service-registry-resolve registry dependency :context context :stack stack)))
 
 (defun service-registry-resolve (registry id &key context (stack nil))
-  "Resolve service ID through REGISTRY, injecting declared dependencies.
+  "Resolve AVAILABLE service ID through REGISTRY, injecting dependencies.
 
-Signals UNKNOWN-SERVICE when ID is absent, MISSING-SERVICE-DEPENDENCY for a
-missing dependency, SERVICE-DEPENDENCY-CYCLE on cycles, and
-SERVICE-FACTORY-ERROR when a factory fails. :SINGLETON values are cached on
+Signals UNKNOWN-SERVICE when ID is absent, SERVICE-UNAVAILABLE when ID exists
+but is not AVAILABLE, MISSING-SERVICE-DEPENDENCY for a missing required
+dependency, SERVICE-COMPATIBILITY-ERROR for dependency version constraints,
+SERVICE-DEPENDENCY-CYCLE on cycles, and SERVICE-FACTORY-ERROR when a factory
+fails (which also marks the service FAILED). :SINGLETON values are cached on
 the definition; :TRANSIENT values are recomputed each call. STACK is internal
 cycle tracking."
   (check-type registry service-registry)
   (let ((definition (service-registry-find registry id)))
     (unless definition
       (error 'unknown-service :service-id id))
+    (unless (service-definition-available-p definition)
+      (error 'service-unavailable
+             :service-id id
+             :state (service-definition-state definition)))
+    (%service-registry-authorize registry :resolve id
+                                 :owner (service-definition-owner definition)
+                                 :context context)
     (when (member id stack :test #'eq)
       (error 'service-dependency-cycle
              :service-ids (reverse (cons id stack))))
@@ -506,24 +860,50 @@ cycle tracking."
         (when found-p
           (return-from service-registry-resolve value))))
     (let* ((next-stack (cons id stack))
-           (values-by-id
-             (loop for dependency in (service-definition-dependencies definition)
-                   collect (cons dependency
-                                 (%resolve-service-dependency
-                                  registry dependency id next-stack context))))
+           (required-values
+             (loop for declaration in
+                     (%service-definition-required-dependency-declarations
+                      definition)
+                   collect
+                   (cons (getf declaration :id)
+                         (%resolve-service-dependency
+                          registry declaration id next-stack context))))
+           (optional-values
+             (loop for declaration in
+                     (%service-definition-optional-dependency-declarations
+                      definition)
+                   for dependency = (getf declaration :id)
+                   for dependency-definition
+                     = (service-registry-find registry dependency)
+                   collect
+                   (cons
+                    dependency
+                    (when (and dependency-definition
+                               (service-definition-available-p
+                                dependency-definition))
+                      (%resolve-service-dependency
+                       registry declaration id next-stack context)))))
+           (values-by-id (append required-values optional-values))
            (injected
-             (loop for (key service-id) on (service-definition-inject definition) by #'cddr
+             (loop for (key service-id) on
+                     (service-definition-inject definition) by #'cddr
                    for pair = (assoc service-id values-by-id :test #'eq)
                    collect key
-                   collect (cdr pair)))
+                   collect (and pair (cdr pair))))
            (value
              (cond
                ((%service-definition-value-supplied-p definition)
                 (service-definition-value definition))
                (t
                 (handler-case
-                    (funcall (service-definition-factory definition) injected context)
+                    (funcall (service-definition-factory definition)
+                             injected context)
                   (error (condition)
+                    (%service-registry-clear-cache registry)
+                    (%service-definition-transition
+                     registry definition :failed
+                     :operation 'service-registry-resolve
+                     :condition condition :notify t)
                     (error 'service-factory-error
                            :service-id id
                            :cause condition)))))))
@@ -531,102 +911,3 @@ cycle tracking."
                  (not (%service-registry-detached-p registry)))
         (%service-definition-cache-set definition registry value))
       value)))
-
-
-(defun context-service-registry (context)
-  "Return the service registry associated with CONTEXT, or NIL.
-
-The lookup checks CONTEXT and its context ancestors for a bound service
-registry. A context associated with a registry treats that registry as the
-authoritative service source."
-  (check-type context context)
-  (loop for current = context then (%context-lookup-parent current)
-        while current
-        for registry = (%context-local-service-registry current)
-        when registry do (return registry)))
-
-(defun context-bind-service-registry (context registry)
-  "Bind REGISTRY as CONTEXT's local authoritative service registry.
-
-Returns CONTEXT. Bindings are explicit context wiring; normal kernel and scope
-creation establish them automatically."
-  (check-type context context)
-  (check-type registry service-registry)
-  (with-lock ((%context-lock context))
-    (%context-live-p context 'context-bind-service-registry)
-    (setf (%context-local-service-registry context) registry))
-  context)
-
-(defun ensure-context-service-registry (context)
-  "Return CONTEXT's bound service registry, creating one when absent.
-
-A root standalone context receives a new authoritative registry bound locally.
-Child contexts inherit an ancestor registry when one exists. Returns the
-effective registry."
-  (check-type context context)
-  (or (context-service-registry context)
-      (let ((registry (make-service-registry :isolated (context-isolated-p context))))
-        (context-bind-service-registry context registry)
-        registry)))
-
-(defun context-install-service (context id value &key (contract-version "1.0") owner)
-  "Register VALUE as service ID in CONTEXT's authoritative service registry.
-
-Creates and binds a standalone registry when CONTEXT has none. Standalone
-registries allow replacing an existing local definition; kernel-bound
-registries enforce normal duplicate/protection rules. Returns VALUE."
-  (check-type context context)
-  (check-type id (and symbol (not null)))
-  (let* ((registry (ensure-context-service-registry context))
-         (existing (%service-registry-local-definition registry id)))
-    (when (and existing (null (%service-registry-kernel registry)))
-      (service-registry-unregister registry id))
-    (service-registry-register registry id
-                               :value value
-                               :contract-version contract-version
-                               :owner owner))
-  value)
-
-(defun context-resolve-service (context id)
-  "Resolve service ID through CONTEXT's bound service registry.
-
-Returns (VALUES VALUE FOUND-P). Contexts without a bound service registry
-resolve nothing; there is no context-key fallback."
-  (check-type context context)
-  (check-type id (and symbol (not null)))
-  (let ((registry (context-service-registry context)))
-    (if registry
-        (let ((definition (service-registry-find registry id)))
-          (if definition
-              (values (service-registry-resolve registry id :context context) t)
-              (values nil nil)))
-        (values nil nil))))
-
-(defun service-inject (registry ids &key context)
-  "Resolve IDS and return a plist mapping each id to its service value."
-  (check-type registry service-registry)
-  (unless (listp ids)
-    (error 'invalid-service-definition
-           :reason (format nil "Service injection ids must be a list, got ~S." ids)))
-  (loop for id in ids
-        append (list id (service-registry-resolve registry id :context context))))
-
-(defun service-registry-reset-cache (registry &key include-inherited)
-  "Clear cached singleton values for REGISTRY and return REGISTRY.
-
-By default only local definitions are reset; INCLUDE-INHERITED true also resets
-definitions visible from parent registries for this registry."
-  (check-type registry service-registry)
-  (let ((registries (if include-inherited
-                        (%service-registry-chain registry)
-                        (list registry))))
-    (dolist (target registries)
-      (let ((definitions '()))
-        (with-lock ((%service-registry-lock target))
-          (maphash (lambda (id definition)
-                     (declare (ignore id))
-                     (push definition definitions))
-                   (%service-registry-definitions target)))
-        (dolist (definition definitions)
-          (%service-definition-cache-clear definition target)))))
-  registry)

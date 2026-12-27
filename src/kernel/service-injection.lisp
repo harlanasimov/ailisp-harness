@@ -103,6 +103,7 @@ list of normalized (:ID ... :CONTRACT-VERSION ...) property lists."
          (required-version (%service-injection-contract-version entry))
          (definition (service-registry-find registry service-id)))
     (and definition
+         (service-definition-available-p definition)
          (service-contract-version-compatible-p
           (service-definition-contract-version definition)
           required-version))))

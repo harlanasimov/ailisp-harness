@@ -112,14 +112,35 @@ introspection, diagnostics, and plugin loading.")
    #:service-registry-reset-cache #:service-definition-id #:service-definition-dependencies
    #:service-definition-inject #:service-definition-factory #:service-definition-value
    #:service-definition-value-supplied-p #:service-definition-scope #:service-definition-owner
-   #:service-definition-contract-version
+   #:service-definition-contract-version #:service-definition-contract
+   #:service-definition-interface #:service-definition-implementation
+   #:service-definition-configuration #:service-definition-metadata
+   #:service-definition-version #:service-definition-state
+   #:service-definition-lifecycle-state #:service-definition-state-history
+   #:service-definition-failure-condition #:service-definition-available-p
+   #:service-definition-required-dependencies #:service-definition-optional-dependencies
+   #:service-definition-required-dependency-declarations
+   #:service-definition-optional-dependency-declarations
+   #:service-definition-dependency-declarations
+   #:service-registry-authorizer #:service-registry-state
+   #:service-registry-available-p #:service-available-p
+   #:service-registry-initialize #:service-registry-activate
+   #:service-registry-deactivate #:service-registry-fail
+   #:service-registry-consumer-impact #:service-registry-replace
    ;; Typed events and dispatch
-   #:runtime-event #:make-runtime-event #:runtime-event-type #:runtime-event-data
-   #:runtime-event-source #:runtime-event-kernel #:event-context #:event-context-event
-   #:event-context-value #:event-context-results #:event-context-errors #:event-context-stopped-p
-   #:event-context-mode #:event-context-kernel #:event-context-scope #:event-context-stop
-   #:event-listener #:event-listener-type #:event-listener-handler #:event-listener-priority
-   #:event-listener-once-p #:event-listener-scope #:event-listener-owner #:+event-dispatch-modes+
+   #:runtime-event #:make-runtime-event #:runtime-event-id #:runtime-event-type
+   #:runtime-event-version #:runtime-event-data #:runtime-event-payload
+   #:runtime-event-source #:runtime-event-timestamp #:runtime-event-correlation-id
+   #:runtime-event-causation-id #:runtime-event-kernel
+   #:event-context #:event-context-event #:event-context-value #:event-context-results
+   #:event-context-errors #:event-context-stopped-p #:event-context-mode
+   #:event-context-kernel #:event-context-scope #:event-context-stop
+   #:event-context-async-p #:event-context-pending-p #:event-context-wait
+   #:event-listener #:event-listener-type #:event-listener-handler
+   #:event-listener-priority #:event-listener-once-p #:event-listener-scope
+   #:event-listener-owner #:event-listener-filter #:event-listener-effect
+   #:event-bus-authorizer #:event-bus-unregister #:unsubscribe-event
+   #:+event-dispatch-modes+
    #:event-dispatch-mode-p #:event-bus #:make-event-bus #:event-bus-contract-registry
    #:event-contract-registry #:event-contract-registry-p #:event-contract-registry-isolated-p
    #:event-contract-registry-name #:make-event-contract-registry #:default-event-contract-registry
@@ -128,7 +149,7 @@ introspection, diagnostics, and plugin loading.")
    #:event-contract-registry-count #:context-bind-event-contract-registry
    #:context-event-contract-registry #:ensure-context-event-contract-registry #:event-bus-register
    #:event-bus-listeners #:event-bus-listener-count #:dispatch-event #:kernel-listen-event
-   #:kernel-event-listeners #:kernel-dispatch-event #:kernel-emit-event
+   #:kernel-event-listeners #:kernel-dispatch-event #:kernel-emit-event #:kernel-publish-event
    ;; Kernel scopes, services, events, config, transactions
    #:kernel-root-scope #:kernel-scope #:kernel-service-registry #:kernel-event-bus
    #:kernel-event-contract-registry #:kernel-config #:kernel-effective-config #:kernel-plugin-scope
@@ -227,8 +248,26 @@ introspection, diagnostics, and plugin loading.")
    #:protected-service-violation-reason #:kernel-register-protected-service
    #:kernel-protected-service-contract #:service-dependency-cycle
    #:service-dependency-cycle-service-ids #:service-factory-error #:service-factory-error-service-id
-   #:service-factory-error-cause #:event-error #:invalid-event #:invalid-event-reason
-   #:invalid-event-handler #:invalid-event-handler-reason #:invalid-kernel-configuration
+   #:service-factory-error-cause #:invalid-service-state-transition
+   #:invalid-service-state-transition-service-id
+   #:invalid-service-state-transition-from-state
+   #:invalid-service-state-transition-to-state
+   #:invalid-service-state-transition-operation #:service-unavailable
+   #:service-unavailable-service-id #:service-unavailable-state
+   #:service-compatibility-error #:service-compatibility-error-service-id
+   #:service-compatibility-error-dependency #:service-compatibility-error-required-version
+   #:service-compatibility-error-actual-version #:service-compatibility-error-reason
+   #:service-replacement-incompatible #:service-replacement-incompatible-service-id
+   #:service-replacement-incompatible-current-contract-version
+   #:service-replacement-incompatible-proposed-contract-version
+   #:service-replacement-incompatible-incompatible-consumers
+   #:service-replacement-incompatible-reason #:service-authorization-denied
+   #:service-authorization-denied-service-id #:service-authorization-denied-operation
+   #:service-authorization-denied-reason #:event-error #:invalid-event
+   #:invalid-event-reason #:invalid-event-handler #:invalid-event-handler-reason
+   #:event-authorization-denied #:event-authorization-denied-event-type
+   #:event-authorization-denied-operation #:event-authorization-denied-reason
+   #:invalid-kernel-configuration
    #:invalid-kernel-configuration-value #:invalid-kernel-configuration-reason
    #:plugin-transaction-error #:plugin-transaction-error-operation
    #:plugin-transaction-error-plugin-id #:plugin-transaction-error-cause

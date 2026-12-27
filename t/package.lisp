@@ -318,10 +318,39 @@
                 #:current-kernel #:current-plugin-id #:current-plugin-scope #:make-service-registry #:service-registry-parent #:service-registry-isolated-p #:service-registry-register #:service-registry-find
                 #:service-registry-ids #:service-registry-unregister #:service-registry-resolve #:service-inject #:service-registry-reset-cache #:service-definition-id
                 #:service-definition-dependencies #:service-definition-inject #:service-definition-value #:service-definition-value-supplied-p #:service-definition-scope #:service-definition-owner
-                #:service-definition-contract-version #:make-runtime-event #:runtime-event-type #:runtime-event-data #:runtime-event-source #:event-context
+                #:service-definition #:service-definition-contract-version #:make-runtime-event #:runtime-event-type #:runtime-event-data #:runtime-event-source #:event-context
+                #:service-definition-contract #:service-definition-interface #:service-definition-implementation
+                #:service-definition-configuration #:service-definition-metadata #:service-definition-version
+                #:service-definition-state #:service-definition-lifecycle-state #:service-definition-state-history
+                #:service-definition-failure-condition #:service-definition-available-p
+                #:service-definition-required-dependencies #:service-definition-optional-dependencies
+                #:service-definition-required-dependency-declarations #:service-definition-optional-dependency-declarations
+                #:service-definition-dependency-declarations
+                #:service-registry-authorizer #:service-registry-state #:service-registry-available-p #:service-available-p
+                #:service-registry-initialize #:service-registry-activate #:service-registry-deactivate #:service-registry-fail
+                #:service-registry-consumer-impact #:service-registry-replace
+                #:invalid-service-state-transition #:invalid-service-state-transition-service-id
+                #:invalid-service-state-transition-from-state #:invalid-service-state-transition-to-state
+                #:invalid-service-state-transition-operation #:service-unavailable #:service-unavailable-service-id
+                #:service-unavailable-state #:service-compatibility-error #:service-compatibility-error-service-id
+                #:service-compatibility-error-dependency #:service-compatibility-error-required-version
+                #:service-compatibility-error-actual-version #:service-compatibility-error-reason
+                #:service-replacement-incompatible #:service-replacement-incompatible-service-id
+                #:service-replacement-incompatible-current-contract-version
+                #:service-replacement-incompatible-proposed-contract-version
+                #:service-replacement-incompatible-incompatible-consumers #:service-replacement-incompatible-reason
+                #:service-authorization-denied #:service-authorization-denied-service-id
+                #:service-authorization-denied-operation #:service-authorization-denied-reason
+                #:runtime-event-id #:runtime-event-version #:runtime-event-timestamp #:runtime-event-correlation-id
+                #:runtime-event-causation-id #:runtime-event-payload #:runtime-event-kernel
                 #:event-context-event #:event-context-value #:event-context-results #:event-context-errors #:event-context-stopped-p #:event-context-scope
-                #:event-context-stop #:event-listener #:event-listener-priority #:make-event-bus #:event-bus-register #:event-bus-listeners
+                #:event-context-stop #:event-context-async-p #:event-context-pending-p #:event-context-wait #:event-listener #:event-listener-priority
+                #:event-listener-filter #:event-listener-effect #:event-bus-authorizer #:event-bus-unregister #:unsubscribe-event
+                #:make-event-bus #:event-bus-register #:event-bus-listeners
                 #:event-bus-listener-count #:event-bus-contract-registry #:dispatch-event #:kernel-dispatch-event
+                #:kernel-emit-event #:kernel-publish-event #:+event-dispatch-modes+
+                #:event-authorization-denied #:event-authorization-denied-event-type
+                #:event-authorization-denied-operation #:event-authorization-denied-reason
                 #:event-contract #:event-contract-registry #:event-contract-registry-p #:make-event-contract-registry #:default-event-contract-registry #:register-event-contract #:find-event-contract #:event-contract-registry-types #:event-contract-registry-count #:context-bind-event-contract-registry #:context-event-contract-registry #:ensure-context-event-contract-registry #:scope-event-contract-registry #:kernel-event-contract-registry
                 #:kernel-config #:kernel-service-registry #:kernel-event-bus #:kernel-effective-config #:kernel-plugin-scope #:kernel-root-scope #:kernel-transactions #:plugin-register-resource
                 #:kernel-fiber-supervisor #:kernel-effect-pipeline

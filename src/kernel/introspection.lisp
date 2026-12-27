@@ -112,7 +112,7 @@ the current plugin scope's owned effect summaries."
          (providers (gethash id provider-map))
          (declared-by (mapcar (lambda (entry) (plugin-id (car entry)))
                               providers)))
-    (if definition
+    (if (and definition (service-definition-available-p definition))
         (let* ((owner (service-definition-owner definition))
                (provider (and owner (kernel-find-plugin kernel owner)))
                (declared (and owner
@@ -121,6 +121,7 @@ the current plugin scope's owned effect summaries."
                                     :test #'eq))))
           (list :id id
                 :available-p t
+                :state (service-definition-state definition)
                 :reason :available
                 :contract-version (service-definition-contract-version definition)
                 :declared-contract-version (and declared (cdr declared))
@@ -136,15 +137,19 @@ the current plugin scope's owned effect summaries."
                 (service-definition-value-supplied-p definition)))
         (let* ((provider-entry (and (= 1 (length providers)) (first providers)))
                (provider (and provider-entry (car provider-entry)))
+               (state (and definition (service-definition-state definition)))
                (reason (cond
+                         (definition :service-unavailable)
                          ((> (length providers) 1) :provider-conflict)
                          ((null providers) :provider-missing)
                          ((not (%started-p provider)) :provider-not-active)
                          (t :service-not-registered))))
           (list :id id
                 :available-p nil
+                :state state
                 :reason reason
-                :contract-version nil
+                :contract-version (and definition
+                                       (service-definition-contract-version definition))
                 :declared-contract-version
                 (and provider-entry (cdr provider-entry))
                 :scope nil

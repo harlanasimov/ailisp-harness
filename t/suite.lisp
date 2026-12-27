@@ -47,6 +47,10 @@
   :in :ailh-kernel
   :description "Plugin kernel 2.0 scopes, effects, services, typed events, layered config, and transactions tests.")
 
+(def-suite :ailh-service-event
+  :in :ailh-kernel
+  :description "R3 service lifecycle, definition, replacement, governance, and event delivery semantics tests.")
+
 (def-suite :ailh-config
   :in :ailh
   :description "Plugin configuration contract tests.")

@@ -15,6 +15,10 @@ modified."))
                  :id (service-definition-id definition)
                  :dependencies (copy-list
                                 (service-definition-dependencies definition))
+                 :required-dependency-declarations
+                 (service-definition-required-dependency-declarations definition)
+                 :optional-dependency-declarations
+                 (service-definition-optional-dependency-declarations definition)
                  :inject (copy-list (service-definition-inject definition))
                  :factory (service-definition-factory definition)
                  :value (service-definition-value definition)
@@ -22,8 +26,18 @@ modified."))
                  (service-definition-value-supplied-p definition)
                  :scope (service-definition-scope definition)
                  :owner (service-definition-owner definition)
+                 :contract (service-definition-contract definition)
+                 :interface (service-definition-interface definition)
+                 :implementation (service-definition-implementation definition)
                  :contract-version
-                 (service-definition-contract-version definition)))
+                 (service-definition-contract-version definition)
+                 :configuration (copy-tree
+                                 (service-definition-configuration definition))
+                 :metadata (copy-tree (service-definition-metadata definition))
+                 :state (service-definition-state definition)
+                 :state-history (service-definition-state-history definition)
+                 :failure-condition
+                 (service-definition-failure-condition definition)))
 
 (defun %service-registry-copy-effective-definitions (source target)
   (let ((clones '()))

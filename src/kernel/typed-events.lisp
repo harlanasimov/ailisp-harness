@@ -1,9 +1,11 @@
 (in-package #:ailh-kernel)
 
-(defparameter +event-dispatch-modes+ '(:emit :cascade :parallel :serial :bail)
+(defparameter +event-dispatch-modes+ '(:emit :cascade :parallel :serial :bail :async)
   "Closed set of typed event dispatch modes.
 
-:CASCADE uses next-continuation middleware semantics.")
+:CASCADE uses next-continuation middleware semantics. :ASYNC schedules listeners
+as managed asynchronous executions and returns immediately; use
+EVENT-CONTEXT-WAIT to join and collect deterministic results/errors.")
 
 (defun event-dispatch-mode-p (mode)
   "Return true when MODE is a supported kernel event dispatch mode."
@@ -13,21 +15,51 @@
   "Sentinel distinguishing an omitted :VALUE from an explicit NIL.")
 
 (defclass runtime-event ()
-  ((type :initarg :type
+  ((id :initarg :id
+       :reader runtime-event-id)
+   (type :initarg :type
          :reader runtime-event-type)
+   (version :initarg :version
+            :initform 1
+            :reader runtime-event-version)
    (data :initarg :data
          :initform nil
          :reader %runtime-event-data)
    (source :initarg :source
            :initform nil
            :reader runtime-event-source)
+   (timestamp :initarg :timestamp
+              :reader runtime-event-timestamp)
+   (correlation-id :initarg :correlation-id
+                   :initform nil
+                   :reader runtime-event-correlation-id)
+   (causation-id :initarg :causation-id
+                 :initform nil
+                 :reader runtime-event-causation-id)
    (kernel :initarg :kernel
            :initform nil
            :reader runtime-event-kernel))
-  (:documentation "A typed runtime event carrying a keyword/symbol type and property-list payload."))
+  (:documentation "A typed runtime event carrying id, type, version, source,
+creation timestamp, optional correlation/causation ids, and property-list
+payload. Frozen after creation; payload accessors return copies."))
 
-(defun make-runtime-event (type &key data source kernel)
-  "Create a validated RUNTIME-EVENT of TYPE with DATA plist."
+(defun %valid-event-reference-p (value)
+  (or (null value)
+      (and (symbolp value) (not (null value)))
+      (and (stringp value) (plusp (length value)))))
+
+(defun make-runtime-event (type &key data (source nil) kernel
+                                    (id nil id-supplied-p)
+                                    (version 1)
+                                    (timestamp nil timestamp-supplied-p)
+                                    (correlation-id nil)
+                                    (causation-id nil))
+  "Create a validated immutable RUNTIME-EVENT of TYPE.
+
+DATA is the payload plist. SOURCE identifies the publishing plugin/runtime
+component; CORRELATION-ID/CAUSATION-ID carry optional trace links; VERSION is a
+positive event schema version; TIMESTAMP defaults to universal time; ID
+defaults to a generated unique identifier."
   (unless (and type (symbolp type))
     (error 'invalid-event
            :reason (format nil "Event type must be a non-nil symbol, got ~S." type)))
@@ -35,16 +67,53 @@
     (error 'invalid-event
            :reason (format nil "Event data must be NIL or an even-length property list, got ~S."
                            data)))
-  (make-instance 'runtime-event
-                 :type type
-                 :data (copy-list data)
-                 :source source
-                 :kernel kernel))
+  (unless (and (integerp version) (plusp version))
+    (error 'invalid-event
+           :reason (format nil "Event version must be a positive integer, got ~S."
+                           version)))
+  (let ((resolved-id (if id-supplied-p id (%next-object-id "event")))
+        (resolved-timestamp
+          (if timestamp-supplied-p timestamp
+              (ailh-platform:platform-universal-time))))
+    (unless (%valid-event-reference-p resolved-id)
+      (error 'invalid-event
+             :reason (format nil "Event id must be a non-empty symbol or string, got ~S."
+                             resolved-id)))
+    (unless (%valid-event-reference-p source)
+      (error 'invalid-event
+             :reason (format nil "Event source must be NIL, a symbol, or a string, got ~S."
+                             source)))
+    (unless (%valid-event-reference-p correlation-id)
+      (error 'invalid-event
+             :reason (format nil "Event correlation id must be NIL, a symbol, or a string, got ~S."
+                             correlation-id)))
+    (unless (%valid-event-reference-p causation-id)
+      (error 'invalid-event
+             :reason (format nil "Event causation id must be NIL, a symbol, or a string, got ~S."
+                             causation-id)))
+    (unless (or (null resolved-timestamp) (realp resolved-timestamp))
+      (error 'invalid-event
+             :reason (format nil "Event timestamp must be NIL or a real, got ~S."
+                             resolved-timestamp)))
+    (make-instance 'runtime-event
+                   :id resolved-id
+                   :type type
+                   :version version
+                   :data (copy-list data)
+                   :source source
+                   :timestamp resolved-timestamp
+                   :correlation-id correlation-id
+                   :causation-id causation-id
+                   :kernel kernel)))
 
 (defun runtime-event-data (event)
   "Return a fresh copy of EVENT's payload plist."
   (check-type event runtime-event)
   (copy-list (%runtime-event-data event)))
+
+(defun runtime-event-payload (event)
+  "Return a fresh copy of EVENT's payload; alias for RUNTIME-EVENT-DATA."
+  (runtime-event-data event))
 
 (defstruct (event-result-cell (:constructor %make-event-result-cell ()))
   value
@@ -71,7 +140,11 @@
           :reader event-context-scope)
    (diagnostics-context :initarg :diagnostics-context
                         :initform nil
-                        :reader %event-context-diagnostics-context))
+                        :reader %event-context-diagnostics-context)
+   (async-tasks :initform '()
+                :accessor %event-context-async-tasks)
+   (async-lock :initform (make-lock :name "event-context-async")
+               :reader %event-context-async-lock))
   (:documentation "Mutable dispatch context passed to event handlers.
 
 Handlers may inspect EVENT, read/set VALUE, and call EVENT-CONTEXT-STOP.
@@ -123,6 +196,52 @@ When VALUE is supplied it also becomes the context value. Returns CONTEXT."
     (setf (event-context-value context) value))
   context)
 
+(defstruct (event-async-task (:constructor %make-event-async-task (listener child)))
+  listener
+  child
+  thread
+  (merged-p nil))
+
+(defun event-context-async-p (context)
+  "Return true when CONTEXT is an asynchronous dispatch."
+  (check-type context event-context)
+  (eq (event-context-mode context) :async))
+
+(defun event-context-pending-p (context)
+  "Return true when CONTEXT has asynchronous listeners not yet joined."
+  (check-type context event-context)
+  (some (lambda (task) (not (event-async-task-merged-p task)))
+        (%event-context-async-tasks context)))
+
+(defun event-context-wait (context)
+  "Join asynchronous listeners for CONTEXT and merge results/errors deterministically.
+
+Returns CONTEXT. Safe to call multiple times."
+  (check-type context event-context)
+  (dolist (task (%event-context-async-tasks context))
+    (unless (event-async-task-merged-p task)
+      (let ((thread (event-async-task-thread task)))
+        (when thread
+          (handler-case
+              (join-thread thread)
+            (error (condition)
+              (%record-event-error (event-async-task-child task)
+                                   (event-async-task-listener task)
+                                   condition)))))
+      (with-lock ((%event-context-async-lock context))
+        (unless (event-async-task-merged-p task)
+          (let ((child (event-async-task-child task)))
+            (setf (%event-context-results context)
+                  (append (%event-context-results context)
+                          (copy-list (%event-context-results child)))
+                  (%event-context-errors context)
+                  (append (%event-context-errors context)
+                          (copy-list (%event-context-errors child))))
+            (when (%event-context-stopped-p child)
+              (setf (%event-context-stopped-p context) t))
+            (setf (event-async-task-merged-p task) t))))))
+  context)
+
 (defclass event-listener ()
   ((type :initarg :type
          :reader event-listener-type)
@@ -140,6 +259,9 @@ When VALUE is supplied it also becomes the context value. Returns CONTEXT."
    (owner :initarg :owner
           :initform nil
           :reader event-listener-owner)
+   (filter :initarg :filter
+           :initform nil
+           :reader event-listener-filter)
    (sequence :initarg :sequence
              :reader %event-listener-sequence)
    (effect :initarg :effect
@@ -160,30 +282,87 @@ When VALUE is supplied it also becomes the context value. Returns CONTEXT."
               :accessor %event-bus-listeners)
    (contract-registry :initarg :contract-registry
                       :reader event-bus-contract-registry)
+   (authorizer :initarg :authorize
+               :initform nil
+               :reader event-bus-authorizer)
    (next-sequence :initform 0
                   :accessor %event-bus-next-sequence))
-  (:documentation "Typed event listener bus dispatching against an EVENT-CONTRACT-REGISTRY."))
+  (:documentation "Typed event listener bus dispatching against an EVENT-CONTRACT-REGISTRY.
 
-(defun make-event-bus (&key contract-registry)
-  "Create an EVENT-BUS backed by CONTRACT-REGISTRY.
+Delivery is strictly in-memory: process-local, best-effort, non-durable across
+process termination, without global ordering guarantees; async/retry may
+duplicate delivery. Durable delivery is a dedicated plugin responsibility."))
+
+(defun make-event-bus (&key contract-registry (authorize nil authorize-supplied-p))
+  "Create an EVENT-BUS backed by CONTRACT-REGISTRY and optional AUTHORIZER.
 
 When CONTRACT-REGISTRY is omitted a child registry inheriting the default host
-contract catalog is created."
+contract catalog is created. AUTHORIZE is an optional governance hook called
+with a plist (:OPERATION :PUBLISH/:SUBSCRIBE :EVENT-TYPE :EVENT :SCOPE :OWNER)."
+  (declare (ignore authorize-supplied-p))
   (let ((registry (or contract-registry
                       (make-event-contract-registry
                        :inherit-default-contracts t))))
     (check-type registry event-contract-registry)
-    (make-instance 'event-bus :contract-registry registry)))
+    (check-type authorize (or null function))
+    (make-instance 'event-bus :contract-registry registry :authorize authorize)))
+
+(defun %event-bus-authorize (registry operation type &key event scope owner reason)
+  (let ((authorizer (event-bus-authorizer registry)))
+    (when authorizer
+      (unless (funcall authorizer
+                       (list :operation operation
+                             :event-type type
+                             :event event
+                             :scope scope
+                             :owner owner
+                             :reason reason))
+        (error 'event-authorization-denied
+               :event-type type
+               :operation operation
+               :reason (or reason
+                           "Event bus authorizer denied the operation.")))))
+  t)
+
+(defun %normalize-event-filter (filter)
+  (cond
+    ((null filter) nil)
+    ((functionp filter) filter)
+    ((and (symbolp filter) (fboundp filter)) (symbol-function filter))
+    ((and (listp filter) (evenp (length filter))) (copy-tree filter))
+    (t (error 'invalid-event-handler
+              :reason (format nil "Event listener filter must be NIL, a function, or a property list, got ~S."
+                              filter)))))
+
+(defun %event-filter-matches-p (filter event)
+  (cond
+    ((null filter) t)
+    ((functionp filter)
+     (handler-case
+         (not (null (funcall filter event)))
+       (error () nil)))
+    ((listp filter)
+     (let ((data (runtime-event-data event)))
+       (loop for (key value) on filter by #'cddr
+             always (equal (getf data key) value))))
+    (t nil)))
 
 (defun %remove-event-listener (registry listener)
   (unless (%event-listener-disposed-p listener)
     (setf (%event-listener-disposed-p listener) t)
     (setf (%event-bus-listeners registry)
           (remove listener (%event-bus-listeners registry) :test #'eq))
+    (let ((effect (%event-listener-effect listener)))
+      (when (and effect
+                 (typep effect 'scope-resource)
+                 (not (scope-resource-disposed-p effect)))
+        (handler-case
+            (scope-resource-dispose effect)
+          (error () nil))))
     t))
 
 (defun event-bus-register (registry type handler &key (priority 0) once-p
-                                                          scope owner)
+                                                          scope owner filter)
   "Register HANDLER for event TYPE in REGISTRY and return an EFFECT.
 
 PRIORITY defaults to 0; higher priority listeners run first (ties retain
@@ -210,13 +389,17 @@ SCOPE or its descendants, and the returned effect is attached to SCOPE."
     (when scope
       (check-type scope scope)
       (%require-live-scope scope 'event-bus-register))
-    (let* ((listener (make-instance 'event-listener
+    (%event-bus-authorize registry :subscribe type
+                          :scope scope :owner owner)
+    (let* ((normalized-filter (%normalize-event-filter filter))
+           (listener (make-instance 'event-listener
                                     :type type
                                     :handler normalized
                                     :priority priority
                                     :once-p once-p
                                     :scope scope
                                     :owner owner
+                                    :filter normalized-filter
                                     :sequence (incf (%event-bus-next-sequence registry))))
            (effect (make-scope-resource
                     (lambda ()
@@ -236,13 +419,16 @@ SCOPE or its descendants, and the returned effect is attached to SCOPE."
       (and (= (event-listener-priority left) (event-listener-priority right))
            (< (%event-listener-sequence left) (%event-listener-sequence right)))))
 
-(defun event-bus-listeners (registry &key type scope)
-  "Return eligible listeners for TYPE/SCOPE sorted by priority then registration order.
+(defun event-bus-listeners (registry &key type scope event)
+  "Return eligible listeners for TYPE/SCOPE/EVENT sorted by priority then registration order.
 
 Listeners with no scope are always eligible. Scoped listeners are eligible only
 when SCOPE is supplied and the listener scope is SCOPE or an ancestor; NIL
-SCOPE selects only unscoped listeners."
+SCOPE selects only unscoped listeners. When EVENT is supplied subscription
+filters are evaluated against it."
   (check-type registry event-bus)
+  (when event
+    (check-type event runtime-event))
   (let ((eligible
           (remove-if-not
            (lambda (listener)
@@ -250,7 +436,10 @@ SCOPE selects only unscoped listeners."
                   (or (null type) (eq (event-listener-type listener) type))
                   (let ((listener-scope (event-listener-scope listener)))
                     (or (null listener-scope)
-                        (and scope (scope-ancestor-p listener-scope scope))))))
+                        (and scope (scope-ancestor-p listener-scope scope))))
+                  (or (null event)
+                      (%event-filter-matches-p
+                       (event-listener-filter listener) event))))
            (%event-bus-listeners registry))))
     (sort (copy-list eligible) #'%listener-sort-key-before-p)))
 
@@ -258,6 +447,30 @@ SCOPE selects only unscoped listeners."
   "Return the number of live listeners in REGISTRY."
   (check-type registry event-bus)
   (count-if-not #'%event-listener-disposed-p (%event-bus-listeners registry)))
+
+(defun event-listener-effect (listener)
+  (check-type listener event-listener)
+  (%event-listener-effect listener))
+
+(defun event-bus-unregister (registry listener-or-effect)
+  "Unregister a listener or dispose its subscription effect; return true when removed."
+  (check-type registry event-bus)
+  (cond
+    ((typep listener-or-effect 'event-listener)
+     (%remove-event-listener registry listener-or-effect))
+    ((typep listener-or-effect 'scope-resource)
+     (if (scope-resource-disposed-p listener-or-effect)
+         nil
+         (progn
+           (scope-resource-dispose listener-or-effect)
+           t)))
+    (t (error 'invalid-event-handler
+              :reason (format nil "Expected event listener or subscription effect, got ~S."
+                              listener-or-effect)))))
+
+(defun unsubscribe-event (registry subscription)
+  "Alias for EVENT-BUS-UNREGISTER."
+  (event-bus-unregister registry subscription))
 
 (defun %record-event-error (context listener condition)
   (setf (%event-context-errors context)
@@ -359,6 +572,26 @@ SCOPE selects only unscoped listeners."
             stopped-p)))
   context)
 
+(defun %dispatch-async (listeners context)
+  "Schedule listeners as asynchronous managed executions and return immediately.
+
+Results and errors are isolated per listener and merged deterministically in
+listener order when EVENT-CONTEXT-WAIT joins the tasks. Handler failures are
+also emitted through diagnostics immediately in each worker context."
+  (let ((tasks '()))
+    (dolist (listener listeners)
+      (let* ((child (%make-child-event-context context
+                                               (event-context-value context)))
+             (task (%make-event-async-task listener child)))
+        (setf (event-async-task-thread task)
+              (spawn-thread
+               (lambda ()
+                 (%invoke-event-listener listener child))
+               :name "event-async-dispatch"))
+        (push task tasks)))
+    (setf (%event-context-async-tasks context) (nreverse tasks)))
+  context)
+
 (defun %dispatch-cascade (listeners context continuation)
   "Dispatch LISTENERS with Cordis-compatible next-continuation middleware semantics.
 
@@ -424,7 +657,9 @@ Modes:
 - :SERIAL invokes all listeners in order; non-NIL returns update VALUE and
   dispatch stops only on EVENT-CONTEXT-STOP or error.
 - :BAIL stops on first non-NIL return, stop request, or error.
-- :PARALLEL runs all eligible listeners concurrently and merges results/errors in
+- :PARALLEL runs all eligible listeners concurrently and joins before returning.
+- :ASYNC schedules all eligible listeners as managed executions and returns
+  immediately; EVENT-CONTEXT-WAIT joins them and merges results/errors in
   listener order deterministically."
   (check-type registry event-bus)
   (check-type event runtime-event)
@@ -440,6 +675,8 @@ Modes:
                 (error 'invalid-event-handler
                        :reason (format nil "Event continuation must be a function or fbound symbol, got ~S."
                                        continuation))))))
+    (%event-bus-authorize registry :publish (runtime-event-type event)
+                          :event event :scope scope)
     (let* ((event-type (runtime-event-type event))
            (contract-registry
              (or (and scope (scope-event-contract-registry scope))
@@ -447,7 +684,8 @@ Modes:
            (contract (find-event-contract contract-registry event-type))
            (listeners (event-bus-listeners registry
                                                 :type event-type
-                                                :scope scope))
+                                                :scope scope
+                                                :event event))
            (initial-value (if (eq value *event-value-unset*)
                               (runtime-event-data event)
                               value))
@@ -464,6 +702,8 @@ Modes:
       (cond
         ((eq mode :parallel)
          (%dispatch-parallel listeners context))
+        ((eq mode :async)
+         (%dispatch-async listeners context))
         ((eq mode :cascade)
          (%dispatch-cascade listeners context effective-continuation))
         (t

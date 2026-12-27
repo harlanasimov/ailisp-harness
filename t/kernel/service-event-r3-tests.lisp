@@ -1,0 +1,870 @@
+(in-package #:ailh-tests)
+
+(in-suite :ailh-service-event)
+
+;;; R3 — Service Registry lifecycle, replacement and Event System semantics
+
+(test r3-service-lifecycle-states-and-transitions
+  (let ((registry (make-service-registry)))
+    (let* ((effect (service-registry-register
+                    registry :life
+                    :value 7
+                    :auto-activate nil))
+           (definition (service-registry-find registry :life)))
+      (is (eq :registered (service-registry-state registry :life)))
+      (is (eq :registered (service-definition-state definition)))
+      (is (not (service-registry-available-p registry :life)))
+      (is (not (service-available-p registry :life)))
+      (is (not (service-definition-available-p definition)))
+      (is (equal '(:registered)
+                 (service-definition-state-history definition)))
+      (handler-case
+          (progn
+            (service-registry-resolve registry :life)
+            (fail "Expected SERVICE-UNAVAILABLE before initialization."))
+        (service-unavailable (condition)
+          (is (eq :life (service-unavailable-service-id condition)))
+          (is (eq :registered (service-unavailable-state condition)))))
+      (handler-case
+          (progn
+            (service-registry-activate registry :life)
+            (fail "Expected invalid INITIALIZED-less activation."))
+        (invalid-service-state-transition (condition)
+          (is (eq :life
+                  (invalid-service-state-transition-service-id condition)))
+          (is (eq :registered
+                  (invalid-service-state-transition-from-state condition)))
+          (is (eq :available
+                  (invalid-service-state-transition-to-state condition)))
+          (is (eq 'service-registry-activate
+                  (invalid-service-state-transition-operation condition)))))
+      (is (eq definition (service-registry-initialize registry :life)))
+      (is (eq :initialized (service-registry-state registry :life)))
+      (is (equal '(:registered :initialized)
+                 (service-definition-state-history definition)))
+      (signals service-unavailable
+        (service-registry-resolve registry :life))
+      (is (eq definition (service-registry-activate registry :life)))
+      (is (eq :available (service-registry-state registry :life)))
+      (is (service-registry-available-p registry :life))
+      (is (= 7 (service-registry-resolve registry :life)))
+      (signals invalid-service-state-transition
+        (service-registry-initialize registry :life))
+      (is (eq definition (service-registry-deactivate registry :life)))
+      (is (eq :unavailable (service-registry-state registry :life)))
+      (is (not (service-registry-available-p registry :life)))
+      (handler-case
+          (progn
+            (service-registry-resolve registry :life)
+            (fail "Expected SERVICE-UNAVAILABLE after deactivation."))
+        (service-unavailable (condition)
+          (is (eq :life (service-unavailable-service-id condition)))
+          (is (eq :unavailable (service-unavailable-state condition)))))
+      (signals invalid-service-state-transition
+        (service-registry-deactivate registry :life))
+      (is (service-registry-unregister registry :life))
+      (is (null (service-registry-find registry :life)))
+      (is (eq :unregistered (service-definition-state definition)))
+      (is (equal '(:registered :initialized :available :unavailable :unregistered)
+                 (service-definition-state-history definition)))
+      (is (not (service-definition-available-p definition)))
+      (scope-resource-dispose effect)
+      (is (scope-resource-disposed-p effect)))
+    (signals unknown-service
+      (service-registry-state registry :life))))
+
+(test r3-service-failed-state-and-invalid-transitions
+  (let ((registry (make-service-registry)))
+    (let* ((effect (service-registry-register
+                    registry :needs-missing
+                    :value 1
+                    :dependencies '(:missing)
+                    :auto-activate nil))
+           (definition (service-registry-find registry :needs-missing)))
+      (handler-case
+          (progn
+            (service-registry-initialize registry :needs-missing)
+            (fail "Expected MISSING-SERVICE-DEPENDENCY."))
+        (missing-service-dependency (condition)
+          (is (eq :needs-missing
+                  (missing-service-dependency-service-id condition)))
+          (is (eq :missing
+                  (missing-service-dependency-dependency condition)))))
+      (is (eq :failed (service-registry-state registry :needs-missing)))
+      (is (typep (service-definition-failure-condition definition)
+                 'missing-service-dependency))
+      (is (equal '(:registered :failed)
+                 (service-definition-state-history definition)))
+      (handler-case
+          (progn
+            (service-registry-resolve registry :needs-missing)
+            (fail "Expected FAILED service to be unresolvable."))
+        (service-unavailable (condition)
+          (is (eq :failed (service-unavailable-state condition)))))
+      (signals invalid-service-state-transition
+        (service-registry-initialize registry :needs-missing))
+      (is (service-registry-unregister registry :needs-missing))
+      (is (eq :unregistered (service-definition-state definition)))
+      (is (equal '(:registered :failed :unregistered)
+                 (service-definition-state-history definition)))
+      (scope-resource-dispose effect))
+    (let* ((effect (service-registry-register registry :active :value 1))
+           (failure (make-condition 'simple-error :format-control "boom"))
+           (definition (service-registry-find registry :active)))
+      (is (eq :available (service-registry-state registry :active)))
+      (is (eq definition (service-registry-fail registry :active failure)))
+      (is (eq :failed (service-registry-state registry :active)))
+      (is (eq failure (service-definition-failure-condition definition)))
+      (signals invalid-service-state-transition
+        (service-registry-activate registry :active))
+      (signals service-unavailable
+        (service-registry-resolve registry :active))
+      (is (service-registry-unregister registry :active))
+      (is (eq :unregistered (service-definition-state definition)))
+      (scope-resource-dispose effect))))
+
+(test r3-service-definition-fields-and-optional-dependencies
+  (let* ((registry (make-service-registry))
+         (base-effect (service-registry-register
+                       registry :base
+                       :value 10
+                       :version "1.4"
+                       :owner :plugin-base))
+         (opt-effect (service-registry-register
+                      registry :opt
+                      :value 20
+                      :version "1.0"
+                      :owner :plugin-opt
+                      :auto-activate nil))
+         (consumer-effect (service-registry-register
+                           registry :consumer
+                           :auto-activate nil
+                           :scope :transient
+                           :version "2.0"
+                           :contract 'consumer-contract
+                           :interface 'consumer-interface
+                           :implementation 'consumer-implementation
+                           :owner :plugin-consumer
+                           :configuration '(:timeout 5)
+                           :metadata '(:tag :demo)
+                           :required-dependencies
+                           '((:id :base
+                              :contract-version "1.2"
+                              :min-version "1.1"))
+                           :optional-dependencies
+                           '((:id :opt :max-version "2.0"))
+                           :factory (lambda (dependencies context)
+                                      (declare (ignore context))
+                                      (list (getf dependencies :base)
+                                            (getf dependencies :opt))))))
+    (declare (ignore base-effect opt-effect consumer-effect))
+    (let ((definition (service-registry-find registry :consumer)))
+      (is (equal '(:base)
+                 (service-definition-required-dependencies definition)))
+      (is (equal '(:opt)
+                 (service-definition-optional-dependencies definition)))
+      (is (equal '((:id :base
+                    :contract-version "1.2"
+                    :min-version "1.1"))
+                 (service-definition-required-dependency-declarations
+                  definition)))
+      (is (equal '((:id :opt :max-version "2.0"))
+                 (service-definition-optional-dependency-declarations
+                  definition)))
+      (is (= 2 (length (service-definition-dependency-declarations
+                        definition))))
+      (is (eq 'consumer-contract (service-definition-contract definition)))
+      (is (eq 'consumer-interface (service-definition-interface definition)))
+      (is (eq 'consumer-implementation
+              (service-definition-implementation definition)))
+      (is (string= "2.0" (service-definition-version definition)))
+      (is (string= "2.0"
+                   (service-definition-contract-version definition)))
+      (is (eq :plugin-consumer (service-definition-owner definition)))
+      (is (equal '(:timeout 5)
+                 (service-definition-configuration definition)))
+      (is (equal '(:tag :demo)
+                 (service-definition-metadata definition)))
+      (is (eq :registered (service-definition-state definition))))
+    (service-registry-initialize registry :consumer)
+    (service-registry-activate registry :consumer)
+    (is (equal '(10 nil)
+               (service-registry-resolve registry :consumer)))
+    (service-registry-initialize registry :opt)
+    (service-registry-activate registry :opt)
+    (is (equal '(10 20)
+               (service-registry-resolve registry :consumer)))
+    (service-registry-deactivate registry :opt)
+    (is (equal '(10 nil)
+               (service-registry-resolve registry :consumer)))))
+
+(test r3-service-dependency-validation-constraints-and-cycles
+  (let ((registry (make-service-registry)))
+    (service-registry-register registry :provider :value 1 :version "1.5")
+    (let ((effect (service-registry-register
+                   registry :consumer
+                   :value 2
+                   :auto-activate nil
+                   :required-dependencies
+                   '((:id :provider :min-version "2.0")))))
+      (let ((definition (service-registry-find registry :consumer)))
+        (handler-case
+            (progn
+              (service-registry-initialize registry :consumer)
+              (fail "Expected SERVICE-COMPATIBILITY-ERROR."))
+          (service-compatibility-error (condition)
+            (is (eq :consumer
+                    (service-compatibility-error-service-id condition)))
+            (is (eq :provider
+                    (service-compatibility-error-dependency condition)))
+            (is (string= ">=2.0"
+                         (service-compatibility-error-required-version
+                          condition)))
+            (is (string= "1.5"
+                         (service-compatibility-error-actual-version condition)))
+            (is (stringp
+                 (service-compatibility-error-reason condition)))))
+        (is (eq :failed (service-definition-state definition)))
+        (is (typep (service-definition-failure-condition definition)
+                   'service-compatibility-error))
+        (scope-resource-dispose effect))))
+  (let ((registry (make-service-registry)))
+    (service-registry-register registry :opt :value 1 :version "1.5")
+    (let ((effect (service-registry-register
+                   registry :consumer
+                   :value 2
+                   :auto-activate nil
+                   :optional-dependencies
+                   '((:id :opt :max-version "1.0")))))
+      (handler-case
+          (progn
+            (service-registry-initialize registry :consumer)
+            (fail "Expected optional constraint failure."))
+        (service-compatibility-error (condition)
+          (is (eq :opt (service-compatibility-error-dependency condition)))))
+      (scope-resource-dispose effect)))
+  (let ((registry (make-service-registry)))
+    (service-registry-register registry :provider
+                               :value 1
+                               :version "1.0"
+                               :auto-activate nil)
+    (service-registry-register registry :consumer
+                               :value 2
+                               :auto-activate nil
+                               :required-dependencies '(:provider))
+    (service-registry-initialize registry :consumer)
+    (is (eq :initialized (service-registry-state registry :consumer)))
+    (handler-case
+        (progn
+          (service-registry-activate registry :consumer)
+          (fail "Expected unavailable required dependency rejection."))
+      (service-unavailable (condition)
+        (is (eq :provider (service-unavailable-service-id condition)))
+        (is (eq :registered (service-unavailable-state condition)))))
+    (is (eq :failed (service-registry-state registry :consumer))))
+  (let ((registry (make-service-registry)))
+    (let ((a-effect (service-registry-register
+                     registry :cycle-a
+                     :value 1
+                     :auto-activate nil
+                     :dependencies '(:cycle-b)))
+          (b-effect (service-registry-register
+                     registry :cycle-b
+                     :value 2
+                     :auto-activate nil
+                     :dependencies '(:cycle-a))))
+      (handler-case
+          (progn
+            (service-registry-initialize registry :cycle-a)
+            (fail "Expected SERVICE-DEPENDENCY-CYCLE."))
+        (service-dependency-cycle (condition)
+          (is (equal '(:cycle-a :cycle-b :cycle-a)
+                     (service-dependency-cycle-service-ids condition)))))
+      (is (eq :failed (service-registry-state registry :cycle-a)))
+      (scope-resource-dispose a-effect)
+      (scope-resource-dispose b-effect)))
+  (let ((registry (make-service-registry)))
+    (signals invalid-service-definition
+      (service-registry-register registry :x :value 1
+                                 :dependencies '(:dup :dup)))
+    (signals invalid-service-definition
+      (service-registry-register registry :x :value 1
+                                 :required-dependencies '(:same)
+                                 :optional-dependencies '(:same)))
+    (signals invalid-service-definition
+      (service-registry-register registry :x :value 1
+                                 :dependencies
+                                 '((:id :a
+                                    :min-version "2.0"
+                                    :max-version "1.0"))))
+    (signals invalid-service-definition
+      (service-registry-register registry :x :value 1
+                                 :dependencies
+                                 '((:id :a :min-version "bad"))))
+    (signals invalid-service-definition
+      (service-registry-register registry :x :value 1 :metadata 42))
+    (signals invalid-service-definition
+      (service-registry-register registry :x :value 1
+                                 :configuration '(:a)))))
+
+(test r3-service-replacement-consumer-impact-and-fail-safe
+  (let* ((registry (make-service-registry))
+         (base-effect (service-registry-register
+                       registry :base
+                       :value 1
+                       :version "1.0"
+                       :owner :owner-a
+                       :metadata '(:m 1)))
+         (required-effect (service-registry-register
+                           registry :required-consumer
+                           :required-dependencies '(:base)
+                           :owner :plugin-required
+                           :factory (lambda (dependencies context)
+                                      (declare (ignore context))
+                                      (list :required
+                                            (getf dependencies :base)))))
+         (optional-effect (service-registry-register
+                           registry :optional-consumer
+                           :value 20
+                           :optional-dependencies '(:base)
+                           :owner :plugin-optional))
+         (strict-effect (service-registry-register
+                         registry :strict-consumer
+                         :value 30
+                         :required-dependencies
+                         '((:id :base :max-version "1.0"))
+                         :owner :plugin-strict)))
+    (declare (ignore base-effect required-effect optional-effect strict-effect))
+    (is (equal '(:required 1)
+               (service-registry-resolve registry :required-consumer)))
+    (let ((impact (service-registry-consumer-impact
+                   registry :base :proposed-contract-version "1.1")))
+      (is (eq :base (getf impact :service-id)))
+      (is (string= "1.0" (getf impact :current-contract-version)))
+      (is (string= "1.1" (getf impact :proposed-contract-version)))
+      (is (= 3 (getf impact :consumer-count)))
+      (is (not (getf impact :compatible-p)))
+      (let ((incompatible (getf impact :incompatible-consumers)))
+        (is (= 1 (length incompatible)))
+        (is (eq :strict-consumer (getf (first incompatible) :service-id)))
+        (is (eq :plugin-strict (getf (first incompatible) :owner)))
+        (is (getf (first incompatible) :required-p))
+        (is (getf (first incompatible) :active-p))
+        (is (not (getf (first incompatible) :compatible-p)))))
+    (handler-case
+        (progn
+          (service-registry-replace registry :base
+                                    :value 99
+                                    :version "1.1")
+          (fail "Expected incompatible consumer rejection."))
+      (service-replacement-incompatible (condition)
+        (is (eq :base (service-replacement-incompatible-service-id condition)))
+        (is (string= "1.0"
+                     (service-replacement-incompatible-current-contract-version
+                      condition)))
+        (is (string= "1.1"
+                     (service-replacement-incompatible-proposed-contract-version
+                      condition)))
+        (is (= 1 (length
+                  (service-replacement-incompatible-incompatible-consumers
+                   condition))))
+        (is (stringp
+             (service-replacement-incompatible-reason condition)))))
+    (is (= 1 (service-registry-resolve registry :base)))
+    (is (string= "1.0"
+                 (service-definition-version
+                  (service-registry-find registry :base))))
+    (is (eq :owner-a (service-definition-owner
+                      (service-registry-find registry :base))))
+    (signals invalid-service-definition
+      (service-registry-replace registry :base))
+    (signals missing-service-dependency
+      (service-registry-replace registry :base
+                                :value 9
+                                :dependencies '(:missing)))
+    (is (= 1 (service-registry-resolve registry :base)))
+    (let ((replacement
+            (service-registry-replace registry :base
+                                      :value 2
+                                      :version "1.1"
+                                      :allow-incompatible t)))
+      (is (typep replacement 'service-definition))
+      (is (eq :available (service-registry-state registry :base)))
+      (is (string= "1.1" (service-definition-version replacement)))
+      (is (eq :owner-a (service-definition-owner replacement)))
+      (is (equal '(:m 1) (service-definition-metadata replacement)))
+      (is (= 2 (service-registry-resolve registry :base)))
+      (is (equal '(:required 2)
+                 (service-registry-resolve registry :required-consumer))))
+    (signals service-compatibility-error
+      (service-registry-resolve registry :strict-consumer))
+    (service-registry-unregister registry :strict-consumer)
+    (is (= 2 (service-registry-resolve registry :base))))
+  (let ((registry (make-service-registry)))
+    (let ((effect (service-registry-register
+                   registry :svc
+                   :value 1
+                   :version "1.0"
+                   :owner :owner-b)))
+      (declare (ignore effect))
+      (handler-case
+          (progn
+            (service-registry-replace registry :svc
+                                      :value 2
+                                      :version "2.0")
+            (fail "Expected incompatible version rejection."))
+        (service-replacement-incompatible (condition)
+          (is (eq :svc
+                  (service-replacement-incompatible-service-id condition)))
+          (is (null
+               (service-replacement-incompatible-incompatible-consumers
+                condition)))))
+      (is (= 1 (service-registry-resolve registry :svc)))
+      (is (eq :available (service-registry-state registry :svc)))
+      (is (service-registry-replace registry :svc
+                                    :value 2
+                                    :version "2.0"
+                                    :allow-incompatible t))
+      (is (= 2 (service-registry-resolve registry :svc)))
+      (is (service-registry-replace registry :svc :value 3
+                                    :version "2.0"))
+      (is (= 3 (service-registry-resolve registry :svc)))
+      (is (eq :owner-b (service-definition-owner
+                        (service-registry-find registry :svc)))))))
+
+(test r3-service-authorization-governance-hooks
+  (let* ((requests '())
+         (registry (make-service-registry
+                    :authorize (lambda (request)
+                                 (push request requests)
+                                 t))))
+    (let ((effect (service-registry-register
+                   registry :allowed
+                   :value 1
+                   :owner :owner)))
+      (is (= 1 (service-registry-resolve registry :allowed)))
+      (is (eq :register
+              (getf (find :register requests
+                          :key (lambda (entry)
+                                 (getf entry :operation)))
+                    :operation)))
+      (is (eq :resolve
+              (getf (find :resolve requests
+                          :key (lambda (entry)
+                                 (getf entry :operation)))
+                    :operation)))
+      (scope-resource-dispose effect)))
+  (let ((registry (make-service-registry :authorize (lambda (request)
+                                                     (declare (ignore request))
+                                                     nil))))
+    (handler-case
+        (progn
+          (service-registry-register registry :denied :value 1)
+          (fail "Expected SERVICE-AUTHORIZATION-DENIED."))
+      (service-authorization-denied (condition)
+        (is (eq :denied
+                (service-authorization-denied-service-id condition)))
+        (is (eq :register
+                (service-authorization-denied-operation condition)))
+        (is (stringp (service-authorization-denied-reason condition)))))
+    (is (null (service-registry-find registry :denied))))
+  (let* ((allow-resolve-p t)
+         (registry (make-service-registry
+                    :authorize (lambda (request)
+                                 (case (getf request :operation)
+                                   (:resolve allow-resolve-p)
+                                   (:replace nil)
+                                   (t t))))))
+    (let ((effect (service-registry-register registry :svc :value 1)))
+      (declare (ignore effect))
+      (setf allow-resolve-p nil)
+      (handler-case
+          (progn
+            (service-registry-resolve registry :svc)
+            (fail "Expected resolve denial."))
+        (service-authorization-denied (condition)
+          (is (eq :resolve
+                  (service-authorization-denied-operation condition)))))
+      (handler-case
+          (progn
+            (service-registry-replace registry :svc :value 2)
+            (fail "Expected replace denial."))
+        (service-authorization-denied (condition)
+          (is (eq :replace
+                  (service-authorization-denied-operation condition)))))
+      (is (= 1 (service-definition-value
+                (service-registry-find registry :svc)))))))
+
+(test r3-runtime-event-structure-and-validation
+  (let* ((event (make-runtime-event
+                 :demo/event
+                 :data '(:message "hi")
+                 :source :plugin-a
+                 :version 2
+                 :id "evt-1"
+                 :correlation-id "corr-1"
+                 :causation-id "cause-1"
+                 :timestamp 123.5)))
+    (is (string= "evt-1" (runtime-event-id event)))
+    (is (eq :demo/event (runtime-event-type event)))
+    (is (= 2 (runtime-event-version event)))
+    (is (eq :plugin-a (runtime-event-source event)))
+    (is (= 123.5 (runtime-event-timestamp event)))
+    (is (string= "corr-1" (runtime-event-correlation-id event)))
+    (is (string= "cause-1" (runtime-event-causation-id event)))
+    (is (equal '(:message "hi") (runtime-event-payload event)))
+    (is (equal '(:message "hi") (runtime-event-data event)))
+    (let ((payload (runtime-event-payload event)))
+      (setf (getf payload :message) "changed")
+      (is (equal '(:message "hi") (runtime-event-payload event))))
+    (let ((default (make-runtime-event :demo/default)))
+      (is (not (null (runtime-event-id default))))
+      (is (realp (runtime-event-timestamp default)))
+      (is (= 1 (runtime-event-version default)))
+      (is (null (runtime-event-payload default)))))
+  (signals invalid-event (make-runtime-event nil))
+  (signals invalid-event (make-runtime-event "demo"))
+  (signals invalid-event (make-runtime-event :demo :version 0))
+  (signals invalid-event (make-runtime-event :demo :version 1.5))
+  (signals invalid-event (make-runtime-event :demo :data '(:a)))
+  (signals invalid-event (make-runtime-event :demo :data 42))
+  (signals invalid-event (make-runtime-event :demo :id 42))
+  (signals invalid-event (make-runtime-event :demo :id ""))
+  (signals invalid-event (make-runtime-event :demo :source 42))
+  (signals invalid-event (make-runtime-event :demo :correlation-id 42))
+  (signals invalid-event (make-runtime-event :demo :causation-id 42))
+  (signals invalid-event (make-runtime-event :demo :timestamp "now")))
+
+(test r3-event-type-contract-validation-and-dispatch-policies
+  (let* ((contracts (make-event-contract-registry
+                     :inherit-default-contracts nil
+                     :isolated t))
+         (catalog (ailh-event-catalog:make-event-catalog
+                   :contract-registry contracts))
+         (bus (make-event-bus :contract-registry contracts))
+         (seen '()))
+    (ailh-event-catalog:register-event-type
+     catalog
+     :type :r3/contracted
+     :version 1
+     :dispatch-mode :emit
+     :payload-schema
+     '(:plist :allow-unknown-p t
+       :fields ((:message :string :required-p t))))
+    (ailh-event-catalog:register-event-type
+     catalog
+     :type :r3/async-contracted
+     :version 1
+     :dispatch-mode :async
+     :payload-schema
+     '(:plist :allow-unknown-p t
+       :fields ((:message :string :required-p t))))
+    (event-bus-register bus :r3/contracted
+                        (lambda (context)
+                          (declare (ignore context))
+                          (push :contracted seen)
+                          :ok))
+    (let ((context
+            (dispatch-event bus
+                            (make-runtime-event :r3/contracted
+                                                :data '(:message "ok"))
+                            :mode :emit)))
+      (is (equal '(:ok) (event-context-results context)))
+      (is (equal '(:contracted) seen)))
+    (signals event-contract-violation
+      (dispatch-event bus
+                      (make-runtime-event :r3/contracted
+                                          :data '(:message "ok"))
+                      :mode :cascade))
+    (signals invalid-event-payload
+      (dispatch-event bus
+                      (make-runtime-event :r3/contracted
+                                          :data '(:message 42))
+                      :mode :emit))
+    (is (equal '(:contracted) seen))
+    (let ((context
+            (dispatch-event bus
+                            (make-runtime-event :r3/async-contracted
+                                                :data '(:message "async"))
+                            :mode :async)))
+      (is (event-context-async-p context))
+      (is (eq context (event-context-wait context))))))
+
+(test r3-event-filters-priorities-and-scoped-cleanup
+  (let* ((contracts (make-event-contract-registry
+                     :inherit-default-contracts nil
+                     :isolated t))
+         (bus (make-event-bus :contract-registry contracts))
+         (scope (make-scope :name :event-scope))
+         (log '())
+         (low-effect (event-bus-register
+                      bus :demo/filter
+                      (lambda (context)
+                        (declare (ignore context))
+                        (push :low log)
+                        :low)
+                      :priority 1
+                      :filter '(:kind :important)))
+         (high-effect (event-bus-register
+                       bus :demo/filter
+                       (lambda (context)
+                         (declare (ignore context))
+                         (push :high log)
+                         :high)
+                       :priority 5
+                       :filter (lambda (event)
+                                 (equal (getf (runtime-event-data event)
+                                              :kind)
+                                        :important))))
+         (other-effect (event-bus-register
+                        bus :demo/filter
+                        (lambda (context)
+                          (declare (ignore context))
+                          (push :other log)
+                          :other)
+                        :priority 10
+                        :filter '(:kind :other)))
+         (scoped-effect (event-bus-register
+                         bus :demo/filter
+                         (lambda (context)
+                           (declare (ignore context))
+                           (push :scoped log)
+                           :scoped)
+                         :priority 3
+                         :scope scope)))
+    (declare (ignore high-effect scoped-effect))
+    (unwind-protect
+         (progn
+           (is (= 4 (event-bus-listener-count bus)))
+           (is (equal '(10 5 1)
+                      (mapcar #'event-listener-priority
+                              (event-bus-listeners bus :type :demo/filter))))
+           (is (equal '(10 5 3 1)
+                      (mapcar #'event-listener-priority
+                              (event-bus-listeners bus
+                                                   :type :demo/filter
+                                                   :scope scope))))
+           (let* ((event (make-runtime-event
+                          :demo/filter
+                          :data '(:kind :important)))
+                  (eligible (event-bus-listeners
+                             bus :type :demo/filter :event event)))
+             (is (= 2 (length eligible)))
+             (is (equal '(5 1)
+                        (mapcar #'event-listener-priority eligible)))
+             (is (functionp (event-listener-filter (first eligible))))
+             (is (equal '(:kind :important)
+                        (event-listener-filter (second eligible))))
+             (let ((context (dispatch-event bus event :mode :emit)))
+               (is (equal '(:low :high) log))
+               (is (equal '(:high :low) (event-context-results context)))
+               (is (null (event-context-errors context)))))
+           (setf log nil)
+           (let ((context
+                   (dispatch-event
+                    bus
+                    (make-runtime-event :demo/filter
+                                        :data '(:kind :important))
+                    :mode :emit
+                    :scope scope)))
+             (is (equal '(:low :scoped :high) log))
+             (is (equal '(:high :scoped :low)
+                        (event-context-results context))))
+           (is (scope-resource-dispose low-effect))
+           (is (= 3 (event-bus-listener-count bus)))
+           (is (event-bus-unregister bus other-effect))
+           (is (= 2 (event-bus-listener-count bus)))
+           (scope-dispose scope)
+           (is (= 1 (event-bus-listener-count bus))))
+      (when (not (scope-disposed-p scope))
+        (scope-dispose scope))
+      (when (not (scope-resource-disposed-p low-effect))
+        (scope-resource-dispose low-effect))
+      (when (not (scope-resource-disposed-p other-effect))
+        (scope-resource-dispose other-effect))))
+  (let ((bus (make-event-bus
+              :contract-registry
+              (make-event-contract-registry
+               :inherit-default-contracts nil :isolated t))))
+    (signals invalid-event-handler
+      (event-bus-register bus :demo/filter #'identity :filter 42))
+    (signals invalid-event-handler
+      (event-bus-register bus :demo/filter #'identity :priority 1.5))
+    (signals invalid-event-handler
+      (event-bus-register bus :demo/filter #'identity :once-p :yes))
+    (signals invalid-event
+      (event-bus-register bus nil #'identity))
+    (let ((effect (event-bus-register bus :demo/filter #'identity :once-p t)))
+      (dispatch-event bus (make-runtime-event :demo/filter) :mode :emit)
+      (is (= 0 (event-bus-listener-count bus)))
+      (is (scope-resource-disposed-p effect)))
+    (let* ((effect (event-bus-register bus :demo/filter #'identity))
+           (listener (first (event-bus-listeners bus :type :demo/filter))))
+      (is (event-bus-unregister bus listener))
+      (is (= 0 (event-bus-listener-count bus)))
+      (is (scope-resource-disposed-p effect))
+      (is (null (unsubscribe-event bus effect))))
+    (let* ((effect (event-bus-register bus :demo/filter #'identity))
+           (listener (first (event-bus-listeners bus :type :demo/filter))))
+      (is (unsubscribe-event bus listener))
+      (is (scope-resource-disposed-p effect)))))
+
+(test r3-event-sync-async-dispatch-failure-isolation
+  (let* ((contracts (make-event-contract-registry
+                     :inherit-default-contracts nil
+                     :isolated t))
+         (bus (make-event-bus :contract-registry contracts))
+         (sink (make-recording-diagnostics))
+         (diagnostics-context (make-context :diagnostics-sink sink))
+         (gate nil)
+         (finished '())
+         (low (event-bus-register
+               bus :demo/async
+               (lambda (context)
+                 (declare (ignore context))
+                 (loop repeat 2000 until gate do (sleep 0.001))
+                 (push :low finished)
+                 :low)
+               :priority 1))
+         (high (event-bus-register
+                bus :demo/async
+                (lambda (context)
+                  (declare (ignore context))
+                  (error "async boom"))
+                :priority 10)))
+    (declare (ignore low high))
+    (unwind-protect
+         (let ((context
+                 (dispatch-event bus
+                                 (make-runtime-event :demo/async
+                                                     :data '(:x 1))
+                                 :mode :async
+                                 :diagnostics-context diagnostics-context)))
+           (is (event-context-async-p context))
+           (is (event-context-pending-p context))
+           (is (not (member :low finished)))
+           (setf gate t)
+           (is (eq context (event-context-wait context)))
+           (is (not (event-context-pending-p context)))
+           (is (member :low finished))
+           (is (equal '(nil :low) (event-context-results context)))
+           (let ((errors (event-context-errors context)))
+             (is (= 1 (length errors)))
+             (is (typep (getf (first errors) :listener) 'event-listener))
+             (is (typep (getf (first errors) :condition) 'simple-error)))
+           (let ((entries (recording-diagnostics-entries sink)))
+             (is (some (lambda (entry)
+                         (eq :warn (getf entry :level)))
+                       entries)))
+           (event-context-wait context)
+           (is (equal '(nil :low) (event-context-results context)))
+           (is (= 1 (length (event-context-errors context)))))
+      (setf gate t)))
+  (let* ((contracts (make-event-contract-registry
+                     :inherit-default-contracts nil
+                     :isolated t))
+         (bus (make-event-bus :contract-registry contracts)))
+    (event-bus-register bus :demo/sync
+                        (lambda (context)
+                          (declare (ignore context))
+                          (error "sync boom")))
+    (event-bus-register bus :demo/sync
+                        (lambda (context)
+                          (declare (ignore context))
+                          :ok))
+    (let ((context (dispatch-event bus
+                                   (make-runtime-event :demo/sync)
+                                   :mode :emit)))
+      (is (equal '(nil :ok) (event-context-results context)))
+      (is (= 1 (length (event-context-errors context))))
+      (is (not (event-context-stopped-p context))))))
+
+(test r3-event-authorization-governance-hooks
+  (let* ((requests '())
+         (bus (make-event-bus
+               :contract-registry
+               (make-event-contract-registry
+                :inherit-default-contracts nil :isolated t)
+               :authorize (lambda (request)
+                            (push request requests)
+                            t)))
+         (effect (event-bus-register bus :auth/demo #'identity)))
+    (is (find :subscribe requests
+              :key (lambda (entry) (getf entry :operation))))
+    (let ((event (make-runtime-event :auth/demo :data '(:x 1))))
+      (dispatch-event bus event :mode :emit)
+      (let ((publish (find :publish requests
+                           :key (lambda (entry)
+                                  (getf entry :operation)))))
+        (is (not (null publish)))
+        (is (eq event (getf publish :event)))
+        (is (eq :auth/demo (getf publish :event-type)))))
+    (scope-resource-dispose effect))
+  (let ((bus (make-event-bus
+              :contract-registry
+              (make-event-contract-registry
+               :inherit-default-contracts nil :isolated t)
+              :authorize (lambda (request)
+                           (not (eq :subscribe
+                                    (getf request :operation)))))))
+    (handler-case
+        (progn
+          (event-bus-register bus :auth/demo #'identity :owner :plugin)
+          (fail "Expected subscribe denial."))
+      (event-authorization-denied (condition)
+        (is (eq :auth/demo
+                (event-authorization-denied-event-type condition)))
+        (is (eq :subscribe
+                (event-authorization-denied-operation condition)))
+        (is (stringp
+             (event-authorization-denied-reason condition)))))
+    (is (= 0 (event-bus-listener-count bus))))
+  (let ((bus (make-event-bus
+              :contract-registry
+              (make-event-contract-registry
+               :inherit-default-contracts nil :isolated t)
+              :authorize (lambda (request)
+                           (not (eq :publish
+                                    (getf request :operation)))))))
+    (handler-case
+        (progn
+          (dispatch-event bus
+                          (make-runtime-event :auth/demo :data '(:x 1))
+                          :mode :emit)
+          (fail "Expected publish denial."))
+      (event-authorization-denied (condition)
+        (is (eq :auth/demo
+                (event-authorization-denied-event-type condition)))
+        (is (eq :publish
+                (event-authorization-denied-operation condition)))))))
+
+(test r3-kernel-event-publish-metadata
+  (let* ((kernel (make-kernel))
+         (bus (kernel-event-bus kernel))
+         (seen '()))
+    (event-bus-register
+     bus :r3/kernel-event
+     (lambda (context)
+       (push (event-context-event context) seen)))
+    (let ((context
+            (kernel-publish-event
+             kernel :r3/kernel-event
+             :data '(:value 1)
+             :source :publisher
+             :event-id "kernel-event-1"
+             :version 3
+             :correlation-id "corr"
+             :causation-id "cause"
+             :timestamp 42.0)))
+      (is (typep context 'event-context))
+      (is (= 1 (length seen)))
+      (let ((event (first seen)))
+        (is (string= "kernel-event-1" (runtime-event-id event)))
+        (is (eq :r3/kernel-event (runtime-event-type event)))
+        (is (= 3 (runtime-event-version event)))
+        (is (eq :publisher (runtime-event-source event)))
+        (is (= 42.0 (runtime-event-timestamp event)))
+        (is (string= "corr" (runtime-event-correlation-id event)))
+        (is (string= "cause" (runtime-event-causation-id event)))
+        (is (equal '(:value 1) (runtime-event-payload event))))
+      (is (eq kernel (runtime-event-kernel (first seen)))))))

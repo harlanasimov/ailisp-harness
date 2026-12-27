@@ -255,9 +255,25 @@ Existing shared contracts are the attachment points for future modules:
   `event-descriptor-dispatch-mode` and `event-descriptor-payload-schema`
   expose descriptor contracts, `validate-event-payload` validates explicitly,
   and `event-catalog-contract-report` generates descriptor diagnostics.
-  Security policy, approval, and tool question interception chains use injected event
-  buses and `:security/policy`, `:security/approval`, and `:tool/question`
-  cascade events.
+  Runtime events carry immutable id/type/version/source/timestamp/correlation/
+  causation/payload metadata. Subscriptions accept priority, once, scope,
+  owner, and function or property-list filters; dispatch supports `:emit`,
+  `:cascade`, `:parallel`, `:serial`, `:bail`, and `:async` (wait with
+  `event-context-wait`). Handler failures are isolated, recorded, and reported
+  through diagnostics; optional `:authorize` hooks enforce governance.
+  In-memory delivery is process-local, best-effort, non-durable, may duplicate
+  under async/retry, and has no global ordering; use a dedicated plugin for
+  durable delivery. Security policy, approval, and tool question interception
+  chains use injected event buses and `:security/policy`,
+  `:security/approval`, and `:tool/question` cascade events.
+- Service definitions carry contract/interface, implementation, version,
+  owner, lifecycle state, required/optional dependency declarations with
+  version constraints, configuration, and metadata. Only `Available` services
+  resolve; use explicit `service-registry-initialize`/`activate`/`deactivate`/
+  `fail` with `:auto-activate nil` for staged lifecycles, and
+  `service-registry-consumer-impact`/`service-registry-replace` for controlled
+  replacement. Optional `:authorize` hooks govern registration, resolution,
+  replacement, subscription, and publication.
 - Versioned definitions use `ailh-definition-registry`:
   `definition-descriptor-of` and `definition-registry-register`.
 - Agent protocol consumers use `ailh-agent-protocol`; agent context integration

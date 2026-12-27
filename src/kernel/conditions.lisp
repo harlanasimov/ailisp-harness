@@ -679,6 +679,96 @@
                      (service-dependency-cycle-service-ids condition))))
   (:documentation "Signaled when service dependencies form a cycle."))
 
+(define-condition invalid-service-state-transition (service-error)
+  ((service-id :initarg :service-id
+               :reader invalid-service-state-transition-service-id)
+   (from-state :initarg :from-state
+               :reader invalid-service-state-transition-from-state)
+   (to-state :initarg :to-state
+             :reader invalid-service-state-transition-to-state)
+   (operation :initarg :operation
+              :initform nil
+              :reader invalid-service-state-transition-operation))
+  (:report (lambda (condition stream)
+             (format stream "Cannot perform ~S on service ~S: invalid transition from ~S to ~S."
+                     (invalid-service-state-transition-operation condition)
+                     (invalid-service-state-transition-service-id condition)
+                     (invalid-service-state-transition-from-state condition)
+                     (invalid-service-state-transition-to-state condition))))
+  (:documentation "Signaled when a service lifecycle operation is not valid for its current state."))
+
+(define-condition service-unavailable (service-error)
+  ((service-id :initarg :service-id
+               :reader service-unavailable-service-id)
+   (state :initarg :state
+          :reader service-unavailable-state))
+  (:report (lambda (condition stream)
+             (format stream "Service ~S is not available (state ~S)."
+                     (service-unavailable-service-id condition)
+                     (service-unavailable-state condition))))
+  (:documentation "Signaled when resolving a service that exists but is not in AVAILABLE state."))
+
+(define-condition service-compatibility-error (service-error)
+  ((service-id :initarg :service-id
+               :reader service-compatibility-error-service-id)
+   (dependency :initarg :dependency
+               :initform nil
+               :reader service-compatibility-error-dependency)
+   (required-version :initarg :required-version
+                     :initform nil
+                     :reader service-compatibility-error-required-version)
+   (actual-version :initarg :actual-version
+                   :initform nil
+                   :reader service-compatibility-error-actual-version)
+   (reason :initarg :reason
+           :initform nil
+           :reader service-compatibility-error-reason))
+  (:report (lambda (condition stream)
+             (format stream "Service ~S compatibility error~@[ for dependency ~S~]: ~A"
+                     (service-compatibility-error-service-id condition)
+                     (service-compatibility-error-dependency condition)
+                     (or (service-compatibility-error-reason condition)
+                         (format nil "required ~S but found ~S."
+                                 (service-compatibility-error-required-version condition)
+                                 (service-compatibility-error-actual-version condition))))))
+  (:documentation "Signaled when a service contract or dependency version is incompatible."))
+
+(define-condition service-replacement-incompatible (service-error)
+  ((service-id :initarg :service-id
+               :reader service-replacement-incompatible-service-id)
+   (current-contract-version :initarg :current-contract-version
+                             :initform nil
+                             :reader service-replacement-incompatible-current-contract-version)
+   (proposed-contract-version :initarg :proposed-contract-version
+                              :initform nil
+                              :reader service-replacement-incompatible-proposed-contract-version)
+   (incompatible-consumers :initarg :incompatible-consumers
+                           :initform nil
+                           :reader service-replacement-incompatible-incompatible-consumers)
+   (reason :initarg :reason
+           :initform nil
+           :reader service-replacement-incompatible-reason))
+  (:report (lambda (condition stream)
+             (format stream "Service ~S replacement is incompatible~@[: ~A~]."
+                     (service-replacement-incompatible-service-id condition)
+                     (service-replacement-incompatible-reason condition))))
+  (:documentation "Signaled when a service replacement would break compatibility or active consumers."))
+
+(define-condition service-authorization-denied (service-error)
+  ((service-id :initarg :service-id
+               :reader service-authorization-denied-service-id)
+   (operation :initarg :operation
+              :reader service-authorization-denied-operation)
+   (reason :initarg :reason
+           :initform nil
+           :reader service-authorization-denied-reason))
+  (:report (lambda (condition stream)
+             (format stream "Service ~S operation ~S denied~@[: ~A~]."
+                     (service-authorization-denied-service-id condition)
+                     (service-authorization-denied-operation condition)
+                     (service-authorization-denied-reason condition))))
+  (:documentation "Signaled when a configured service governance authorizer denies an operation."))
+
 (define-condition service-factory-error (service-error)
   ((service-id :initarg :service-id
                :reader service-factory-error-service-id)
@@ -700,6 +790,22 @@
   (:report (lambda (condition stream)
              (format stream "Invalid event: ~A" (invalid-event-reason condition))))
   (:documentation "Signaled when an event type, payload, or dispatch mode is invalid."))
+
+(define-condition event-authorization-denied (event-error)
+  ((event-type :initarg :event-type
+               :initform nil
+               :reader event-authorization-denied-event-type)
+   (operation :initarg :operation
+              :reader event-authorization-denied-operation)
+   (reason :initarg :reason
+           :initform nil
+           :reader event-authorization-denied-reason))
+  (:report (lambda (condition stream)
+             (format stream "Event ~S operation ~S denied~@[: ~A~]."
+                     (event-authorization-denied-event-type condition)
+                     (event-authorization-denied-operation condition)
+                     (event-authorization-denied-reason condition))))
+  (:documentation "Signaled when a configured event governance authorizer denies publication or subscription."))
 
 (define-condition invalid-event-handler (event-error)
   ((reason :initarg :reason

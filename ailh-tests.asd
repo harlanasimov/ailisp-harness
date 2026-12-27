@@ -44,6 +44,7 @@
                  (:file "contribution-scope-tests")
                  (:file "lifecycle-fault-injection-tests")
                  (:file "plugin-manager-tests")
+                 (:file "service-event-r3-tests")
                  (:file "performance-caching-tests")))
    (:module "foundation"
     :pathname "foundation"

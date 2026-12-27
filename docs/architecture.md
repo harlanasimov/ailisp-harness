@@ -360,6 +360,46 @@ external providers must declare the required manifest permission, compatible
 contract version, and be listed in profile `:trusted-plugins`. Disabling a
 required backend/provider fails closed.
 
+### Service lifecycle and event delivery semantics
+
+Service definitions carry a unique identifier, contract/interface,
+implementation, contract version, owner, lifecycle state, required and optional
+dependency declarations with optional contract/min/max version constraints,
+configuration, and metadata. The service lifecycle is closed:
+`Registered -> Initialized -> Available -> Unavailable -> Unregistered`, with
+`Failed` reachable when validation, activation, or execution cannot proceed
+safely. Only `Available` services may be resolved; resolution validates
+required/optional dependency constraints and rejects cycles. Registration
+advances newly registered definitions to `Available` by default for direct
+embedding use; `:auto-activate nil` exposes explicit
+`service-registry-initialize`, `service-registry-activate`,
+`service-registry-deactivate`, and `service-registry-fail` transitions.
+Controlled `service-registry-replace` validates old/new contract compatibility
+and active consumer impact (`service-registry-consumer-impact`), preserves
+ownership by default, clears singleton caches, leaves the existing definition
+untouched on failure, and requires `:allow-incompatible t` to override
+compatibility or consumer breaks. Optional registry and event-bus authorizers
+enforce governance at registration/resolution/replacement and
+subscription/publication boundaries; denial signals structured conditions and
+fails closed.
+
+Runtime events carry an immutable identifier, type, version, source,
+creation timestamp, optional correlation/causation identifiers, and
+property-list payload. Event contracts registered through `ailh-event-catalog`
+in the kernel `event-contract-registry` validate dispatch mode and payload
+schema before listeners run. Subscriptions support priority ordering,
+`once`, scope/owner lifecycle cleanup, and optional function or property-list
+filters. Dispatch modes are `:emit`, `:cascade`, `:parallel`, `:serial`,
+`:bail`, and `:async`. Listener failures are isolated, recorded in the
+dispatch context, and reported through injected diagnostics without being
+silently discarded. `:async` returns immediately and `event-context-wait`
+joins workers and merges results and errors deterministically in listener
+order. In-memory delivery semantics are explicitly process-local,
+best-effort, non-durable across process termination, potentially duplicating
+delivery under async execution or retry, and without global ordering
+guarantees; durable delivery, replay, and cross-process messaging belong to
+dedicated plugins.
+
 ### Shared registries and conformance
 
 - `ailh-event-catalog`, `ailh-definition-registry`, `ailh-config`,
@@ -369,7 +409,8 @@ required backend/provider fails closed.
   invariants; `scripts/contract-matrix.sh --check` verifies generated
   contract/event matrices and synchronized inventories.
 - Kernel event dispatch supports `:emit`, `:cascade`, `:parallel`, `:serial`,
-  and `:bail`; security policy, approval, and tool-question interception use
+  `:bail`, and `:async`; subscriptions support filters, priorities, scopes, and
+  cleanup; security policy, approval, and tool-question interception use
   cascade chains with fail-closed results.
 - Protocol, application/control, observability, orchestration, workflow, and
   skills conformance suites cover service boundaries, event schemas, durable
@@ -415,7 +456,7 @@ security boundaries.
 | RFC-0002 | Minimal kernel and runtime mechanisms (context, service registry, event dispatcher, fibers, effects, scopes, plugin lifecycle) | `ailh-kernel`, `ailh-platform`, foundation contracts |
 | RFC-0003 | Plugin lifecycle, context, scope, resource ownership, and effect-handler pipeline | `ailh-kernel` plugin manager, manifest, lifecycle/scopes/controls, `ailh-boot` activation transaction; R1 uses `resource-owner`/`scope-resource` for cleanup and Effect/Effect Handler/Effect Pipeline for controlled operations; R2 provides the full discover-to-unload state machine and manifest declarations |
 | RFC-0008 | Plugin packaging, manifest schema, lifecycle entry points, dependency ordering, and controlled recovery | `ailh-kernel` manifest/plugin-manager/loader, `ailh-boot` core catalog and plugin tree, `ailh-management` plugin store; R2 manifest v2 plus discovery/register/resolve/initialize/activate/deactivate/stop/unload/restart/recover |
-| RFC-0004 | Service registry lifecycle/replacement and typed event dispatch/delivery semantics | `ailh-kernel` registry/event bus, `ailh-event-catalog` |
+| RFC-0004 | Service registry lifecycle/replacement and typed event dispatch/delivery semantics | `ailh-kernel` registry/event bus, `ailh-event-catalog`; R3 implements explicit service states/dependency constraints/consumer-impact replacement, event metadata/filters/async dispatch/failure isolation/authorization, and explicit in-memory delivery semantics |
 | RFC-0005 | Plugin composition, profiles, bundles, configuration precedence, lock manifests, profile switching | `ailh-boot` (composition/lock/profile switching), `ailh-config`, narrow `ailh-management`; `ailh-runtime` is deleted |
 | RFC-0009 | Agent run lifecycle, run manager, replaceable agent loop, limits, run events | `ailh-agent-protocol`; baseline `ailh-agent`/`ailh-agent-lifecycle`, target `ailh-agent-runtime` |
 | RFC-0010 | Session, workspace, task, and artifact domain model | `ailh-session`, `ailh-content`, `ailh-persistence`; target `ailh-workspace` and `ailh-task`; `ailh-orchestration` consumes `ailh-task` |

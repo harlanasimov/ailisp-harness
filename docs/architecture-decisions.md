@@ -188,11 +188,27 @@ individual cleanup failures.
 ## D23 — Treat service registry and event system as in-memory kernel infrastructure
 
 RFC-0004 defines service registration/lifecycle/replacement and typed event
-publication/subscription with synchronous and asynchronous dispatch. In-memory
-delivery is process-local and best-effort unless a dedicated plugin provides
-durable delivery; handler failures are isolated and observable; registration
-follows owner lifecycle; service or capability discovery and resolution never
-imply authorization.
+publication/subscription with synchronous and asynchronous dispatch. The
+service registry models a closed lifecycle (`Registered -> Initialized ->
+Available -> Unavailable -> Unregistered`, plus `Failed`), resolves only
+`Available` definitions, validates required/optional dependency constraints and
+cycles, and supports controlled replacement with consumer-impact analysis,
+ownership preservation, cache invalidation, and fail-safe rejection of
+incompatible versions or active consumers unless explicitly overridden.
+Registration auto-activates definitions by default for direct embedding use,
+while `:auto-activate nil` supports staged lifecycle transitions. Optional
+registry/event authorizer hooks provide governance without implying
+authorization from discovery or resolution.
+
+Runtime events carry immutable id/type/version/source/timestamp/correlation/
+causation/payload metadata; subscriptions support priority, scope/owner cleanup,
+one-shot delivery, and optional filters; dispatch supports synchronous modes
+and managed asynchronous execution with explicit deterministic waiting.
+Handler failures are isolated, recorded, and reported through diagnostics; they
+are never silently discarded. In-memory delivery is explicitly process-local,
+best-effort, non-durable across process termination, may duplicate under
+async execution or retry, and provides no global ordering. Durable delivery is
+a dedicated plugin responsibility, and registrations follow owner lifecycle.
 
 ## D24 — Compose runtime from declarative profiles, bundles, and capability plans
 

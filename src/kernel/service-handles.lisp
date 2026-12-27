@@ -40,6 +40,7 @@ SERVICE-HANDLE-RESOLVE resolves the current provider value on demand."))
                                             (service-handle-service-id handle)))
          (available-p
            (and definition
+                (service-definition-available-p definition)
                 (service-contract-version-compatible-p
                  (service-definition-contract-version definition)
                  (service-handle-contract-version handle))))

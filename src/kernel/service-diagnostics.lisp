@@ -10,6 +10,7 @@
                      :required-contract-version required-version)))
     (cond
       ((and definition
+            (service-definition-available-p definition)
             (service-contract-version-compatible-p
              (service-definition-contract-version definition)
              required-version))
@@ -26,14 +27,19 @@
       (definition
        (let* ((version (service-definition-contract-version definition))
               (owner (service-definition-owner definition))
-              (provider (and owner (kernel-find-plugin kernel owner))))
+              (provider (and owner (kernel-find-plugin kernel owner)))
+              (state (service-definition-state definition)))
          (append base
                  (list :available-p nil
                        :contract-version version
                        :provider-id owner
                        :provider-status (and provider (plugin-state provider))
                        :provider-contract-version version
-                       :reason :contract-version-incompatible))))
+                       :state state
+                       :reason
+                       (if (eq state :available)
+                           :contract-version-incompatible
+                           :service-unavailable)))))
       ((> (length providers) 1)
        (append base
                (list :available-p nil
