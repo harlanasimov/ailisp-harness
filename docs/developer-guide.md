@@ -84,6 +84,9 @@ Phase 2 service/event/effect and domain contracts are frozen in
 domain, gateway/runtime/context, execution/isolation, persistence/recovery, and
 workflow/tool/skill work. M37 implements RFC-0007/0009/0010
 (`ailh-agent-runtime`, `ailh-workspace`, `ailh-task`, `:artifact-service`);
+M38A implements the RFC-0015 persistence substrate (`ailh-persistence`,
+shared SQL substrate, replaceable PostgreSQL/SQLite providers, owning-domain
+codecs/snapshots, and durable outbox delivery), with RFC-0015 Refactored;
 RFC-0006's message/stream/response/error/capability contracts are aligned per
 the [RFC-0006 gap matrix](rfc-0006-gap-matrix.md); the gateway Effect boundary,
 advanced routing, and remaining Phase 2 contracts stay tracked in

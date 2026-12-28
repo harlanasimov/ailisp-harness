@@ -83,7 +83,7 @@ target module map and status definition are recorded in
 | RFC-0012 | Execution backend and security isolation | Baseline | Execution service/backends/profiles/quotas, container/remote protocol models, sandbox policy, terminal/browser/computer/worktree adapters exist; concrete container/remote transports and OS-enforced quotas remain |
 | RFC-0013 | Memory and knowledge | Planned | Session-level persistence only; no `ailh-memory` subsystem |
 | RFC-0014 | Lisp-native DSL and definition versioning | Baseline | `ailh-definition-registry` descriptors/versions and `ailh-config` schema validation exist; `ailh-dsl` macros, expansion introspection, activation/audit helpers remain |
-| RFC-0015 | Persistence and event sourcing substrate | Baseline | Persistence substrate implemented with memory/file/SQLite/PostgreSQL providers: repositories/state/event/checkpoint-payload/definition-snapshot stores, transactional outbox/inbox, durable outbox dispatcher, idempotency, lease/reconciliation records, schema/migration support, domain codec/snapshot wiring, and conformance checkers; exit-gate contract/RFC status convergence remains (M38A); execution recovery semantics are owned by RFC-0028 |
+| RFC-0015 | Persistence and event sourcing substrate | Refactored | Persistence substrate implemented with memory/file/SQLite/PostgreSQL providers: repositories/state/event/checkpoint-payload/definition-snapshot stores, transactional outbox/inbox, durable outbox dispatcher, idempotency, lease/reconciliation records, schema/migration support, domain codec/snapshot wiring, and reusable provider conformance/migration/concurrency/recovery contract tests; no capability module imports database drivers; service/event/contract inventories and docs synchronized; execution recovery semantics are owned by RFC-0028 |
 | RFC-0016 | Development environment and REPL integration | Baseline | REPL/CLI workflows and development sessions exist; mode policies, session bounds/audit, remote REPL governance, compile/load delegation, and workbench integration remain; Image/Live Programming lifecycle is owned by RFC-0025 |
 | RFC-0017 | Observability, tracing, evaluation, quality | Baseline | Telemetry, spans/metrics/logs, provenance/cost records, OTLP exporters, session-event bridge exist; evaluation datasets/evaluators/scoring/regression/quality gates remain |
 | RFC-0018 | Deployment, operations and HA | Baseline | Host-owned Runtime instance lifecycle, runtime lease/epoch fencing, recovery manager, health/readiness reports, shutdown/recovery exist; deployment/upgrade/backup/restore, operations-coordinated lease/worker registry/scheduler recovery and HA failover remain; no Kernel Runtime Manager or lease/scheduler primitives |
@@ -144,18 +144,19 @@ policy above.
 | Target | Work package | RFCs | Main outcomes | Prerequisites |
 | --- | --- | --- | --- | --- |
 | 0.5.0 | M37A (delivered) | RFC-0006, RFC-0007/0009 follow-up | Remove legacy agent compatibility surface; align model gateway, middleware, routing, circuit breaker, retry/idempotency, access policy, redaction, and accounting; register `:model/complete`/`:model/stream-open` Effect handlers; model events/usage/cost persistence; Anthropic/Gemini adapters and offline provider contract tests; 0.5.0 exit gate | M37 |
-| 0.6.0 | M38A, M38 (identity part) | RFC-0015, RFC-0023 | Persistence service protocol convergence with PostgreSQL/SQLite providers; `ailh-identity` identity/principal/tenant/credential/trust/delegation adapters | M37A |
+| 0.6.0 | M38A (delivered), M38 (identity part) | RFC-0015, RFC-0023 | Persistence service protocol convergence with PostgreSQL/SQLite providers (RFC-0015 Refactored); `ailh-identity` identity/principal/tenant/credential/trust/delegation adapters | M37A |
 | 0.7.0 | M45A, M41 | RFC-0012, RFC-0014 | Execution service/backend registry split + `:execution/submit` Effect; isolation session contract; `ailh-dsl` authoring/expansion/validation | RFC-0006, RFC-0015, RFC-0023 |
 | 0.8.0 | M38 (governance part), M39, M42A | RFC-0024, RFC-0029, RFC-0025 | `ailh-governance` policy lifecycle/oversight/emergency control; `ailh-capability` discovery/resolution; `ailh-image` image lifecycle/live redefinition | RFC-0014, RFC-0012, RFC-0023 |
 | 0.9.0 | M44, M43, M42B, M42C, M45B, M44A | RFC-0028, RFC-0027, RFC-0026, RFC-0016, RFC-0030, RFC-0011 | Recovery/undo/journal; recursive inference; change management; development/REPL governance; isolation levels 0–4 providers; orchestration convergence | RFC-0012, RFC-0015, RFC-0023, RFC-0024, RFC-0025 |
 | 0.10.0 | M46A, M40, M48A, M47, M48, M46B | RFC-0017, RFC-0013, RFC-0021, RFC-0018, RFC-0022, RFC-0020 | Evaluation/quality; memory subsystem; durable workflow/activity Effects; deployment/operations/HA; marketplace trust; testing/simulation DSL | RFC-0011, RFC-0012, RFC-0014, RFC-0015, RFC-0017, RFC-0023, RFC-0028, RFC-0029 |
 | 1.0.0 | M46C, final convergence | RFC-0019, RFC-0001 | `ailh-devtools` workbench read models/consoles; all RFCs Refactored; security/performance/release verification | All previous |
 
-The 0.5.0/M37A work package is delivered; the next active work package is
-0.6.0 (M38A/M38 identity convergence). Each task must add or update the owning
-package boundary, service contract catalog, event descriptors, configuration
-schema, tests, and documentation. Breaking changes do not keep legacy
-compatibility shims before 1.0; replace and delete superseded APIs/services/
+The 0.5.0/M37A work package and the 0.6.0/M38A persistence substrate exit gate
+are delivered; the remaining active 0.6.0 work is M38 identity convergence.
+Each task must add or update the owning package boundary, service contract
+catalog, event descriptors, configuration schema, tests, and documentation.
+Breaking changes do not keep legacy compatibility shims before 1.0; replace
+and delete superseded APIs/services/
 events in the same change.
 
 ## Remaining milestones
@@ -317,7 +318,7 @@ compatibility layer/migration plan before 1.0).
 - [ ] Extend provider adapter context/policy options and configurable
   provider-specific stream buffering limits.
 
-### M38A — Persistence substrate convergence (RFC-0015) (baseline)
+### M38A — Persistence substrate convergence (RFC-0015) (refactored)
 
 Dependencies: M37A. Target release: 0.6.0. Prerequisite for RFC-0023 and
 RFC-0028.
@@ -343,9 +344,14 @@ RFC-0028.
   (governance follows RFC-0024), plus `outbox-dispatcher` with destination
   filtering, idempotent publish recovery, inbox deduplication, retry/backoff,
   dead-letter handling, and reconciliation-required markers.
-- [ ] **Exit gate:** provider protocol and migration/concurrency/recovery
-  contract tests pass; no capability imports DB drivers; RFC-0015 becomes
-  Refactored.
+- [x] **Exit gate:** provider protocol and migration/concurrency/recovery
+  contract tests pass (`:ailh-persistence-conformance`,
+  `:ailh-persistence-relational`, `:ailh-persistence-domain-wiring`,
+  `:ailh-recovery` tests, including transactional rollback, optimistic
+  concurrency, schema migration verification, outbox/inbox/idempotency,
+  lease fencing, and recovery scenarios); no capability imports DB drivers
+  (driver confinement guard); RFC-0015 is Refactored with synchronized
+  service/event/contract inventories and docs; `./scripts/check.sh` passes.
 - Owner/interface/dependency boundaries: [Future RFC Module Map](future-module-map.md).
 
 ### M38 — Identity, authorization, trust, and governance (baseline)

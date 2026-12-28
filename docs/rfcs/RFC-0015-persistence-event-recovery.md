@@ -4,8 +4,8 @@
 | --- | --- |
 | RFC | 0015 |
 | Title | Persistence and Event Sourcing Substrate |
-| Status | Draft |
-| Implementation | Baseline |
+| Status | Accepted |
+| Implementation | Refactored |
 | Category | Persistence / Event Sourcing |
 | Version | 0.1.0 |
 | Depends On | RFC-0002, RFC-0003, RFC-0004, RFC-0005, RFC-0008 |

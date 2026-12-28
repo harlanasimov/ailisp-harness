@@ -24,11 +24,13 @@ project management, and personal knowledge bases are intentionally deferred to
 later RFCs (for example RFC-0013).
 
 The frozen kernel/plugin/service/event/composition baseline (RFC-0002–RFC-0005
-and RFC-0008), RFC-0006 Model Gateway/provider protocol, and the
+and RFC-0008), RFC-0006 Model Gateway/provider protocol, the
 RFC-0007/0009/0010 Run Manager, Agent Runtime/Context, and
-Session/Workspace/Task/Artifact domains are Refactored. RFC-0011/0021/0022
-remain partial, with baseline or planned later RFCs tracked by completion
-status in the [Roadmap](docs/roadmap.md).
+Session/Workspace/Task/Artifact domains, and the RFC-0015 persistence
+substrate (memory/file/PostgreSQL/SQLite providers, domain codecs/snapshots,
+and durable outbox delivery) are Refactored. RFC-0011/0021/0022 remain partial,
+with baseline or planned later RFCs tracked by completion status in the
+[Roadmap](docs/roadmap.md).
 
 ## Highlights
 

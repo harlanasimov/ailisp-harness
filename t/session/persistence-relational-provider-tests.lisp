@@ -7,11 +7,33 @@
     (ailh-persistence:register-persistence-event-codec
      registry :type type :version 1 :encoder #'identity :decoder #'identity)))
 
+(defun prp-applied-migrations (backend)
+  (ailh-persistence-sql:call-with-sql-transaction
+   backend
+   (lambda ()
+     (ailh-persistence-sql:sql-backend-query
+      backend
+      "SELECT version, checksum FROM ailh_schema_migrations ORDER BY version"
+      nil))))
+
+(defun prp-check-sql-schema-migration (backend)
+  (ailh-persistence-sql:sql-backend-ensure-ready backend)
+  (let ((rows (prp-applied-migrations backend)))
+    (is (= 1 (length rows)))
+    (is (string= "001-initial-schema" (first (first rows))))
+    (is (plusp (length (second (first rows))))))
+  (ailh-persistence-sql:disconnect-sql-backend backend)
+  (ailh-persistence-sql:sql-backend-ensure-ready backend)
+  (let ((rows (prp-applied-migrations backend)))
+    (is (= 1 (length rows)))
+    (is (string= "001-initial-schema" (first (first rows))))))
+
 (defun prp-check-provider-conformance (backend collection)
   (declare (ignore collection))
   (let ((registry (ailh-persistence:make-persistence-codec-registry)))
     (with-persistence-codec-registry (registry)
       (prp-register-event-codecs registry)
+      (prp-check-sql-schema-migration backend)
       (let ((service (ailh-persistence-sql:make-sql-persistence-service backend)))
         (pconf-check-state-repository-contract
          (ailh-persistence-sql:make-sql-state-repository

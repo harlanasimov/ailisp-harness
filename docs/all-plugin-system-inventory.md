@@ -33,16 +33,20 @@ Production packages are grouped by runtime role. Every package declares one
 | L1 Shared contracts | `ailh-transport` | `src/foundation/transport/`, `ailh-foundation.asd` | Bounded HTTP/SSE/transport, redaction, and external-I/O primitives |
 | L2 Capability domain | `ailh-llm` | `src/llm/`, `ailh-llm.asd` | Provider-neutral Model Gateway, message IR, streaming, routing, middleware, token/cost accounting; `:core/model-gateway` |
 | L2 Capability domain | `ailh-llm-providers` | `src/llm/providers/`, `ailh-llm-providers.asd` | Credential provider core plugin and concrete DeepSeek/OpenAI-compatible/Anthropic/Gemini provider plugins (`:core/credential-provider`, `:provider/deepseek`, `:provider/openai-compatible`, `:provider/anthropic`, `:provider/gemini`) |
-| L2 Capability domain | `ailh-security` | `src/security/`, `ailh-security.asd` | Security principal/request, policies, capability lifecycle, approval/governance hooks, audit; `:core/security-manager` |
+| L2 Capability domain | `ailh-security` | `src/security/`, `ailh-security.asd` | Security principal/request, policies, capability lifecycle, approval/governance hooks, audit, and redacted persistence codecs; `:core/security-manager` |
 | L2 Capability domain | `ailh-execution-core` | `src/execution/core/`, `ailh-execution-core.asd` | Execution service/backend protocols, request/result models, quotas, and security boundary contracts |
 | L2 Capability domain | `ailh-execution-adapters` | `src/execution/adapters/`, `ailh-execution-adapters.asd` | Advanced execution facade, local/terminal/browser/computer/worktree backend provider plugins, optional browser/computer-use adapter provider plugins; `:core/execution` |
 | L2 Capability domain | `ailh-tools` | `src/tools/`, `ailh-tools.asd` | Tool validation, scope-aware registry, permissions/approval hooks, guarded execution pipeline, sandbox policy, optional interaction provider plugins; `:core/tool-registry`, `:core/tool-executor` |
 | L2 Capability domain | `ailh-builtins` | `src/builtins/`, `ailh-builtins.asd` | Built-in filesystem/search/shell/web tools and web configuration; `:core/builtin-tools` |
-| L2 Capability domain | `ailh-persistence` | `src/persistence/`, `ailh-persistence.asd` | Persistence protocols, codecs, snapshots, and backend contracts; `:core/persistence` |
+| L2 Capability domain | `ailh-persistence` | `src/persistence/`, `ailh-persistence.asd` | Persistence protocols, codecs, snapshots, transactional outbox/inbox dispatcher, leases, idempotency, reconciliation markers, and backend contracts; `:core/persistence` |
+| L2 Capability domain | `ailh-persistence-sql` | `src/persistence-sql/`, `ailh-persistence-sql.asd` | Shared SQL persistence substrate: backend driver protocol, schema migrations, and SQL stores over persistence protocols; no database driver imports |
+| L2 Capability domain | `ailh-persistence-postgres` | `src/persistence-postgres/`, `ailh-persistence-postgres.asd` | PostgreSQL relational provider plugin over native libpq (`:provider/persistence-postgres`) |
+| L2 Capability domain | `ailh-persistence-sqlite` | `src/persistence-sqlite/`, `ailh-persistence-sqlite.asd` | Optional SQLite relational provider adapter over native libsqlite3 (`:provider/persistence-sqlite`) |
+| L2 Capability domain | `ailh-recovery` | `src/recovery/`, `ailh-recovery.asd` | Execution recovery semantics over RFC-0015 storage: checkpoint selection/restore, recovery scans/decisions, reconciliation decisions (RFC-0028 baseline) |
 | L2 Capability domain | `ailh-session` | `src/session/`, `ailh-session.asd` | RFC-0010 Session aggregate lifecycle/relationships, model/log/projection/replay/fork/export, composition metadata, durable/memory backends; `:core/session` |
-| L2 Capability domain | `ailh-workspace` | `src/workspace/`, `ailh-workspace.asd` | RFC-0010 Workspace identity, lifecycle, ownership/tenant metadata, resource references, retention, access policy; `:core/workspace` |
-| L2 Capability domain | `ailh-task` | `src/task/`, `ailh-task.asd` | RFC-0010 Task identity, dependency DAG, lifecycle, completion criteria, Run/Artifact references; `:core/task` |
-| L2 Capability domain | `ailh-content` | `src/content/`, `ailh-content.asd` | Content/artifact identity/lifecycle/version/provenance/retention, stores, spill policy, and attachment contracts; `:artifact-service`, `:core/content-store`, `:core/attachment-store` |
+| L2 Capability domain | `ailh-workspace` | `src/workspace/`, `ailh-workspace.asd` | RFC-0010 Workspace identity, lifecycle, ownership/tenant metadata, resource references, retention, access policy, and persistence codecs; `:core/workspace` |
+| L2 Capability domain | `ailh-task` | `src/task/`, `ailh-task.asd` | RFC-0010 Task identity, dependency DAG, lifecycle, completion criteria, Run/Artifact references, and persistence codecs; `:core/task` |
+| L2 Capability domain | `ailh-content` | `src/content/`, `ailh-content.asd` | Content/artifact identity/lifecycle/version/provenance/retention, stores, spill policy, attachment contracts, and artifact persistence codecs; `:artifact-service`, `:core/content-store`, `:core/attachment-store` |
 | L2 Capability domain | `ailh-agent-protocol` | `src/agent/protocol/`, `ailh-agent-protocol.asd` | Stable Run/Agent Loop/Context Controller/Agent Definition protocol contracts, conditions, and delegation interfaces |
 | L2 Capability domain | `ailh-agent-runtime` | `src/agent/`, `ailh-agent-runtime.asd` | Conversation/trace events, hooks/controls, bounded model/tool loop, RFC-0009 immutable Agent Definition registry/DSL, RFC-0007 canonical Run Manager, Run lifecycle/limits events, and handoff orchestration; `:core/agent-registry`, `:core/agent-loop`, `:core/run-manager` |
 | L2 Capability domain | `ailh-agent-codec` | `src/agent/codec/`, `ailh-agent-codec.asd` | Agent event/session codec contracts |
@@ -120,6 +124,12 @@ protected metadata.
   with built-in descriptors, protected contracts, and host modes.
 - `t/architecture/contract-matrix-tests.lisp` — generated service/event
   diagnostics, key-event payload schema and dispatch mode invariants.
+- `t/session/persistence-conformance-tests.lisp`,
+  `t/session/persistence-relational-provider-tests.lisp`,
+  `t/session/persistence-domain-wiring-tests.lisp` — RFC-0015 provider
+  protocol, migration/concurrency/recovery-boundary, domain codec/snapshot,
+  and durable outbox delivery contracts.
+- `t/architecture/package-graph-tests.lisp` — database-driver confinement guard.
 - `./scripts/contract-matrix.sh --check` — generated contract/event matrix,
   service inventory, export-map counters, and package dependency baseline.
 - `./scripts/check.sh` — full quality gate.

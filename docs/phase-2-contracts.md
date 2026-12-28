@@ -6,7 +6,7 @@
 | Status | Accepted design contract |
 | Scope | RFC-0006, RFC-0007, RFC-0009, RFC-0010, RFC-0012, RFC-0015, RFC-0021, RFC-0022, RFC-0028, RFC-0030 |
 | Normative kernel/runtime contracts | RFC-0002, RFC-0003, RFC-0004, RFC-0005, RFC-0008 |
-| Implementation status | Design frozen; M37 implements RFC-0007/0009/0010 (Run Manager, Agent Runtime/Context, Session/Workspace/Task/Artifact); remaining Phase 2 implementation is tracked by roadmap milestones M37–M48 |
+| Implementation status | Design frozen; M37 implements RFC-0007/0009/0010 (Run Manager, Agent Runtime/Context, Session/Workspace/Task/Artifact); M38A implements RFC-0015 persistence substrate (Refactored); remaining Phase 2 implementation is tracked by roadmap milestones M37–M48 |
 
 ## 1. Purpose and Contract Rules
 
@@ -1239,16 +1239,21 @@ Phase 2 implementation should follow the contract dependencies:
 3. Isolation provider protocol and execution backend registry/service split;
    adapt execution adapters to isolation sessions and effect boundaries.
 4. Persistence service contracts (`event-store`, outbox, checkpoints,
-   definition snapshots, leases) and recovery/undo contracts.
+   definition snapshots, leases) and recovery/undo contracts. **Persistence
+   portion implemented in M38A (RFC-0015 Refactored)** with memory/file/
+   PostgreSQL/SQLite providers, owning-domain codecs/snapshots, transactional
+   outbox dispatcher, and conformance tests; RFC-0028 recovery/undo contracts
+   remain M44.
 5. Workflow durable engine/activity dispatch and tool provider/executor/skills
    integration; migrate built-ins/integrations to provider contracts.
 
-Status note: step 1 is implemented by M37 (RFC-0007/0009/0010) and the
+Status note: step 1 is implemented by M37 (RFC-0007/0009/0010), the
 RFC-0006 model gateway/Effect/event/accounting boundary by M37A (Refactored in
 0.5.0; non-blocking multimodal conversion/media-limit hardening is tracked in
-the RFC-0006 gap matrix); execution/isolation,
-persistence/recovery, and workflow/tool/skill adaptation remain pending as
-tracked in the roadmap and [RFC refactor status](roadmap.md#rfc-refactor-status). Each contract work
+the RFC-0006 gap matrix), and the RFC-0015 persistence substrate by M38A
+(Refactored); execution/isolation, RFC-0028 recovery/undo, and
+workflow/tool/skill adaptation remain pending as tracked in the roadmap and
+[RFC refactor status](roadmap.md#rfc-refactor-status). Each contract work
 package must add offline contract tests for:
 
 - service lifecycle/resolution/replacement neutrality and missing-service

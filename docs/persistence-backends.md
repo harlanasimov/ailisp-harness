@@ -221,3 +221,24 @@ test skips cleanly.
 Relational adapters use the same conformance checkers rather than duplicating
 behavior tests. No capability module may import a database driver; provider
 FFI connectors live behind the provider plugins and shared SQL substrate.
+
+## RFC-0015 exit gate
+
+RFC-0015 is **Refactored** (M38A exit gate). The exit gate is covered by:
+
+- `:ailh-persistence-conformance` (`pconf-check-*` contracts for state
+  repository, event log/upcasting, checkpoint payload/metadata, definition
+  snapshots, outbox/inbox/idempotency, runtime leases, reconciliation markers,
+  schema migrations, optimistic concurrency, and recovery scenarios over
+  memory and file stores);
+- `:ailh-persistence-relational` (the same contracts plus transactional
+  rollback, Unicode/quoting round-trips, provider plugin/config validation,
+  and SQLite conformance by default; full PostgreSQL conformance is opt-in via
+  `AILH_TEST_POSTGRES_PORT` against a dedicated fresh database);
+- `:ailh-persistence-domain-wiring` (owning-domain event/snapshot codecs,
+  redaction, durable outbox dispatch, idempotent publish/reconcile, retry,
+  dead-letter, inbox dedupe, restart recovery, and model-event delivery);
+- the architecture guard `persistence-database-drivers-are-confined-to-provider-packages`
+  ensuring no capability or shared-substrate source imports a database driver;
+- synchronized service/event/contract inventories (`./scripts/contract-matrix.sh
+  --check`) and documentation checks.

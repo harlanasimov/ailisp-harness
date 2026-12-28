@@ -38,7 +38,8 @@ Related documents:
 | Versioned definition descriptors | `ailh-definition-registry` | Tools, skills, workflow, agent lifecycle, orchestration, security | Registry lookup/validation, protocol conformance | `definition-descriptor-of`, `definition-registry-register` |
 | Shared IR contracts | `ailh-ir` | LLM, content, agent, tools, orchestration | Provider adapters, codecs, projections | `ailh-ir` public value types and validation |
 | Configuration schemas | `ailh-config` and owning domains | Each domain registers its schema/domain | Bootstrap host, management, CLI/profile validation | `register-default-config-domain`, schema validation and safe reader helpers |
-| Persistence codecs and snapshots | `ailh-persistence` and owning domains | Domain codec/snapshot registration | Session/persistence stores, recovery, export/import | `register-persistence-event-codec`, `register-persistence-snapshot-codec` |
+| Persistence codecs and snapshots | `ailh-persistence` and owning domains (`ailh-session`, `ailh-agent-runtime`, `ailh-workspace`, `ailh-task`, `ailh-content`, `ailh-orchestration`, `ailh-workflow`, `ailh-security`; governance when landed) | Owning-domain event codecs and aggregate snapshots (`session-state`, `workspace-state`, `task-state`, `artifact-state`, `security-audit-record`, agent/orchestration/workflow snapshots) | Session/persistence stores, durable outbox delivery, recovery, export/import | `register-persistence-event-codec`, `register-persistence-snapshot-codec`, explicit `register-*-persistence-codecs` registration functions |
+| Persistence provider/store and delivery contracts | `ailh-persistence`, shared `ailh-persistence-sql`, provider plugins `:provider/persistence-memory`/`:file`/`:postgres`/`:sqlite` | Persistence service and provider plugins | Domain stores, run manager/session/* capability consumers | `persistence-service`, `persistence-backend-provider`, `make-persistence-service`, `outbox-dispatcher`, `dispatch-outbox`, `make-outbox-dispatcher`, `pconf-check-*` conformance contracts |
 
 ## 3. Model, security, and execution contracts
 
@@ -92,6 +93,14 @@ Related documents:
 
 - `t/conformance/protocol-conformance-tests.lisp` — event codecs, definition
   registries, runtime protocol, and the end-to-end sample module.
+- `t/session/persistence-conformance-tests.lisp`,
+  `t/session/persistence-relational-provider-tests.lisp`,
+  `t/session/persistence-domain-wiring-tests.lisp`, and `t/recovery/` tests —
+  RFC-0015 provider protocol, migration, concurrency, outbox/idempotency,
+  lease/reconciliation, recovery-boundary, domain codec/snapshot, and durable
+  outbox delivery contracts.
+- `t/architecture/package-graph-tests.lisp` — database-driver confinement guard
+  (no capability/shared-substrate source imports SQLite/libpq/DBI drivers).
 - `t/agent/runtime-contracts-tests.lisp`, `t/workspace/domain-tests.lisp`,
   `t/task/domain-tests.lisp`, and `t/content/artifact-domain-tests.lisp` —
   RFC-0007/0009/0010 Run/Agent Definition/Context and Workspace/Task/Artifact

@@ -2307,3 +2307,50 @@
     (is (search "plugin-composition" cli))
     (is (search ":composition-incompatible" error-docs))
     (is (search "plugin-composition" error-docs))))
+
+(test persistence-rfc0015-exit-gate-status-and-synchronized-evidence
+  (let ((rfc-0015 (%m29-read-file "docs/rfcs/RFC-0015-persistence-event-recovery.md"))
+        (rfc-index (%m29-read-file "docs/rfcs/README.md"))
+        (roadmap (%m29-read-file "docs/roadmap.md"))
+        (backends (%m29-read-file "docs/persistence-backends.md"))
+        (contracts (%m29-read-file "docs/contract-inventory.md"))
+        (system-inventory (%m29-read-file "docs/all-plugin-system-inventory.md"))
+        (conformance (%m29-read-file "t/session/persistence-conformance-tests.lisp"))
+        (relational (%m29-read-file "t/session/persistence-relational-provider-tests.lisp")))
+    (is (search "| Status | Accepted |" rfc-0015))
+    (is (search "| Implementation | Refactored |" rfc-0015))
+    (is (search "| RFC-0015 | [RFC-0015](./RFC-0015-persistence-event-recovery.md) | Persistence and Event Sourcing Substrate | Accepted | Refactored |"
+                rfc-index))
+    (is (search "| RFC-0015 | Persistence and event sourcing substrate | Refactored |"
+                roadmap))
+    (is (search "### M38A — Persistence substrate convergence (RFC-0015) (refactored)"
+                roadmap))
+    (is (search "- [x] **Exit gate:** provider protocol and migration/concurrency/recovery"
+                roadmap))
+    (is (search "RFC-0015 is **Refactored** (M38A exit gate)" backends))
+    (is (search "Persistence provider/store and delivery contracts" contracts))
+    (dolist (package '("ailh-persistence-sql" "ailh-persistence-postgres"
+                       "ailh-persistence-sqlite" "ailh-recovery"))
+      (is (search (format nil "`~A`" package) system-inventory)
+          "system inventory must list RFC-0015 persistence module ~A" package))
+    (dolist (checker '("pconf-check-state-repository-contract"
+                       "pconf-check-event-store-contract"
+                       "pconf-check-checkpoint-store-contract"
+                       "pconf-check-checkpoint-storage-contract"
+                       "pconf-check-definition-snapshot-store-contract"
+                       "pconf-check-outbox-store-contract"
+                       "pconf-check-inbox-store-contract"
+                       "pconf-check-idempotency-store-contract"
+                       "pconf-check-runtime-lease-store-contract"
+                       "pconf-check-reconciliation-service-contract"
+                       "make-schema-migration-registry"
+                       "verify-applied-schema-migrations"
+                       "pconf-run-recovery-scenario"))
+      (is (search checker conformance)
+          "persistence conformance suite must cover ~A" checker))
+    (dolist (checker '("prp-check-provider-conformance"
+                       "prp-check-sql-schema-migration"
+                       "pconf-check-state-repository-contract"
+                       "pconf-check-runtime-lease-store-contract"))
+      (is (search checker relational)
+          "relational provider suite must cover ~A" checker))))

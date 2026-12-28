@@ -83,7 +83,7 @@ Related documents:
 
 | RFC | Existing owner boundary | Notes for future work |
 | --- | --- | --- |
-| RFC-0015 Persistence, event sourcing, recovery | `ailh-persistence` (`src/persistence/`) | Stores, event/snapshot registries, recovery, reconciliation, leases, and idempotency are stable; future relational backends implement the same protocols and conformance checkers; domain codecs stay with owning domains |
+| RFC-0015 Persistence, event sourcing, recovery | `ailh-persistence` (`src/persistence/`) | Stores, event/snapshot registries, transactional outbox/inbox dispatcher, reconciliation, leases, and idempotency are implemented/Refactored; `ailh-persistence-sql` provides the shared SQL substrate; PostgreSQL (`:provider/persistence-postgres`) and SQLite (`:provider/persistence-sqlite`) providers implement the same protocols and conformance checkers; domain codecs stay with owning domains |
 | RFC-0021 Workflow, planning, durable execution | `ailh-workflow` (`src/workflow/`) plus `ailh-orchestration` scheduling and `ailh-task` | Definitions, versioned DAG execution, projections, approvals, timers/signals, retries, and compensation are stable; future DSL (M41) expands to existing public APIs |
 | RFC-0022 Skills, tool discovery, capability marketplace | `ailh-skills` (`src/skills/`), `ailh-tools` (`src/tools/`), `ailh-integrations` (`src/integrations/`) | Definitions, catalogs, selection, and guarded tools are stable; external marketplace signing/trust and identity integration attach through future `ailh-identity`/`ailh-governance` and explicit approval, not core skill/tool internals |
 
