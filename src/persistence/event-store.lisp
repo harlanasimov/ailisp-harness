@@ -35,7 +35,13 @@
                  :reader persistent-event-causation-id)
    (correlation-id :initarg :correlation-id
                    :initform nil
-                   :reader persistent-event-correlation-id))
+                   :reader persistent-event-correlation-id)
+   (run-id :initarg :run-id
+           :initform nil
+           :reader persistent-event-run-id)
+   (task-id :initarg :task-id
+            :initform nil
+            :reader persistent-event-task-id))
   (:documentation "Append-only event record with aggregate sequence, schema version, payload, and idempotency key."))
 
 (defmethod initialize-instance :after ((event persistent-event) &key)
@@ -67,6 +73,11 @@
   (let ((created (persistent-event-created-at event)))
     (unless (or (null created) (realp created))
       (%invalid-event "Persistent event created-at must be NIL or a real.")))
+  (dolist (entry (list (cons (persistent-event-run-id event) "run-id")
+                       (cons (persistent-event-task-id event) "task-id")))
+    (unless (or (null (car entry)) (%valid-id-p (car entry)))
+      (%invalid-event
+       (format nil "Persistent event ~A must be NIL or a valid id." (cdr entry)))))
   (setf (slot-value event 'metadata)
         (copy-tree (persistent-event-metadata event))
         (slot-value event 'payload)
@@ -74,7 +85,8 @@
 
 (defun make-persistent-event (&key event-id aggregate-type aggregate-id event-type
                                    (schema-version 1) payload idempotency-key metadata
-                                   created-at causation-id correlation-id sequence)
+                                   created-at causation-id correlation-id sequence
+                                   run-id task-id)
   "Create a validated PERSISTENT-EVENT."
   (make-instance 'persistent-event
                  :event-id event-id
@@ -88,7 +100,9 @@
                  :metadata metadata
                  :created-at created-at
                  :causation-id causation-id
-                 :correlation-id correlation-id))
+                 :correlation-id correlation-id
+                 :run-id run-id
+                 :task-id task-id))
 
 (defun encode-persistent-event-payload (event &key (registry (current-persistence-codec-registry)))
   "Encode EVENT's payload using its registered event codec.
@@ -103,18 +117,119 @@ Signals INVALID-PERSISTENCE-CODEC when no codec is registered or encoding fails.
    (persistent-event-payload event)
    :version (persistent-event-schema-version event)))
 
+(defgeneric upcast-event (event-type from-version to-version payload)
+  (:documentation "Upcast PAYLOAD for EVENT-TYPE from FROM-VERSION to TO-VERSION.
+
+Implementations must be pure transformations: the committed event log is never
+rewritten and upcasters run only while reading or projecting. Signal
+EVENT-SCHEMA-INVALID when no upcaster exists."))
+
+(defmethod upcast-event (event-type from-version to-version payload)
+  (declare (ignore payload))
+  (error 'event-schema-invalid
+         :reason (format nil "No event upcaster for ~S from schema version ~S to ~S."
+                         event-type from-version to-version)))
+
+(defun upcast-event-payload (event-type payload from-version to-version)
+  "Apply the EVENT-TYPE upcaster chain from FROM-VERSION to TO-VERSION.
+
+Returns the transformed payload. FROM-VERSION must not exceed TO-VERSION."
+  (unless (and (integerp from-version) (plusp from-version))
+    (error 'event-schema-invalid
+           :reason (format nil "Invalid event schema version ~S for ~S." from-version event-type)))
+  (unless (and (integerp to-version) (plusp to-version))
+    (error 'event-schema-invalid
+           :reason (format nil "Invalid target event schema version ~S for ~S."
+                           to-version event-type)))
+  (when (> from-version to-version)
+    (error 'event-schema-invalid
+           :reason (format nil "Cannot downcast ~S from schema version ~D to ~D."
+                           event-type from-version to-version)))
+  (loop for version from from-version below to-version
+        do (setf payload (upcast-event event-type version (1+ version) payload))
+        finally (return payload)))
+
+(defun %event-codec-target-version (registry event-type schema-version target-version)
+  (cond
+    ((null target-version) schema-version)
+    ((eq target-version :latest)
+     (let ((codec (find-persistence-codec registry :event event-type)))
+       (and codec (persistence-codec-version codec))))
+    (t target-version)))
+
+(defun %decode-event-payload-at-version (registry event-type payload
+                                         schema-version resolved-version)
+  (when (> schema-version resolved-version)
+    (error 'event-schema-invalid
+           :reason (format nil "Stored schema version ~D for event ~S is newer than supported ~D."
+                           schema-version event-type resolved-version)))
+  (let* ((effective-payload
+           (if (= schema-version resolved-version)
+               payload
+               (upcast-event-payload event-type payload schema-version resolved-version)))
+         (decoded
+           (decode-registered-persistence-value
+            registry
+            :event
+            event-type
+            effective-payload
+            :version resolved-version)))
+    (values decoded resolved-version)))
+
 (defun decode-persistent-event-payload (event-type payload
                                         &key (schema-version 1)
+                                             target-version
                                              (registry (current-persistence-codec-registry)))
-  "Decode PAYLOAD for EVENT-TYPE/SCHEMA-VERSION using its registered codec.
+  "Decode PAYLOAD stored at SCHEMA-VERSION for EVENT-TYPE.
 
-Signals INVALID-PERSISTENCE-CODEC when no codec is registered or decoding fails."
-  (decode-registered-persistence-value
-   registry
-   :event
-   event-type
-   payload
-   :version schema-version))
+With TARGET-VERSION NIL (the default) the payload is upgraded to the newest
+registered codec when an upcaster chain is available; otherwise the codec for
+the stored SCHEMA-VERSION is used for backward-compatible historical
+inspection. With TARGET-VERSION given as an integer or :LATEST, upcasting is
+required and missing upcasters signal EVENT-SCHEMA-INVALID.
+Returns the decoded payload and the effective schema version as multiple values.
+Signals INVALID-PERSISTENCE-CODEC when no codec is registered or decoding
+fails, and EVENT-SCHEMA-INVALID when upcasting or version checks fail."
+  (unless (and (integerp schema-version) (plusp schema-version))
+    (error 'event-schema-invalid
+           :reason (format nil "Invalid stored schema version ~S for event ~S."
+                           schema-version event-type)))
+  (if (null target-version)
+      (let* ((latest-codec (find-persistence-codec registry :event event-type))
+             (latest-version (and latest-codec (persistence-codec-version latest-codec))))
+        (unless latest-version
+          (error 'invalid-persistence-codec
+                 :reason (format nil "No persistence codec registered for ~S/~S."
+                                 :event event-type)))
+        (when (> schema-version latest-version)
+          (error 'event-schema-invalid
+                 :reason (format nil "Stored schema version ~D for event ~S is newer than supported ~D."
+                                 schema-version event-type latest-version)))
+        (if (= schema-version latest-version)
+            (%decode-event-payload-at-version registry event-type payload
+                                              schema-version latest-version)
+            (handler-case
+                (%decode-event-payload-at-version registry event-type payload
+                                                  schema-version latest-version)
+              (event-schema-invalid (condition)
+                (if (find-persistence-codec registry :event event-type
+                                            :version schema-version)
+                    (%decode-event-payload-at-version registry event-type payload
+                                                      schema-version schema-version)
+                    (error condition))))))
+      (let ((resolved-version
+              (%event-codec-target-version registry event-type
+                                           schema-version target-version)))
+        (unless resolved-version
+          (error 'invalid-persistence-codec
+                 :reason (format nil "No persistence codec registered for ~S/~S version ~S."
+                                 :event event-type target-version)))
+        (when (> schema-version resolved-version)
+          (error 'event-schema-invalid
+                 :reason (format nil "Stored schema version ~D for event ~S is newer than supported ~D."
+                                 schema-version event-type resolved-version)))
+        (%decode-event-payload-at-version registry event-type payload
+                                          schema-version resolved-version))))
 
 (defun persistent-event-data (event &key (registry (current-persistence-codec-registry)))
   "Return a portable plist representation of EVENT."
@@ -130,29 +245,40 @@ Signals INVALID-PERSISTENCE-CODEC when no codec is registered or decoding fails.
         :metadata (copy-tree (persistent-event-metadata event))
         :created-at (persistent-event-created-at event)
         :causation-id (persistent-event-causation-id event)
-        :correlation-id (persistent-event-correlation-id event)))
+        :correlation-id (persistent-event-correlation-id event)
+        :run-id (persistent-event-run-id event)
+        :task-id (persistent-event-task-id event)))
 
-(defun persistent-event-from-data (data &key (registry (current-persistence-codec-registry)))
-  "Reconstruct a PERSISTENT-EVENT from portable DATA using registered event codecs."
+(defun persistent-event-from-data (data &key (registry (current-persistence-codec-registry))
+                                           target-version)
+  "Reconstruct a PERSISTENT-EVENT from portable DATA using registered event codecs.
+
+TARGET-VERSION behaves as in DECODE-PERSISTENT-EVENT-PAYLOAD: NIL decodes with
+the stored schema version codec; :LATEST or an integer applies upcasting."
   (unless (%proper-plist-p data)
     (error 'persistence-error :reason "Stored persistent event data must be a property list."))
   (let* ((event-type (getf data :event-type))
          (schema-version (getf data :schema-version 1)))
-    (make-persistent-event
-     :event-id (getf data :id)
-     :aggregate-type (getf data :aggregate-type)
-     :aggregate-id (getf data :aggregate-id)
-     :sequence (getf data :sequence)
-     :event-type event-type
-     :schema-version schema-version
-     :payload (decode-persistent-event-payload event-type (getf data :payload)
-                                              :schema-version schema-version
-                                              :registry registry)
-     :idempotency-key (getf data :idempotency-key)
-     :metadata (getf data :metadata)
-     :created-at (getf data :created-at)
-     :causation-id (getf data :causation-id)
-     :correlation-id (getf data :correlation-id))))
+    (multiple-value-bind (decoded-payload target-version)
+        (decode-persistent-event-payload event-type (getf data :payload)
+                                         :schema-version schema-version
+                                         :target-version target-version
+                                         :registry registry)
+      (make-persistent-event
+       :event-id (getf data :id)
+       :aggregate-type (getf data :aggregate-type)
+       :aggregate-id (getf data :aggregate-id)
+       :sequence (getf data :sequence)
+       :event-type event-type
+       :schema-version target-version
+       :payload decoded-payload
+       :idempotency-key (getf data :idempotency-key)
+       :metadata (getf data :metadata)
+       :created-at (getf data :created-at)
+       :causation-id (getf data :causation-id)
+       :correlation-id (getf data :correlation-id)
+       :run-id (getf data :run-id)
+       :task-id (getf data :task-id)))))
 
 (defun %persistent-event-from-data (data)
   (persistent-event-from-data data))
@@ -173,15 +299,29 @@ sequence."))
 (defgeneric get-event (store event-id)
   (:documentation "Return the event with EVENT-ID from STORE, or NIL."))
 
-(defgeneric query-events (store &key aggregate-type aggregate-id event-type
-                                  after-sequence limit idempotency-key)
+(defgeneric query-events (store &key aggregate-type aggregate-id run-id task-id
+                                  event-type after-sequence limit idempotency-key)
   (:documentation "Query events in deterministic aggregate/sequence order."))
 
 (defgeneric get-event-position (store aggregate-type aggregate-id)
   (:documentation "Return the latest sequence number for the aggregate, or 0."))
 
-(defgeneric replay-events (store aggregate-id &key aggregate-type from-sequence)
+(defgeneric replay-events (store aggregate-id &key aggregate-type from-sequence limit)
   (:documentation "Return events for AGGREGATE-ID with sequence >= FROM-SEQUENCE."))
+
+(defgeneric read-event-range (store aggregate-id &key aggregate-type from-sequence limit)
+  (:documentation "Read an ordered range of events for AGGREGATE-ID without executing them.
+
+This is the recovery-support replay primitive: it returns stored events only
+and never re-executes model requests, tool invocations, or external executions."))
+
+(defmethod read-event-range ((store event-store) aggregate-id
+                             &key aggregate-type from-sequence limit)
+  (query-events store
+                :aggregate-type aggregate-type
+                :aggregate-id aggregate-id
+                :after-sequence (when from-sequence (1- from-sequence))
+                :limit limit))
 
 (defgeneric verify-event-chain (store aggregate-id &key aggregate-type)
   (:documentation "Verify contiguous sequence numbers and return true, or signal EVENT-SEQUENCE-CONFLICT."))
@@ -260,12 +400,16 @@ sequence."))
   (with-lock ((%event-store-lock store))
     (values (gethash event-id (%event-store-by-id store)))))
 
-(defun %event-matches-query-p (event aggregate-type aggregate-id event-type
-                               after-sequence idempotency-key)
+(defun %event-matches-query-p (event aggregate-type aggregate-id run-id task-id
+                               event-type after-sequence idempotency-key)
   (and (or (null aggregate-type)
            (eq aggregate-type (persistent-event-aggregate-type event)))
        (or (null aggregate-id)
            (equal aggregate-id (persistent-event-aggregate-id event)))
+       (or (null run-id)
+           (equal run-id (persistent-event-run-id event)))
+       (or (null task-id)
+           (equal task-id (persistent-event-task-id event)))
        (or (null event-type)
            (eq event-type (persistent-event-event-type event)))
        (or (null after-sequence)
@@ -274,7 +418,7 @@ sequence."))
            (equal idempotency-key (persistent-event-idempotency-key event)))))
 
 (defmethod query-events ((store memory-event-store)
-                         &key aggregate-type aggregate-id event-type
+                         &key aggregate-type aggregate-id run-id task-id event-type
                            after-sequence limit idempotency-key)
   (with-lock ((%event-store-lock store))
     (let ((result '())
@@ -283,7 +427,8 @@ sequence."))
         (dolist (event (gethash agg-key (%event-store-aggregates store)))
           (when (and (or (null remaining) (plusp remaining))
                      (%event-matches-query-p event aggregate-type aggregate-id
-                                             event-type after-sequence idempotency-key))
+                                             run-id task-id event-type
+                                             after-sequence idempotency-key))
             (setf result (append result (list event)))
             (when remaining (decf remaining)))))
       result)))
@@ -295,11 +440,12 @@ sequence."))
       (if events (persistent-event-sequence (car (last events))) 0))))
 
 (defmethod replay-events ((store memory-event-store) aggregate-id
-                          &key aggregate-type from-sequence)
+                          &key aggregate-type from-sequence limit)
   (query-events store
                 :aggregate-type aggregate-type
                 :aggregate-id aggregate-id
-                :after-sequence (when from-sequence (1- from-sequence))))
+                :after-sequence (when from-sequence (1- from-sequence))
+                :limit limit))
 
 (defmethod verify-event-chain ((store memory-event-store) aggregate-id
                                &key aggregate-type)
@@ -397,12 +543,17 @@ inside normal session logs, preserving session file/format compatibility."))
     result))
 
 (defun %session-adapter-query (store aggregate-type aggregate-id event-type
-                               after-sequence limit idempotency-key)
+                               after-sequence limit idempotency-key
+                               run-id task-id)
   (let ((events (%session-adapter-events store aggregate-type aggregate-id))
         (result '())
         (remaining limit))
     (dolist (event events)
       (when (and (or (null remaining) (plusp remaining))
+                 (or (null run-id)
+                     (equal run-id (persistent-event-run-id event)))
+                 (or (null task-id)
+                     (equal task-id (persistent-event-task-id event)))
                  (or (null event-type)
                      (eq event-type (persistent-event-event-type event)))
                  (or (null after-sequence)
@@ -456,11 +607,11 @@ inside normal session logs, preserving session file/format compatibility."))
           :key #'persistent-event-id :test #'equal)))
 
 (defmethod query-events ((store session-event-store)
-                         &key aggregate-type aggregate-id event-type
+                         &key aggregate-type aggregate-id run-id task-id event-type
                            after-sequence limit idempotency-key)
   (with-lock ((%session-event-store-lock store))
     (%session-adapter-query store aggregate-type aggregate-id event-type
-                            after-sequence limit idempotency-key)))
+                            after-sequence limit idempotency-key run-id task-id)))
 
 (defmethod get-event-position ((store session-event-store) aggregate-type aggregate-id)
   (with-lock ((%session-event-store-lock store))
@@ -470,11 +621,12 @@ inside normal session logs, preserving session file/format compatibility."))
           0))))
 
 (defmethod replay-events ((store session-event-store) aggregate-id
-                          &key aggregate-type from-sequence)
+                          &key aggregate-type from-sequence limit)
   (query-events store
                 :aggregate-type aggregate-type
                 :aggregate-id aggregate-id
-                :after-sequence (when from-sequence (1- from-sequence))))
+                :after-sequence (when from-sequence (1- from-sequence))
+                :limit limit))
 
 (defmethod verify-event-chain ((store session-event-store) aggregate-id
                                &key aggregate-type)

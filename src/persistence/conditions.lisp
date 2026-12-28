@@ -142,12 +142,53 @@
                      (runtime-lease-lost-reason condition))))
   (:documentation "Signaled when a runtime attempts to heartbeat/release an expired or superseded lease epoch."))
 
-(define-condition recovery-error (persistence-error)
+(define-condition transaction-failed (persistence-error)
   ((reason :initarg :reason
-           :reader recovery-error-reason))
+           :reader transaction-failed-reason))
   (:report (lambda (condition stream)
-             (format stream "Recovery error: ~A" (recovery-error-reason condition))))
-  (:documentation "Signaled when recovery configuration or candidate processing is invalid."))
+             (format stream "Persistence transaction failed: ~A"
+                     (transaction-failed-reason condition))))
+  (:documentation "Signaled when a persistence transaction cannot commit."))
+
+(define-condition event-schema-invalid (invalid-persistent-event)
+  ((reason :initarg :reason
+           :reader event-schema-invalid-reason))
+  (:report (lambda (condition stream)
+             (format stream "Invalid event schema: ~A"
+                     (event-schema-invalid-reason condition))))
+  (:documentation "Signaled when an event payload cannot be validated, decoded, or upcast."))
+
+(define-condition event-replay-failed (persistence-error)
+  ((reason :initarg :reason
+           :reader event-replay-failed-reason))
+  (:report (lambda (condition stream)
+             (format stream "Event replay failed: ~A"
+                     (event-replay-failed-reason condition))))
+  (:documentation "Signaled when durable event replay cannot reconstruct state."))
+
+(define-condition definition-snapshot-missing (invalid-persistent-entity)
+  ((reason :initarg :reason
+           :reader definition-snapshot-missing-reason))
+  (:report (lambda (condition stream)
+             (format stream "Definition snapshot missing: ~A"
+                     (definition-snapshot-missing-reason condition))))
+  (:documentation "Signaled when a referenced immutable definition snapshot is absent."))
+
+(define-condition artifact-unavailable (persistence-error)
+  ((reason :initarg :reason
+           :reader artifact-unavailable-reason))
+  (:report (lambda (condition stream)
+             (format stream "Artifact unavailable: ~A"
+                     (artifact-unavailable-reason condition))))
+  (:documentation "Signaled when a persisted artifact reference cannot be resolved."))
+
+(define-condition invalid-persistence-migration (persistence-error)
+  ((reason :initarg :reason
+           :reader invalid-persistence-migration-reason))
+  (:report (lambda (condition stream)
+             (format stream "Invalid persistence migration: ~A"
+                     (invalid-persistence-migration-reason condition))))
+  (:documentation "Signaled when a schema migration registration, checksum, or application is invalid."))
 
 (define-condition persistence-codec-error (persistence-error)
   ((reason :initarg :reason

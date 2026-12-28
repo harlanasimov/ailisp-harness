@@ -48,7 +48,7 @@
   (:import-from #:ailh-orchestration-runtime-protocol
                 #:orchestration-session-state-for
                 #:orchestration-session-job-manager)
-  (:import-from #:ailh-persistence
+  (:import-from #:ailh-recovery
                 #:make-recovery-manager
                 #:initialize-recovery-manager
                 #:run-recovery-cycle

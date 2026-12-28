@@ -322,12 +322,12 @@ compatibility layer/migration plan before 1.0).
 Dependencies: M37A. Target release: 0.6.0. Prerequisite for RFC-0023 and
 RFC-0028.
 
-- [ ] **Persistence protocol convergence:** align `ailh-persistence` repository,
+- [x] **Persistence protocol convergence:** align `ailh-persistence` repository,
   event log, transactional outbox/inbox, idempotency, optimistic concurrency,
   schema versioning/upcasting, checkpoint payload/metadata storage, definition
   snapshots, runtime epoch/lease fencing, recovery-candidate queries, and
   reconciliation storage with RFC-0015; keep RFC-0028 semantic recovery out of
-  this module.
+  this module (moved to the baseline `ailh-recovery` module).
 - [ ] **Replaceable provider plugins:** implement PostgreSQL as the initial
   replaceable default persistence provider and an optional SQLite adapter as
   provider plugins over the persistence protocols; keep memory/file providers

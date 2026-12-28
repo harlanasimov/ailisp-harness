@@ -11,7 +11,7 @@
     (dolist (name '("ailh-platform" "ailh-kernel" "ailh-foundation" "ailh-boot" "ailh-example" "ailh-llm" "ailh-llm-providers"
                     "ailh-content" "ailh-security" "ailh-execution-core" "ailh-tools" "ailh-execution-adapters" "ailh-builtins"
                     "ailh-agent-protocol" "ailh-agent-codec" "ailh-context" "ailh-context-bridge"
-                    "ailh-persistence" "ailh-session" "ailh-workspace" "ailh-task" "ailh-agent-runtime" "ailh-orchestration" "ailh-orchestration-runtime-protocol" "ailh-orchestration-runtime" "ailh-skills" "ailh-workflow"
+                    "ailh-persistence" "ailh-recovery" "ailh-session" "ailh-workspace" "ailh-task" "ailh-agent-runtime" "ailh-orchestration" "ailh-orchestration-runtime-protocol" "ailh-orchestration-runtime" "ailh-skills" "ailh-workflow"
                     "ailh-integrations" "ailh-observability" "ailh-management"
                     "ailh-control" "ailh-application" "ailh-services" "ailh-protocols" "ailh-cli"
                     "ailh-product" "ailh-plugin-hello" "ailh-tests"))

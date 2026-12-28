@@ -91,6 +91,23 @@
   (with-lock ((%persistence-service-lock service))
     (funcall function)))
 
+(defmethod find-incomplete-executions ((service persistence-service)
+                                       &key owner kind
+                                         (statuses +incomplete-execution-statuses+)
+                                         limit)
+  (let ((results '()))
+    (with-lock ((%persistence-service-lock service))
+      (dolist (key (%persistence-service-repository-order service))
+        (let ((repository (gethash key (%persistence-service-repositories service))))
+          (when repository
+            (setf results
+                  (append results
+                          (find-incomplete-executions
+                           repository :owner owner :kind kind :statuses statuses)))))))
+    (if limit
+        (subseq results 0 (min limit (length results)))
+        results)))
+
 ;;; Internal raw restore hooks used for rollback in commit-state-transition
 
 (defgeneric %repository-restore (repository id previous))

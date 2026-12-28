@@ -124,7 +124,7 @@
         (%run-all-plugin-boundary-check nil)
       (is (= 0 code))
       (is (string= "" error-output))
-      (is (search "Roles: protocol=11 host/application=7 core=21 protocol/provider=2 plugin=1"
+      (is (search "Roles: protocol=11 host/application=7 core=22 protocol/provider=2 plugin=1"
                   output))
       (is (search "Host allowlist: 7 reviewed packages" output))
       (is (search "Host core plugin exceptions: none" output))

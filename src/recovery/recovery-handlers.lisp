@@ -1,4 +1,4 @@
-(in-package #:ailh-persistence)
+(in-package #:ailh-recovery)
 
 ;;; Applying recovery
 
@@ -166,7 +166,7 @@
   (let* ((service (recovery-manager-reconciliation-service manager))
          (record (and service (find-side-effect-record service execution-id))))
     (unless service
-      (%persistent-error 'recovery-error "Recovery manager has no reconciliation service."))
+      (%recovery-error "Recovery manager has no reconciliation service."))
     (unless record
       (return-from reconcile-external-execution
         (make-recovery-result

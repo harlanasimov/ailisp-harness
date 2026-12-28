@@ -566,10 +566,229 @@
       (signals invalid-session-query
         (session-fork backend source-id source-id)))))
 
+(defun pconf-check-checkpoint-storage-contract (store)
+  (let* ((id "pconf-storage-checkpoint")
+         (owner "pconf-storage-owner")
+         (payload (list :messages '((:role "user" :content "hi")) :step 7))
+         (checkpoint (make-agent-checkpoint
+                      :id id :run-id owner :sequence-no 1
+                      :payload payload)))
+    (signals checkpoint-invalid
+      (store-checkpoint-metadata store checkpoint))
+    (let ((hash (store-checkpoint-payload store id payload)))
+      (is (string= hash (checkpoint-payload-hash checkpoint)))
+      (store-checkpoint-metadata store checkpoint)
+      (is (null (checkpoint-payload checkpoint))
+          "Stored metadata must not embed the payload copy.")
+      (is (equal payload (load-checkpoint-payload store id)))
+      (let ((metadata (load-checkpoint-metadata store id)))
+        (is (string= hash (checkpoint-payload-hash metadata)))
+        (is (equal owner (checkpoint-owner-id metadata)))
+        (is (eq :agent-run (checkpoint-owner-type metadata)))
+        (is (equal id (checkpoint-id (first (list-checkpoint-metadata store owner))))))
+      (is (eq t (verify-checkpoint-integrity store id)))
+      (is (= 1 (length (list-checkpoint-metadata store owner :limit 1))))
+      (signals checkpoint-invalid
+        (store-checkpoint-metadata
+         store
+         (make-agent-checkpoint
+          :id "pconf-storage-mismatch" :run-id owner :sequence-no 2
+          :payload (list :step 8))))
+      (store-checkpoint-payload store "pconf-storage-mismatch" (list :step 8))
+      (signals checkpoint-invalid
+        (store-checkpoint-metadata
+         store
+         (make-agent-checkpoint
+          :id "pconf-storage-mismatch" :run-id owner :sequence-no 2
+          :payload-hash (persistence-digest (list :other))
+          :payload (list :step 8))))
+      (let ((invalidated (mark-checkpoint-invalid store id "corrupted")))
+        (is (eq :invalidated (checkpoint-status invalidated)))
+        (signals checkpoint-invalid (verify-checkpoint-integrity store id)))
+      (let ((expired (make-agent-checkpoint
+                      :id "pconf-storage-expired" :run-id owner :sequence-no 3
+                      :payload (list :step 9))))
+        (store-checkpoint-payload store (checkpoint-id expired)
+                                  (checkpoint-payload expired))
+        (store-checkpoint-metadata store expired))
+      (is (>= (delete-expired-checkpoints
+               store :before (+ (persistence-now) 3600))
+              2))
+      (signals checkpoint-invalid (load-checkpoint-metadata store id))
+      (signals checkpoint-invalid (load-checkpoint-payload store id)))))
+
+(defmethod upcast-event ((event-type (eql :pconf-upcast))
+                         from-version to-version payload)
+  (if (and (= from-version 1) (= to-version 2))
+      (list :new (getf payload :old))
+      (error 'event-schema-invalid
+             :reason "Unsupported pconf upcast.")))
+
+(test persistence-rfc0015-upcasting-and-recovery-primitives
+  (let ((registry (make-persistence-codec-registry)))
+    (with-persistence-codec-registry (registry)
+      (register-persistence-event-codec
+       registry :type :pconf-upcast :version 1
+       :encoder #'identity :decoder (lambda (payload) (list :v1 payload)))
+      (register-persistence-event-codec
+       registry :type :pconf-upcast :version 2
+       :encoder #'identity :decoder (lambda (payload) (list :v2 payload)))
+      (register-persistence-event-codec
+       registry :type :pconf-no-upcaster :version 1
+       :encoder #'identity :decoder #'identity)
+      (register-persistence-event-codec
+       registry :type :pconf-no-upcaster :version 2
+       :encoder #'identity :decoder #'identity)
+      (is (equal '(:new 1)
+                 (upcast-event-payload :pconf-upcast '(:old 1) 1 2)))
+      (is (equal '(:old 1)
+                 (upcast-event-payload :pconf-upcast '(:old 1) 1 1)))
+      (multiple-value-bind (decoded target)
+          (decode-persistent-event-payload :pconf-upcast '(:old 1)
+                                           :schema-version 1 :target-version :latest
+                                           :registry registry)
+        (is (equal '(:v2 (:new 1)) decoded))
+        (is (= 2 target)))
+      (multiple-value-bind (decoded target)
+          (decode-persistent-event-payload :pconf-upcast '(:old 5)
+                                           :schema-version 1 :registry registry)
+        (is (equal '(:v2 (:new 5)) decoded))
+        (is (= 2 target)))
+      (let ((event (persistent-event-from-data
+                    (list :id "pconf-upcast-event" :aggregate-type :task
+                          :aggregate-id "pconf-upcast-aggregate" :sequence 1
+                          :event-type :pconf-upcast :schema-version 1
+                          :payload '(:old 42))
+                    :target-version :latest :registry registry)))
+        (is (= 2 (persistent-event-schema-version event)))
+        (is (equal '(:v2 (:new 42)) (persistent-event-payload event))))
+      (signals event-schema-invalid
+        (decode-persistent-event-payload :pconf-no-upcaster '(:x 1)
+                                         :schema-version 1 :target-version :latest
+                                         :registry registry))
+      (signals event-schema-invalid
+        (decode-persistent-event-payload :pconf-upcast '(:old 1)
+                                         :schema-version 3 :target-version :latest
+                                         :registry registry))
+      (signals invalid-persistence-codec
+        (decode-persistent-event-payload :pconf-unregistered '(:x 1)
+                                         :registry registry))))
+  (let* ((store (make-memory-event-store))
+         (aggregate "pconf-range-aggregate"))
+    (dolist (index '(1 2 3))
+      (append-event
+       store
+       (make-persistent-event :event-id (format nil "pconf-range-~D" index)
+                              :aggregate-type :task :aggregate-id aggregate
+                              :event-type :created :payload (list :index index))))
+    (is (= 3 (length (read-event-range store aggregate :aggregate-type :task))))
+    (let ((range (read-event-range store aggregate :aggregate-type :task
+                                               :from-sequence 2 :limit 1)))
+      (is (= 1 (length range)))
+      (is (= 2 (persistent-event-sequence (first range)))))
+    (is (= 1 (length (replay-events store aggregate :aggregate-type :task
+                                                    :from-sequence 3))))
+    (append-event
+     store
+     (make-persistent-event :event-id "pconf-range-linked"
+                            :aggregate-type :task :aggregate-id "pconf-linked-aggregate"
+                            :event-type :created :payload (list :linked t)
+                            :run-id "pconf-run-ref" :task-id "pconf-task-ref"))
+    (is (= 1 (length (query-events store :run-id "pconf-run-ref"))))
+    (is (= 1 (length (query-events store :task-id "pconf-task-ref"))))
+    (is (= 1 (length (read-event-range store "pconf-linked-aggregate"
+                                       :aggregate-type :task)))))
+  (let* ((repository (make-memory-state-repository))
+         (running (make-persistent-record
+                   :id "pconf-candidate-running" :kind :task
+                   :payload (list :status :running :owner "runtime-a")))
+         (completed (make-persistent-record
+                     :id "pconf-candidate-completed" :kind :task
+                     :payload (list :status :completed :owner "runtime-a")))
+         (workflow (make-persistent-record
+                    :id "pconf-candidate-workflow" :kind :workflow
+                    :payload (list :status :queued :runtime-id "runtime-b"))))
+    (repository-save repository running)
+    (repository-save repository completed)
+    (repository-save repository workflow)
+    (let ((candidates (find-incomplete-executions repository)))
+      (is (= 2 (length candidates)))
+      (is (null (find "pconf-candidate-completed" candidates
+                      :key #'entity-id :test #'equal))))
+    (is (= 1 (length (find-incomplete-executions repository :kind :workflow))))
+    (is (= 1 (length (find-incomplete-executions repository :owner "runtime-a"))))
+    (is (= 1 (length (find-incomplete-executions repository :limit 1)))))
+  (let ((service (make-reconciliation-service)))
+    (let ((record (record-reconciliation-required
+                   service "pconf-unknown-execution"
+                   (list :reason :timeout :execution-id "pconf-unknown-execution"))))
+      (is (eq :indeterminate (side-effect-record-status record)))
+      (is (side-effect-record-reconciliation-required-p record))
+      (is (equal :timeout (getf (side-effect-record-evidence record) :reason)))
+      (is (= 1 (length (unresolved-side-effects service))))
+      (is (eq record (record-reconciliation-required
+                      service "pconf-unknown-execution" (list :reason :still-unknown)))
+          "Reconciliation-required recording must be idempotent by execution id.")))
+  (let ((store (make-memory-runtime-lease-store)))
+    (let ((lease (acquire-runtime-lease store "pconf-lease-runtime"
+                                        1 :ttl 10 :now 0)))
+      (is (= 1 (runtime-lease-epoch lease)))
+      (is (= 10 (runtime-lease-expires-at lease)))
+      (signals runtime-lease-conflict
+        (acquire-runtime-lease store "pconf-lease-runtime"
+                               :epoch 2 :ttl 10 :now 5))
+      (let ((renewed (renew-runtime-lease store "pconf-lease-runtime" 1
+                                          :ttl 5 :now 5)))
+        (is (= 10 (runtime-lease-expires-at renewed))))
+      (release-runtime-lease store "pconf-lease-runtime" 1 :now 6)
+      (signals runtime-lease-conflict
+        (acquire-runtime-lease store "pconf-lease-runtime"
+                               :epoch 1 :ttl 10 :now 7))
+      (is (= 2 (runtime-lease-epoch
+                (acquire-runtime-lease store "pconf-lease-runtime"
+                                       :epoch 2 :ttl 10 :now 7))))))
+  (let ((registry (make-schema-migration-registry)))
+    (let ((m1 (make-schema-migration
+               :version "001-initial"
+               :checksum (schema-migration-checksum-for "001-initial")
+               :up (lambda () :applied-1)))
+          (m2 (make-schema-migration
+               :version "002-more"
+               :checksum (schema-migration-checksum-for "002-more")
+               :up (lambda () :applied-2))))
+      (is (eq m1 (register-schema-migration registry m1)))
+      (is (eq m2 (register-schema-migration registry m2)))
+      (signals invalid-persistence-migration
+        (register-schema-migration registry
+                                   (make-schema-migration
+                                    :version "001-initial"
+                                    :checksum (schema-migration-checksum-for "nope")
+                                    :up (lambda () :nope))))
+      (is (eq m1 (find-schema-migration registry "001-initial")))
+      (is (equal (list "001-initial" "002-more")
+                 (mapcar #'schema-migration-version
+                         (list-schema-migrations registry))))
+      (is (equal (list "002-more")
+                 (mapcar #'schema-migration-version
+                         (pending-schema-migrations registry '("001-initial")))))
+      (is (eq t (verify-applied-schema-migrations
+                 registry
+                 (list (list :version "001-initial"
+                             :checksum (schema-migration-checksum-for "001-initial"))))))
+      (signals invalid-persistence-migration
+        (verify-applied-schema-migrations
+         registry
+         (list (list :version "001-initial" :checksum "changed"))))
+      (signals invalid-persistence-migration
+        (verify-applied-schema-migrations
+         registry
+         (list (list :version "999-missing" :checksum "unknown")))))))
+
 (test persistence-conformance-memory-backends
   (pconf-check-state-repository-contract (make-memory-state-repository))
   (pconf-check-event-store-contract (make-memory-event-store))
   (pconf-check-checkpoint-store-contract (make-memory-checkpoint-store))
+  (pconf-check-checkpoint-storage-contract (make-memory-checkpoint-store))
   (pconf-check-definition-snapshot-store-contract
    (make-memory-definition-snapshot-store))
   (pconf-check-outbox-store-contract (make-memory-outbox-store))
@@ -603,6 +822,9 @@
         (is (eq :invalidated
                 (checkpoint-status
                  (load-checkpoint reopened "checkpoint-pconf-checkpoint-run-2")))))
+      (pconf-check-checkpoint-storage-contract
+       (make-file-checkpoint-store
+        :directory (merge-pathnames "checkpoint-storage/" directory)))
       (pconf-check-definition-snapshot-store-contract
        (make-file-definition-snapshot-store :directory definition-dir))
       (let ((reopened (make-file-definition-snapshot-store :directory definition-dir)))

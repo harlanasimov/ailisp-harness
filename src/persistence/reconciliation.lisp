@@ -62,6 +62,12 @@
 (defgeneric record-side-effect-result (service id &key status result evidence)
   (:documentation "Record a known side-effect result/failure for an existing intent."))
 
+(defgeneric record-reconciliation-required (service execution-id details)
+  (:documentation "Persist that EXECUTION-ID has an unknown/reconciliation-required outcome.
+
+DETAILS is a property list stored as evidence. Persistence only records the
+indeterminate marker; deciding how to reconcile belongs to RFC-0028/RFC-0012."))
+
 (defgeneric find-side-effect-record (service id)
   (:documentation "Return a side-effect record by id or idempotency key, or NIL."))
 
@@ -71,14 +77,10 @@
 (defgeneric unresolved-side-effects (service)
   (:documentation "Return records whose outcome is still intent/indeterminate."))
 
-(defgeneric reconcile-side-effect (service id evidence)
-  (:documentation "Reconcile side effect ID using EVIDENCE; return (values record decision)."))
-
-(defgeneric reconciliation-decision (service id &key evidence)
-  (:documentation "Return the recovery decision keyword for side effect ID using evidence."))
-
-(defgeneric reconcile-external-execution (manager execution-id)
-  (:documentation "Reconcile an external execution through MANAGER's reconciliation service."))
+(defun side-effect-record-reconciliation-required-p (record)
+  "Return true when RECORD still needs reconciliation (intent or indeterminate)."
+  (check-type record side-effect-record)
+  (member (side-effect-record-status record) '(:intent :indeterminate) :test #'eq))
 
 (defmethod record-side-effect-intent ((service reconciliation-service)
                                       &key id idempotency-key tool-call-id
@@ -120,7 +122,8 @@
 
 (defmethod record-side-effect-result ((service reconciliation-service) id
                                       &key (status :completed) result evidence)
-  (unless (member status '(:completed :failed :indeterminate :manual :reconciled) :test #'eq)
+  (unless (member status '(:completed :failed :retry-safe :indeterminate :manual :reconciled)
+                  :test #'eq)
     (%persistent-error 'invalid-persistent-entity
                        (format nil "Invalid side-effect result status ~S." status)))
   (with-lock ((%reconciliation-lock service))
@@ -153,48 +156,21 @@
                              '(:intent :indeterminate) :test #'eq))
                    (%side-effect-records-unlocked service nil nil))))
 
-(defun %evidence-observed-status (evidence)
-  (when (%proper-plist-p evidence)
-    (or (getf evidence :observed-status)
-        (getf evidence :status)
-        (getf evidence :external-status))))
-
-(defun %decision-for-observed-status (observed)
-  (case observed
-    ((:completed :succeeded :success) :resume)
-    ((:not-executed :not-started :absent) :retry)
-    ((:failed :error :cancelled) :retry)
-    ((:running :pending :unknown :indeterminate) :reconcile)
-    ((:manual) :manual)
-    (otherwise :reconcile)))
-
-(defmethod reconciliation-decision ((service reconciliation-service) id
-                                    &key evidence)
-  (let* ((record (%find-side-effect service id))
-         (effective-evidence (or evidence (side-effect-record-evidence record))))
-    (%decision-for-observed-status (%evidence-observed-status effective-evidence))))
-
-(defmethod reconcile-side-effect ((service reconciliation-service) id evidence)
-  (when (and evidence (not (%proper-plist-p evidence)))
+(defmethod record-reconciliation-required ((service reconciliation-service)
+                                           execution-id details)
+  (unless (or (null details) (%proper-plist-p details))
     (%persistent-error 'invalid-persistent-entity
-                       "Reconciliation evidence must be a property list."))
-  (let ((decision (%decision-for-observed-status (%evidence-observed-status evidence))))
-    (with-lock ((%reconciliation-lock service))
-      (let ((record (%find-side-effect service id)))
-        (setf (side-effect-record-evidence record) (copy-tree evidence)
-              (side-effect-record-updated-at record) (persistence-now))
-        (case decision
-          (:resume
-           (setf (side-effect-record-status record) :completed
-                 (side-effect-record-result record) (getf evidence :result)))
-          (:retry
-           (setf (side-effect-record-status record) :retry-safe
-                 (side-effect-record-result record) nil))
-          (:manual
-           (setf (side-effect-record-status record) :manual))
-          (otherwise
-           (setf (side-effect-record-status record) :indeterminate)))
-        (values record decision)))))
+                       "Reconciliation-required details must be a property list."))
+  (let ((record (find-side-effect-record service execution-id)))
+    (unless record
+      (setf record (record-side-effect-intent
+                    service
+                    :id execution-id
+                    :evidence details)))
+    (record-side-effect-result service
+                               (side-effect-record-id record)
+                               :status :indeterminate
+                               :evidence details)))
 
 
 ;;; File-backed reconciliation service
@@ -297,7 +273,8 @@
 
 (defmethod record-side-effect-result ((service file-reconciliation-service) id
                                       &key (status :completed) result evidence)
-  (unless (member status '(:completed :failed :indeterminate :manual :reconciled) :test #'eq)
+  (unless (member status '(:completed :failed :retry-safe :indeterminate :manual :reconciled)
+                  :test #'eq)
     (%persistent-error 'invalid-persistent-entity
                        (format nil "Invalid side-effect result status ~S." status)))
   (with-lock ((%reconciliation-lock service))
@@ -337,32 +314,3 @@
                      (member (side-effect-record-status record)
                              '(:intent :indeterminate) :test #'eq))
                    (%file-side-effect-records-filtered service nil nil))))
-
-(defmethod reconciliation-decision ((service file-reconciliation-service) id
-                                    &key evidence)
-  (let* ((record (%file-reconciliation-find-or-error service id))
-         (effective-evidence (or evidence (side-effect-record-evidence record))))
-    (%decision-for-observed-status (%evidence-observed-status effective-evidence))))
-
-(defmethod reconcile-side-effect ((service file-reconciliation-service) id evidence)
-  (when (and evidence (not (%proper-plist-p evidence)))
-    (%persistent-error 'invalid-persistent-entity
-                       "Reconciliation evidence must be a property list."))
-  (let ((decision (%decision-for-observed-status (%evidence-observed-status evidence))))
-    (with-lock ((%reconciliation-lock service))
-      (let ((record (%file-reconciliation-find-or-error service id)))
-        (setf (side-effect-record-evidence record) (copy-tree evidence)
-              (side-effect-record-updated-at record) (persistence-now))
-        (case decision
-          (:resume
-           (setf (side-effect-record-status record) :completed
-                 (side-effect-record-result record) (getf evidence :result)))
-          (:retry
-           (setf (side-effect-record-status record) :retry-safe
-                 (side-effect-record-result record) nil))
-          (:manual
-           (setf (side-effect-record-status record) :manual))
-          (otherwise
-           (setf (side-effect-record-status record) :indeterminate)))
-        (%file-reconciliation-save service record)
-        (values record decision)))))

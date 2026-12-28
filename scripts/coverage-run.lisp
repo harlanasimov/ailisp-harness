@@ -30,6 +30,7 @@
                       "ailh-context"
                       "ailh-context-bridge"
                       "ailh-persistence"
+                      "ailh-recovery"
                       "ailh-session"
                       "ailh-workspace"
                       "ailh-task"

@@ -427,8 +427,7 @@
    "ailh-persistence" :implementation-systems nil :provider-plugin :core/persistence
    :required-services (:persistence-backend-provider) :optional-services nil
    :consumer-systems
-   ("ailh-agent-runtime" "ailh-application" "ailh-orchestration" "ailh-session"
-    "ailh-workflow")
+   ("ailh-agent-runtime" "ailh-orchestration" "ailh-session" "ailh-workflow")
    :composition-systems nil :events
    (:kernel/service-available :kernel/service-unavailable :kernel/service-rebound)
    :protected t :permissions (:session-persistence) :notes

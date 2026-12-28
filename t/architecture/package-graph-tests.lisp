@@ -78,7 +78,7 @@
                  "ailh-example" "ailh-execution-core" "ailh-integrations" "ailh-llm"
                  "ailh-llm-providers" "ailh-observability"
                  "ailh-orchestration" "ailh-orchestration-runtime"
-                 "ailh-orchestration-runtime-protocol" "ailh-persistence" "ailh-security"
+                 "ailh-orchestration-runtime-protocol" "ailh-persistence" "ailh-recovery" "ailh-security"
                  "ailh-session" "ailh-skills" "ailh-tools" "ailh-task" "ailh-workspace"
                  "ailh-workflow")
     (:application "ailh-application" "ailh-boot" "ailh-control"

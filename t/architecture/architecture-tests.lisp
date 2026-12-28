@@ -545,10 +545,7 @@
                   "src/persistence/delivery.lisp"
                   "src/persistence/idempotency.lisp"
                   "src/persistence/reconciliation.lisp"
-                  "src/persistence/service.lisp"
-                  "src/persistence/recovery.lisp"
-                  "src/persistence/recovery-scan.lisp"
-                  "src/persistence/recovery-handlers.lisp"))
+                  "src/persistence/service.lisp"))
     (let ((source (%m29-read-file path)))
       (is (not (search "ailh-control:" source))
           "persistence reaches control layer in ~A" path)
@@ -562,11 +559,11 @@
           "persistence reaches agent runtime layer in ~A" path)))
   (let ((event-source (%m29-read-file "src/persistence/event-store.lisp"))
         (service-source (%m29-read-file "src/persistence/service.lisp"))
-        (recovery-source (%m29-read-file "src/persistence/recovery.lisp"))
+        (recovery-source (%m29-read-file "src/recovery/recovery.lisp"))
         (recovery-scan-source
-          (%m29-read-file "src/persistence/recovery-scan.lisp"))
+          (%m29-read-file "src/recovery/recovery-scan.lisp"))
         (recovery-handlers-source
-          (%m29-read-file "src/persistence/recovery-handlers.lisp"))
+          (%m29-read-file "src/recovery/recovery-handlers.lisp"))
         (bridge-source (%m29-read-file "src/session/persistence-bridge.lisp"))
         (app-recovery-source
           (%m29-read-file "src/services/application-recovery.lisp")))
@@ -589,19 +586,37 @@
     (is (search "reconcile-external-execution" recovery-handlers-source))
     (is (search "application-service-recovery" app-recovery-source)))
   (dolist (symbol-name '("APPEND-EVENT" "QUERY-EVENTS" "REPLAY-EVENTS"
+                         "READ-EVENT-RANGE" "UPCAST-EVENT" "UPCAST-EVENT-PAYLOAD"
                          "VERIFY-EVENT-CHAIN" "GET-EVENT-POSITION"
-                         "CREATE-CHECKPOINT" "LATEST-CHECKPOINT"
-                         "RESTORE-CHECKPOINT" "INVALIDATE-CHECKPOINT"
+                         "STORE-CHECKPOINT-PAYLOAD" "STORE-CHECKPOINT-METADATA"
+                         "LOAD-CHECKPOINT-PAYLOAD" "LOAD-CHECKPOINT-METADATA"
+                         "LIST-CHECKPOINT-METADATA" "VERIFY-CHECKPOINT-INTEGRITY"
+                         "MARK-CHECKPOINT-INVALID" "DELETE-EXPIRED-CHECKPOINTS"
                          "CREATE-DEFINITION-SNAPSHOT" "VERIFY-DEFINITION-SNAPSHOT"
                          "ENQUEUE-OUTBOX" "INBOX-PROCESS-ONCE"
-                         "CALL-WITH-IDEMPOTENCY" "RECONCILE-SIDE-EFFECT"
+                         "CALL-WITH-IDEMPOTENCY" "RECORD-RECONCILIATION-REQUIRED"
+                         "FIND-INCOMPLETE-EXECUTIONS"
                          "ACQUIRE-RUNTIME-LEASE" "RENEW-RUNTIME-LEASE"
                          "RELEASE-RUNTIME-LEASE" "CALL-WITH-TRANSACTION"
-                         "COMMIT-STATE-TRANSITION" "SCAN-INCOMPLETE-RUNS"
-                         "RECOVER-AGENT-RUN" "RECOVER-TASK" "RECOVER-WORKFLOW"
-                         "RECOVER-APPROVAL" "RECONCILE-EXTERNAL-EXECUTION"
-                         "RUN-RECOVERY-CYCLE" "RECOVERY-STATUS"))
+                         "COMMIT-STATE-TRANSITION"))
     (is (symbolp (find-symbol symbol-name :ailh-persistence))))
+  (dolist (symbol-name '("CREATE-CHECKPOINT" "LATEST-CHECKPOINT"
+                         "RESTORE-CHECKPOINT" "INVALIDATE-CHECKPOINT"
+                         "RECONCILE-SIDE-EFFECT" "RECONCILIATION-DECISION"
+                         "SCAN-INCOMPLETE-RUNS" "RECOVER-AGENT-RUN"
+                         "RECOVER-TASK" "RECOVER-WORKFLOW" "RECOVER-APPROVAL"
+                         "RECONCILE-EXTERNAL-EXECUTION" "RUN-RECOVERY-CYCLE"
+                         "RECOVERY-STATUS"))
+    (is (symbolp (find-symbol symbol-name :ailh-recovery))))
+  (dolist (symbol-name '("RECOVERY-MANAGER" "MAKE-RECOVERY-MANAGER"
+                         "RUN-RECOVERY-CYCLE" "CREATE-CHECKPOINT"
+                         "RESTORE-CHECKPOINT"))
+    (multiple-value-bind (symbol status)
+        (find-symbol symbol-name :ailh-persistence)
+      (declare (ignore symbol))
+      (is (not (eq :external status))
+          "RFC-0028 semantic recovery symbol ~A must not be exported by ailh-persistence"
+          symbol-name)))
   (is (symbolp (find-symbol "APPLICATION-SERVICE-RECOVERY"
                             :ailh-services))))
 
@@ -1475,14 +1490,17 @@
          (persistence-asd
            (uiop:read-file-string
             (merge-pathnames "ailh-persistence.asd" root)))
+         (recovery-asd
+           (uiop:read-file-string
+            (merge-pathnames "ailh-recovery.asd" root)))
          (integrations-asd
            (uiop:read-file-string
             (merge-pathnames "ailh-integrations.asd" root)))
-         (recovery-source (%m29-read-file "src/persistence/recovery.lisp"))
+         (recovery-source (%m29-read-file "src/recovery/recovery.lisp"))
          (recovery-scan
-           (%m29-read-file "src/persistence/recovery-scan.lisp"))
+           (%m29-read-file "src/recovery/recovery-scan.lisp"))
          (recovery-handlers
-           (%m29-read-file "src/persistence/recovery-handlers.lisp"))
+           (%m29-read-file "src/recovery/recovery-handlers.lisp"))
          (mcp-client-source
            (%m29-read-file "src/integrations/mcp-client.lisp"))
          (mcp-handlers
@@ -1491,9 +1509,9 @@
            (%m29-read-file "src/integrations/mcp-client-transport.lisp"))
          (mcp-requests
            (%m29-read-file "src/integrations/mcp-client-requests.lisp")))
-    (dolist (path '("src/persistence/recovery.lisp"
-                    "src/persistence/recovery-scan.lisp"
-                    "src/persistence/recovery-handlers.lisp"
+    (dolist (path '("src/recovery/recovery.lisp"
+                    "src/recovery/recovery-scan.lisp"
+                    "src/recovery/recovery-handlers.lisp"
                     "src/integrations/mcp-client.lisp"
                     "src/integrations/mcp-client-handlers.lisp"
                     "src/integrations/mcp-client-transport.lisp"
@@ -1502,11 +1520,13 @@
           "missing responsibility-split source ~A" path)
       (is (<= (%m29-file-line-count path) 1000)
           "responsibility-split source ~A is oversized" path))
-    (let ((recovery-index (search "(:file \"recovery\")" persistence-asd))
+    (is (not (search "(:file \"recovery\")" persistence-asd))
+        "ailh-persistence must not contain RFC-0028 recovery components")
+    (let ((recovery-index (search "(:file \"recovery\")" recovery-asd))
           (recovery-scan-index
-            (search "(:file \"recovery-scan\")" persistence-asd))
+            (search "(:file \"recovery-scan\")" recovery-asd))
           (recovery-handlers-index
-            (search "(:file \"recovery-handlers\")" persistence-asd)))
+            (search "(:file \"recovery-handlers\")" recovery-asd)))
       (is (not (null recovery-index)))
       (is (> recovery-scan-index recovery-index))
       (is (> recovery-handlers-index recovery-scan-index)))

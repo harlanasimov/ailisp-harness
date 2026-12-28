@@ -30,7 +30,7 @@
                 #:platform-now
                 #:current-platform
                 #:platform-sync-file)
-  (:documentation "Persistence protocol: state/event/checkpoint/definition stores, outbox/inbox, idempotency, reconciliation, runtime leases, startup recovery, and adapter protocols. Depends only on kernel/platform layers; domain-specific session/log integration is supplied by adapters in the owning domain.")
+  (:documentation "Persistence substrate protocol (RFC-0015): state repositories, append-only event log with schema versioning/upcasting, transactional outbox/inbox, idempotency records, optimistic concurrency, checkpoint payload/metadata storage, immutable definition snapshots, runtime epoch/lease fencing, recovery candidate queries, reconciliation marker storage, and adapter protocols. Depends only on kernel/platform layers; semantic recovery decisions and execution resumption belong to RFC-0028 and stay outside this package.")
   (:export
    ;; Conditions
    #:persistence-error
@@ -52,6 +52,18 @@
    #:checkpoint-invalid-reason
    #:checkpoint-incompatible
    #:checkpoint-incompatible-reason
+   #:invalid-persistence-migration
+   #:invalid-persistence-migration-reason
+   #:transaction-failed
+   #:transaction-failed-reason
+   #:event-schema-invalid
+   #:event-schema-invalid-reason
+   #:event-replay-failed
+   #:event-replay-failed-reason
+   #:definition-snapshot-missing
+   #:definition-snapshot-missing-reason
+   #:artifact-unavailable
+   #:artifact-unavailable-reason
    #:definition-snapshot-conflict
    #:definition-snapshot-conflict-definition-id
    #:definition-snapshot-conflict-definition-version
@@ -69,8 +81,6 @@
    #:runtime-lease-lost
    #:runtime-lease-lost-runtime-id
    #:runtime-lease-lost-reason
-   #:recovery-error
-   #:recovery-error-reason
    #:persistence-codec-error
    #:persistence-codec-error-reason
    #:invalid-persistence-codec
@@ -121,12 +131,31 @@
    #:repository-delete
    #:repository-list
    #:repository-exists-p
+   #:+incomplete-execution-statuses+
+   #:find-incomplete-executions
    #:persist-state
    #:memory-state-repository
    #:make-memory-state-repository
    #:file-state-repository
    #:make-file-state-repository
    #:file-state-repository-directory
+   ;; Schema migration registry
+   #:schema-migration
+   #:make-schema-migration
+   #:schema-migration-version
+   #:schema-migration-description
+   #:schema-migration-checksum
+   #:schema-migration-up-function
+   #:schema-migration-down-function
+   #:schema-migration-metadata
+   #:schema-migration-checksum-for
+   #:schema-migration-registry
+   #:make-schema-migration-registry
+   #:register-schema-migration
+   #:find-schema-migration
+   #:list-schema-migrations
+   #:pending-schema-migrations
+   #:verify-applied-schema-migrations
    ;; Runtime lease
    #:+runtime-lease-statuses+
    #:runtime-lease
@@ -176,28 +205,35 @@
    #:persistent-event-created-at
    #:persistent-event-causation-id
    #:persistent-event-correlation-id
+   #:persistent-event-run-id
+   #:persistent-event-task-id
    #:persistent-event-data
    #:persistent-event-from-data
    #:encode-persistent-event-payload
    #:decode-persistent-event-payload
+   #:upcast-event
+   #:upcast-event-payload
    #:event-store
    #:append-event
    #:get-event
    #:query-events
    #:get-event-position
    #:replay-events
+   #:read-event-range
    #:verify-event-chain
    #:memory-event-store
    #:make-memory-event-store
    #:session-event-store
    #:make-session-event-store
    #:session-event-store-backend
-   ;; Checkpoints
+   ;; Checkpoint payload/metadata storage
    #:+checkpoint-statuses+
    #:agent-checkpoint
    #:make-agent-checkpoint
    #:checkpoint-id
    #:checkpoint-run-id
+   #:checkpoint-owner-id
+   #:checkpoint-owner-type
    #:checkpoint-sequence-no
    #:checkpoint-event-position
    #:checkpoint-aggregate-version
@@ -212,14 +248,16 @@
    #:checkpoint-invalidated-reason
    #:checkpoint-created-at
    #:checkpoint-data
+   #:checkpoint-metadata-p
    #:checkpoint-store
-   #:create-checkpoint
-   #:load-checkpoint
-   #:latest-checkpoint
-   #:validate-checkpoint
-   #:restore-checkpoint
-   #:invalidate-checkpoint
-   #:checkpoint-store-list
+   #:store-checkpoint-payload
+   #:store-checkpoint-metadata
+   #:load-checkpoint-payload
+   #:load-checkpoint-metadata
+   #:list-checkpoint-metadata
+   #:verify-checkpoint-integrity
+   #:mark-checkpoint-invalid
+   #:delete-expired-checkpoints
    #:+checkpoint-schema-version+
    #:memory-checkpoint-store
    #:make-memory-checkpoint-store
@@ -341,14 +379,13 @@
    #:file-reconciliation-service
    #:make-file-reconciliation-service
    #:file-reconciliation-service-directory
+   #:side-effect-record-reconciliation-required-p
    #:record-side-effect-intent
    #:record-side-effect-result
+   #:record-reconciliation-required
    #:find-side-effect-record
    #:side-effect-records
    #:unresolved-side-effects
-   #:reconcile-side-effect
-   #:reconciliation-decision
-   #:reconcile-external-execution
    ;; Persistence service and transactions
    #:persistence-now
    #:persistence-digest
@@ -376,63 +413,4 @@
    #:make-persistence-core-plugin
    #:persistence-backend-provider-plugin
    #:make-persistence-memory-backend-plugin
-   #:make-persistence-file-backend-plugin
-   ;; Recovery
-   #:recovery-policy
-   #:make-recovery-policy
-   #:recovery-policy-value
-   #:default-recovery-policy
-   #:+recovery-decisions+
-   #:recovery-candidate
-   #:make-recovery-candidate
-   #:recovery-candidate-kind
-   #:recovery-candidate-id
-   #:recovery-candidate-session-id
-   #:recovery-candidate-status
-   #:recovery-candidate-decision
-   #:recovery-candidate-reason
-   #:recovery-candidate-checkpoint-id
-   #:recovery-candidate-event-position
-   #:recovery-candidate-metadata
-   #:recovery-candidate-data
-   #:recovery-result
-   #:make-recovery-result
-   #:recovery-result-kind
-   #:recovery-result-id
-   #:recovery-result-session-id
-   #:recovery-result-decision
-   #:recovery-result-status
-   #:recovery-result-reason
-   #:recovery-result-checkpoint-id
-   #:recovery-result-metadata
-   #:recovery-result-data
-   #:recovery-manager
-   #:make-recovery-manager
-   #:recovery-manager-runtime-id
-   #:recovery-manager-session-backend
-   #:recovery-manager-event-store
-   #:recovery-manager-state-repository
-   #:recovery-manager-checkpoint-store
-   #:recovery-manager-definition-store
-   #:recovery-manager-reconciliation-service
-   #:recovery-manager-runtime-lease-store
-   #:recovery-manager-recovery-policy
-   #:initialize-recovery-manager
-   #:scan-incomplete-runs
-   #:scan-incomplete-tasks
-   #:scan-incomplete-workflows
-   #:scan-incomplete-approvals
-   #:scan-incomplete-work
-   #:validate-recovery-candidate
-   #:select-recovery-checkpoint
-   #:restore-agent-run
-   #:recover-agent-run
-   #:recover-task
-   #:recover-workflow
-   #:recover-approval
-   #:run-recovery-cycle
-   #:recovery-status
-   #:recovery-runtime-epoch
-   #:recovery-lease
-   #:recovery-attempts
-   #:recovery-last-report))
+   #:make-persistence-file-backend-plugin))

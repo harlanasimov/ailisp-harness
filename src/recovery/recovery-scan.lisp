@@ -1,6 +1,11 @@
-(in-package #:ailh-persistence)
+(in-package #:ailh-recovery)
 
 ;;; Candidate scanning helpers
+
+(defun %read-session-events (backend session-id)
+  (handler-case
+      (persistence-session-read-events backend session-id)
+    (error () nil)))
 
 (defun %append-candidate (candidates candidate)
   (if (find-if (lambda (existing)
@@ -356,7 +361,7 @@
                                          (recovery-candidate-status candidate))))
   (unless (member (recovery-candidate-decision candidate)
                   +recovery-decisions+ :test #'eq)
-    (%persistent-error 'recovery-error
+    (%recovery-error
                        (format nil "Candidate ~S has invalid decision ~S."
                                (recovery-candidate-id candidate)
                                (recovery-candidate-decision candidate))))
@@ -404,7 +409,7 @@
   (check-type manager recovery-manager)
   (let ((store (recovery-manager-checkpoint-store manager)))
     (unless store
-      (%persistent-error 'recovery-error "Recovery manager has no checkpoint store."))
+      (%recovery-error "Recovery manager has no checkpoint store."))
     (let ((result (restore-checkpoint store run checkpoint)))
       (append (list :run-id (%candidate-run-id run))
               result))))

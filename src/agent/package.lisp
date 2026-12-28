@@ -124,8 +124,8 @@
                 #:persistence-now #:persistence-digest #:make-memory-checkpoint-store
                 #:make-memory-definition-snapshot-store #:make-memory-state-repository
                 #:checkpoint-store #:definition-snapshot-store #:state-repository
-                #:event-store #:create-checkpoint #:load-checkpoint #:validate-checkpoint
-                #:checkpoint-store-list #:checkpoint-id #:checkpoint-sequence-no
+                #:event-store
+                #:checkpoint-id #:checkpoint-sequence-no
                 #:checkpoint-definition-snapshot-id #:checkpoint-payload
                 #:create-definition-snapshot-for-value #:decode-definition-snapshot-content
                 #:current-persistence-codec-registry #:register-persistence-event-codec

@@ -131,7 +131,7 @@ ailh-platform
           -> protocol libraries (ailh-agent-protocol, protocol modules)
           -> capability modules (ailh-llm, ailh-content, ailh-security,
              ailh-execution-core, ailh-tools, ailh-agent-runtime, ailh-context,
-             ailh-persistence, ailh-session, ailh-workspace, ailh-task,
+             ailh-persistence, ailh-recovery, ailh-session, ailh-workspace, ailh-task,
              ailh-orchestration,
              ailh-orchestration-runtime-protocol, ailh-orchestration-runtime,
              ailh-skills, ailh-workflow, ailh-integrations,
@@ -216,7 +216,7 @@ Every production package is owned by an ASDF system and assigned to a layer:
   `ailh-transport`.
 - L2 Capability domains: `ailh-llm`, `ailh-llm-providers`,
   `ailh-security`, `ailh-execution-core`, `ailh-execution-adapters`,
-  `ailh-tools`, `ailh-builtins`, `ailh-persistence`, `ailh-session`,
+  `ailh-tools`, `ailh-builtins`, `ailh-persistence`, `ailh-recovery`, `ailh-session`,
   `ailh-workspace`, `ailh-task`, `ailh-content`, `ailh-agent-protocol`,
   `ailh-agent-runtime`, `ailh-agent-codec`,
   `ailh-context`, `ailh-context-bridge`,
@@ -393,7 +393,7 @@ Existing shared contracts are the attachment points for future modules:
   registry API/DSL are implemented, and RFC-0010 domain owners `ailh-session`,
   `ailh-workspace`, `ailh-task`, and `ailh-content` are implemented with
   replaceable stores; future owners are `ailh-identity`, `ailh-governance`,
-  `ailh-capability`, `ailh-memory`, `ailh-inference`, `ailh-recovery`,
+  `ailh-capability`, `ailh-memory`, `ailh-inference`,
   `ailh-isolation`, `ailh-dsl`, `ailh-image`, `ailh-change`, `ailh-operations`,
   `ailh-evaluation`, `ailh-devtools`, and `ailh-testing` as mapped in the
   [Future RFC Module Map](future-module-map.md).

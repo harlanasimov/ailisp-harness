@@ -1,4 +1,4 @@
-(in-package #:ailh-persistence)
+(in-package #:ailh-recovery)
 
 ;;; Recovery policy
 
@@ -98,25 +98,25 @@
 (defmethod initialize-instance :after ((candidate recovery-candidate) &key)
   (unless (member (recovery-candidate-kind candidate)
                   '(:agent-run :task :workflow :approval) :test #'eq)
-    (%persistent-error 'recovery-error
+    (%recovery-error
                        (format nil "Invalid recovery candidate kind ~S."
                                (recovery-candidate-kind candidate))))
   (unless (%valid-id-p (recovery-candidate-id candidate))
-    (%persistent-error 'recovery-error
+    (%recovery-error
                        "Recovery candidate id must be a non-empty id."))
   (when (recovery-candidate-session-id candidate)
     (unless (%valid-id-p (recovery-candidate-session-id candidate))
-      (%persistent-error 'recovery-error
+      (%recovery-error
                          "Recovery candidate session-id must be NIL or a valid id.")))
   (when (recovery-candidate-decision candidate)
     (unless (member (recovery-candidate-decision candidate)
                     +recovery-decisions+ :test #'eq)
-      (%persistent-error 'recovery-error
+      (%recovery-error
                          (format nil "Invalid recovery decision ~S."
                                  (recovery-candidate-decision candidate)))))
   (unless (or (null (recovery-candidate-metadata candidate))
               (%proper-plist-p (recovery-candidate-metadata candidate)))
-    (%persistent-error 'recovery-error
+    (%recovery-error
                        "Recovery candidate metadata must be NIL or a property list."))
   (setf (slot-value candidate 'metadata)
         (copy-tree (recovery-candidate-metadata candidate))
@@ -151,14 +151,14 @@
   (unless (member (recovery-result-kind result)
                   '(:agent-run :task :workflow :approval :external-execution)
                   :test #'eq)
-    (%persistent-error 'recovery-error
+    (%recovery-error
                        (format nil "Invalid recovery result kind ~S."
                                (recovery-result-kind result))))
   (unless (member (recovery-result-status result)
                   '(:recovered :validated :ready-to-retry :ready-to-replay
                     :requires-reconciliation :manual :blocked :not-found)
                   :test #'eq)
-    (%persistent-error 'recovery-error
+    (%recovery-error
                        (format nil "Invalid recovery result status ~S."
                                (recovery-result-status result))))
   (setf (slot-value result 'metadata)

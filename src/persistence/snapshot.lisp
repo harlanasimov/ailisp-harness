@@ -1,5 +1,7 @@
 (in-package #:ailh-persistence)
 
+;;; Checkpoint storage primitives
+
 (defparameter +checkpoint-schema-version+ 1
   "Current supported checkpoint payload schema version.")
 
@@ -8,6 +10,8 @@
 (defclass agent-checkpoint ()
   ((id :initarg :id :reader checkpoint-id)
    (run-id :initarg :run-id :reader checkpoint-run-id)
+   (owner-type :initarg :owner-type :initform :agent-run
+               :reader checkpoint-owner-type)
    (sequence-no :initarg :sequence-no :reader checkpoint-sequence-no)
    (event-position :initarg :event-position :initform 0
                    :reader checkpoint-event-position)
@@ -42,13 +46,21 @@
    (created-at :initarg :created-at
                :initform nil
                :reader checkpoint-created-at))
-  (:documentation "Recoverable execution checkpoint with payload hash, schema/runtime version, and definition snapshot reference."))
+  (:documentation "Checkpoint storage metadata referencing a separately stored payload.
+
+Payload contents and semantic checkpoint selection/restoration are owned by
+RFC-0028; this record stores only metadata, owner reference, sequence/event
+position metadata, versions, payload reference/hash, integrity/status marker,
+and timestamps."))
 
 (defmethod initialize-instance :after ((checkpoint agent-checkpoint) &key)
   (unless (%valid-id-p (checkpoint-id checkpoint))
     (%persistent-error 'checkpoint-invalid "Checkpoint id must be a non-empty id."))
   (unless (%valid-id-p (checkpoint-run-id checkpoint))
-    (%persistent-error 'checkpoint-invalid "Checkpoint run id must be a non-empty id."))
+    (%persistent-error 'checkpoint-invalid "Checkpoint owner/run id must be a non-empty id."))
+  (unless (and (checkpoint-owner-type checkpoint)
+               (symbolp (checkpoint-owner-type checkpoint)))
+    (%persistent-error 'checkpoint-invalid "Checkpoint owner-type must be a non-nil symbol."))
   (unless (and (integerp (checkpoint-sequence-no checkpoint))
                (plusp (checkpoint-sequence-no checkpoint)))
     (%persistent-error 'checkpoint-invalid "Checkpoint sequence-no must be a positive integer."))
@@ -85,16 +97,26 @@
     (%persistent-error 'checkpoint-invalid "Checkpoint payload-hash must be a non-empty string."))
   (setf (slot-value checkpoint 'payload) (copy-tree (checkpoint-payload checkpoint))))
 
-(defun make-agent-checkpoint (&key id run-id sequence-no (event-position 0)
-                                   (aggregate-version 1) definition-snapshot-id
-                                   (runtime-version "1.0")
+(defun checkpoint-owner-id (checkpoint)
+  "Return CHECKPOINT's execution owner id (Run, Task, or Workflow reference)."
+  (check-type checkpoint agent-checkpoint)
+  (checkpoint-run-id checkpoint))
+
+(defun checkpoint-metadata-p (value)
+  "Return true when VALUE is checkpoint storage metadata."
+  (typep value 'agent-checkpoint))
+
+(defun make-agent-checkpoint (&key id run-id (owner-type :agent-run) sequence-no
+                                   (event-position 0) (aggregate-version 1)
+                                   definition-snapshot-id (runtime-version "1.0")
                                    (schema-version +checkpoint-schema-version+)
                                    payload-reference payload-hash payload
                                    (status :active) reason invalidated-reason
                                    created-at)
-  "Create a validated AGENT-CHECKPOINT."
+  "Create a validated checkpoint storage metadata record."
   (make-instance 'agent-checkpoint
-                 :id id :run-id run-id :sequence-no sequence-no
+                 :id id :run-id run-id :owner-type owner-type
+                 :sequence-no sequence-no
                  :event-position event-position
                  :aggregate-version aggregate-version
                  :definition-snapshot-id definition-snapshot-id
@@ -109,10 +131,11 @@
                  :created-at created-at))
 
 (defun checkpoint-data (checkpoint)
-  "Return a portable plist representation of CHECKPOINT."
+  "Return a portable plist representation of CHECKPOINT metadata (without payload)."
   (check-type checkpoint agent-checkpoint)
   (list :id (checkpoint-id checkpoint)
         :run-id (checkpoint-run-id checkpoint)
+        :owner-type (checkpoint-owner-type checkpoint)
         :sequence-no (checkpoint-sequence-no checkpoint)
         :event-position (checkpoint-event-position checkpoint)
         :aggregate-version (checkpoint-aggregate-version checkpoint)
@@ -121,7 +144,6 @@
         :schema-version (checkpoint-schema-version checkpoint)
         :payload-reference (checkpoint-payload-reference checkpoint)
         :payload-hash (checkpoint-payload-hash checkpoint)
-        :payload (copy-tree (checkpoint-payload checkpoint))
         :status (checkpoint-status checkpoint)
         :reason (checkpoint-reason checkpoint)
         :invalidated-reason (checkpoint-invalidated-reason checkpoint)
@@ -133,6 +155,7 @@
   (make-agent-checkpoint
    :id (getf data :id)
    :run-id (getf data :run-id)
+   :owner-type (getf data :owner-type :agent-run)
    :sequence-no (getf data :sequence-no)
    :event-position (getf data :event-position 0)
    :aggregate-version (getf data :aggregate-version 1)
@@ -147,181 +170,218 @@
    :invalidated-reason (getf data :invalidated-reason)
    :created-at (getf data :created-at)))
 
+;;; Checkpoint storage protocol (RFC-0015 section 9)
+
 (defclass checkpoint-store ()
   ()
-  (:documentation "Checkpoint store protocol for recoverable agent run snapshots."))
+  (:documentation "Storage-only checkpoint protocol: durable payloads plus metadata commit, integrity verification, invalidation markers, and retention deletion."))
 
-(defgeneric create-checkpoint (store run &key reason)
-  (:documentation "Create and persist a checkpoint for RUN (plist/entity) and return it."))
+(defgeneric store-checkpoint-payload (store checkpoint-id payload &key metadata)
+  (:documentation "Durably store PAYLOAD for CHECKPOINT-ID and return its content hash.
 
-(defgeneric load-checkpoint (store checkpoint-id)
-  (:documentation "Load checkpoint CHECKPOINT-ID or signal CHECKPOINT-INVALID when missing."))
+The payload must be durable and hash-verifiable before metadata may be committed."))
 
-(defgeneric latest-checkpoint (store run-id)
-  (:documentation "Return the latest active checkpoint for RUN-ID, or NIL."))
+(defgeneric store-checkpoint-metadata (store checkpoint)
+  (:documentation "Commit CHECKPOINT metadata after its payload is durable and verified.
 
-(defgeneric validate-checkpoint (store checkpoint)
-  (:documentation "Validate checkpoint integrity/version fields and return CHECKPOINT or signal a checkpoint condition."))
+Signals CHECKPOINT-INVALID when the referenced payload is missing or its hash
+does not match CHECKPOINT's payload hash. Returns the stored metadata record."))
 
-(defgeneric restore-checkpoint (store run checkpoint)
-  (:documentation "Validate CHECKPOINT and return its restorable payload/context plist."))
+(defgeneric load-checkpoint-payload (store checkpoint-id)
+  (:documentation "Load and integrity-check the payload stored for CHECKPOINT-ID."))
 
-(defgeneric invalidate-checkpoint (store checkpoint-id reason)
-  (:documentation "Invalidate a checkpoint by id and return the updated checkpoint."))
+(defgeneric load-checkpoint-metadata (store checkpoint-id)
+  (:documentation "Load CHECKPOINT-ID metadata without its payload, or signal CHECKPOINT-INVALID."))
 
-(defgeneric checkpoint-store-list (store &key run-id)
-  (:documentation "Return checkpoints, optionally filtered by RUN-ID, in deterministic order."))
+(defgeneric list-checkpoint-metadata (store owner-id &key limit)
+  (:documentation "Return checkpoint metadata for OWNER-ID ordered by sequence-no, optionally bounded by LIMIT."))
 
-(defun %checkpoint-store-valid-checkpoint (checkpoint)
-  (check-type checkpoint agent-checkpoint)
-  (unless (eq (checkpoint-status checkpoint) :active)
-    (%persistent-error 'checkpoint-invalid
-                       (format nil "Checkpoint ~S is not active (status ~S)."
-                               (checkpoint-id checkpoint) (checkpoint-status checkpoint))))
+(defgeneric verify-checkpoint-integrity (store checkpoint-id)
+  (:documentation "Verify metadata/payload presence, schema support, active status, and content hash; return true or signal a checkpoint condition."))
+
+(defgeneric mark-checkpoint-invalid (store checkpoint-id reason)
+  (:documentation "Mark CHECKPOINT-ID invalid with REASON and return its metadata."))
+
+(defgeneric delete-expired-checkpoints (store &key before)
+  (:documentation "Delete expired checkpoint metadata/payloads (status :EXPIRED or created before BEFORE) and return the count."))
+
+(defun %checkpoint-schema-supported (checkpoint)
   (when (> (checkpoint-schema-version checkpoint) +checkpoint-schema-version+)
     (%persistent-error 'checkpoint-incompatible
                        (format nil "Checkpoint ~S schema version ~D is newer than supported ~D."
                                (checkpoint-id checkpoint)
                                (checkpoint-schema-version checkpoint)
                                +checkpoint-schema-version+)))
-  (let ((actual (persistence-digest (checkpoint-payload checkpoint))))
-    (unless (string= actual (checkpoint-payload-hash checkpoint))
-      (%persistent-error 'checkpoint-invalid
-                         (format nil "Checkpoint ~S payload hash mismatch (stored ~A, actual ~A)."
-                                 (checkpoint-id checkpoint)
-                                 (checkpoint-payload-hash checkpoint) actual))))
   checkpoint)
 
-(defun %run-plist-get (run key &optional default)
-  (cond
-    ((%proper-plist-p run) (getf run key default))
-    ((typep run 'persistent-record)
-     (getf (persistent-record-payload run) key default))
-    ((typep run 'persistent-entity)
-     (getf (entity-metadata run) key default))
-    (t default)))
+(defun %checkpoint-payload-hash-check (checkpoint actual-hash)
+  (unless (string= actual-hash (checkpoint-payload-hash checkpoint))
+    (%persistent-error 'checkpoint-invalid
+                       (format nil "Checkpoint ~S payload hash mismatch (stored ~A, actual ~A)."
+                               (checkpoint-id checkpoint)
+                               (checkpoint-payload-hash checkpoint) actual-hash)))
+  t)
 
-(defun %run-id-from-value (run)
-  (cond
-    ((%valid-id-p run) run)
-    ((%proper-plist-p run) (or (getf run :run-id) (getf run :id)))
-    ((typep run 'persistent-entity) (entity-id run))
-    (t nil)))
+(defun %prepare-checkpoint-metadata-for-storage (checkpoint)
+  (check-type checkpoint agent-checkpoint)
+  (when (null (checkpoint-created-at checkpoint))
+    (setf (slot-value checkpoint 'created-at) (persistence-now)))
+  (setf (slot-value checkpoint 'payload) nil)
+  checkpoint)
 
-(defun %make-checkpoint-from-run (store run reason &key (checkpoints :compute))
-  (let* ((run-id (%run-id-from-value run))
-         (existing (if (eq checkpoints :compute)
-                       (checkpoint-store-list store :run-id run-id)
-                       checkpoints))
-         (next-sequence (1+ (reduce #'max existing
-                                    :key #'checkpoint-sequence-no
-                                    :initial-value 0)))
-         (payload (%run-plist-get run :payload
-                                  (if (%proper-plist-p run)
-                                      (let ((copy (copy-list run)))
-                                        (remf copy :run-id)
-                                        (remf copy :payload)
-                                        copy)
-                                      nil)))
-         (hash (persistence-digest payload))
-         (now (persistence-now)))
-    (unless run-id
-      (%persistent-error 'checkpoint-invalid "Checkpoint run must identify a run-id."))
-    (let ((checkpoint
-            (make-agent-checkpoint
-             :id (format nil "checkpoint-~A-~D" run-id next-sequence)
-             :run-id run-id
-             :sequence-no next-sequence
-             :event-position (%run-plist-get run :event-position 0)
-             :aggregate-version (%run-plist-get run :aggregate-version 1)
-             :definition-snapshot-id (%run-plist-get run :definition-snapshot-id)
-             :runtime-version (or (%run-plist-get run :runtime-version) "1.0")
-             :schema-version (or (%run-plist-get run :schema-version)
-                                 +checkpoint-schema-version+)
-             :payload-reference (or (%run-plist-get run :payload-reference)
-                                    (format nil "checkpoint://~A/~D" run-id next-sequence))
-             :payload-hash hash
-             :payload payload
-             :reason reason
-             :created-at now)))
-      (%checkpoint-store-valid-checkpoint checkpoint)
-      checkpoint)))
+;;; In-memory checkpoint store
 
 (defclass memory-checkpoint-store (checkpoint-store)
-  ((checkpoints :initform (make-hash-table :test #'equal)
-                :reader %checkpoint-table)
+  ((metadata :initform (make-hash-table :test #'equal)
+             :reader %checkpoint-metadata-table)
+   (payloads :initform (make-hash-table :test #'equal)
+             :reader %checkpoint-payload-table)
    (lock :initform (%thread-lock "memory-checkpoint-store")
          :reader %checkpoint-lock))
-  (:documentation "Thread-safe in-memory checkpoint store."))
+  (:documentation "Thread-safe in-memory checkpoint payload/metadata store."))
 
 (defun make-memory-checkpoint-store (&key checkpoints)
   "Create an in-memory checkpoint store, optionally seeded with CHECKPOINTS."
   (let ((store (make-instance 'memory-checkpoint-store)))
     (dolist (checkpoint checkpoints store)
-      (setf (gethash (checkpoint-id checkpoint) (%checkpoint-table store)) checkpoint))))
+      (store-checkpoint-payload store
+                                (checkpoint-id checkpoint)
+                                (checkpoint-payload checkpoint))
+      (store-checkpoint-metadata store checkpoint))))
 
-(defmethod create-checkpoint ((store memory-checkpoint-store) run &key reason)
+(defmethod store-checkpoint-payload ((store memory-checkpoint-store)
+                                     checkpoint-id payload &key metadata)
+  (unless (%valid-id-p checkpoint-id)
+    (%persistent-error 'checkpoint-invalid "Checkpoint id must be a non-empty id."))
+  (when (and metadata (not (%proper-plist-p metadata)))
+    (%persistent-error 'checkpoint-invalid "Checkpoint payload metadata must be NIL or a property list."))
+  (let ((hash (persistence-digest payload)))
+    (with-lock ((%checkpoint-lock store))
+      (setf (gethash checkpoint-id (%checkpoint-payload-table store))
+            (list :payload (copy-tree payload)
+                  :hash hash
+                  :metadata (copy-tree metadata)))
+      hash)))
+
+(defun %memory-checkpoint-payload-entry (store checkpoint-id)
+  (or (gethash checkpoint-id (%checkpoint-payload-table store))
+      (%persistent-error 'checkpoint-invalid
+                         (format nil "No stored payload for checkpoint ~S." checkpoint-id))))
+
+(defmethod store-checkpoint-metadata ((store memory-checkpoint-store) checkpoint)
+  (check-type checkpoint agent-checkpoint)
   (with-lock ((%checkpoint-lock store))
-    (let* ((run-id (%run-id-from-value run))
-           (existing (loop for checkpoint being the hash-values
-                             of (%checkpoint-table store)
-                           when (or (null run-id)
-                                    (equal run-id (checkpoint-run-id checkpoint)))
-                             collect checkpoint))
-           (checkpoint (%make-checkpoint-from-run store run reason
-                                                  :checkpoints existing)))
-      (setf (gethash (checkpoint-id checkpoint) (%checkpoint-table store)) checkpoint)
+    (let ((entry (%memory-checkpoint-payload-entry store (checkpoint-id checkpoint))))
+      (%checkpoint-payload-hash-check checkpoint (getf entry :hash))
+      (%prepare-checkpoint-metadata-for-storage checkpoint)
+      (setf (gethash (checkpoint-id checkpoint) (%checkpoint-metadata-table store))
+            checkpoint)
       checkpoint)))
 
-(defmethod load-checkpoint ((store memory-checkpoint-store) checkpoint-id)
+(defmethod load-checkpoint-metadata ((store memory-checkpoint-store) checkpoint-id)
   (with-lock ((%checkpoint-lock store))
-    (or (gethash checkpoint-id (%checkpoint-table store))
+    (or (gethash checkpoint-id (%checkpoint-metadata-table store))
         (%persistent-error 'checkpoint-invalid
                            (format nil "Unknown checkpoint ~S." checkpoint-id)))))
 
-(defmethod checkpoint-store-list ((store memory-checkpoint-store) &key run-id)
+(defun %memory-load-checkpoint-payload-unlocked (store checkpoint-id)
+  (let* ((entry (%memory-checkpoint-payload-entry store checkpoint-id))
+         (payload (getf entry :payload))
+         (hash (getf entry :hash)))
+    (unless (string= hash (persistence-digest payload))
+      (%persistent-error 'checkpoint-invalid
+                         (format nil "Stored checkpoint payload ~S failed hash verification."
+                                 checkpoint-id)))
+    (let ((metadata (gethash checkpoint-id (%checkpoint-metadata-table store))))
+      (when metadata
+        (%checkpoint-payload-hash-check metadata hash)))
+    payload))
+
+(defmethod load-checkpoint-payload ((store memory-checkpoint-store) checkpoint-id)
   (with-lock ((%checkpoint-lock store))
-    (let ((items (loop for checkpoint being the hash-values of (%checkpoint-table store)
-                       when (or (null run-id) (equal run-id (checkpoint-run-id checkpoint)))
-                         collect checkpoint)))
-      (sort items #'< :key #'checkpoint-sequence-no))))
+    (copy-tree (%memory-load-checkpoint-payload-unlocked store checkpoint-id))))
 
-(defmethod latest-checkpoint ((store memory-checkpoint-store) run-id)
-  (let ((items (remove-if-not (lambda (checkpoint)
-                                (eq (checkpoint-status checkpoint) :active))
-                              (checkpoint-store-list store :run-id run-id))))
-    (car (last items))))
-
-(defmethod validate-checkpoint ((store memory-checkpoint-store) checkpoint)
-  (declare (ignore store))
-  (%checkpoint-store-valid-checkpoint checkpoint))
-
-(defmethod restore-checkpoint ((store memory-checkpoint-store) run checkpoint)
-  (declare (ignore run))
-  (%checkpoint-store-valid-checkpoint checkpoint)
-  (list :checkpoint-id (checkpoint-id checkpoint)
-        :run-id (checkpoint-run-id checkpoint)
-        :event-position (checkpoint-event-position checkpoint)
-        :aggregate-version (checkpoint-aggregate-version checkpoint)
-        :definition-snapshot-id (checkpoint-definition-snapshot-id checkpoint)
-        :payload (copy-tree (checkpoint-payload checkpoint))))
-
-(defmethod invalidate-checkpoint ((store memory-checkpoint-store) checkpoint-id reason)
+(defmethod list-checkpoint-metadata ((store memory-checkpoint-store) owner-id &key limit)
   (with-lock ((%checkpoint-lock store))
-    (let ((checkpoint (gethash checkpoint-id (%checkpoint-table store))))
-      (unless checkpoint
+    (let ((items
+            (sort (loop for checkpoint being the hash-values
+                          of (%checkpoint-metadata-table store)
+                        when (equal owner-id (checkpoint-run-id checkpoint))
+                          collect checkpoint)
+                  #'< :key #'checkpoint-sequence-no)))
+      (if limit
+          (subseq items 0 (min limit (length items)))
+          items))))
+
+(defmethod verify-checkpoint-integrity ((store memory-checkpoint-store) checkpoint-id)
+  (with-lock ((%checkpoint-lock store))
+    (let ((checkpoint (or (gethash checkpoint-id (%checkpoint-metadata-table store))
+                          (%persistent-error 'checkpoint-invalid
+                                             (format nil "Unknown checkpoint ~S." checkpoint-id)))))
+      (%checkpoint-schema-supported checkpoint)
+      (unless (eq (checkpoint-status checkpoint) :active)
         (%persistent-error 'checkpoint-invalid
-                           (format nil "Unknown checkpoint ~S." checkpoint-id)))
+                           (format nil "Checkpoint ~S is not active (status ~S)."
+                                   checkpoint-id (checkpoint-status checkpoint))))
+      (%memory-load-checkpoint-payload-unlocked store checkpoint-id)
+      t)))
+
+(defmethod mark-checkpoint-invalid ((store memory-checkpoint-store) checkpoint-id reason)
+  (with-lock ((%checkpoint-lock store))
+    (let ((checkpoint (or (gethash checkpoint-id (%checkpoint-metadata-table store))
+                          (%persistent-error 'checkpoint-invalid
+                                             (format nil "Unknown checkpoint ~S." checkpoint-id)))))
       (setf (slot-value checkpoint 'status) :invalidated
             (slot-value checkpoint 'invalidated-reason) reason)
       checkpoint)))
+
+(defmethod delete-expired-checkpoints ((store memory-checkpoint-store) &key before)
+  (with-lock ((%checkpoint-lock store))
+    (let ((count 0))
+      (maphash
+       (lambda (id checkpoint)
+         (when (or (eq (checkpoint-status checkpoint) :expired)
+                   (and before
+                        (checkpoint-created-at checkpoint)
+                        (< (checkpoint-created-at checkpoint) before)))
+           (incf count)
+           (remhash id (%checkpoint-metadata-table store))
+           (remhash id (%checkpoint-payload-table store))))
+       (%checkpoint-metadata-table store))
+      count)))
+
+;;; File-backed checkpoint store
+
+(defun %checkpoint-metadata-path (store checkpoint-id)
+  (%digest-file-pathname (file-checkpoint-store-directory store) checkpoint-id))
+
+(defun %checkpoint-payload-directory (store)
+  (merge-pathnames "payloads/"
+                   (uiop:ensure-directory-pathname
+                    (file-checkpoint-store-directory store))))
+
+(defun %checkpoint-payload-path (store checkpoint-id)
+  (%digest-file-pathname (%checkpoint-payload-directory store)
+                         (list :checkpoint-payload checkpoint-id)))
+
+(defun %checkpoint-payload-to-data (checkpoint-id payload hash metadata)
+  (list :type :checkpoint-payload
+        :checkpoint-id checkpoint-id
+        :payload (copy-tree payload)
+        :hash hash
+        :metadata (copy-tree metadata)))
+
+(defun %checkpoint-payload-from-data (data)
+  (unless (and (%proper-plist-p data) (eq (getf data :type) :checkpoint-payload))
+    (%persistent-error 'checkpoint-invalid "Stored checkpoint payload data is invalid."))
+  data)
 
 (defclass file-checkpoint-store (checkpoint-store)
   ((directory :initarg :directory
               :reader file-checkpoint-store-directory)
    (lock :initform (%thread-lock "file-checkpoint-store")
          :reader %file-checkpoint-lock))
-  (:documentation "File-backed checkpoint store using portable S-expression payloads."))
+  (:documentation "File-backed checkpoint payload/metadata store using portable S-expressions."))
 
 (defun make-file-checkpoint-store (&key directory)
   "Create a file-backed checkpoint store at DIRECTORY."
@@ -333,29 +393,12 @@
         (%canonical-directory (file-checkpoint-store-directory store)
                               "File checkpoint store directory")))
 
-(defun %checkpoint-path (store checkpoint-id)
-  (%digest-file-pathname (file-checkpoint-store-directory store) checkpoint-id))
-
 (defun %file-checkpoint-items (store)
   (loop for path in (%sexp-files (file-checkpoint-store-directory store))
         collect (%checkpoint-from-data (%read-sexp-file path))))
 
-(defmethod create-checkpoint ((store file-checkpoint-store) run &key reason)
-  (with-lock ((%file-checkpoint-lock store))
-    (let* ((run-id (%run-id-from-value run))
-           (existing (remove-if-not
-                      (lambda (checkpoint)
-                        (or (null run-id)
-                            (equal run-id (checkpoint-run-id checkpoint))))
-                      (%file-checkpoint-items store)))
-           (checkpoint (%make-checkpoint-from-run store run reason
-                                                  :checkpoints existing)))
-      (%atomic-write-sexp (%checkpoint-path store (checkpoint-id checkpoint))
-                          (checkpoint-data checkpoint))
-      checkpoint)))
-
-(defun %file-load-checkpoint (store checkpoint-id)
-  (let ((path (%checkpoint-path store checkpoint-id)))
+(defun %file-load-checkpoint-metadata (store checkpoint-id)
+  (let ((path (%checkpoint-metadata-path store checkpoint-id)))
     (unless (probe-file path)
       (%persistent-error 'checkpoint-invalid
                          (format nil "Unknown checkpoint ~S." checkpoint-id)))
@@ -364,47 +407,115 @@
         (%persistent-error 'checkpoint-invalid "Stored checkpoint id mismatch."))
       checkpoint)))
 
-(defmethod load-checkpoint ((store file-checkpoint-store) checkpoint-id)
+(defun %file-load-checkpoint-payload-entry (store checkpoint-id)
+  (let ((path (%checkpoint-payload-path store checkpoint-id)))
+    (unless (probe-file path)
+      (%persistent-error 'checkpoint-invalid
+                         (format nil "No stored payload for checkpoint ~S." checkpoint-id)))
+    (%checkpoint-payload-from-data (%read-sexp-file path))))
+
+(defmethod store-checkpoint-payload ((store file-checkpoint-store)
+                                     checkpoint-id payload &key metadata)
+  (unless (%valid-id-p checkpoint-id)
+    (%persistent-error 'checkpoint-invalid "Checkpoint id must be a non-empty id."))
+  (when (and metadata (not (%proper-plist-p metadata)))
+    (%persistent-error 'checkpoint-invalid "Checkpoint payload metadata must be NIL or a property list."))
+  (let ((hash (persistence-digest payload)))
+    (with-lock ((%file-checkpoint-lock store))
+      (%atomic-write-sexp (%checkpoint-payload-path store checkpoint-id)
+                          (%checkpoint-payload-to-data checkpoint-id payload hash metadata))
+      hash)))
+
+(defmethod store-checkpoint-metadata ((store file-checkpoint-store) checkpoint)
+  (check-type checkpoint agent-checkpoint)
   (with-lock ((%file-checkpoint-lock store))
-    (%file-load-checkpoint store checkpoint-id)))
-
-(defmethod checkpoint-store-list ((store file-checkpoint-store) &key run-id)
-  (with-lock ((%file-checkpoint-lock store))
-    (let ((items
-            (remove-if-not
-             (lambda (checkpoint)
-               (or (null run-id) (equal run-id (checkpoint-run-id checkpoint))))
-             (%file-checkpoint-items store))))
-      (sort items #'< :key #'checkpoint-sequence-no))))
-
-(defmethod latest-checkpoint ((store file-checkpoint-store) run-id)
-  (let ((items (remove-if-not (lambda (checkpoint)
-                                (eq (checkpoint-status checkpoint) :active))
-                              (checkpoint-store-list store :run-id run-id))))
-    (car (last items))))
-
-(defmethod validate-checkpoint ((store file-checkpoint-store) checkpoint)
-  (declare (ignore store))
-  (%checkpoint-store-valid-checkpoint checkpoint))
-
-(defmethod restore-checkpoint ((store file-checkpoint-store) run checkpoint)
-  (declare (ignore run))
-  (%checkpoint-store-valid-checkpoint checkpoint)
-  (list :checkpoint-id (checkpoint-id checkpoint)
-        :run-id (checkpoint-run-id checkpoint)
-        :event-position (checkpoint-event-position checkpoint)
-        :aggregate-version (checkpoint-aggregate-version checkpoint)
-        :definition-snapshot-id (checkpoint-definition-snapshot-id checkpoint)
-        :payload (copy-tree (checkpoint-payload checkpoint))))
-
-(defmethod invalidate-checkpoint ((store file-checkpoint-store) checkpoint-id reason)
-  (with-lock ((%file-checkpoint-lock store))
-    (let* ((checkpoint (%file-load-checkpoint store checkpoint-id)))
-      (setf (slot-value checkpoint 'status) :invalidated
-            (slot-value checkpoint 'invalidated-reason) reason)
-      (%atomic-write-sexp (%checkpoint-path store checkpoint-id)
+    (let* ((entry (%file-load-checkpoint-payload-entry store (checkpoint-id checkpoint)))
+           (payload (getf entry :payload))
+           (hash (getf entry :hash)))
+      (unless (string= hash (persistence-digest payload))
+        (%persistent-error 'checkpoint-invalid
+                           (format nil "Stored checkpoint payload ~S failed hash verification."
+                                   (checkpoint-id checkpoint))))
+      (%checkpoint-payload-hash-check checkpoint hash)
+      (%prepare-checkpoint-metadata-for-storage checkpoint)
+      (%atomic-write-sexp (%checkpoint-metadata-path store (checkpoint-id checkpoint))
                           (checkpoint-data checkpoint))
       checkpoint)))
+
+(defmethod load-checkpoint-metadata ((store file-checkpoint-store) checkpoint-id)
+  (with-lock ((%file-checkpoint-lock store))
+    (%file-load-checkpoint-metadata store checkpoint-id)))
+
+(defmethod load-checkpoint-payload ((store file-checkpoint-store) checkpoint-id)
+  (with-lock ((%file-checkpoint-lock store))
+    (let* ((entry (%file-load-checkpoint-payload-entry store checkpoint-id))
+           (payload (getf entry :payload))
+           (hash (getf entry :hash)))
+      (unless (string= hash (persistence-digest payload))
+        (%persistent-error 'checkpoint-invalid
+                           (format nil "Stored checkpoint payload ~S failed hash verification."
+                                   checkpoint-id)))
+      (let ((metadata-path (%checkpoint-metadata-path store checkpoint-id)))
+        (when (probe-file metadata-path)
+          (let ((metadata (%file-load-checkpoint-metadata store checkpoint-id)))
+            (%checkpoint-payload-hash-check metadata hash))))
+      (copy-tree payload))))
+
+(defmethod list-checkpoint-metadata ((store file-checkpoint-store) owner-id &key limit)
+  (with-lock ((%file-checkpoint-lock store))
+    (let ((items
+            (sort (remove-if-not
+                   (lambda (checkpoint)
+                     (equal owner-id (checkpoint-run-id checkpoint)))
+                   (%file-checkpoint-items store))
+                  #'< :key #'checkpoint-sequence-no)))
+      (if limit
+          (subseq items 0 (min limit (length items)))
+          items))))
+
+(defmethod verify-checkpoint-integrity ((store file-checkpoint-store) checkpoint-id)
+  (with-lock ((%file-checkpoint-lock store))
+    (let ((checkpoint (%file-load-checkpoint-metadata store checkpoint-id)))
+      (%checkpoint-schema-supported checkpoint)
+      (unless (eq (checkpoint-status checkpoint) :active)
+        (%persistent-error 'checkpoint-invalid
+                           (format nil "Checkpoint ~S is not active (status ~S)."
+                                   checkpoint-id (checkpoint-status checkpoint))))
+      (let* ((entry (%file-load-checkpoint-payload-entry store checkpoint-id))
+             (payload (getf entry :payload))
+             (hash (getf entry :hash)))
+        (unless (string= hash (persistence-digest payload))
+          (%persistent-error 'checkpoint-invalid
+                             (format nil "Stored checkpoint payload ~S failed hash verification."
+                                     checkpoint-id)))
+        (%checkpoint-payload-hash-check checkpoint hash)
+        t))))
+
+(defmethod mark-checkpoint-invalid ((store file-checkpoint-store) checkpoint-id reason)
+  (with-lock ((%file-checkpoint-lock store))
+    (let ((checkpoint (%file-load-checkpoint-metadata store checkpoint-id)))
+      (setf (slot-value checkpoint 'status) :invalidated
+            (slot-value checkpoint 'invalidated-reason) reason)
+      (%atomic-write-sexp (%checkpoint-metadata-path store checkpoint-id)
+                          (checkpoint-data checkpoint))
+      checkpoint)))
+
+(defmethod delete-expired-checkpoints ((store file-checkpoint-store) &key before)
+  (with-lock ((%file-checkpoint-lock store))
+    (let ((count 0))
+      (dolist (checkpoint (%file-checkpoint-items store))
+        (when (or (eq (checkpoint-status checkpoint) :expired)
+                  (and before
+                       (checkpoint-created-at checkpoint)
+                       (< (checkpoint-created-at checkpoint) before)))
+          (incf count)
+          (let ((metadata-path (%checkpoint-metadata-path store (checkpoint-id checkpoint)))
+                (payload-path (%checkpoint-payload-path store (checkpoint-id checkpoint))))
+            (when (probe-file metadata-path)
+              (delete-file metadata-path))
+            (when (probe-file payload-path)
+              (delete-file payload-path)))))
+      count)))
 
 ;;; Definition snapshots
 
@@ -629,7 +740,7 @@ Signals INVALID-PERSISTENCE-CODEC when no snapshot codec is registered."
 (defmethod load-definition-snapshot ((store memory-definition-snapshot-store) snapshot-id)
   (with-lock ((%snapshot-store-lock store))
     (or (gethash snapshot-id (%snapshot-by-id store))
-        (%persistent-error 'invalid-persistent-entity
+        (%persistent-error 'definition-snapshot-missing
                            (format nil "Unknown definition snapshot ~S." snapshot-id)))))
 
 (defmethod find-definition-snapshot ((store memory-definition-snapshot-store)
@@ -701,7 +812,7 @@ Signals INVALID-PERSISTENCE-CODEC when no snapshot codec is registered."
   (with-lock ((%file-snapshot-store-lock store))
     (let ((path (%snapshot-path store snapshot-id)))
       (unless (probe-file path)
-        (%persistent-error 'invalid-persistent-entity
+        (%persistent-error 'definition-snapshot-missing
                            (format nil "Unknown definition snapshot ~S." snapshot-id)))
       (let ((snapshot (%snapshot-from-data (%read-sexp-file path))))
         (unless (equal (snapshot-id snapshot) snapshot-id)

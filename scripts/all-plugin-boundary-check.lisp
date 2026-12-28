@@ -62,6 +62,7 @@ The current allowlist is empty: core plugins are owned by core packages.")
     "ailh-orchestration"
     "ailh-orchestration-runtime"
     "ailh-persistence"
+    "ailh-recovery"
     "ailh-security"
     "ailh-session"
     "ailh-skills"

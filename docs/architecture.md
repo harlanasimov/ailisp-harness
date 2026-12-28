@@ -289,7 +289,7 @@ modules are created only when their RFC phase starts.
 | `ailh-workspace` | L2 | New | Workspace domain (RFC-0010) | Separate module for Workspace identity, ownership, resources, and lifecycle |
 | `ailh-task` | L2 | New | Task domain (RFC-0010) | Task entity/dependencies/completion criteria; orchestration and workflow consume it |
 | `ailh-persistence` | L2 | Retain | Persistence (RFC-0015) | State/event/checkpoint/definition stores, outbox/inbox, leases, idempotency |
-| `ailh-recovery` | L2 | New | Execution recovery (RFC-0028) | Undo/compensation, recovery plans/operations, execution journal coordination |
+| `ailh-recovery` | L2 | New | Execution recovery (RFC-0028) | Baseline recovery manager/scanners moved from `ailh-persistence`; undo/compensation, recovery plans/operations, execution journal coordination |
 | `ailh-security` | L2 | Retain (narrow) | Authorization core (RFC-0012/0023/0024) | Authorization, policy decision, capability lifecycle, approval/audit hooks; never imports `ailh-identity` or `ailh-governance` |
 | `ailh-identity` | L2 | New | Identity/trust (RFC-0023) | Identity/principal registry, authentication/credential providers, tenant/trust/delegation adapters |
 | `ailh-governance` | L2 | New | Governance (RFC-0024) | Risk classification, behavior boundaries, policy lifecycle, oversight, emergency control |
@@ -542,7 +542,7 @@ security boundaries.
 | RFC-0025 | Lisp image lifecycle, live programming, definition management, runtime introspection | `ailh-kernel` introspection; future `ailh-image` and `ailh-devtools` |
 | RFC-0026 | Governed self-modification of plugins/Definitions/data, validation pipeline, deployment, change rollback/recovery; Kernel code/Definitions remain immutable (offline Image rebuild/switch); execution recovery belongs to RFC-0028 | future `ailh-change` over `ailh-image`, `ailh-security`, `ailh-governance`, and `ailh-persistence` |
 | RFC-0027 | RLM / recursive inference runtime, programmable context environment, inference budgets/traces | future `ailh-inference` |
-| RFC-0028 | Execution checkpoint, undo/compensation, recovery plans, execution journal | `ailh-persistence`, `ailh-session`, `ailh-agent-runtime` Run Manager; future `ailh-recovery` |
+| RFC-0028 | Execution checkpoint, undo/compensation, recovery plans, execution journal | `ailh-persistence`, `ailh-session`, `ailh-agent-runtime` Run Manager; `ailh-recovery` (baseline recovery semantics; RFC-0028 additions remain for M44) |
 | RFC-0029 | Generic capability contracts, plugin-layer capability catalog/query/resolution; results feed RFC-0005 composition plans/locks; no composition lifecycle | RFC-0004 Service Registry/RFC-0008 metadata plus future `ailh-capability` |
 | RFC-0030 | Production isolation levels 0–4, provider trust boundaries, isolation-provider contracts, incident containment; consumes RFC-0023 `auth-capability` and RFC-0012 execution isolation; no authorization/capability issuance APIs | `ailh-execution-core`/`ailh-execution-adapters`; future `ailh-isolation` |
 

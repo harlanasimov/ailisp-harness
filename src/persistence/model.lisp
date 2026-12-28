@@ -102,6 +102,42 @@ AGGREGATE-VERSION-MISMATCH is signaled."))
 (defmethod persist-state ((repository state-repository) entity &key expected-version)
   (repository-save repository entity :expected-version expected-version))
 
+(defparameter +incomplete-execution-statuses+
+  '(:created :queued :assigned :running :waiting :paused :recovering :incomplete
+    :blocked :interrupted)
+  "Statuses that indicate an execution may still require recovery handling.
+
+These values are only a filter for recovery candidate queries; deciding
+whether to resume, retry, reconcile, cancel, or abort belongs to RFC-0028.")
+
+(defgeneric find-incomplete-executions (store &key owner kind statuses limit)
+  (:documentation "Return incomplete execution records stored in STORE.
+
+This is a recovery candidate query: it filters stored records by unfinished
+status (and optionally OWNER/KIND) without making any recovery decision."))
+
+(defmethod find-incomplete-executions ((repository state-repository)
+                                       &key owner kind
+                                         (statuses +incomplete-execution-statuses+)
+                                         limit)
+  (let ((results '()))
+    (dolist (entity (repository-list repository))
+      (let* ((record-p (typep entity 'persistent-record))
+             (record-kind (and record-p (persistent-record-kind entity)))
+             (payload (and record-p (persistent-record-payload entity)))
+             (payload-plist-p (and record-p (%proper-plist-p payload)))
+             (status (and payload-plist-p (getf payload :status)))
+             (owner-value (or (getf (entity-metadata entity) :owner)
+                              (and payload-plist-p (getf payload :owner))
+                              (and payload-plist-p (getf payload :runtime-id)))))
+        (when (and (or (null kind) (eq kind record-kind))
+                   (or (null statuses) (member status statuses :test #'eq))
+                   (or (null owner) (equal owner owner-value)))
+          (setf results (append results (list entity))))))
+    (if limit
+        (subseq results 0 (min limit (length results)))
+        results)))
+
 (defgeneric call-with-transaction (database function &key isolation-level)
   (:documentation "Execute FUNCTION inside a transaction/lock boundary for DATABASE."))
 
@@ -386,10 +422,17 @@ AGGREGATE-VERSION-MISMATCH is signaled."))
 (defgeneric current-runtime-lease (store runtime-id)
   (:documentation "Return the latest runtime lease record for RUNTIME-ID, or NIL."))
 
-(defgeneric acquire-runtime-lease (store runtime-id &key owner lease-seconds now)
-  (:documentation "Acquire a new runtime epoch lease; signal RUNTIME-LEASE-CONFLICT if unexpired lease exists."))
+(defgeneric acquire-runtime-lease (store runtime-id &rest options)
+  (:documentation "Acquire a new runtime epoch lease.
 
-(defgeneric renew-runtime-lease (store runtime-id epoch &key lease-seconds now)
+EPOCH may be supplied as the first positional argument after RUNTIME-ID or as
+the :EPOCH keyword. The next epoch is derived from the stored lease; when EPOCH
+is provided it must equal that next epoch. Other options are :OWNER,
+:LEASE-SECONDS, :TTL (alias for :LEASE-SECONDS), and :NOW. Signals
+RUNTIME-LEASE-CONFLICT when an unexpired active lease exists or the requested
+epoch does not match."))
+
+(defgeneric renew-runtime-lease (store runtime-id epoch &key lease-seconds ttl now)
   (:documentation "Heartbeat an active lease epoch; signal RUNTIME-LEASE-LOST on expiry/epoch mismatch."))
 
 (defgeneric release-runtime-lease (store runtime-id epoch &key now)
@@ -419,62 +462,110 @@ AGGREGATE-VERSION-MISMATCH is signaled."))
   (with-lock ((%runtime-lease-lock store))
     (values (gethash runtime-id (%runtime-lease-table store)))))
 
+(defun %parse-lease-acquire-options (runtime-id options)
+  (let ((epoch nil)
+        (owner runtime-id)
+        (lease-seconds nil)
+        (ttl nil)
+        (now (persistence-now))
+        (remaining options))
+    (when (and remaining (not (keywordp (first remaining))))
+      (setf epoch (pop remaining)))
+    (loop while remaining
+          for key = (pop remaining)
+          do (unless (keywordp key)
+               (%invalid-config (format nil "Invalid runtime lease option ~S." key)))
+             (unless remaining
+               (%invalid-config (format nil "Runtime lease option ~S requires a value." key)))
+             (let ((value (pop remaining)))
+               (case key
+                 (:owner (setf owner value))
+                 (:epoch (setf epoch value))
+                 (:lease-seconds (setf lease-seconds value))
+                 (:ttl (setf ttl value))
+                 (:now (setf now value))
+                 (otherwise
+                  (%invalid-config (format nil "Unknown runtime lease option ~S." key))))))
+    (values owner epoch lease-seconds ttl now)))
+
 (defun %validate-lease-seconds (value)
   (unless (and (realp value) (plusp value))
     (%invalid-config (format nil "Lease seconds must be a positive real, got ~S." value)))
   value)
 
+(defun %normalized-lease-seconds (lease-seconds ttl)
+  (let ((seconds (cond
+                   ((and lease-seconds ttl)
+                    (unless (= lease-seconds ttl)
+                      (%invalid-config "LEASE-SECONDS and TTL must agree when both are supplied."))
+                    ttl)
+                   (ttl ttl)
+                   (lease-seconds lease-seconds)
+                   (t 30))))
+    (%validate-lease-seconds seconds)))
+
+(defun %check-requested-runtime-epoch (runtime-id requested next)
+  (when (and requested (not (eql requested next)))
+    (error 'runtime-lease-conflict
+           :runtime-id runtime-id
+           :reason (format nil "Requested epoch ~S does not match next epoch ~D."
+                           requested next)))
+  next)
+
 (defmethod acquire-runtime-lease ((store memory-runtime-lease-store) runtime-id
-                                 &key (owner runtime-id) (lease-seconds 30)
-                                   (now (persistence-now)))
+                                 &rest options)
   (unless (%valid-id-p runtime-id)
     (%invalid-config "Runtime id must be a non-empty id."))
-  (unless (%valid-id-p owner)
-    (%invalid-config "Runtime lease owner must be a non-empty id."))
-  (%validate-lease-seconds lease-seconds)
-  (with-lock ((%runtime-lease-lock store))
-    (let* ((existing (gethash runtime-id (%runtime-lease-table store)))
-           (expired-p (and existing
-                           (eq (runtime-lease-status existing) :active)
-                           (>= now (runtime-lease-expires-at existing)))))
-      (when (and existing
-                 (eq (runtime-lease-status existing) :active)
-                 (not expired-p))
-        (error 'runtime-lease-conflict
-               :runtime-id runtime-id
-               :reason "An unexpired active runtime lease already exists."))
-      (when expired-p
-        (setf (runtime-lease-status existing) :expired))
-      (let ((lease
-              (make-instance 'runtime-lease
-                             :runtime-id runtime-id
-                             :owner owner
-                             :epoch (if existing (1+ (runtime-lease-epoch existing)) 1)
-                             :acquired-at now
-                             :heartbeat-at now
-                             :expires-at (+ now lease-seconds)
-                             :status :active)))
-        (setf (gethash runtime-id (%runtime-lease-table store)) lease)
-        lease))))
+  (multiple-value-bind (owner epoch lease-seconds ttl now)
+      (%parse-lease-acquire-options runtime-id options)
+    (unless (%valid-id-p owner)
+      (%invalid-config "Runtime lease owner must be a non-empty id."))
+    (let ((seconds (%normalized-lease-seconds lease-seconds ttl)))
+    (with-lock ((%runtime-lease-lock store))
+      (let* ((existing (gethash runtime-id (%runtime-lease-table store)))
+             (expired-p (and existing
+                             (eq (runtime-lease-status existing) :active)
+                             (>= now (runtime-lease-expires-at existing)))))
+        (when (and existing
+                   (eq (runtime-lease-status existing) :active)
+                   (not expired-p))
+          (error 'runtime-lease-conflict
+                 :runtime-id runtime-id
+                 :reason "An unexpired active runtime lease already exists."))
+        (when expired-p
+          (setf (runtime-lease-status existing) :expired))
+        (let* ((next-epoch (if existing (1+ (runtime-lease-epoch existing)) 1))
+               (assigned-epoch (%check-requested-runtime-epoch runtime-id epoch next-epoch))
+               (lease
+                 (make-instance 'runtime-lease
+                                :runtime-id runtime-id
+                                :owner owner
+                                :epoch assigned-epoch
+                                :acquired-at now
+                                :heartbeat-at now
+                                :expires-at (+ now seconds)
+                                :status :active)))
+          (setf (gethash runtime-id (%runtime-lease-table store)) lease)
+          lease))))))
 
 (defmethod renew-runtime-lease ((store memory-runtime-lease-store) runtime-id epoch
-                                &key (lease-seconds 30) (now (persistence-now)))
-  (%validate-lease-seconds lease-seconds)
-  (with-lock ((%runtime-lease-lock store))
-    (let ((lease (gethash runtime-id (%runtime-lease-table store))))
-      (unless (and lease
-                   (eq (runtime-lease-status lease) :active)
-                   (= (runtime-lease-epoch lease) epoch)
-                   (< now (runtime-lease-expires-at lease)))
-        (when (and lease (eq (runtime-lease-status lease) :active)
-                   (>= now (runtime-lease-expires-at lease)))
-          (setf (runtime-lease-status lease) :expired))
-        (error 'runtime-lease-lost
-               :runtime-id runtime-id
-               :reason "Lease is expired, released, or epoch mismatch."))
-      (setf (slot-value lease 'heartbeat-at) now
-            (runtime-lease-expires-at lease) (+ now lease-seconds))
-      lease)))
+                                &key lease-seconds ttl (now (persistence-now)))
+  (let ((seconds (%normalized-lease-seconds lease-seconds ttl)))
+    (with-lock ((%runtime-lease-lock store))
+      (let ((lease (gethash runtime-id (%runtime-lease-table store))))
+        (unless (and lease
+                     (eq (runtime-lease-status lease) :active)
+                     (= (runtime-lease-epoch lease) epoch)
+                     (< now (runtime-lease-expires-at lease)))
+          (when (and lease (eq (runtime-lease-status lease) :active)
+                     (>= now (runtime-lease-expires-at lease)))
+            (setf (runtime-lease-status lease) :expired))
+          (error 'runtime-lease-lost
+                 :runtime-id runtime-id
+                 :reason "Lease is expired, released, or epoch mismatch."))
+        (setf (slot-value lease 'heartbeat-at) now
+              (runtime-lease-expires-at lease) (+ now seconds))
+        lease))))
 
 (defmethod release-runtime-lease ((store memory-runtime-lease-store) runtime-id epoch
                                   &key (now (persistence-now)))
@@ -565,56 +656,59 @@ AGGREGATE-VERSION-MISMATCH is signaled."))
     (values (%file-runtime-lease-load store runtime-id))))
 
 (defmethod acquire-runtime-lease ((store file-runtime-lease-store) runtime-id
-                                 &key (owner runtime-id) (lease-seconds 30)
-                                   (now (persistence-now)))
+                                 &rest options)
   (unless (%valid-id-p runtime-id)
     (%invalid-config "Runtime id must be a non-empty id."))
-  (unless (%valid-id-p owner)
-    (%invalid-config "Runtime lease owner must be a non-empty id."))
-  (%validate-lease-seconds lease-seconds)
-  (with-lock ((%file-runtime-lease-lock store))
-    (let* ((existing (%file-runtime-lease-load store runtime-id))
-           (expired-p (and existing
-                           (eq (runtime-lease-status existing) :active)
-                           (>= now (runtime-lease-expires-at existing)))))
-      (when (and existing
-                 (eq (runtime-lease-status existing) :active)
-                 (not expired-p))
-        (error 'runtime-lease-conflict
-               :runtime-id runtime-id
-               :reason "An unexpired active runtime lease already exists."))
-      (when expired-p
-        (setf (runtime-lease-status existing) :expired))
-      (let ((lease
-              (make-instance 'runtime-lease
-                             :runtime-id runtime-id
-                             :owner owner
-                             :epoch (if existing (1+ (runtime-lease-epoch existing)) 1)
-                             :acquired-at now
-                             :heartbeat-at now
-                             :expires-at (+ now lease-seconds)
-                             :status :active)))
-        (%file-runtime-lease-save store lease)))))
+  (multiple-value-bind (owner epoch lease-seconds ttl now)
+      (%parse-lease-acquire-options runtime-id options)
+    (unless (%valid-id-p owner)
+      (%invalid-config "Runtime lease owner must be a non-empty id."))
+    (let ((seconds (%normalized-lease-seconds lease-seconds ttl)))
+    (with-lock ((%file-runtime-lease-lock store))
+      (let* ((existing (%file-runtime-lease-load store runtime-id))
+             (expired-p (and existing
+                             (eq (runtime-lease-status existing) :active)
+                             (>= now (runtime-lease-expires-at existing)))))
+        (when (and existing
+                   (eq (runtime-lease-status existing) :active)
+                   (not expired-p))
+          (error 'runtime-lease-conflict
+                 :runtime-id runtime-id
+                 :reason "An unexpired active runtime lease already exists."))
+        (when expired-p
+          (setf (runtime-lease-status existing) :expired))
+        (let* ((next-epoch (if existing (1+ (runtime-lease-epoch existing)) 1))
+               (assigned-epoch (%check-requested-runtime-epoch runtime-id epoch next-epoch))
+               (lease
+                 (make-instance 'runtime-lease
+                                :runtime-id runtime-id
+                                :owner owner
+                                :epoch assigned-epoch
+                                :acquired-at now
+                                :heartbeat-at now
+                                :expires-at (+ now seconds)
+                                :status :active)))
+          (%file-runtime-lease-save store lease)))))))
 
 (defmethod renew-runtime-lease ((store file-runtime-lease-store) runtime-id epoch
-                                &key (lease-seconds 30) (now (persistence-now)))
-  (%validate-lease-seconds lease-seconds)
-  (with-lock ((%file-runtime-lease-lock store))
-    (let ((lease (%file-runtime-lease-load store runtime-id)))
-      (unless (and lease
-                   (eq (runtime-lease-status lease) :active)
-                   (= (runtime-lease-epoch lease) epoch)
-                   (< now (runtime-lease-expires-at lease)))
-        (when (and lease (eq (runtime-lease-status lease) :active)
-                   (>= now (runtime-lease-expires-at lease)))
-          (setf (runtime-lease-status lease) :expired)
-          (%file-runtime-lease-save store lease))
-        (error 'runtime-lease-lost
-               :runtime-id runtime-id
-               :reason "Lease is expired, released, or epoch mismatch."))
-      (setf (slot-value lease 'heartbeat-at) now
-            (runtime-lease-expires-at lease) (+ now lease-seconds))
-      (%file-runtime-lease-save store lease))))
+                                &key lease-seconds ttl (now (persistence-now)))
+  (let ((seconds (%normalized-lease-seconds lease-seconds ttl)))
+    (with-lock ((%file-runtime-lease-lock store))
+      (let ((lease (%file-runtime-lease-load store runtime-id)))
+        (unless (and lease
+                     (eq (runtime-lease-status lease) :active)
+                     (= (runtime-lease-epoch lease) epoch)
+                     (< now (runtime-lease-expires-at lease)))
+          (when (and lease (eq (runtime-lease-status lease) :active)
+                     (>= now (runtime-lease-expires-at lease)))
+            (setf (runtime-lease-status lease) :expired)
+            (%file-runtime-lease-save store lease))
+          (error 'runtime-lease-lost
+                 :runtime-id runtime-id
+                 :reason "Lease is expired, released, or epoch mismatch."))
+        (setf (slot-value lease 'heartbeat-at) now
+              (runtime-lease-expires-at lease) (+ now seconds))
+        (%file-runtime-lease-save store lease)))))
 
 (defmethod release-runtime-lease ((store file-runtime-lease-store) runtime-id epoch
                                   &key (now (persistence-now)))

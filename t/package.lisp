@@ -696,18 +696,21 @@
                 #:run-orchestration-workflow #:resume-orchestration-workflow)
   (:import-from #:ailh-persistence
                 #:invalid-persistence-config #:invalid-persistent-entity #:aggregate-version-mismatch #:event-sequence-conflict #:checkpoint-invalid #:checkpoint-incompatible
-                #:definition-snapshot-conflict #:idempotency-conflict #:outbox-error #:runtime-lease-conflict #:runtime-lease-lost #:recovery-error
-                #:entity-version #:entity-created-at #:entity-updated-at #:make-persistent-record #:persistent-record-kind #:persistent-record-payload
+                #:definition-snapshot-conflict #:definition-snapshot-missing #:event-schema-invalid #:idempotency-conflict #:outbox-error #:runtime-lease-conflict #:runtime-lease-lost
+                #:entity-id #:entity-version #:entity-created-at #:entity-updated-at #:make-persistent-record #:persistent-record-kind #:persistent-record-payload
                 #:state-repository #:repository-get #:repository-save #:repository-delete #:repository-list #:repository-exists-p
                 #:persist-state #:make-memory-state-repository #:make-file-state-repository #:runtime-lease-owner #:runtime-lease-epoch #:runtime-lease-heartbeat-at
                 #:runtime-lease-expires-at #:runtime-lease-status #:make-memory-runtime-lease-store #:make-file-runtime-lease-store
                 #:acquire-runtime-lease #:renew-runtime-lease #:release-runtime-lease
-                #:current-runtime-lease #:runtime-lease-valid-p #:make-persistent-event #:persistent-event-id #:persistent-event-sequence #:persistent-event-event-type
+                #:current-runtime-lease #:runtime-lease-valid-p #:make-persistent-event #:persistent-event-id #:persistent-event-sequence #:persistent-event-event-type #:persistent-event-schema-version
                 #:persistent-event-payload #:persistent-event-created-at #:event-store #:append-event #:get-event #:query-events
-                #:get-event-position #:replay-events #:verify-event-chain #:make-memory-event-store #:make-session-event-store #:make-agent-checkpoint
-                #:checkpoint-id #:checkpoint-run-id #:checkpoint-sequence-no #:checkpoint-definition-snapshot-id #:checkpoint-payload-hash #:checkpoint-payload
-                #:checkpoint-status #:checkpoint-invalidated-reason #:checkpoint-store #:create-checkpoint #:load-checkpoint #:latest-checkpoint
-                #:validate-checkpoint #:restore-checkpoint #:invalidate-checkpoint #:checkpoint-store-list #:make-memory-checkpoint-store #:make-file-checkpoint-store
+                #:get-event-position #:replay-events #:read-event-range #:upcast-event #:upcast-event-payload #:verify-event-chain
+                #:make-memory-event-store #:make-session-event-store #:make-agent-checkpoint
+                #:checkpoint-id #:checkpoint-run-id #:checkpoint-owner-id #:checkpoint-owner-type #:checkpoint-sequence-no #:checkpoint-definition-snapshot-id #:checkpoint-payload-hash #:checkpoint-payload
+                #:checkpoint-status #:checkpoint-invalidated-reason #:checkpoint-store
+                #:store-checkpoint-payload #:store-checkpoint-metadata #:load-checkpoint-payload #:load-checkpoint-metadata
+                #:list-checkpoint-metadata #:verify-checkpoint-integrity #:mark-checkpoint-invalid #:delete-expired-checkpoints
+                #:make-memory-checkpoint-store #:make-file-checkpoint-store
                 #:make-definition-snapshot #:snapshot-id #:snapshot-content-hash #:snapshot-normalized-content #:create-definition-snapshot #:load-definition-snapshot
                 #:find-definition-snapshot #:verify-definition-snapshot #:resolve-definition-dependencies #:make-memory-definition-snapshot-store #:make-file-definition-snapshot-store #:outbox-record
                 #:outbox-record-id #:outbox-record-status #:outbox-record-attempts #:outbox-record-next-attempt-at #:outbox-record-locked-by
@@ -718,16 +721,12 @@
                 #:idempotency-record-status #:idempotency-record-created-at #:idempotency-record-result #:make-memory-idempotency-store
                 #:make-file-idempotency-store #:make-file-outbox-store
                 #:idempotency-lookup #:idempotency-begin #:call-with-idempotency #:idempotency-records #:side-effect-record-id #:side-effect-record-idempotency-key
-                #:side-effect-record-tool-call-id #:side-effect-record-status #:side-effect-record-result #:make-reconciliation-service
+                #:side-effect-record-tool-call-id #:side-effect-record-status #:side-effect-record-evidence #:side-effect-record-result #:make-reconciliation-service
                 #:make-file-reconciliation-service #:record-side-effect-intent #:side-effect-records #:find-side-effect-record
-                #:unresolved-side-effects #:reconcile-side-effect #:reconciliation-decision #:reconcile-external-execution #:persistence-now #:persistence-digest
+                #:unresolved-side-effects #:record-reconciliation-required #:side-effect-record-reconciliation-required-p #:persistence-now #:persistence-digest #:invalid-persistence-migration #:make-schema-migration #:schema-migration-version #:schema-migration-checksum #:schema-migration-checksum-for #:make-schema-migration-registry #:register-schema-migration #:find-schema-migration #:list-schema-migrations #:pending-schema-migrations #:verify-applied-schema-migrations
                 #:call-with-transaction #:commit-state-transition #:make-persistence-service #:persistence-service-event-store #:persistence-service-state-repository #:register-state-repository
-                #:find-state-repository  #:install-persistence-service #:context-persistence-service #:make-recovery-policy #:recovery-policy-value
-                #:default-recovery-policy #:make-recovery-candidate #:recovery-candidate-id #:recovery-candidate-session-id #:recovery-candidate-decision #:recovery-candidate-metadata
-                #:recovery-result-kind #:recovery-result-status #:recovery-result-metadata #:make-recovery-manager #:initialize-recovery-manager #:scan-incomplete-runs
-                #:scan-incomplete-tasks #:scan-incomplete-workflows #:scan-incomplete-approvals #:validate-recovery-candidate #:select-recovery-checkpoint #:restore-agent-run
-                #:recover-agent-run #:recover-task #:recover-workflow #:recover-approval #:run-recovery-cycle #:recovery-status
-                #:recovery-runtime-epoch #:recovery-lease #:recovery-attempts #:recovery-last-report
+                #:find-state-repository  #:install-persistence-service #:context-persistence-service #:find-incomplete-executions
+                #:+incomplete-execution-statuses+
                 #:persistence-codec-error #:persistence-codec-error-reason #:invalid-persistence-codec #:invalid-persistence-codec-reason
                 #:duplicate-persistence-codec #:duplicate-persistence-codec-kind #:duplicate-persistence-codec-key
                 #:duplicate-persistence-codec-version #:duplicate-persistence-codec-reason #:persistence-codec #:persistence-codec-kind
@@ -744,6 +743,19 @@
                 #:persistence-session-read-events #:persistence-session-append-extension-event #:persistence-session-recover-backend
                 #:persistence-session-event-record #:encode-persistent-event-payload #:decode-persistent-event-payload #:encode-definition-snapshot-content
                 #:decode-definition-snapshot-content #:create-definition-snapshot-for-value)
+  (:import-from #:ailh-recovery
+                #:recovery-error #:create-checkpoint #:load-checkpoint #:latest-checkpoint #:validate-checkpoint
+                #:restore-checkpoint #:invalidate-checkpoint #:checkpoint-store-list
+                #:reconcile-side-effect #:reconciliation-decision #:reconcile-external-execution
+                #:make-recovery-policy #:recovery-policy-value #:default-recovery-policy #:make-recovery-candidate
+                #:recovery-candidate-id #:recovery-candidate-session-id #:recovery-candidate-decision #:recovery-candidate-metadata
+                #:recovery-result-kind #:recovery-result-status #:recovery-result-metadata
+                #:make-recovery-manager #:initialize-recovery-manager #:scan-incomplete-runs
+                #:scan-incomplete-tasks #:scan-incomplete-workflows #:scan-incomplete-approvals
+                #:validate-recovery-candidate #:select-recovery-checkpoint #:restore-agent-run
+                #:recover-agent-run #:recover-task #:recover-workflow #:recover-approval
+                #:run-recovery-cycle #:recovery-status #:recovery-runtime-epoch #:recovery-lease
+                #:recovery-attempts #:recovery-last-report)
   (:import-from #:ailh-platform
                 #:platform-timeout #:platform-unavailable #:invalid-platform-argument #:platform #:clock
                 #:make-fake-platform #:default-native-platform #:with-platform #:fake-clock-advance

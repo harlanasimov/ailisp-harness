@@ -20,11 +20,11 @@ project root can be supplied for fixture and seeded-cycle tests.
 
 ```text
 <!-- generated-package-dependencies:start -->
-Package dependency graph: 41 packages, 219 edges
+Package dependency graph: 42 packages, 221 edges
   ailh-agent-codec -> ailh-agent-runtime, ailh-event-catalog, ailh-ir, ailh-kernel, ailh-llm
   ailh-agent-protocol -> ailh-kernel
   ailh-agent-runtime -> ailh-agent-protocol, ailh-definition-registry, ailh-event-catalog, ailh-ir, ailh-kernel, ailh-llm, ailh-persistence, ailh-platform, ailh-telemetry, ailh-tools, ailh-transport
-  ailh-application -> ailh-content, ailh-context, ailh-llm, ailh-observability, ailh-orchestration, ailh-orchestration-runtime-protocol, ailh-persistence, ailh-session
+  ailh-application -> ailh-content, ailh-context, ailh-llm, ailh-observability, ailh-orchestration, ailh-orchestration-runtime-protocol, ailh-recovery, ailh-session
   ailh-boot -> ailh-config, ailh-definition-registry, ailh-event-catalog, ailh-kernel, ailh-platform
   ailh-builtins -> ailh-config, ailh-content, ailh-execution-core, ailh-ir, ailh-json, ailh-kernel, ailh-platform, ailh-tools, ailh-transport
   ailh-cli -> ailh-protocols, ailh-services
@@ -52,6 +52,7 @@ Package dependency graph: 41 packages, 219 edges
   ailh-persistence -> ailh-kernel, ailh-platform
   ailh-platform -> (none)
   ailh-protocols -> ailh-event-catalog, ailh-json, ailh-kernel, ailh-platform, ailh-services, ailh-transport
+  ailh-recovery -> ailh-persistence, ailh-platform
   ailh-security -> ailh-definition-registry, ailh-event-catalog, ailh-kernel, ailh-platform
   ailh-services -> ailh-agent-protocol, ailh-agent-runtime, ailh-application, ailh-boot, ailh-builtins, ailh-config, ailh-content, ailh-context, ailh-control, ailh-execution-adapters, ailh-execution-core, ailh-integrations, ailh-ir, ailh-kernel, ailh-llm, ailh-management, ailh-orchestration, ailh-orchestration-runtime-protocol, ailh-platform, ailh-security, ailh-session, ailh-skills, ailh-tools, ailh-workflow
   ailh-session -> ailh-agent-codec, ailh-agent-runtime, ailh-event-catalog, ailh-ir, ailh-kernel, ailh-llm, ailh-persistence, ailh-platform
