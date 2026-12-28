@@ -75,7 +75,7 @@
          (orchestration
            (ailh-boot:core-plugin-catalog-find-descriptor
             catalog :core/orchestration)))
-    (is (= 53 (length descriptor-ids)))
+    (is (= 55 (length descriptor-ids)))
     (dolist (id '(:core/workflow :core/orchestration-scheduler
                   :core/subagent-manager :core/orchestration))
       (is (member id descriptor-ids :test #'eq)))

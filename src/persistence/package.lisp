@@ -249,6 +249,7 @@
    #:checkpoint-created-at
    #:checkpoint-data
    #:checkpoint-metadata-p
+   #:prepare-checkpoint-metadata-for-storage
    #:checkpoint-store
    #:store-checkpoint-payload
    #:store-checkpoint-metadata
@@ -412,5 +413,6 @@
    #:persistence-core-plugin
    #:make-persistence-core-plugin
    #:persistence-backend-provider-plugin
+   #:persistence-backend-provider-build-service
    #:make-persistence-memory-backend-plugin
    #:make-persistence-file-backend-plugin))

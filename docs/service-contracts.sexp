@@ -436,8 +436,10 @@
    :core-service :category :session-persistence :owner-system "ailh-persistence"
    :interface-system "ailh-persistence" :implementation-systems nil :provider-plugin
    :provider/persistence-memory :provider-plugins
-   (:provider/persistence-memory :provider/persistence-file) :required-services nil
-   :optional-services nil :consumer-systems nil :composition-systems nil :events
+   (:provider/persistence-memory :provider/persistence-file
+    :provider/persistence-postgres :provider/persistence-sqlite)
+   :required-services nil :optional-services nil :consumer-systems nil
+   :composition-systems nil :events
    (:kernel/service-available :kernel/service-unavailable :kernel/service-rebound)
    :protected t :permissions (:session-persistence) :notes
    "Protected replaceable persistence storage provider contract; exactly one active provider plugin supplies the concrete stores to :core/persistence.")

@@ -62,6 +62,7 @@ The current allowlist is empty: core plugins are owned by core packages.")
     "ailh-orchestration"
     "ailh-orchestration-runtime"
     "ailh-persistence"
+    "ailh-persistence-sql"
     "ailh-recovery"
     "ailh-security"
     "ailh-session"
@@ -75,7 +76,9 @@ versioned service contracts.")
 
 (defparameter *provider-packages*
   '("ailh-llm-providers"
-    "ailh-execution-adapters")
+    "ailh-execution-adapters"
+    "ailh-persistence-postgres"
+    "ailh-persistence-sqlite")
   "Concrete provider/adapter packages providing provider plugin implementations
 through versioned service contracts.")
 

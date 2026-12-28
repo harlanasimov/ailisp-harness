@@ -123,7 +123,8 @@
                  (:file "m25-multimodal-tests")
                  (:file "m33-tests")
                  (:file "domain-tests")
-                 (:file "persistence-conformance-tests")))
+                 (:file "persistence-conformance-tests")
+                 (:file "persistence-relational-provider-tests")))
    (:module "workspace"
     :pathname "workspace"
     :serial t

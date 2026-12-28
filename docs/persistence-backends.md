@@ -1,15 +1,58 @@
-# Optional Relational Persistence Backend
+# Relational Persistence Providers (PostgreSQL and SQLite)
 
-This document summarizes the optional SQLite/PostgreSQL persistence implementation plan.
+This document summarizes the replaceable relational persistence provider
+plugins and their shared SQL substrate.
 
-PostgreSQL is the initial default backend provider for the persistence service,
-not a Kernel dependency. Backend selection is a profile/plugin-composition
-choice; domain and capability modules depend only on persistence protocols and
-never connect to PostgreSQL or another database directly. The in-memory Event
-Bus is not a durable event source; durable events are stored and delivered
-through event-store/outbox plugin services.
+PostgreSQL is the initial default backend provider for the persistence service
+(`:provider/persistence-postgres`), and SQLite is an optional relational
+adapter (`:provider/persistence-sqlite`). Both are replaceable provider
+plugins and neither is a Kernel dependency.
+Backend selection is a profile/plugin-composition choice: replace
+`:provider/persistence-memory` with a provider row containing explicit
+connection configuration. Domain and capability modules depend only on
+persistence protocols and never connect to PostgreSQL/SQLite directly or import
+database drivers. The in-memory Event Bus is not a durable event source;
+durable events are stored and delivered through event-store/outbox plugin
+services.
 
-The default runtime does not require a relational database; the existing memory/file backend and S-expression persistence remain compatible. Relational backends are optional deployment choices and must pass the same persistence contract, migration, concurrency, and recovery tests.
+The default runtime does not require a relational database; the existing
+memory/file backends and S-expression persistence remain compatible and remain
+the default profile providers. Relational backends are optional deployment
+choices and pass the same persistence contract, migration, concurrency, and
+recovery tests.
+
+## Module and plugin layout
+
+| Module | Role |
+| --- | --- |
+| `ailh-persistence-sql` | Shared SQL persistence substrate: `sql-backend` driver protocol, recursive lock/transactions, schema bootstrap and migration registry, and SQL implementations of state repositories, event store, checkpoint payload/metadata store, definition snapshots, outbox/inbox, idempotency, runtime leases, and reconciliation side-effect storage. Imports only `ailh-persistence`/`ailh-platform`; capabilities never import a database driver. |
+| `ailh-persistence-postgres` | Initial relational provider plugin (`:provider/persistence-postgres`) over native libpq FFI; lazy connection, safe conninfo construction, `:password-env` credential reference, schema bootstrap, and `make-sql-persistence-service`. |
+| `ailh-persistence-sqlite` | Optional SQLite adapter plugin (`:provider/persistence-sqlite`) over native libsqlite3 FFI; absolute file paths or `:memory:`, busy timeout, schema bootstrap, and `make-sql-persistence-service`. |
+
+Provider configuration:
+
+- PostgreSQL (`:provider/persistence-postgres`): `:host` (default
+  `"127.0.0.1"`), `:port` (default `5432`), `:database-name` (required),
+  `:username`, `:password-env` (environment variable name; secret value is
+  never stored in config/logs), `:sslmode`, and `:connect-timeout` (seconds,
+  default `5`). `postgres-connection-string` exposes the safe password-free
+  libpq conninfo for diagnostics; descriptions omit secret values.
+- SQLite (`:provider/persistence-sqlite`): `:database-path` (absolute file path
+  or `":memory:"`) and `:busy-timeout-ms` (default `5000`).
+
+Both providers expose `sql-backend` implementations with `:dialect` `:postgres`
+or `:sqlite`, lazy connect/disconnect, parameterized `?` statements (translated
+to `$n` for libpq), and a shared schema migration
+(`001-initial-schema`) recorded in `ailh_schema_migrations` with checksum
+verification. `ailh-persistence-sql` owns the SQL tables:
+`ailh_state_entities`, `ailh_events`, `ailh_checkpoint_metadata`,
+`ailh_checkpoint_payloads`, `ailh_definition_snapshots`, `ailh_outbox`,
+`ailh_inbox`, `ailh_idempotency`, `ailh_runtime_leases`, and
+`ailh_side_effect_records`.
+
+Native library discovery checks `AILH_SQLITE_LIBRARY` /
+`AILH_LIBPQ_LIBRARY` first, then platform-specific default paths; failures fail
+closed with `sql-persistence-error` and a safe diagnostic reason.
 
 ## Session backend contract
 
@@ -104,6 +147,22 @@ runs them against memory and file backends, including checkpoint
 payload/metadata storage separation, event upcasting, recovery candidate
 queries, reconciliation-required markers, and explicit lease epochs. It also
 runs a recovery scenario over memory and file stores (including reopening file
-stores and lease fencing), plus session replay/export/fork conformance. Future
-relational adapters (SQLite/PostgreSQL) must provide the same protocols and be
-added to these contract checkers rather than duplicating behavior tests.
+stores and lease fencing), plus session replay/export/fork conformance.
+
+`t/session/persistence-relational-provider-tests.lisp`
+(`:ailh-persistence-relational`) runs the same `pconf-check-*` family against
+the SQLite provider on a temporary database file, verifies provider plugin
+catalog metadata/config validation, SQL transaction rollback, and Unicode/
+quoting value round-trips. PostgreSQL provider configuration, safe conninfo,
+credential-reference failure, catalog metadata, and descriptor contract checks
+run by default. Full PostgreSQL provider conformance is opt-in: set
+`AILH_TEST_POSTGRES_PORT` to a dedicated fresh PostgreSQL database (optional
+`AILH_TEST_POSTGRES_HOST` default `127.0.0.1`, `AILH_TEST_POSTGRES_DATABASE`
+default `postgres`, `AILH_TEST_POSTGRES_USERNAME` default `postgres`,
+`AILH_TEST_POSTGRES_PASSWORD_ENV`), then run
+`./scripts/run-tests.sh`; without that variable the PostgreSQL conformance
+test skips cleanly.
+
+Relational adapters use the same conformance checkers rather than duplicating
+behavior tests. No capability module may import a database driver; provider
+FFI connectors live behind the provider plugins and shared SQL substrate.

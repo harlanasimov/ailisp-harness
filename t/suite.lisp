@@ -335,6 +335,10 @@
   :in :ailh
   :description "Reusable memory/file persistence backend contracts, recovery, session replay, export, and fork tests.")
 
+(def-suite :ailh-persistence-relational
+  :in :ailh
+  :description "SQL persistence substrate, SQLite/PostgreSQL provider plugins, and provider conformance tests.")
+
 (def-suite :ailh-m34
   :in :ailh
   :description "Agent definitions/instances/runs, middleware ordering, pause/resume/recovery, plugin lifecycle completion, and runtime capability provider registration tests.")

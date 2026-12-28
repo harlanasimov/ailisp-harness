@@ -127,7 +127,7 @@ cleanup, health, and diagnostics."))
                  :reader persistence-backend-plugin-kind))
   (:documentation "Base storage backend provider plugin for :PERSISTENCE-BACKEND-PROVIDER."))
 
-(defgeneric %persistence-backend-plugin-build (plugin context)
+(defgeneric persistence-backend-provider-build-service (plugin context)
   (:documentation "Create the persistence service implementation for PLUGIN."))
 
 (defmethod plugin-initialize ((plugin persistence-backend-provider-plugin) context)
@@ -136,7 +136,7 @@ cleanup, health, and diagnostics."))
 
 (defmethod plugin-activate ((plugin persistence-backend-provider-plugin) context)
   (let ((service (or (persistence-backend-plugin-service plugin)
-                     (%persistence-backend-plugin-build plugin context))))
+                     (persistence-backend-provider-build-service plugin context))))
     (unless (typep service 'persistence-service)
       (error 'invalid-persistence-config
              :reason (format nil "Persistence backend provider ~S did not create a PERSISTENCE-SERVICE."
@@ -188,7 +188,7 @@ cleanup, health, and diagnostics."))
   ()
   (:documentation "File-backed persistence backend provider plugin."))
 
-(defmethod %persistence-backend-plugin-build
+(defmethod persistence-backend-provider-build-service
     ((plugin persistence-memory-backend-plugin) context)
   (declare (ignore plugin context))
   (make-persistence-service))
@@ -235,7 +235,7 @@ cleanup, health, and diagnostics."))
      (make-file-state-repository
       :directory (merge-pathnames "state/" root)))))
 
-(defmethod %persistence-backend-plugin-build
+(defmethod persistence-backend-provider-build-service
     ((plugin persistence-file-backend-plugin) context)
   (declare (ignore context))
   (%make-file-persistence-service (plugin-config-value plugin :directory)))

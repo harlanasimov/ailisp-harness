@@ -78,7 +78,10 @@
                  "ailh-example" "ailh-execution-core" "ailh-integrations" "ailh-llm"
                  "ailh-llm-providers" "ailh-observability"
                  "ailh-orchestration" "ailh-orchestration-runtime"
-                 "ailh-orchestration-runtime-protocol" "ailh-persistence" "ailh-recovery" "ailh-security"
+                 "ailh-orchestration-runtime-protocol" "ailh-persistence"
+                 "ailh-persistence-postgres" "ailh-persistence-sqlite"
+                 "ailh-persistence-sql"
+                 "ailh-recovery" "ailh-security"
                  "ailh-session" "ailh-skills" "ailh-tools" "ailh-task" "ailh-workspace"
                  "ailh-workflow")
     (:application "ailh-application" "ailh-boot" "ailh-control"
@@ -93,7 +96,8 @@
     "ailh-product"))
 
 (defparameter *concrete-adapter-packages*
-  '("ailh-llm-providers" "ailh-execution-adapters"))
+  '("ailh-llm-providers" "ailh-execution-adapters"
+    "ailh-persistence-postgres" "ailh-persistence-sqlite"))
 
 (defparameter *dependency-rule-exceptions* nil)
 
@@ -433,3 +437,46 @@
       (is (search (format nil "`~A`" retired) architecture)
           "retired/renamed package ~A must remain documented in R0 map"
           retired))))
+
+(defun %package-graph-source-files (relative)
+  (labels ((walk (directory)
+             (append
+              (uiop:directory-files directory "*.lisp")
+              (mapcan (lambda (subdirectory)
+                        (walk subdirectory))
+                      (uiop:subdirectories directory)))))
+    (walk (merge-pathnames relative
+                           (asdf:system-source-directory "ailh")))))
+
+(test persistence-database-drivers-are-confined-to-provider-packages
+  (let ((driver-needles '("sb-alien" "sqlite3" "libsqlite3" "libpq"
+                          "pqconnectdb" "pqexec" "dbd-sqlite" "dbd-postgres"
+                          "cl-dbi" "postmodern")))
+    (dolist (pathname (%package-graph-source-files "src/"))
+      (let ((name (namestring pathname)))
+        (unless (or (search "/src/persistence-sqlite/" name)
+                    (search "/src/persistence-postgres/" name))
+          (let ((source (string-downcase (uiop:read-file-string pathname))))
+            (dolist (needle driver-needles)
+              (is (not (search needle source))
+                  "capability/substrate source ~A must not reference database driver ~A"
+                  name needle)))))))
+  (dolist (relative '("src/persistence-sqlite/driver.lisp"
+                      "src/persistence-postgres/driver.lisp"))
+    (let ((source (string-downcase
+                   (uiop:read-file-string
+                    (merge-pathnames relative
+                                     (asdf:system-source-directory "ailh"))))))
+      (is (search "sb-alien:load-shared-object" source)
+          "~A must own the native library connector" relative))
+    (is (not (search "ailh-persistence-postgres"
+                     (uiop:read-file-string
+                      (merge-pathnames "src/persistence-sql/package.lisp"
+                                       (asdf:system-source-directory "ailh")))))
+        "shared SQL substrate must not reference database provider packages"))
+  (dolist (consumer '("ailh-persistence-sql" "ailh-persistence"))
+    (let ((deps (%direct-system-dependencies consumer)))
+      (dolist (provider '("ailh-persistence-postgres" "ailh-persistence-sqlite"))
+        (is (not (member provider deps :test #'string=))
+            "capability system ~A must not depend on provider ~A"
+            consumer provider)))))

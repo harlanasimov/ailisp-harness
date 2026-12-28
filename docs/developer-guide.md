@@ -131,7 +131,9 @@ ailh-platform
           -> protocol libraries (ailh-agent-protocol, protocol modules)
           -> capability modules (ailh-llm, ailh-content, ailh-security,
              ailh-execution-core, ailh-tools, ailh-agent-runtime, ailh-context,
-             ailh-persistence, ailh-recovery, ailh-session, ailh-workspace, ailh-task,
+             ailh-persistence, ailh-persistence-sql,
+             ailh-persistence-postgres, ailh-persistence-sqlite,
+             ailh-recovery, ailh-session, ailh-workspace, ailh-task,
              ailh-orchestration,
              ailh-orchestration-runtime-protocol, ailh-orchestration-runtime,
              ailh-skills, ailh-workflow, ailh-integrations,
@@ -216,7 +218,8 @@ Every production package is owned by an ASDF system and assigned to a layer:
   `ailh-transport`.
 - L2 Capability domains: `ailh-llm`, `ailh-llm-providers`,
   `ailh-security`, `ailh-execution-core`, `ailh-execution-adapters`,
-  `ailh-tools`, `ailh-builtins`, `ailh-persistence`, `ailh-recovery`, `ailh-session`,
+  `ailh-tools`, `ailh-builtins`, `ailh-persistence`, `ailh-persistence-sql`,
+  `ailh-persistence-postgres`, `ailh-persistence-sqlite`, `ailh-recovery`, `ailh-session`,
   `ailh-workspace`, `ailh-task`, `ailh-content`, `ailh-agent-protocol`,
   `ailh-agent-runtime`, `ailh-agent-codec`,
   `ailh-context`, `ailh-context-bridge`,

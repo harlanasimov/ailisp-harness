@@ -168,6 +168,9 @@ contracts, not direct package wiring.
 | L2 Capability domain | `ailh-tools` | `src/tools/`, `ailh-tools.asd` | Tool validation, scope-aware registry, permissions/approval hooks, guarded execution pipeline, sandbox policy, optional interaction provider plugins; `:core/tool-registry`, `:core/tool-executor` |
 | L2 Capability domain | `ailh-builtins` | `src/builtins/`, `ailh-builtins.asd` | Built-in filesystem/search/shell/web tools and web configuration; `:core/builtin-tools` |
 | L2 Capability domain | `ailh-persistence` | `src/persistence/`, `ailh-persistence.asd` | Persistence protocols, codecs, migrations, snapshots, and backend contracts; `:core/persistence` |
+| L2 Capability domain | `ailh-persistence-sql` | `src/persistence-sql/`, `ailh-persistence-sql.asd` | Shared SQL persistence substrate: backend driver protocol, schema bootstrap/migration, and SQL-backed stores over `ailh-persistence` protocols; no database driver imports |
+| L2 Capability domain | `ailh-persistence-postgres` | `src/persistence-postgres/`, `ailh-persistence-postgres.asd` | PostgreSQL persistence provider plugin over native libpq (initial relational provider); `:provider/persistence-postgres` |
+| L2 Capability domain | `ailh-persistence-sqlite` | `src/persistence-sqlite/`, `ailh-persistence-sqlite.asd` | Optional SQLite persistence provider plugin over native libsqlite3; `:provider/persistence-sqlite` |
 | L2 Capability domain | `ailh-session` | `src/session/`, `ailh-session.asd` | RFC-0010 Session aggregate lifecycle/relationships, model/log/projection/replay/fork/export, composition metadata, durable/memory backends; `:core/session` |
 | L2 Capability domain | `ailh-workspace` | `src/workspace/`, `ailh-workspace.asd` | RFC-0010 Workspace identity, lifecycle, ownership/tenant metadata, resource references, retention, access policy; `:core/workspace` |
 | L2 Capability domain | `ailh-task` | `src/task/`, `ailh-task.asd` | RFC-0010 Task identity, dependency DAG, lifecycle, completion criteria, Run/Artifact references; `:core/task` |
@@ -289,6 +292,9 @@ modules are created only when their RFC phase starts.
 | `ailh-workspace` | L2 | New | Workspace domain (RFC-0010) | Separate module for Workspace identity, ownership, resources, and lifecycle |
 | `ailh-task` | L2 | New | Task domain (RFC-0010) | Task entity/dependencies/completion criteria; orchestration and workflow consume it |
 | `ailh-persistence` | L2 | Retain | Persistence (RFC-0015) | State/event/checkpoint/definition stores, outbox/inbox, leases, idempotency |
+| `ailh-persistence-sql` | L2 | New | Shared SQL persistence substrate (RFC-0015) | Backend driver protocol, schema migrations, and SQL state/event/checkpoint/definition/outbox/inbox/idempotency/lease/reconciliation stores consuming persistence protocols without database driver imports |
+| `ailh-persistence-postgres` | L2 | New | PostgreSQL provider (RFC-0015) | Initial relational persistence provider plugin over native libpq; config validation, safe conninfo, schema bootstrap, `:provider/persistence-postgres` |
+| `ailh-persistence-sqlite` | L2 | New | SQLite provider (RFC-0015) | Optional relational persistence provider adapter over native libsqlite3; file or `:memory:` database paths, `:provider/persistence-sqlite` |
 | `ailh-recovery` | L2 | New | Execution recovery (RFC-0028) | Baseline recovery manager/scanners moved from `ailh-persistence`; undo/compensation, recovery plans/operations, execution journal coordination |
 | `ailh-security` | L2 | Retain (narrow) | Authorization core (RFC-0012/0023/0024) | Authorization, policy decision, capability lifecycle, approval/audit hooks; never imports `ailh-identity` or `ailh-governance` |
 | `ailh-identity` | L2 | New | Identity/trust (RFC-0023) | Identity/principal registry, authentication/credential providers, tenant/trust/delegation adapters |
@@ -1103,12 +1109,20 @@ plugins through profile rows. RFC-0010 domain events (`:session/*`,
 catalog.
 
 PostgreSQL is the initial default backend provider for the persistence
-service and is replaceable through profile-selected provider plugins; it is
-not a Kernel dependency. Domain and capability modules depend only on persistence
-protocols and never connect to PostgreSQL directly. The in-memory Event Bus is
-not a durable event source: durable events are persisted and delivered by
-event-store/outbox core plugin services, then optionally dispatched through the
-Event System.
+service (`:provider/persistence-postgres`) and is replaceable through
+profile-selected provider plugins; it is not a Kernel dependency. SQLite is an
+optional relational adapter (`:provider/persistence-sqlite`); neither provider
+is a Kernel dependency:
+`ailh-persistence-sql` owns the shared SQL store substrate and backend driver
+protocol without importing database drivers, while the provider packages own
+native libpq/libsqlite3 FFI connectors behind the RFC-0015 persistence
+protocols. Domain and capability modules depend only on persistence protocols
+and never connect to PostgreSQL/SQLite directly or import database drivers.
+Default profiles still use the in-memory provider; select a relational provider
+by replacing `:provider/persistence-memory` in a profile/patch with explicit
+connection configuration. The in-memory Event Bus is not a durable event source:
+durable events are persisted and delivered by event-store/outbox core
+plugin services, then optionally dispatched through the Event System.
 
 Durable session metadata records effective plugin composition and is
 validated on replay/fork/export/import. Runtime leases/epochs and

@@ -20,7 +20,7 @@ project root can be supplied for fixture and seeded-cycle tests.
 
 ```text
 <!-- generated-package-dependencies:start -->
-Package dependency graph: 42 packages, 221 edges
+Package dependency graph: 45 packages, 230 edges
   ailh-agent-codec -> ailh-agent-runtime, ailh-event-catalog, ailh-ir, ailh-kernel, ailh-llm
   ailh-agent-protocol -> ailh-kernel
   ailh-agent-runtime -> ailh-agent-protocol, ailh-definition-registry, ailh-event-catalog, ailh-ir, ailh-kernel, ailh-llm, ailh-persistence, ailh-platform, ailh-telemetry, ailh-tools, ailh-transport
@@ -50,6 +50,9 @@ Package dependency graph: 42 packages, 221 edges
   ailh-orchestration-runtime -> ailh-agent-runtime, ailh-ir, ailh-kernel, ailh-orchestration, ailh-orchestration-runtime-protocol, ailh-platform, ailh-session, ailh-skills, ailh-tools, ailh-workflow
   ailh-orchestration-runtime-protocol -> (none)
   ailh-persistence -> ailh-kernel, ailh-platform
+  ailh-persistence-postgres -> ailh-kernel, ailh-persistence, ailh-persistence-sql
+  ailh-persistence-sql -> ailh-kernel, ailh-persistence, ailh-platform
+  ailh-persistence-sqlite -> ailh-kernel, ailh-persistence, ailh-persistence-sql
   ailh-platform -> (none)
   ailh-protocols -> ailh-event-catalog, ailh-json, ailh-kernel, ailh-platform, ailh-services, ailh-transport
   ailh-recovery -> ailh-persistence, ailh-platform
@@ -81,7 +84,10 @@ The architecture tests enforce four rule families:
    `ailh-product`.
 2. **Core/concrete-adapter boundary:** kernel, foundation, and capability
    modules outside the concrete adapter packages cannot import
-   `ailh-llm-providers` or `ailh-execution-adapters`.
+   `ailh-llm-providers`, `ailh-execution-adapters`,
+   `ailh-persistence-postgres`, or `ailh-persistence-sqlite`. Native database
+   driver connectors stay behind the persistence provider plugins; capability
+   modules depend only on persistence protocols.
 3. **UI/internal-state boundary:** `ailh-cli` cannot import capability
    packages or `ailh-management`.
 4. **UI/public-facade boundary:** UI packages (currently `ailh-cli`) may

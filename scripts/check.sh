@@ -23,6 +23,9 @@ output="$(sbcl --noinform --non-interactive \
   --eval '(asdf:compile-system "ailh-context" :force t)' \
   --eval '(asdf:compile-system "ailh-context-bridge" :force t)' \
   --eval '(asdf:compile-system "ailh-persistence" :force t)' \
+  --eval '(asdf:compile-system "ailh-persistence-sql" :force t)' \
+  --eval '(asdf:compile-system "ailh-persistence-sqlite" :force t)' \
+  --eval '(asdf:compile-system "ailh-persistence-postgres" :force t)' \
   --eval '(asdf:compile-system "ailh-recovery" :force t)' \
   --eval '(asdf:compile-system "ailh-session" :force t)' \
   --eval '(asdf:compile-system "ailh-workspace" :force t)' \

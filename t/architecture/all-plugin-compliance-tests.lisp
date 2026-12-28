@@ -124,7 +124,7 @@
         (%run-all-plugin-boundary-check nil)
       (is (= 0 code))
       (is (string= "" error-output))
-      (is (search "Roles: protocol=11 host/application=7 core=22 protocol/provider=2 plugin=1"
+      (is (search "Roles: protocol=11 host/application=7 core=23 protocol/provider=4 plugin=1"
                   output))
       (is (search "Host allowlist: 7 reviewed packages" output))
       (is (search "Host core plugin exceptions: none" output))
@@ -454,6 +454,8 @@ overrides instead of mutating shared executor hooks.")
     ("ailh-observability" . "t/plugins/pilot-core-plugin-tests.lisp")
     ("ailh-orchestration" . "t/plugins/orchestration-core-plugin-tests.lisp")
     ("ailh-persistence" . "t/plugins/storage-core-plugin-tests.lisp")
+    ("ailh-persistence-postgres" . "t/session/persistence-relational-provider-tests.lisp")
+    ("ailh-persistence-sqlite" . "t/session/persistence-relational-provider-tests.lisp")
     ("ailh-orchestration-runtime" . "t/plugins/orchestration-core-plugin-tests.lisp")
     ("ailh-security" . "t/plugins/security-execution-plugin-tests.lisp")
     ("ailh-session" . "t/plugins/storage-core-plugin-tests.lisp")
@@ -712,6 +714,8 @@ overrides instead of mutating shared executor hooks.")
       (is (equal '("PROVIDER/ATTACHMENT-FILE"
                    "PROVIDER/CONTENT-FILE"
                    "PROVIDER/PERSISTENCE-FILE"
+                   "PROVIDER/PERSISTENCE-POSTGRES"
+                   "PROVIDER/PERSISTENCE-SQLITE"
                    "PROVIDER/SESSION-FILE")
                  missing))
       (%all-plugin-compliance-with-temp-dir (directory)

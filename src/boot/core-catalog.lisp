@@ -205,6 +205,10 @@ the :BUILT-IN source type."
                :provided-services
                '((:id :persistence-backend-provider :version "1.0"))
                :permissions '(:session-persistence))
+     (manifest :provider/persistence-postgres "AILH-PERSISTENCE-POSTGRES:MAKE-PERSISTENCE-POSTGRES-BACKEND-PLUGIN"
+               "Built-in PostgreSQL persistence backend provider plugin (initial relational provider)." :system "ailh-persistence-postgres" :provided-services '((:id :persistence-backend-provider :version "1.0")) :permissions '(:session-persistence))
+     (manifest :provider/persistence-sqlite "AILH-PERSISTENCE-SQLITE:MAKE-PERSISTENCE-SQLITE-BACKEND-PLUGIN"
+               "Built-in SQLite persistence backend provider plugin (optional relational adapter)." :system "ailh-persistence-sqlite" :provided-services '((:id :persistence-backend-provider :version "1.0")) :permissions '(:session-persistence))
      (manifest :core/security-manager
                "AILH-SECURITY:MAKE-SECURITY-CORE-PLUGIN"
                "Built-in protected core security policy, approval, capability, audit, and pipeline plugin."
@@ -566,12 +570,10 @@ the :BUILT-IN source type."
                :plugin-id (getf manifest :id)
                :reason (format nil "Invalid built-in core plugin manifest: ~A"
                                condition))))))
-
 (defun builtin-core-plugin-descriptors ()
   "Return fresh built-in core plugin descriptors."
   (mapcar #'%builtin-descriptor-from-manifest
           (builtin-core-plugin-manifests)))
-
 (defclass core-plugin-catalog ()
   ((descriptors :initarg :descriptors :initform '()
                 :reader %core-plugin-catalog-descriptors)

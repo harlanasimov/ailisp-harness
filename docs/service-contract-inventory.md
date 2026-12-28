@@ -127,7 +127,7 @@ Dependencies are service IDs.
 | `:session-backend` | `1.0` active | `ailh-session` / `ailh-session` | `:core/session` / — | `:session-backend-provider` / — | Yes (`:session-persistence`) | `ailh-application`, `ailh-control`, `ailh-orchestration`, `ailh-orchestration-runtime`, `ailh-services` (`C`) |
 | `:session-backend-provider` | `1.0` active | `ailh-session` / `ailh-session` | `:provider/session-memory`, `:provider/session-file` / — | — / — | Yes (`:session-persistence`) | provider-only replacement contract |
 | `:persistence-service` | `1.0` active | `ailh-persistence` / `ailh-persistence` | `:core/persistence` / — | `:persistence-backend-provider` / — | Yes (`:session-persistence`) | `ailh-agent-runtime`, `ailh-orchestration`, `ailh-session`, `ailh-workflow` (`C`) |
-| `:persistence-backend-provider` | `1.0` active | `ailh-persistence` / `ailh-persistence` | `:provider/persistence-memory`, `:provider/persistence-file` / — | — / — | Yes (`:session-persistence`) | provider-only replacement contract |
+| `:persistence-backend-provider` | `1.0` active | `ailh-persistence` / `ailh-persistence` | `:provider/persistence-memory`, `:provider/persistence-file`, `:provider/persistence-postgres`, `:provider/persistence-sqlite` / — | — / — | Yes (`:session-persistence`) | provider-only replacement contract |
 | `:observability-hooks` | `1.0` active | `ailh-observability` / `ailh-observability` | `:core/observability` / — | — / `:session-persistence` | No | `ailh-application` (`C`) |
 | `:skill-registry` | `1.0` active | `ailh-skills` / `ailh-skills` | `:core/skills` / — | — / — | No | `ailh-orchestration-runtime`, `ailh-services`, `ailh-workflow` (`C`) |
 | `:skill-catalog` | `1.0` active | `ailh-skills` / `ailh-skills` | `:core/skills` / — | — / — | No | `ailh-orchestration-runtime` (`C`) |
@@ -178,6 +178,8 @@ scoped contributions, plugin-tree bundle gating, and plugin lifecycle cleanup.
 | `:provider/session-memory`, `:provider/session-file` (`ailh-session`) | `:core-base`, `:core-storage` | `:session-backend-provider` (protected) | `:directory`, `:checksum-p` (file provider only) |
 | `:core/persistence` (`ailh-persistence`) | `:core-base`, `:core-storage` | `:persistence-service` | — (resolves `:persistence-backend-provider`) |
 | `:provider/persistence-memory`, `:provider/persistence-file` (`ailh-persistence`) | `:core-base`, `:core-storage` | `:persistence-backend-provider` (protected) | `:directory` (file provider only) |
+| `:provider/persistence-postgres` (`ailh-persistence-postgres`) | provider replacement row (no default bundle) | `:persistence-backend-provider` (protected, initial relational provider) | `:host`, `:port`, `:database-name`, `:username`, `:password-env`, `:sslmode`, `:connect-timeout` |
+| `:provider/persistence-sqlite` (`ailh-persistence-sqlite`) | provider replacement row (no default bundle) | `:persistence-backend-provider` (protected, optional relational adapter) | `:database-path`, `:busy-timeout-ms` |
 | `:core/security-manager` (`ailh-security`) | `:core-base`, `:core-tools`, `:core-execution` | `:security-manager`, `:security-policy`, `:capability-service`, `:approval-service`, `:audit-service`, `:security-pipeline` (protected) | `:manager-name`, `:audit-max-records`, `:approval-policy`, `:approval-timeout` |
 | `:core/execution-usage-ledger` (`ailh-execution-core`) | `:core-base`, `:core-tools`, `:core-execution` | `:execution-usage-ledger` (protected) | `:limits`, `:default-limits`, `:max-records` |
 | `:core/execution-service` (`ailh-execution-core`) | `:core-base`, `:core-tools`, `:core-execution` | `:execution-service` (protected) | `:name`, `:approval-policy`, `:approval-timeout` |
@@ -209,7 +211,7 @@ profile/patch rules (`:disabled t`, `:replace t`); for example
 `:provider/execution-*` rows can be replaced by alternate backend providers.
 
 <!-- generated-service-contract-summary:start -->
-The core catalog contains 53 built-in descriptors and the service contract
+The core catalog contains 55 built-in descriptors and the service contract
 inventory contains 60 contracts (60 active, 0 reserved, 0 planned), including
 22 protected contracts. The table above and these counts are generated from
 the canonical service contract source catalog and the built-in core catalog by

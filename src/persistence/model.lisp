@@ -10,7 +10,7 @@
             :accessor entity-version)
    (created-at :initarg :created-at
                :initform nil
-               :reader entity-created-at)
+               :accessor entity-created-at)
    (updated-at :initarg :updated-at
                :initform nil
                :accessor entity-updated-at)

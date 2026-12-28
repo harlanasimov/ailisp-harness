@@ -328,10 +328,12 @@ RFC-0028.
   snapshots, runtime epoch/lease fencing, recovery-candidate queries, and
   reconciliation storage with RFC-0015; keep RFC-0028 semantic recovery out of
   this module (moved to the baseline `ailh-recovery` module).
-- [ ] **Replaceable provider plugins:** implement PostgreSQL as the initial
-  replaceable default persistence provider and an optional SQLite adapter as
-  provider plugins over the persistence protocols; keep memory/file providers
-  and domain-neutral conformance checkers (`pconf-check-*`) passing.
+- [x] **Replaceable provider plugins:** implement PostgreSQL as the initial
+  replaceable default relational persistence provider (`:provider/persistence-postgres`) and an optional
+  SQLite adapter (`:provider/persistence-sqlite`) as provider plugins over the
+  persistence protocols; shared SQL substrate in `ailh-persistence-sql` with no
+  database driver imports in capability modules; memory/file providers and
+  domain-neutral conformance checkers (`pconf-check-*`) remain passing.
 - [ ] **Domain wiring:** register persistence codecs/snapshots from owning
   domains (session, agent runtime, workspace, task, artifact, orchestration,
   workflow, security/governance as they land) through `ailh-persistence`; wire

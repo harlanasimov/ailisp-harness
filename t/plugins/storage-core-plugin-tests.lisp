@@ -63,13 +63,14 @@
          (base (ailh-boot:core-plugin-bundle-assembly catalog :bundles '(:core-base)))
          (storage (ailh-boot:core-plugin-bundle-assembly catalog
                                                          :bundles '(:core-storage))))
-    (is (= 53 (length descriptor-ids)))
+    (is (= 55 (length descriptor-ids)))
     (dolist (id '(:core/content-store :provider/content-memory
                   :provider/content-file :core/attachment-store
                   :provider/attachment-memory :provider/attachment-file
                   :core/session :provider/session-memory
                   :provider/session-file :core/persistence
-                  :provider/persistence-memory :provider/persistence-file))
+                  :provider/persistence-memory :provider/persistence-file
+                  :provider/persistence-postgres :provider/persistence-sqlite))
       (is (member id descriptor-ids :test #'eq)))
     (is (member :core-storage
                 (ailh-boot:core-plugin-catalog-bundle-ids catalog)

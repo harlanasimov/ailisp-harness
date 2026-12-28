@@ -5,7 +5,7 @@
 (test pilot-core-plugin-catalog-config-specs-and-validation
   (let* ((catalog (ailh-boot:default-core-plugin-catalog))
          (descriptor-ids (ailh-boot:core-plugin-catalog-plugin-ids catalog)))
-    (is (= 53 (length descriptor-ids)))
+    (is (= 55 (length descriptor-ids)))
     (dolist (id '(:core/observability :core/skills
                   :core/credential-provider
                   :provider/deepseek :provider/openai-compatible

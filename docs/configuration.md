@@ -156,7 +156,8 @@ when `XDG_DATA_HOME` is set); only active `:plugins` rows are loaded.
   `:core-context` (nine
   prompt/context/content/attachment rows), `:core-storage`
   (`:core/content-store`, `:core/attachment-store`, `:core/session`,
-  `:core/persistence` plus memory providers), `:core-tools` (security, ledger,
+  `:core/persistence` plus memory providers; PostgreSQL and SQLite persistence
+  providers are available as replacement rows), `:core-tools` (security, ledger,
   execution service/backend providers, tool registry/executor, and
   `:core/builtin-tools` plus tool approval/question provider rows),
   `:core-integrations` (optional two-row MCP/LSP

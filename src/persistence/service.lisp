@@ -27,7 +27,9 @@
                                    (idempotency-store (make-memory-idempotency-store))
                                    (reconciliation-service (make-reconciliation-service))
                                    (state-repository (make-memory-state-repository))
-                                   state-repositories)
+                                   state-repositories
+                                   (service-class 'persistence-service)
+                                   service-initargs)
   "Create a PERSISTENCE-SERVICE, defaulting all stores to in-memory implementations."
   (unless (typep event-store 'event-store)
     (%invalid-config "Persistence event-store must satisfy EVENT-STORE."))
@@ -45,15 +47,19 @@
     (%invalid-config "Persistence reconciliation-service must satisfy RECONCILIATION-SERVICE."))
   (unless (or (null state-repository) (typep state-repository 'state-repository))
     (%invalid-config "Persistence state-repository must be NIL or a STATE-REPOSITORY."))
+  (unless (and (symbolp service-class) (subtypep service-class 'persistence-service))
+    (%invalid-config (format nil "Persistence service-class must name a PERSISTENCE-SERVICE subclass, got ~S."
+                             service-class)))
   (let ((service
-          (make-instance 'persistence-service
-                         :event-store event-store
-                         :checkpoint-store checkpoint-store
-                         :definition-store definition-store
-                         :outbox outbox
-                         :inbox inbox
-                         :idempotency-store idempotency-store
-                         :reconciliation-service reconciliation-service)))
+          (apply #'make-instance service-class
+                 :event-store event-store
+                 :checkpoint-store checkpoint-store
+                 :definition-store definition-store
+                 :outbox outbox
+                 :inbox inbox
+                 :idempotency-store idempotency-store
+                 :reconciliation-service reconciliation-service
+                 service-initargs)))
     (when state-repository
       (register-state-repository service :default state-repository))
     (loop for (key repository) on state-repositories by #'cddr

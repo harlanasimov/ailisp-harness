@@ -1278,6 +1278,8 @@
                       "ailh-security" "ailh-execution-core" "ailh-tools" "ailh-execution-adapters"
                       "ailh-builtins" "ailh-agent-protocol" "ailh-agent-codec" "ailh-agent-runtime"
                       "ailh-context" "ailh-context-bridge" "ailh-persistence"
+                      "ailh-persistence-sql" "ailh-persistence-sqlite"
+                      "ailh-persistence-postgres" "ailh-recovery"
                       "ailh-session" "ailh-orchestration"
                       "ailh-orchestration-runtime-protocol" "ailh-orchestration-runtime"
                       "ailh-skills" "ailh-workflow" "ailh-integrations" "ailh-observability"

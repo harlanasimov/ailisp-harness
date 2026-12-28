@@ -424,7 +424,7 @@ ailisp-harness/
 | [Service contract inventory](docs/service-contract-inventory.md) | Service IDs, contract versions, providers, and consumer rules |
 | [Orchestration export map](docs/orchestration-export-map.md) | Orchestration/workflow/skills and orchestration-runtime module ownership and export budgets |
 | [All-Plugin Compatibility Matrix](docs/all-plugin-compatibility-matrix.md) | Architecture surface contracts and compatibility rules |
-| [Persistence backends](docs/persistence-backends.md) | Optional SQLite/PostgreSQL storage plan |
+| [Persistence backends](docs/persistence-backends.md) | Replaceable PostgreSQL and SQLite persistence provider plugins |
 | [Architecture decisions](docs/architecture-decisions.md) | Design rationale and trade-offs |
 | [Acceptance guide](docs/acceptance.md) | Automated/manual acceptance, MCP health, live acceptance |
 | [Performance and stability](docs/performance.md) | Benchmark workloads, invariants, and baseline |
