@@ -257,8 +257,8 @@ systems live in top-level `ailh-*.asd` files. Major source areas are:
   `src/protocols/`, `src/control/`, `src/cli/` — host composition and
   application/protocol layers. `src/runtime/` is deleted; runtime assembly and
   profile/config normalization live in `src/services/`.
-- `examples/`, `templates/new-module/`, `t/`, `docs/`, `scripts/`, `emacs/` —
-  examples, scaffolding, tests, documentation, tooling, and Emacs interface.
+- `examples/`, `t/`, `docs/`, `scripts/`, `emacs/` —
+  examples, tests, documentation, tooling, and Emacs interface.
 
 ### Target refactor module map (R0)
 
@@ -549,11 +549,11 @@ domain contracts are frozen in [Phase 2 contracts](phase-2-contracts.md) and
 ADR D40–D45. No new protocol, registry, package, or feature implementation is
 part of this seam definition.
 
-### New-module structure and template
+### New-module structure
 
-The canonical minimal example module lives in `templates/new-module/`
-(`ailh-template-example`) and documents the required responsibility structure
-for every new module:
+New modules follow the required responsibility structure documented in the
+[Core Plugin Template](core-plugin-template.md) and demonstrated by
+`src/example/` (`ailh-example`):
 
 - `package.lisp` — one explicit package boundary with reviewed public exports;
 - `protocol.lisp` — CLOS classes/generic functions forming the extension
@@ -571,10 +571,10 @@ for every new module:
   `docs/architecture.md`, `docs/developer-guide.md`, and
   `docs/package-dependencies.md`.
 
-The compliance suite (`t/architecture/compliance-tests.lisp`) verifies the
-template files/fixture forms, every source directory's `package.lisp`
-boundary, every production package's layer classification, and package
-documentation coverage across these guides. Package-graph tests enforce
+The compliance suite (`t/architecture/compliance-tests.lisp`) verifies every
+source directory's `package.lisp` boundary, every production package's layer
+classification, and package documentation coverage across these guides.
+Package-graph tests enforce
 allowed layer imports, forbidden edges, zero cycles, and boundary violations.
 The All-Plugin compliance suite
 (`t/architecture/all-plugin-compliance-tests.lisp`) verifies host/role
@@ -585,8 +585,8 @@ coverage, and plugin-tree boot matrices.
 
 Owner modules, dependency directions, and boundaries for future RFC domains
 (M36–M48) are maintained in the [Future RFC Module Map](future-module-map.md).
-Future implementations must use the `templates/new-module/` structure and
-update the package layer map and documentation guards before adding code.
+Future implementations must use the new-module structure and update the
+package layer map and documentation guards before adding code.
 
 ## 5. Subsystem reference
 

@@ -387,7 +387,6 @@ ailisp-harness/
 │   ├── plugins/hello/   # Reference plugin (`ailh-plugin-hello`)
 │   ├── profiles/        # Safe profile templates (plugin-tree, equity research, MCP, live)
 │   └── skills/          # Copyable skill directories (equity-research)
-├── templates/           # Contributor module scaffolding (`new-module`)
 ├── scripts/             # CLI wrapper, quality gates, live/MCP helpers
 ├── emacs/               # Emacs interface and ERT tests
 ├── ailh.asd             # Product entry point + sibling system loader

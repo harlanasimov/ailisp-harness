@@ -70,7 +70,6 @@ Git commit ID from `git describe --tags --always --dirty`.
   `mini-harness-profile/` profile-driven harness variant with `:disabled`/
   `:replace`/`:service-binding` rows and protected-service governance;
   `market-data-mcp/` local wrapper example).
-- `templates/new-module/`: contributor scaffolding for new modules.
 - `scripts/`: CLI wrapper, quality gates, acceptance, benchmark, coverage,
   documentation, and release checks.
 - `emacs/`: Emacs interface and ERT tests.
@@ -411,10 +410,11 @@ A new module must have:
 9. registration points for events/definitions/services/plugins where applicable;
 10. synchronized documentation and architecture compliance updates.
 
-### 4.5 New-module structure and template
+### 4.5 New-module structure
 
-The canonical minimal module lives in `templates/new-module/`
-(`ailh-template-example`) and contains:
+New modules follow the required responsibility structure documented in the
+[Core Plugin Template](core-plugin-template.md) and demonstrated by
+`src/example/` (`ailh-example`). A module contains:
 
 - `package.lisp` — package boundary and public exports;
 - `protocol.lisp` — CLOS classes/generic functions for the extension contract;
@@ -431,9 +431,9 @@ The canonical minimal module lives in `templates/new-module/`
   `docs/package-dependencies.md`.
 
 The compliance suite (`t/architecture/compliance-tests.lisp`) verifies all
-source directories have a `package.lisp` boundary, every production package is
-assigned to a layer and documented in the architecture/developer/package guides,
-and the module template preserves the required responsibility split.
+source directories have a `package.lisp` boundary and every production package
+is assigned to a layer and documented in the architecture/developer/package
+guides.
 
 ### 4.6 Adding core and extension plugins
 
@@ -595,8 +595,7 @@ Determine the owning layer before editing:
 - Core plugin module example: `ailh-example` (`src/example/`,
   `:core/example` in the opt-in `:core-example` bundle) is a minimal
   in-repository core plugin module following
-  [the core plugin template](core-plugin-template.md) and
-  `templates/new-module/`.
+  [the core plugin template](core-plugin-template.md).
 - Application/control/protocol/CLI: `ailh-application`, `ailh-services`,
   `ailh-protocols`, `ailh-control`, `ailh-cli`.
 

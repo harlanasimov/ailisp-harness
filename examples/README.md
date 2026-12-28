@@ -100,9 +100,8 @@ secondary-development matrix of AILisp Harness.
 
 [`src/example/`](../src/example/) (`ailh-example` ASDF system) is a minimal
 in-repository core plugin module following
-[`docs/core-plugin-template.md`](../docs/core-plugin-template.md) and the
-[`templates/new-module/`](../templates/new-module/) layout: protocol, model,
-conditions, validation, runtime, and adapter files plus an
+[`docs/core-plugin-template.md`](../docs/core-plugin-template.md): protocol,
+model, conditions, validation, runtime, and adapter files plus an
 `example-core-plugin` factory (`AILH-EXAMPLE:MAKE-EXAMPLE-CORE-PLUGIN`). It is
 registered as the built-in `:core/example` descriptor in the opt-in
 `:core-example` bundle, provides `:example/service` (contract `"1.0"`), has a
@@ -110,7 +109,3 @@ service-contract catalog entry, a core plugin contract test
 (`t/plugins/example-core-plugin-tests.lisp`), and participates in the
 All-Plugin boundary/compliance guards. Use it as the worked starting point for
 adding new repository-owned capabilities.
-
-Contributor scaffolding templates (for creating new production modules) live
-under [`templates/`](../templates/new-module/). They are copied into a new
-module and are not runtime examples.

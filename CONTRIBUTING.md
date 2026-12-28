@@ -19,11 +19,13 @@ changes.
 - Follow RFC-0000: lowercase kebab-case file/system/package names, explicit
   package exports, CLOS/generic functions for extension points, structured
   conditions, and docstrings on public APIs.
-- New modules start from `templates/new-module/` and keep the documented
-  `protocol.lisp`, `model.lisp`, `conditions.lisp`, `validation.lisp`,
-  `runtime.lisp`, `adapters.lisp`, `tests/`, and `docs/` structure. The
-  package boundary must be declared in `package.lisp`, assigned to a target
-  layer in `t/architecture/package-graph-tests.lisp`, and documented in
+- New modules keep the documented `protocol.lisp`, `model.lisp`,
+  `conditions.lisp`, `validation.lisp`, `runtime.lisp`, `adapters.lisp`,
+  `tests/`, and `docs/` structure demonstrated by `src/example/`
+  (`ailh-example`) and the
+  [Core Plugin Template](docs/core-plugin-template.md). The package boundary
+  must be declared in `package.lisp`, assigned to a target layer in
+  `t/architecture/package-graph-tests.lisp`, and documented in
   `docs/architecture.md`, `docs/developer-guide.md`, and
   `docs/package-dependencies.md`; compliance tests in
   `t/architecture/compliance-tests.lisp` enforce the boundaries.

@@ -4,9 +4,9 @@ This document maps the future roadmap milestones M36–M48 and their RFCs to
 stabilized owner modules, protocol boundaries, allowed dependencies, and
 integration points. It adds no feature code, packages, exports, schemas, or
 runtime dependencies; future implementation tasks start from these boundaries
-and the module template (`templates/new-module/`). Target module
-dispositions (including renamed/merged modules and new `ailh-task`) are frozen
-by the R0 map in
+and the [new-module structure](architecture.md#new-module-structure). Target
+module dispositions (including renamed/merged modules and new `ailh-task`) are
+frozen by the R0 map in
 [Architecture](architecture.md#target-refactor-module-map-r0).
 
 Related documents:
