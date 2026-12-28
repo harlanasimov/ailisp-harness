@@ -929,3 +929,31 @@ remain valid (new keywords/fields are optional); RFC-0024 governance continues
 to attach through `security-governance-hook`, `security-approval-hook`, and
 audit sinks without becoming an identity dependency or creating a second
 authorization path.
+
+## D60 — Converge Execution Service, backend registry, and isolation-session boundaries (M45A)
+
+`ailh-execution-core` now separates the `execution-backend-registry` from the
+Execution Service and exposes target request/result/session/state-machine
+contracts while preserving legacy execution APIs. `:core/execution-service`
+publishes both protected `:execution-service` and
+`:execution-backend-registry` contracts and installs the `:execution/submit`
+Effect handler; direct service submission and `execution-submit-request` share
+one lifecycle covering authorization, profile resolution, fail-closed backend
+selection, execution/isolation events, isolation-session prepare/enforce/
+verify/release, quotas, explicit request idempotency, cancellation, deadlines,
+and cleanup. A local isolation provider bound to declared backend capabilities
+bridges M45A until `ailh-isolation` providers land in M45B; missing or
+unverified enforcement fails closed with `execution-isolation-unverified`, and
+meaningful isolation requirements (`L2+` or explicit requests) never silently
+downgrade while legacy `L0`/`L1` default profiles remain compatible.
+
+`ailh-execution-adapters` consumes execution-context/process generics and
+isolation sessions, registers its backend host through the service registry,
+and no longer depends on `ailh-tools` or calls tool authorization helpers.
+Tool-facing security denials from the execution service are translated back to
+`security-policy-denied` at the `ailh-tools` boundary so tool contracts remain
+stable without adapter-level authorization. Compatibility/migration: existing
+backend/provider plugins continue to use the legacy generics through target
+aliases, request/result legacy accessors project the same data as target
+fields, tool process timeout/cancellation results map back to tool conditions,
+and new service/event/contract entries are additive.

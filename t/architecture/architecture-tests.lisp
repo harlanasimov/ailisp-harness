@@ -513,7 +513,7 @@
           (adapters-deps (%direct-system-dependencies "ailh-execution-adapters")))
       (is (not (member "ailh-execution-adapters" tools-deps :test #'string=)))
       (is (member "ailh-execution-core" tools-deps :test #'string=))
-      (is (member "ailh-tools" adapters-deps :test #'string=))
+      (is (not (member "ailh-tools" adapters-deps :test #'string=)))
       (is (member "ailh-execution-core" adapters-deps :test #'string=)))))
 
 (test m33-persistence-recovery-and-lease-boundaries

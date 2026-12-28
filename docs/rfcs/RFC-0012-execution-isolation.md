@@ -4,8 +4,8 @@
 | --- | --- |
 | RFC | 0012 |
 | Title | Execution Backend and Security Isolation |
-| Status | Draft |
-| Implementation | Baseline |
+| Status | Accepted |
+| Implementation | Refactored |
 | Category | Execution Backend / Security Isolation |
 | Version | 0.1.0 |
 | Depends On | RFC-0001, RFC-0003, RFC-0004, RFC-0005, RFC-0006, RFC-0008, RFC-0009, RFC-0023 |
@@ -2225,6 +2225,22 @@ Completion of RFC-0012 must satisfy:
 21. Permission isolation for multiple Agents is supported.
 22. Backend Plugin Lifecycle is supported.
 23. The Security Tests above pass.
+
+**0.7.0/M45A exit gate:** RFC-0012 is **Refactored** for the execution
+backend/service split scope. `ailh-execution-core` separates the
+`execution-backend-registry` from the Execution Service, implements target
+`execution-request`/`execution-result`/`execution-session` models and the
+execution state machine, registers the `:execution/submit` Effect handler
+through `:core/execution-service`, and enforces fail-closed backend selection,
+Execution Profile restrictions, isolation-session preparation/enforcement/
+verification, quotas, idempotency, cancellation, deadlines, and lifecycle
+events. `ailh-execution-adapters` consumes the execution-context protocol and
+isolation-session boundary without depending on `ailh-tools` or evaluating
+authorization; terminal, browser, computer-use, worktree, and local-process
+backends register through the Execution Service. Production OS isolation
+providers and concrete container/remote transports remain the M45B/RFC-0030
+scope. Exit-gate evidence is covered by `t/execution/m45a-tests.lisp` and the
+existing execution/security conformance suites.
 
 ---
 

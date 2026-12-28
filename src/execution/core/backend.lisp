@@ -11,7 +11,7 @@
                  :reader execution-backend-capabilities)
    (status :initarg :status
            :initform :stopped
-           :accessor execution-backend-status)
+           :accessor %execution-backend-lifecycle-status)
    (configuration :initarg :configuration
                   :initform nil
                   :reader execution-backend-configuration)
@@ -24,6 +24,20 @@ and an allowed security decision are present. RFC-0023/RFC-0024 extension seam:
 backends are execution mechanics only and must not evaluate identity,
 authorization, trust, or governance policy; future policy logic belongs in
 AILH-SECURITY and its owner-domain hooks."))
+
+(defgeneric execution-backend-status (backend &optional execution-id)
+  (:documentation "Return BACKEND's lifecycle status when EXECUTION-ID is NIL, or EXECUTION-ID's execution status when supplied."))
+
+(defmethod execution-backend-status ((backend execution-backend) &optional execution-id)
+  (if execution-id
+      (execution-status backend execution-id)
+      (%execution-backend-lifecycle-status backend)))
+
+(defgeneric (setf execution-backend-status) (value backend)
+  (:documentation "Set BACKEND's lifecycle status."))
+
+(defmethod (setf execution-backend-status) (value (backend execution-backend))
+  (setf (%execution-backend-lifecycle-status backend) value))
 
 (defmethod initialize-instance :after ((backend execution-backend) &key)
   (unless (%valid-id-p (execution-backend-id backend))

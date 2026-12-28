@@ -288,6 +288,9 @@ when `XDG_DATA_HOME` is set); only active `:plugins` rows are loaded.
   `:max-active-subagents`, `:max-depth`, and `:register-tools-p`;
   `:core/security-manager` accepts `:manager-name`, `:audit-max-records`,
   `:approval-policy` (`:ask`, `:never`, `:defer`), and `:approval-timeout`;
+  `:core/execution-service` accepts `:name`, `:approval-policy`,
+  `:approval-timeout`, and `:idempotency-max-records` (default `1000`) and
+  publishes both `:execution-service` and `:execution-backend-registry`;
   `:core/identity` accepts `:service-name` (default
   `"default-identity-service"`) and `:restore-p` (default `t`), restoring
   durable identity records from the injected/context-resolved

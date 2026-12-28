@@ -85,7 +85,7 @@ target module map and status definition are recorded in
 | RFC-0009 | Agent Runtime and context management | Refactored | Immutable Agent Definition registry API (`get-agent-definition`, `validate-agent-definition`, `register-agent-definition-version`), deterministic immutable Context Snapshot/segments/sources/provenance/untrusted marking/window checks in `ailh-context`, run-level context controller contracts, handoff transfer model/state machine/orchestration over `:run-manager`, `define-agent`/`define-agent-policy` DSL, and RFC runtime event contracts; default Agent Loop implements the RFC-0007 loop contract |
 | RFC-0010 | Session/Workspace/Task/Artifact domain | Refactored | `ailh-session` Session aggregate lifecycle/relationships, new `ailh-workspace` Workspace domain, new `ailh-task` Task domain with dependency DAG/completion criteria/retry, and `ailh-content` Artifact lifecycle/version/provenance/retention with replaceable stores and `:workspace-service`/`:task-service`/`:artifact-service` contracts; `ailh-orchestration` and `ailh-workflow` consume `ailh-task`; RFC-0010 domain events and authorization/ownership/retention checks |
 | RFC-0011 | Multi-agent orchestration | Partial | K11 scheduler, coordination/debate callbacks, and managed subagents use managed Kernel Fibers with explicit Context/Scope ownership; existing `ailh-orchestration` baseline covers task DAGs, planning/jobs, groups, budgets, message router, handoffs, supervisors, blackboard, and coordination strategies; target alignment to `:run-manager`, `:task-service`, persistence/recovery, and security-aware selection remains pending (M44A) |
-| RFC-0012 | Execution backend and security isolation | Baseline | Execution service/backends/profiles/quotas, container/remote protocol models, sandbox policy, terminal/browser/computer/worktree adapters exist; concrete container/remote transports and OS-enforced quotas remain |
+| RFC-0012 | Execution backend and security isolation | Refactored | M45A converges the Execution Service and separate execution-backend-registry, target request/result/session/state-machine models, profiles/quotas/idempotency, `:execution/submit` Effect handler, fail-closed backend selection, execution/isolation event descriptors, and adapter migration to isolation sessions and execution-context boundaries without `ailh-tools` dependency or adapter authorization; concrete container/remote transports and production OS isolation providers remain M45B/RFC-0030 |
 | RFC-0013 | Memory and knowledge | Planned | Session-level persistence only; no `ailh-memory` subsystem |
 | RFC-0014 | Lisp-native DSL and definition versioning | Baseline | `ailh-definition-registry` descriptors/versions and `ailh-config` schema validation exist; `ailh-dsl` macros, expansion introspection, activation/audit helpers remain |
 | RFC-0015 | Persistence and event sourcing substrate | Refactored | Persistence substrate implemented with memory/file/SQLite/PostgreSQL providers: repositories/state/event/checkpoint-payload/definition-snapshot stores, transactional outbox/inbox, durable outbox dispatcher, idempotency, lease/reconciliation records, schema/migration support, domain codec/snapshot wiring, and reusable provider conformance/migration/concurrency/recovery contract tests; no capability module imports database drivers; service/event/contract inventories and docs synchronized; execution recovery semantics are owned by RFC-0028 |
@@ -583,21 +583,27 @@ release: 0.7.0 for M45A, 0.9.0 for M45B.
 - [x] Security manager, execution profiles/backends, quota/isolation plans,
   sandbox policy, protected plugin trust, secret reference redaction.
 - [x] Abstract container/remote isolation models and L3/L5 profiles.
-- [ ] **RFC-0012 execution backend/service split (0.7.0, M45A):** converge
+- [x] **RFC-0012 execution backend/service split (0.7.0, M45A):** converged
   `ailh-execution-core`/`ailh-execution-adapters` to the target Execution
-  Service, backend registry, execution request/result/session/state machine,
-  profiles, quotas, and `:execution/submit` Effect with authorization and
-  fail-closed backend selection; adapt terminal/browser/computer/worktree/
-  local-process adapters to isolation sessions and Effect boundaries.
+  Service, separate backend registry, execution request/result/session/state
+  machine, profiles, quotas, isolation-session contract, events, and
+  `:execution/submit` Effect with authorization and fail-closed backend
+  selection; terminal/browser/computer/worktree/local-process adapters use
+  isolation sessions and execution-context boundaries without `ailh-tools`
+  dependency or adapter authorization (RFC-0012 Refactored; `t/execution/m45a-tests.lisp`).
 - [ ] **RFC-0030 isolation providers (0.9.0, M45B):** add `ailh-isolation` at
   L2 with isolation levels 0–4, trust/security boundary profiles, OS
   process/sandbox/container/VM enforcement provider protocols/adapters,
   concrete container and remote-worker transports, OS-enforced quotas,
   filesystem/process/network isolation, tenant separation, secret isolation,
   and incident containment coordination.
-- [ ] **Exit gate:** RFC-0012/0030 become Refactored; untrusted code runs only
-  through OS-level isolation; packages/symbols/dynamic bindings are never
-  treated as security boundaries; execution adapters never authorize.
+- [x] **RFC-0012 exit gate (M45A):** RFC-0012 is Refactored; execution adapters
+  never authorize and no longer depend on `ailh-tools`; execution submissions
+  route through `:execution/submit` with fail-closed selection and isolation
+  sessions.
+- [ ] **RFC-0030 exit gate (M45B):** RFC-0030 becomes Refactored; untrusted
+  code runs only through production OS-level isolation providers; packages/
+  symbols/dynamic bindings are never treated as security boundaries.
 - Owner/interface/dependency boundaries: [Future RFC Module Map](future-module-map.md).
 
 ### M46 — Evaluation, testing, and development workbench (baseline)

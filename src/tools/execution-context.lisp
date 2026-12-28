@@ -135,3 +135,60 @@ execution and process wrappers."))
          (handler-case
              (not (null (tool-cancellation-requested-p token)))
            (error () t)))))
+
+;;; Execution context protocol methods
+
+(defmethod ailh-execution-core:execution-context-context ((context tool-execution-context))
+  (tool-execution-context-context context))
+
+(defmethod ailh-execution-core:execution-context-scope ((context tool-execution-context))
+  (tool-execution-context-scope context))
+
+(defmethod ailh-execution-core:execution-context-timeout ((context tool-execution-context))
+  (tool-execution-context-timeout context))
+
+(defmethod ailh-execution-core:execution-context-cancellation-token
+    ((context tool-execution-context))
+  (tool-execution-context-cancellation-token context))
+
+(defmethod ailh-execution-core:execution-context-agent ((context tool-execution-context))
+  (tool-execution-context-agent context))
+
+(defmethod ailh-execution-core:execution-context-definition
+    ((context tool-execution-context))
+  (tool-execution-context-definition context))
+
+(defmethod ailh-execution-core:execution-context-permission
+    ((context tool-execution-context))
+  (tool-execution-context-permission context))
+
+(defmethod ailh-execution-core:execution-context-sandbox-policy
+    ((context tool-execution-context))
+  (tool-execution-context-sandbox-policy context))
+
+(defmethod ailh-execution-core:execution-context-sandbox-backend
+    ((context tool-execution-context))
+  (tool-execution-context-sandbox-backend context))
+
+(defmethod ailh-execution-core:execution-context-security-manager
+    ((context tool-execution-context))
+  (tool-execution-context-security-manager context))
+
+(defmethod ailh-execution-core:execution-context-security-decision
+    ((context tool-execution-context))
+  (tool-execution-context-security-decision context))
+
+(defmethod ailh-execution-core:execution-context-execution-service
+    ((context tool-execution-context))
+  (tool-execution-context-execution-service context))
+
+(defmethod ailh-execution-core:execution-context-tool-id
+    ((context tool-execution-context))
+  (or (let ((permission (tool-execution-context-permission context)))
+        (and permission (tool-permission-tool-id permission)))
+      (let ((definition (tool-execution-context-definition context)))
+        (and definition (tool-definition-id definition)))))
+
+(defmethod ailh-execution-core:execution-context-cancellation-requested-p
+    ((context tool-execution-context))
+  (tool-execution-cancelled-p context))

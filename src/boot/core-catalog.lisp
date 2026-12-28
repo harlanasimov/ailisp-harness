@@ -247,7 +247,8 @@ the :BUILT-IN source type."
                :system "ailh-execution-core"
                :runtime-config-bindings
                '((:config-key :approval-policy :source :approval-policy))
-               :provided-services '((:id :execution-service :version "1.0"))
+               :provided-services '((:id :execution-service :version "1.0")
+                                    (:id :execution-backend-registry :version "1.0"))
                :permissions '(:execution)
                :required-consumed-services
                '((:id :security-manager :contract-version "1.0")

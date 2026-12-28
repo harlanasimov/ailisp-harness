@@ -87,7 +87,7 @@
     (is (search "Host core plugin exceptions: none" output))
     (is (search "Package cycles: none" output))
     (is (search "Plugin manifest cycles: none" output))
-    (is (search "Service contracts: 65 (active=65, reserved=0, planned=0)" output))
+    (is (search "Service contracts: 66 (active=66, reserved=0, planned=0)" output))
     (is (search "Service contract dependency cycles: none" output))
     (is (search "Violations: none" output))
     (is (string= "" error-output))))

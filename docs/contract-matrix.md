@@ -10,12 +10,12 @@ Regenerate with `./scripts/contract-matrix.sh --write`; verify with `--check`.
 
 | Metric | Value |
 | --- | ---: |
-| Inventory contracts | 65 |
-| Core-catalog contract entries | 60 |
-| Protected contracts | 27 |
-| Event descriptors | 113 |
+| Inventory contracts | 66 |
+| Core-catalog contract entries | 61 |
+| Protected contracts | 28 |
+| Event descriptors | 125 |
 | Key events | 83 |
-| Schema-bearing descriptors | 96 |
+| Schema-bearing descriptors | 108 |
 | Generated issues | 0 |
 
 ## 2. Service contract matrix
@@ -43,6 +43,7 @@ Regenerate with `./scripts/contract-matrix.sh --write`; verify with `--check`.
 | `:trust-service` | `1.0` | `:active` | `:core-service` | yes | `:core/identity` | — | `:security-manager`, `:persistence-service` | `ailh-identity` / `ailh-identity` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound`, `:trust/evaluated`, `:trust/updated`, `:trust/revoked` | — |
 | `:federation-service` | `1.0` | `:active` | `:core-service` | yes | `:core/identity` | — | `:identity-service`, `:trust-service`, `:persistence-service` | `ailh-identity` / `ailh-identity` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound`, `:federation/created`, `:federation/verified`, `:federation/revoked` | — |
 | `:execution-service` | `1.0` | `:active` | `:core-service` | yes | `:core/execution-service` | `:security-manager`, `:security-pipeline`, `:execution-usage-ledger` | — | `ailh-execution-core` / `ailh-execution-core` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | `ailh-builtins`, `ailh-orchestration`, `ailh-services`, `ailh-tools` |
+| `:execution-backend-registry` | `1.0` | `:active` | `:core-service` | yes | `:core/execution-service` | — | — | `ailh-execution-core` / `ailh-execution-core` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | — |
 | `:execution` | `1.0` | `:active` | `:core-service` | yes | `:core/execution` | `:execution-service`, `:security-manager` | `:execution-backend-local-process`, `:execution-backend-terminal`, `:execution-backend-browser`, `:execution-backend-computer`, `:execution-backend-worktree`, `:browser-adapter`, `:computer-use-adapter` | `ailh-execution-core` / `ailh-execution-core` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | `ailh-builtins`, `ailh-tools` |
 | `:execution-usage-ledger` | `1.0` | `:active` | `:core-service` | yes | `:core/execution-usage-ledger` | — | — | `ailh-execution-core` / `ailh-execution-core` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | — |
 | `:execution-backend-local-process` | `1.0` | `:active` | `:core-service` | yes | `:provider/execution-local-process` | `:execution-service` | — | `ailh-execution-core` / `ailh-execution-core` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | — |
@@ -53,7 +54,7 @@ Regenerate with `./scripts/contract-matrix.sh --write`; verify with `--check`.
 | `:execution-backend-worktree` | `1.0` | `:active` | `:core-service` | yes | `:provider/execution-worktree` | `:execution-service` | — | `ailh-execution-core` / `ailh-execution-core` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | — |
 | `:browser-adapter` | `1.0` | `:active` | `:core-service` | yes | `:provider/browser-adapter` | — | — | `ailh-execution-adapters` / `ailh-execution-adapters` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | — |
 | `:computer-use-adapter` | `1.0` | `:active` | `:core-service` | yes | `:provider/computer-use-adapter` | — | — | `ailh-execution-adapters` / `ailh-execution-adapters` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | — |
-| `:tool-registry` | `1.0` | `:active` | `:core-service` | no | `:core/tool-registry` | — | — | `ailh-tools` / `ailh-tools` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | `ailh-agent-runtime`, `ailh-builtins`, `ailh-control`, `ailh-execution-adapters`, `ailh-integrations`, `ailh-orchestration`, `ailh-orchestration-runtime`, `ailh-services`, `ailh-skills` |
+| `:tool-registry` | `1.0` | `:active` | `:core-service` | no | `:core/tool-registry` | — | — | `ailh-tools` / `ailh-tools` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | `ailh-agent-runtime`, `ailh-builtins`, `ailh-control`, `ailh-integrations`, `ailh-orchestration`, `ailh-orchestration-runtime`, `ailh-services`, `ailh-skills` |
 | `:tool-executor` | `1.0` | `:active` | `:core-service` | no | `:core/tool-executor` | `:tool-registry`, `:security-manager`, `:security-pipeline`, `:execution-service` | `:tool-approval-provider`, `:question-provider` | `ailh-tools` / `ailh-tools` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | `ailh-agent-runtime`, `ailh-builtins`, `ailh-control`, `ailh-integrations`, `ailh-orchestration`, `ailh-orchestration-runtime`, `ailh-services`, `ailh-skills` |
 | `:tool-approval-provider` | `1.0` | `:active` | `:core-service` | no | `:provider/tool-approval-provider` | — | — | `ailh-tools` / `ailh-tools` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | — |
 | `:question-provider` | `1.0` | `:active` | `:core-service` | no | `:provider/question-provider` | — | — | `ailh-tools` / `ailh-tools` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | — |
@@ -131,9 +132,21 @@ Dispatch modes declared: `:cascade`, `:emit`.
 | `:context/compacted` | 1 | `:runtime-event` | `:agent-runtime` | yes | `:emit` | yes | — | schema + dispatch mode + payload |
 | `:context/snapshot-created` | 1 | `:runtime-event` | `:agent-runtime` | yes | `:emit` | yes | — | schema + dispatch mode + payload |
 | `:context/source-failed` | 1 | `:runtime-event` | `:agent-runtime` | yes | `:emit` | yes | — | schema + dispatch mode + payload |
+| `:execution/authorized` | 1 | `:execution-event` | `:execution` | no | `:emit` | yes | — | payload schema |
+| `:execution/cancelled` | 1 | `:execution-event` | `:execution` | no | `:emit` | yes | — | payload schema |
+| `:execution/completed` | 1 | `:execution-event` | `:execution` | no | `:emit` | yes | — | payload schema |
+| `:execution/failed` | 1 | `:execution-event` | `:execution` | no | `:emit` | yes | — | payload schema |
+| `:execution/indeterminate` | 1 | `:execution-event` | `:execution` | no | `:emit` | yes | — | payload schema |
+| `:execution/requested` | 1 | `:execution-event` | `:execution` | no | `:emit` | yes | — | payload schema |
+| `:execution/started` | 1 | `:execution-event` | `:execution` | no | `:emit` | yes | — | payload schema |
+| `:execution/timed-out` | 1 | `:execution-event` | `:execution` | no | `:emit` | yes | — | payload schema |
+| `:execution/waiting` | 1 | `:execution-event` | `:execution` | no | `:emit` | yes | — | payload schema |
 | `:extension` | 1 | `:session-event` | `:agent` | no | — | — | encode/decode | descriptor presence |
 | `:instruction` | 1 | `:session-event` | `:agent` | no | — | — | encode/decode | descriptor presence |
 | `:interruption` | 1 | `:session-event` | `:agent` | no | — | — | encode/decode | descriptor presence |
+| `:isolation/contained` | 1 | `:execution-event` | `:execution` | no | `:emit` | yes | — | payload schema |
+| `:isolation/prepared` | 1 | `:execution-event` | `:execution` | no | `:emit` | yes | — | payload schema |
+| `:isolation/violation` | 1 | `:execution-event` | `:execution` | no | `:emit` | yes | — | payload schema |
 | `:kernel/service-available` | 1 | `:kernel-event` | `:kernel` | yes | `:emit` | yes | — | schema + dispatch mode + payload |
 | `:kernel/service-rebound` | 1 | `:kernel-event` | `:kernel` | yes | `:emit` | yes | — | schema + dispatch mode + payload |
 | `:kernel/service-unavailable` | 1 | `:kernel-event` | `:kernel` | yes | `:emit` | yes | — | schema + dispatch mode + payload |

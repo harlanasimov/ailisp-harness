@@ -89,7 +89,8 @@
                  (:file "m32-isolation-tests")
                  (:file "m25-advanced-tests")
                  (:file "execution-adapter-tests")
-                 (:file "security-execution-conformance-tests")))
+                 (:file "security-execution-conformance-tests")
+                 (:file "m45a-tests")))
    (:module "tools"
     :pathname "tools"
     :serial t

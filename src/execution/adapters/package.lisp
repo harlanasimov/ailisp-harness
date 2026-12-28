@@ -28,31 +28,6 @@
                 #:normalize-config-plist
                 #:config-field-spec
                 #:register-default-config-domain)
-  (:import-from #:ailh-tools
-                #:tool-execution-context
-                #:make-tool-execution-context
-                #:tool-execution-context-agent
-                #:tool-execution-context-context
-                #:tool-execution-context-definition
-                #:tool-execution-context-permission
-                #:tool-execution-context-sandbox-policy
-                #:tool-execution-context-cancellation-token
-                #:tool-permission-tool-id
-                #:authorize-tool-operation
-                #:make-local-process-execution-backend
-                #:tool-cancellation-requested-p
-                #:tool-execution-cancelled
-                #:tool-execution-context-timeout
-                #:authorize-tool-path
-                #:write-tool-file
-                #:prepare-tool-process
-                #:terminate-tool-process
-                #:run-tool-process
-                #:tool-process-result-exit-code
-                #:tool-process-result-stdout
-                #:tool-process-result-stderr
-                #:tool-process-result-stdout-truncated-p
-                #:tool-process-result-stderr-truncated-p)
   (:import-from #:ailh-security
                 #:security-manager
                 #:security-manager-name
@@ -82,7 +57,43 @@
                 #:execution-service-health
                 #:execution-service-closed-p
                 #:execution-service-unregister-backend
-                #:close-execution-service)
+                #:close-execution-service
+                #:execution-submit
+                #:execution-submit-request
+                #:execution-cancelled
+                #:execution-cancelled-reason
+                #:execution-timeout
+                #:execution-timeout-timeout
+                #:execution-context-context
+                #:execution-context-scope
+                #:execution-context-timeout
+                #:execution-context-cancellation-token
+                #:execution-context-agent
+                #:execution-context-definition
+                #:execution-context-permission
+                #:execution-context-sandbox-policy
+                #:execution-context-sandbox-backend
+                #:execution-context-security-manager
+                #:execution-context-security-decision
+                #:execution-context-execution-service
+                #:execution-context-principal
+                #:execution-context-capability-token
+                #:execution-context-tool-id
+                #:execution-context-cancellation-requested-p
+                #:execution-context-prepare-process
+                #:execution-context-run-process
+                #:execution-context-resolve-path
+                #:execution-context-write-file
+                #:execution-execute-prepared-process
+                #:execution-process-result
+                #:execution-process-result-exit-code
+                #:execution-process-result-stdout
+                #:execution-process-result-stderr
+                #:execution-process-result-stdout-truncated-p
+                #:execution-process-result-stderr-truncated-p
+                #:execution-process-kill-tree
+                #:execution-request-isolation-session
+                #:isolation-session-id)
   (:import-from #:ailh-platform
                 #:make-lock
                 #:with-lock
@@ -90,13 +101,12 @@
                 #:join-thread
                 #:platform-threading-supported-p
                 #:platform-sleep
-                #:platform-universal-time)
+                #:platform-universal-time
+                #:platform-monotonic-seconds)
   (:import-from #:ailh-telemetry
                 #:call-with-telemetry-span
                 #:make-telemetry-metric
                 #:record-telemetry-metric)
-  (:import-from #:ailh-ir
-                #:tool-definition-id)
   (:documentation "Advanced execution: persistent terminal/PTY sessions, sandboxed run_code languages, browser/computer-use adapters, and workspace worktrees.
 
 Extension boundary: these concrete execution adapters provide transport and
@@ -245,6 +255,7 @@ adapters consume the final decision and constraints.")
    #:+execution-advanced-service-contract-version+
    #:+execution-backend-provider-service-contract-version+
    #:+execution-adapter-service-contract-version+
+   #:make-local-process-execution-backend
    #:make-terminal-execution-backend
    #:make-browser-execution-backend
    #:make-computer-execution-backend

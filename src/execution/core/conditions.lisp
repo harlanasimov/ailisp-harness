@@ -32,6 +32,83 @@
                      (invalid-execution-backend-reason condition))))
   (:documentation "Signaled when an EXECUTION-BACKEND or registration is malformed."))
 
+(define-condition invalid-execution-state-transition (execution-core-error)
+  ((session-id :initarg :session-id
+               :initform nil
+               :reader invalid-execution-state-transition-session-id)
+   (current-state :initarg :current-state
+                  :initform nil
+                  :reader invalid-execution-state-transition-current-state)
+   (new-state :initarg :new-state
+              :initform nil
+              :reader invalid-execution-state-transition-new-state)
+   (reason :initarg :reason
+           :initform "Illegal execution state transition."
+           :reader invalid-execution-state-transition-reason))
+  (:report (lambda (condition stream)
+             (format stream "Execution session ~S cannot transition from ~S to ~S: ~A"
+                     (invalid-execution-state-transition-session-id condition)
+                     (invalid-execution-state-transition-current-state condition)
+                     (invalid-execution-state-transition-new-state condition)
+                     (invalid-execution-state-transition-reason condition))))
+  (:documentation "Signaled when an execution session state transition is illegal."))
+
+(define-condition execution-cancelled (execution-core-error)
+  ((execution-id :initarg :execution-id
+                 :initform nil
+                 :reader execution-cancelled-execution-id)
+   (reason :initarg :reason
+           :initform "Execution was cancelled."
+           :reader execution-cancelled-reason))
+  (:report (lambda (condition stream)
+             (format stream "Execution ~S was cancelled: ~A"
+                     (execution-cancelled-execution-id condition)
+                     (execution-cancelled-reason condition))))
+  (:documentation "Signaled when an execution is cancelled cooperatively."))
+
+(define-condition execution-timeout (execution-core-error)
+  ((execution-id :initarg :execution-id
+                 :initform nil
+                 :reader execution-timeout-execution-id)
+   (timeout :initarg :timeout
+            :initform nil
+            :reader execution-timeout-timeout)
+   (reason :initarg :reason
+           :initform "Execution exceeded its deadline."
+           :reader execution-timeout-reason))
+  (:report (lambda (condition stream)
+             (format stream "Execution ~S timed out~@[ after ~A second~:P~]: ~A"
+                     (execution-timeout-execution-id condition)
+                     (execution-timeout-timeout condition)
+                     (execution-timeout-reason condition))))
+  (:documentation "Signaled when an execution exceeds its deadline/timeout."))
+
+(define-condition execution-indeterminate (execution-core-error)
+  ((execution-id :initarg :execution-id
+                 :initform nil
+                 :reader execution-indeterminate-execution-id)
+   (reason :initarg :reason
+           :initform "Execution outcome is indeterminate."
+           :reader execution-indeterminate-reason))
+  (:report (lambda (condition stream)
+             (format stream "Execution ~S has an indeterminate outcome: ~A"
+                     (execution-indeterminate-execution-id condition)
+                     (execution-indeterminate-reason condition))))
+  (:documentation "Signaled or recorded when a side-effecting execution outcome cannot be confirmed."))
+
+(define-condition unknown-execution (execution-core-error)
+  ((execution-id :initarg :execution-id
+                 :initform nil
+                 :reader unknown-execution-id)
+   (reason :initarg :reason
+           :initform "Unknown execution id."
+           :reader unknown-execution-reason))
+  (:report (lambda (condition stream)
+             (format stream "Unknown execution ~S: ~A"
+                     (unknown-execution-id condition)
+                     (unknown-execution-reason condition))))
+  (:documentation "Signaled when an execution id is not known to the service."))
+
 (define-condition execution-backend-unavailable (execution-core-error)
   ((backend-id :initarg :backend-id
                :initform nil
@@ -164,6 +241,18 @@
                      (execution-isolation-unsupported-required-level condition)
                      (execution-isolation-unsupported-reason condition))))
   (:documentation "Signaled when a backend cannot provide the requested isolation level."))
+
+(define-condition execution-isolation-unverified (execution-isolation-unsupported)
+  ((provider-id :initarg :provider-id
+                :initform nil
+                :reader execution-isolation-unverified-provider-id))
+  (:report (lambda (condition stream)
+             (format stream "Isolation provider ~S did not verify execution isolation for backend ~S (required ~S): ~A"
+                     (execution-isolation-unverified-provider-id condition)
+                     (execution-isolation-unsupported-backend-id condition)
+                     (execution-isolation-unsupported-required-level condition)
+                     (execution-isolation-unsupported-reason condition))))
+  (:documentation "Signaled when an isolation provider cannot verify the required isolation level; fails closed."))
 
 (define-condition execution-quota-unsupported (execution-core-error)
   ((backend-id :initarg :backend-id

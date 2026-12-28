@@ -172,6 +172,31 @@ Additional provider-layer notes:
 - `security-manager-missing` is a module-level `ailh-security` error signaled when a security-sensitive pipeline, executor, execution service, or context lookup has no explicit security manager; it surfaces in the control protocol as `:failed`. Default managers are only constructed by explicit standalone helpers.
 - Provider error kinds and RFC categories are used for routing fallback decisions (`routing-provider` `:fallback-on` defaults include timeout, rate-limit, transient, response, unexpected, authentication, authorization, quota-exceeded, provider-unavailable, provider-timeout, server-error, transport, content-filter, parse-error, internal, and unknown-provider) and for retry decisions (`call-with-retry`). Fallback rebuilds requests while preserving RFC request fields (message IR, tools, tool-choice, response-format, sampling, limits, modalities, metadata, extensions).
 
+### 5.3 Execution and isolation conditions
+
+`ailh-execution-core` exposes structured execution/isolation conditions rather
+than new control-protocol codes; they surface through control as `:failed`
+with a redacted condition report unless a caller wraps them.
+
+| Condition | Meaning |
+| --- | --- |
+| `execution-security-denied` | RFC-0023 Security Manager/delegation/approval/policy denied the execution; carries `decision` and `reason`. |
+| `execution-profile-denied` | Execution Profile does not allow the operation or requested profile id is unknown; carries `profile-id` and `operation`. |
+| `execution-backend-unavailable` | No available backend, or the requested backend is missing/unavailable/closed; `:execution/submit` also signals this when no Effect handler is registered. |
+| `unsupported-execution-operation` | Backend does not support the requested operation or lifecycle method. |
+| `execution-isolation-unsupported` | Backend cannot satisfy the required isolation level (selection never downgrades). |
+| `execution-isolation-unverified` | Subtype of `execution-isolation-unsupported`; an isolation provider failed to prepare/enforce/verify the session; carries `provider-id`. |
+| `execution-quota-unsupported` | Backend does not natively enforce required resource limits when quota enforcement is required. |
+| `execution-budget-exceeded` / `resource-limit-exceeded` | Usage ledger reservation or result usage exceeds configured backend/principal/agent limits. |
+| `execution-cancelled` / `execution-timeout` / `execution-indeterminate` | Lifecycle outcomes propagated by cancellation tokens, deadlines, or unknown external outcomes; indeterminate is terminal and never auto-retried. |
+| `invalid-execution-state-transition` | Illegal `execution-session` state-machine move; carries current/new state. |
+| `unknown-execution` | Service status/cancel/terminate/collect/cleanup called for an unknown execution id. |
+
+`ailh-tools` maps `execution-security-denied` from an execution boundary back
+to `security-policy-denied` and maps service timeout/cancelled results back to
+`tool-timeout-error`/`tool-execution-cancelled` so tool-facing contracts remain
+stable.
+
 ## 6. Provider HTTP mapping and retry policy
 
 `map-provider-status` maps provider HTTP status codes to canonical conditions:

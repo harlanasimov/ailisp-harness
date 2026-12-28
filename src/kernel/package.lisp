@@ -173,10 +173,10 @@ introspection, diagnostics, and plugin loading.")
    #:fiber-supervisor-clear-failures #:fiber-supervisor-report-failure #:fiber-supervisor-failure-limit
    #:fiber-supervisor-cancel #:fiber-supervisor-wait
    ;; Controlled Effect pipeline
-   #:+effect-type-service-call+ #:+effect-type-event-publish+ #:+effect-type-tool-execute+ #:effect
+   #:+effect-type-service-call+ #:+effect-type-event-publish+ #:+effect-type-tool-execute+ #:+effect-type-execution-submit+ #:effect
    #:make-effect #:effect-id #:effect-type #:effect-payload #:effect-context #:effect-scope
    #:effect-cancellation-token #:effect-deadline #:effect-metadata #:effect-created-at
-   #:make-service-call-effect #:make-event-publish-effect #:make-tool-execution-effect
+   #:make-service-call-effect #:make-event-publish-effect #:make-tool-execution-effect #:make-execution-submit-effect
    #:effect-handler #:effect-handler-id #:effect-handler-type #:effect-handler-description
    #:effect-handler-owner #:effect-handler-capabilities
    #:effect-handler-execution-requirements #:effect-handler-result-semantics

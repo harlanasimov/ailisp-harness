@@ -8,6 +8,9 @@
 (defparameter +execution-usage-ledger-service-contract-version+ "1.0"
   "Contract version for the :EXECUTION-USAGE-LEDGER service.")
 
+(defparameter +execution-backend-registry-service-contract-version+ "1.0"
+  "Contract version for the :EXECUTION-BACKEND-REGISTRY service.")
+
 (defun %execution-plugin-resolve-service (context service-id)
   (handler-case
       (plugin-resolve-service service-id :context context)
@@ -136,7 +139,11 @@ on stop/rollback."))
    (approval-hook :initarg :approval-hook :initform nil
                   :accessor execution-service-plugin-approval-hook)
    (governance-hooks :initarg :governance-hooks :initform nil
-                     :accessor execution-service-plugin-governance-hooks))
+                     :accessor execution-service-plugin-governance-hooks)
+   (effect-pipeline :initform nil
+                    :accessor execution-service-plugin-effect-pipeline)
+   (effect-handler :initform nil
+                   :accessor execution-service-plugin-effect-handler))
   (:documentation "Protected core plugin providing the :EXECUTION-SERVICE service.
 
 The plugin requires protected :SECURITY-MANAGER, :SECURITY-PIPELINE, and
@@ -154,7 +161,10 @@ and publishes the service through the kernel contract with scope-owned cleanup."
                           :default :ask)
         (make-config-spec :approval-timeout
                           :type '(or null (real (0)))
-                          :default nil)))
+                          :default nil)
+        (make-config-spec :idempotency-max-records
+                          :type 'integer
+                          :default 1000)))
 
 (defun make-execution-service-core-plugin
     (&key (id :core/execution-service)
@@ -163,6 +173,7 @@ and publishes the service through the kernel contract with scope-owned cleanup."
           (name nil name-supplied-p)
           (approval-policy nil approval-policy-supplied-p)
           (approval-timeout nil approval-timeout-supplied-p)
+          (idempotency-max-records nil idempotency-max-records-supplied-p)
           approval-hook governance-hooks)
   "Create the protected built-in execution service core plugin."
   (make-instance 'execution-service-core-plugin
@@ -178,7 +189,10 @@ and publishes the service through the kernel contract with scope-owned cleanup."
                  (normalize-security-governance-hooks (or governance-hooks '()))
                  :provided-services
                  (list (list :id :execution-service
-                             :version +execution-service-contract-version+))
+                             :version +execution-service-contract-version+)
+                       (list :id :execution-backend-registry
+                             :version
+                             +execution-backend-registry-service-contract-version+))
                  :required-services
                  (list (list :id :security-manager
                              :contract-version "1.0")
@@ -193,7 +207,10 @@ and publishes the service through the kernel contract with scope-owned cleanup."
                   (when approval-policy-supplied-p
                     (list :approval-policy approval-policy))
                   (when approval-timeout-supplied-p
-                    (list :approval-timeout approval-timeout)))))
+                    (list :approval-timeout approval-timeout))
+                  (when idempotency-max-records-supplied-p
+                    (list :idempotency-max-records
+                          idempotency-max-records)))))
 
 (defmethod plugin-initialize ((plugin execution-service-core-plugin) context)
   (declare (ignore plugin context))
@@ -227,7 +244,10 @@ and publishes the service through the kernel contract with scope-owned cleanup."
       (error 'invalid-execution-backend
              :reason (format nil "Execution service requires an EXECUTION-USAGE-LEDGER, got ~S."
                              ledger)))
-    (let* ((service
+    (let* ((kernel (current-kernel))
+           (event-bus (and kernel (kernel-event-bus kernel)))
+           (effect-pipeline (and kernel (kernel-effect-pipeline kernel)))
+           (service
              (or (execution-service-plugin-service plugin)
                  (make-execution-service
                   :name (plugin-config-value plugin :name)
@@ -240,12 +260,31 @@ and publishes the service through the kernel contract with scope-owned cleanup."
                   :approval-policy (plugin-config-value plugin :approval-policy)
                   :approval-timeout (plugin-config-value plugin :approval-timeout)
                   :governance-hooks
-                  (execution-service-plugin-governance-hooks plugin))))
+                  (execution-service-plugin-governance-hooks plugin)
+                  :event-bus event-bus
+                  :effect-pipeline effect-pipeline
+                  :idempotency-max-records
+                  (plugin-config-value plugin :idempotency-max-records))))
            (created-p (null (execution-service-plugin-service plugin))))
       (when (null (execution-service-security-pipeline service))
         (setf (execution-service-security-pipeline service) security-pipeline))
       (when (null (execution-service-security-manager service))
         (setf (execution-service-security-manager service) security-manager))
+      (when (and event-bus (null (execution-service-event-bus service)))
+        (setf (execution-service-event-bus service) event-bus))
+      (when (and effect-pipeline
+                 (null (execution-service-effect-pipeline service)))
+        (setf (execution-service-effect-pipeline service) effect-pipeline))
+      (let ((handler nil))
+        (when (typep (execution-service-effect-pipeline service) 'effect-pipeline)
+          (setf handler
+                (install-execution-submit-effect-handler
+                 (execution-service-effect-pipeline service)
+                 service
+                 :owner (plugin-id plugin))))
+        (setf (execution-service-plugin-effect-pipeline plugin)
+              (execution-service-effect-pipeline service)
+              (execution-service-plugin-effect-handler plugin) handler))
       (setf (execution-service-plugin-service plugin) service
             (execution-service-plugin-created-p plugin) created-p
             (execution-service-plugin-ledger plugin) ledger
@@ -272,6 +311,11 @@ and publishes the service through the kernel contract with scope-owned cleanup."
                               :scope :singleton
                               :contract-version
                               +execution-service-contract-version+)
+      (plugin-provide-service :execution-backend-registry
+                              :value (execution-service-backend-registry service)
+                              :scope :singleton
+                              :contract-version
+                              +execution-backend-registry-service-contract-version+)
       (diagnostics-emit context :info
                         (format nil "Execution service core plugin ~S started."
                                 (plugin-id plugin))
@@ -284,9 +328,26 @@ and publishes the service through the kernel contract with scope-owned cleanup."
                                     (security-manager-name security-manager)
                                     :backend-count
                                     (length (execution-service-backends service))
+                                    :backend-registry-p
+                                    (not (null (execution-service-backend-registry
+                                                service)))
+                                    :effect-handler-p
+                                    (not (null (execution-service-plugin-effect-handler
+                                                plugin)))
                                     :approval-policy
                                     (execution-service-approval-policy service)))
       plugin)))
+
+(defun %execution-service-plugin-uninstall-effect (plugin)
+  (let ((pipeline (execution-service-plugin-effect-pipeline plugin))
+        (handler (execution-service-plugin-effect-handler plugin)))
+    (when (and pipeline handler)
+      (handler-case
+          (effect-pipeline-unregister-handler pipeline handler)
+        (error () nil)))
+    (setf (execution-service-plugin-effect-pipeline plugin) nil
+          (execution-service-plugin-effect-handler plugin) nil))
+  plugin)
 
 (defmethod plugin-stop ((plugin execution-service-core-plugin) context)
   (let ((service (execution-service-plugin-service plugin)))
@@ -296,6 +357,7 @@ and publishes the service through the kernel contract with scope-owned cleanup."
                                 (plugin-id plugin))
                         :data (list :plugin-id (plugin-id plugin)
                                     :service-id :execution-service))
+      (%execution-service-plugin-uninstall-effect plugin)
       (setf (execution-service-plugin-service plugin) nil
             (execution-service-plugin-created-p plugin) nil
             (execution-service-plugin-ledger plugin) nil
@@ -305,6 +367,7 @@ and publishes the service through the kernel contract with scope-owned cleanup."
 
 (defmethod plugin-unload ((plugin execution-service-core-plugin) context)
   (declare (ignore context))
+  (%execution-service-plugin-uninstall-effect plugin)
   (setf (execution-service-plugin-service plugin) nil
         (execution-service-plugin-created-p plugin) nil
         (execution-service-plugin-ledger plugin) nil

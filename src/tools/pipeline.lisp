@@ -437,6 +437,14 @@
         (tool-execution-cancelled (condition) (error condition))
         (tool-timeout-error (condition) (error condition))
         (error (condition)
+          (when (typep condition 'execution-security-denied)
+            (error 'security-policy-denied
+                   :tool-id tool-id
+                   :operation tool-id
+                   :target tool-id
+                   :decision (execution-security-denied-decision condition)
+                   :reason (or (execution-security-denied-reason condition)
+                               "Execution security policy denied the tool operation.")))
           (when (or (typep condition 'tool-approval-denied)
                     (typep condition 'tool-permission-denied)
                     (typep condition 'tool-guard-denied)

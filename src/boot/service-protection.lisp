@@ -21,6 +21,11 @@
          :category :execution
          :permission :execution
          :description "Protected execution service contract.")
+   (list :id :execution-backend-registry
+         :contract-version "1.0"
+         :category :execution
+         :permission :execution
+         :description "Protected execution backend registry contract.")
    (list :id :execution
          :contract-version "1.0"
          :category :execution

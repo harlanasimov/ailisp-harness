@@ -141,7 +141,38 @@
                 #:execution-result-stderr
                 #:execution-result-stdout-truncated-p
                 #:execution-result-stderr-truncated-p
-                #:execution-service-name)
+                #:execution-result-status
+                #:execution-result-error-message
+                #:execution-service-name
+                #:execution-security-denied
+                #:execution-security-denied-decision
+                #:execution-security-denied-reason
+                #:execution-context-context
+                #:execution-context-scope
+                #:execution-context-timeout
+                #:execution-context-cancellation-token
+                #:execution-context-agent
+                #:execution-context-definition
+                #:execution-context-permission
+                #:execution-context-sandbox-policy
+                #:execution-context-sandbox-backend
+                #:execution-context-security-manager
+                #:execution-context-security-decision
+                #:execution-context-execution-service
+                #:execution-context-principal
+                #:execution-context-capability-token
+                #:execution-context-tool-id
+                #:execution-context-cancellation-requested-p
+                #:execution-context-prepare-process
+                #:execution-context-run-process
+                #:execution-context-resolve-path
+                #:execution-context-write-file
+                #:execution-execute-prepared-process
+                #:execution-process-result-exit-code
+                #:execution-process-result-stdout
+                #:execution-process-result-stderr
+                #:execution-process-result-stdout-truncated-p
+                #:execution-process-result-stderr-truncated-p)
   (:import-from #:ailh-platform
                 #:cancellation-token
                 #:cancellation-token-cancelled-p
@@ -153,7 +184,9 @@
                 #:platform-process-kill
                 #:current-platform
                 #:call-with-platform-timeout
-                #:platform-timeout)
+                #:platform-timeout
+                #:make-lock
+                #:with-lock)
   (:import-from #:ailh-telemetry
                 #:call-with-telemetry-span
                 #:make-telemetry-metric

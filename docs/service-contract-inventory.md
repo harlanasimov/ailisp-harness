@@ -101,6 +101,7 @@ Dependencies are service IDs.
 | `:trust-service` | `1.0` active | `ailh-identity` / `ailh-identity` | `:core/identity` / — | — / `:security-manager`, `:persistence-service` | Yes (`:trust`) | provider-only replacement contract |
 | `:federation-service` | `1.0` active | `ailh-identity` / `ailh-identity` | `:core/identity` / — | — / `:identity-service`, `:trust-service`, `:persistence-service` | Yes (`:federation`) | provider-only replacement contract |
 | `:execution-service` | `1.0` active | `ailh-execution-core` / `ailh-execution-core` | `:core/execution-service` / — | `:security-manager`, `:security-pipeline`, `:execution-usage-ledger` / — | Yes (`:execution`) | `ailh-builtins`, `ailh-orchestration`, `ailh-services`, `ailh-tools` (`C`) |
+| `:execution-backend-registry` | `1.0` active | `ailh-execution-core` / `ailh-execution-core` | `:core/execution-service` / — | — / — | Yes (`:execution`) | provider-only replacement contract |
 | `:execution` | `1.0` active | `ailh-execution-core` / `ailh-execution-core` | `:core/execution` / `ailh-execution-adapters` | `:execution-service`, `:security-manager` / `:execution-backend-local-process`, `:execution-backend-terminal`, `:execution-backend-browser`, `:execution-backend-computer`, `:execution-backend-worktree`, `:browser-adapter`, `:computer-use-adapter` | Yes (`:execution`) | `ailh-builtins`, `ailh-tools` (`C`) |
 | `:execution-usage-ledger` | `1.0` active | `ailh-execution-core` / `ailh-execution-core` | `:core/execution-usage-ledger` / — | — / — | Yes (`:execution`) | provider-only replacement contract |
 | `:execution-backend-local-process` | `1.0` active | `ailh-execution-core` / `ailh-execution-core` | `:provider/execution-local-process` / `ailh-execution-adapters` | `:execution-service` / — | Yes (`:execution`) | provider-only replacement contract |
@@ -111,7 +112,7 @@ Dependencies are service IDs.
 | `:execution-backend-worktree` | `1.0` active | `ailh-execution-core` / `ailh-execution-core` | `:provider/execution-worktree` / `ailh-execution-adapters` | `:execution-service` / — | Yes (`:execution`) | provider-only replacement contract |
 | `:browser-adapter` | `1.0` active | `ailh-execution-adapters` / `ailh-execution-adapters` | `:provider/browser-adapter` / — | — / — | Yes (`:execution`) | provider-only replacement contract |
 | `:computer-use-adapter` | `1.0` active | `ailh-execution-adapters` / `ailh-execution-adapters` | `:provider/computer-use-adapter` / — | — / — | Yes (`:execution`) | provider-only replacement contract |
-| `:tool-registry` | `1.0` active | `ailh-tools` / `ailh-tools` | `:core/tool-registry` / — | — / — | No | `ailh-agent-runtime`, `ailh-builtins`, `ailh-control`, `ailh-execution-adapters`, `ailh-integrations`, `ailh-orchestration`, `ailh-orchestration-runtime`, `ailh-services`, `ailh-skills` (`C`) |
+| `:tool-registry` | `1.0` active | `ailh-tools` / `ailh-tools` | `:core/tool-registry` / — | — / — | No | `ailh-agent-runtime`, `ailh-builtins`, `ailh-control`, `ailh-integrations`, `ailh-orchestration`, `ailh-orchestration-runtime`, `ailh-services`, `ailh-skills` (`C`) |
 | `:tool-executor` | `1.0` active | `ailh-tools` / `ailh-tools` | `:core/tool-executor` / — | `:tool-registry`, `:security-manager`, `:security-pipeline`, `:execution-service` / `:tool-approval-provider`, `:question-provider` | No | `ailh-agent-runtime`, `ailh-builtins`, `ailh-control`, `ailh-integrations`, `ailh-orchestration`, `ailh-orchestration-runtime`, `ailh-services`, `ailh-skills` (`C`) |
 | `:tool-approval-provider` | `1.0` active | `ailh-tools` / `ailh-tools` | `:provider/tool-approval-provider` / — | — / — | No | provider-only replacement contract |
 | `:question-provider` | `1.0` active | `ailh-tools` / `ailh-tools` | `:provider/question-provider` / — | — / — | No | provider-only replacement contract |
@@ -187,7 +188,7 @@ scoped contributions, plugin-tree bundle gating, and plugin lifecycle cleanup.
 | `:provider/persistence-sqlite` (`ailh-persistence-sqlite`) | provider replacement row (no default bundle) | `:persistence-backend-provider` (protected, optional relational adapter) | `:database-path`, `:busy-timeout-ms` |
 | `:core/security-manager` (`ailh-security`) | `:core-base`, `:core-tools`, `:core-execution` | `:security-manager`, `:security-policy`, `:capability-service`, `:approval-service`, `:audit-service`, `:security-pipeline` (protected) | `:manager-name`, `:audit-max-records`, `:approval-policy`, `:approval-timeout` |
 | `:core/execution-usage-ledger` (`ailh-execution-core`) | `:core-base`, `:core-tools`, `:core-execution` | `:execution-usage-ledger` (protected) | `:limits`, `:default-limits`, `:max-records` |
-| `:core/execution-service` (`ailh-execution-core`) | `:core-base`, `:core-tools`, `:core-execution` | `:execution-service` (protected) | `:name`, `:approval-policy`, `:approval-timeout` |
+| `:core/execution-service` (`ailh-execution-core`) | `:core-base`, `:core-tools`, `:core-execution` | `:execution-service`, `:execution-backend-registry` (protected) | `:name`, `:approval-policy`, `:approval-timeout`, `:idempotency-max-records` |
 | `:provider/execution-local-process`, `:provider/execution-terminal`, `:provider/execution-browser`, `:provider/execution-computer`, `:provider/execution-worktree` (`ailh-execution-adapters`) | `:core-base`, `:core-tools`, `:core-execution` | corresponding protected `:execution-backend-*` contract | — (required `:execution-service` injection) |
 | `:core/execution` (`ailh-execution-adapters`) | `:core-base`, `:core-tools`, `:core-execution` | `:execution` (protected) | `:workspace-root`, `:workspace-directory`; optional `:browser-adapter`/`:computer-use-adapter` services (or constructor `:browser-adapter`/`:computer-use-adapter` injection) |
 | `:provider/browser-adapter`, `:provider/computer-use-adapter` (`ailh-execution-adapters`) | `:core-base`, `:core-execution` | `:browser-adapter`, `:computer-use-adapter` (protected) | — (disabled default adapter; optional explicit `:adapter` injection) |
@@ -217,8 +218,8 @@ profile/patch rules (`:disabled t`, `:replace t`); for example
 
 <!-- generated-service-contract-summary:start -->
 The core catalog contains 56 built-in descriptors and the service contract
-inventory contains 65 contracts (65 active, 0 reserved, 0 planned), including
-27 protected contracts. The table above and these counts are generated from
+inventory contains 66 contracts (66 active, 0 reserved, 0 planned), including
+28 protected contracts. The table above and these counts are generated from
 the canonical service contract source catalog and the built-in core catalog by
 `scripts/contract-matrix.sh --write`. The generated machine-readable artifact is
 `docs/service-contracts.sexp`. Plugin scopes dispose backend registrations

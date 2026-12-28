@@ -21,7 +21,8 @@
 
 (defparameter +effect-type-tool-execute+ :tool/execute
   "Reserved Effect type for tool execution handler contracts.")
-
+(defparameter +effect-type-execution-submit+ :execution/submit
+  "Reserved Effect type for execution submission handler contracts.")
 (defclass effect ()
   ((id :initarg :id
        :reader effect-id)
@@ -132,6 +133,19 @@ fail-safe) or :PURE."
                :metadata metadata
                :side-effect side-effect))
 
+(defun make-execution-submit-effect (request &key context scope
+                                               cancellation-token deadline metadata
+                                               (side-effect :external))
+  "Create a reserved :EXECUTION/SUBMIT Effect descriptor without executing it."
+  (make-effect +effect-type-execution-submit+
+               :payload (list :request request
+                              :execution-request request)
+               :context context
+               :scope scope
+               :cancellation-token cancellation-token
+               :deadline deadline
+               :metadata metadata
+               :side-effect side-effect))
 (defclass effect-handler ()
   ((id :initarg :id
        :initform nil

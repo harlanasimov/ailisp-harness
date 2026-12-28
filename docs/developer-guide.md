@@ -202,10 +202,14 @@ Important constraints:
   are injected through contexts and kernel scopes, not hidden mutable globals.
 - Capability modules must remain loadable and testable through their own ASDF
   systems.
-- `ailh-tools` depends only on the execution core protocol
-  (`ailh-execution-core`); concrete terminal, browser/computer-use, worktree,
-  and run-code adapters live in `ailh-execution-adapters`, which consumes
-  execution/tool/security protocols without reverse imports.
+- `ailh-tools` depends on the execution core protocol
+  (`ailh-execution-core`) but not on concrete adapters; terminal, browser/
+  computer-use, worktree, and run-code adapters live in
+  `ailh-execution-adapters`, which consumes execution/security/platform
+  protocols without importing `ailh-tools`, evaluating authorization, or
+  creating reverse imports. Adapters use the execution-context protocol and
+  isolation sessions; the Execution Service owns authorization and
+  `:execution/submit` Effect dispatch.
 - `ailh-services` owns the application/control runtime and host composition
   facade; `ailh-runtime` no longer exists and capability modules must not import
   `ailh-services`. Consumers of the `:orchestration-runtime` service depend on

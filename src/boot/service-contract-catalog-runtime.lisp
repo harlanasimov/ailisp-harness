@@ -58,7 +58,7 @@
   :category nil :owner-system "ailh-tools" :interface-system "ailh-tools"
   :implementation-systems nil :provider-plugin :core/tool-registry :required-services nil
   :optional-services nil :consumer-systems
-  ("ailh-agent-runtime" "ailh-builtins" "ailh-control" "ailh-execution-adapters"
+  ("ailh-agent-runtime" "ailh-builtins" "ailh-control"
    "ailh-integrations" "ailh-orchestration" "ailh-orchestration-runtime" "ailh-services"
    "ailh-skills")
   :composition-systems nil :events

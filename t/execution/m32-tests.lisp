@@ -835,14 +835,15 @@
                    (is (eq :browser (tool-permission-denied-operation condition)))
                    (is (policy-decision-denied-p
                         (security-policy-denied-decision condition))))))
-             ;; Direct execution facade also evaluates the shared manager.
+             ;; Direct execution facade submits through the service, which evaluates the shared manager.
              (handler-case
                  (progn
                    (advanced-execution-browser-action
                     execution :open :url "https://example.com")
-                   (fail "Expected SECURITY-POLICY-DENIED from routed browser facade."))
-               (security-policy-denied (condition)
-                 (is (eq :browser (tool-permission-denied-operation condition)))))
+                   (fail "Expected EXECUTION-SECURITY-DENIED from routed browser facade."))
+               (execution-security-denied (condition)
+                 (is (policy-decision-denied-p
+                      (execution-security-denied-decision condition)))))
              ;; Close stops backends and marks the unified service closed.
              (runtime-close runtime)
              (is (runtime-closed-p runtime))

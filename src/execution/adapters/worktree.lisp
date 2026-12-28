@@ -108,9 +108,7 @@
                    :security-manager security-manager)))
 
 (defun %worktree-agent-key (execution-context)
-  (if execution-context
-      (or (tool-execution-context-agent execution-context) :default)
-      :default))
+  (or (execution-context-agent execution-context) :default))
 
 (defun %worktree-entry-copy (entry &key active-p)
   (list :name (getf entry :name)
@@ -170,17 +168,14 @@
   (let ((git (worktree-config-git-executable (%worktree-manager-config manager))))
     (unless git
       (error 'worktree-error :reason "No git executable is available for worktree operations."))
-    (unless (typep execution-context 'tool-execution-context)
-      (error 'worktree-error
-             :reason "Worktree operations require an active tool execution context."))
-    (let* ((result (run-tool-process execution-context
+    (let* ((result (execution-context-run-process execution-context
                                      (namestring git) arguments
                                      :directory (worktree-manager-workspace-root manager)
                                      :timeout 30
                                      :max-output-bytes 65536))
-           (exit-code (tool-process-result-exit-code result))
-           (stdout (tool-process-result-stdout result))
-           (stderr (tool-process-result-stderr result)))
+           (exit-code (execution-process-result-exit-code result))
+           (stdout (execution-process-result-stdout result))
+           (stderr (execution-process-result-stderr result)))
       (unless (zerop exit-code)
         (error 'worktree-error
                :reason (format nil "git ~A failed (exit ~D): ~A~@[~A~]"
@@ -195,7 +190,6 @@
 (defun %worktree-manager-create-body (manager execution-context name &key branch)
   "Create a git worktree under MANAGER's worktree directory and return its plist."
   (check-type manager worktree-manager)
-  (check-type execution-context tool-execution-context)
   (when (%worktree-manager-closed-p manager)
     (error 'worktree-error :reason "Worktree manager is closed."))
   (unless (worktree-config-enabled-p (%worktree-manager-config manager))
@@ -256,7 +250,6 @@
 (defun %worktree-manager-enter-body (manager execution-context name)
   "Make worktree NAME active for EXECUTION-CONTEXT's agent."
   (check-type manager worktree-manager)
-  (check-type execution-context tool-execution-context)
   (when (%worktree-manager-closed-p manager)
     (error 'worktree-error :reason "Worktree manager is closed."))
   (unless (worktree-config-enabled-p (%worktree-manager-config manager))
@@ -275,7 +268,6 @@
 (defun %worktree-manager-exit-body (manager execution-context)
   "Clear the active worktree for EXECUTION-CONTEXT's agent."
   (check-type manager worktree-manager)
-  (check-type execution-context tool-execution-context)
   (%with-terminal-lock ((%worktree-manager-lock manager))
     (let ((key (%worktree-agent-key execution-context)))
       (unless (gethash key (%worktree-manager-active manager))
@@ -288,7 +280,6 @@
 (defun %worktree-manager-remove-body (manager execution-context name)
   "Remove worktree NAME via git worktree remove --force."
   (check-type manager worktree-manager)
-  (check-type execution-context tool-execution-context)
   (when (%worktree-manager-closed-p manager)
     (error 'worktree-error :reason "Worktree manager is closed."))
   (unless (worktree-config-enabled-p (%worktree-manager-config manager))

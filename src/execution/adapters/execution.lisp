@@ -259,11 +259,8 @@ applies the resulting decisions and constraints."))
 ;;; Unified execution backends and routing helpers
 
 (defun %execution-tool-id (execution-context)
-  (when execution-context
-    (or (let ((definition (tool-execution-context-definition execution-context)))
-          (and definition (tool-definition-id definition)))
-        (let ((permission (tool-execution-context-permission execution-context)))
-          (and permission (tool-permission-tool-id permission))))))
+  (and execution-context
+       (execution-context-tool-id execution-context)))
 
 (defun %register-backend-when-missing (service backend)
   (unless (execution-service-find-backend service (execution-backend-id backend))
@@ -387,6 +384,50 @@ applies the resulting decisions and constraints."))
    :handler #'%worktree-backend-handler
    :capabilities (list :operations '(:worktree) :isolation-level :l2)))
 
+(defun %local-process-backend-handler (backend request)
+  (let* ((parameters (ailh-execution-core:execution-request-parameters request))
+         (execution-context (getf parameters :execution-context))
+         (prepared (getf parameters :prepared))
+         (started (platform-monotonic-seconds))
+         (result (execution-execute-prepared-process execution-context prepared))
+         (completed (platform-monotonic-seconds))
+         (duration (max 0 (- completed started)))
+         (stdout (execution-process-result-stdout result))
+         (stderr (execution-process-result-stderr result)))
+    (make-execution-result
+     :execution-id (ailh-execution-core:execution-request-id request)
+     :backend-id (execution-backend-id backend)
+     :status :completed
+     :exit-code (execution-process-result-exit-code result)
+     :stdout stdout
+     :stderr stderr
+     :stdout-truncated-p (execution-process-result-stdout-truncated-p result)
+     :stderr-truncated-p (execution-process-result-stderr-truncated-p result)
+     :started-at started
+     :completed-at completed
+     :duration duration
+     :resource-usage (list :wall-clock-time duration
+                           :process-count 1
+                           :output-bytes (+ (length stdout) (length stderr)))
+     :value result)))
+
+(defun make-local-process-execution-backend (&key (id :local-process)
+                                                   (name "Local process execution backend"))
+  "Create the unified execution backend that runs prepared child processes.
+
+The backend executes prepared processes through the execution-context protocol,
+so authorization remains at the service boundary and the adapter layer stays
+independent of tool-pipeline implementation details."
+  (make-function-execution-backend
+   :id id
+   :name name
+   :operations '(:process)
+   :handler #'%local-process-backend-handler
+   :capabilities (list :operations '(:process)
+                       :isolation-level :l3
+                       :sandbox-aware-p t)
+   :configuration (list :kind :local-process)))
+
 (defun %register-advanced-backends (service)
   (%register-backend-when-missing service (make-terminal-execution-backend))
   (%register-backend-when-missing service (make-browser-execution-backend))
@@ -397,11 +438,12 @@ applies the resulting decisions and constraints."))
 
 (defun %execute-routed-operation (execution-service security-manager execution-context
                                   operation action resource parameters)
-  "Authorize and execute one advanced operation through the unified backend protocol.
+  "Submit one advanced operation through the unified execution backend protocol.
 
 This is an execution-adapter routing helper, not a policy extension point:
 identity/tenant/trust inputs and governance/oversight hooks belong to the
-security protocol/pipeline, and this helper only forwards authorized decisions."
+security protocol/pipeline, and this helper only forwards request metadata so
+the Execution Service authorizes it fail-closed at the Effect boundary."
   (let* ((service (or execution-service
                       (make-execution-service
                        :name "advanced-execution-routed"
@@ -409,38 +451,35 @@ security protocol/pipeline, and this helper only forwards authorized decisions."
                        :security-manager (or security-manager
                                              (error 'security-manager-missing)))))
          (effective-service (%register-advanced-backends service))
-         (manager (or security-manager
-                      (execution-service-security-manager effective-service)))
-         (security-context
-           (or execution-context
-               (make-tool-execution-context
-                :security-manager manager
-                :execution-service effective-service)))
          (tool-id (%execution-tool-id execution-context))
-         (decision (authorize-tool-operation
-                    security-context action resource
-                    :tool-id tool-id
-                    :security-manager manager
-                    :metadata (list :execution-operation operation
-                                    :execution-action action)))
+         (request-context (and execution-context
+                               (execution-context-context execution-context)))
          (request (make-execution-request
                    :operation operation
                    :parameters parameters
-                   :context (and execution-context
-                                 (tool-execution-context-context execution-context))
+                   :context request-context
                    :tool-id tool-id
+                   :principal (and execution-context
+                                   (execution-context-principal execution-context))
+                   :capability-token
+                   (and execution-context
+                        (execution-context-capability-token execution-context))
+                   :timeout (and execution-context
+                                 (execution-context-timeout execution-context))
                    :metadata (append
                               (list :security-action action
-                                    :security-resource resource)
+                                    :security-resource resource
+                                    :execution-operation operation
+                                    :execution-action action)
                               (when execution-context
                                 (list :permission
-                                      (tool-execution-context-permission
+                                      (execution-context-permission
                                        execution-context)
                                       :sandbox-policy
-                                      (tool-execution-context-sandbox-policy
-                                       execution-context))))
-                   :security-decision decision))
-         (result (execute-with-service effective-service request)))
+                                      (execution-context-sandbox-policy
+                                       execution-context))))))
+         (result (execution-submit-request effective-service request
+                                           :context request-context)))
     (execution-result-value result)))
 
 ;;; Telemetry-instrumented execution facade operations

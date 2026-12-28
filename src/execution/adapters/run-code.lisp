@@ -45,11 +45,11 @@
                       script-path)))))
 
 (defun %run-code-format-result (language result)
-  (let ((exit-code (tool-process-result-exit-code result))
-        (stdout (tool-process-result-stdout result))
-        (stderr (tool-process-result-stderr result))
-        (stdout-truncated (tool-process-result-stdout-truncated-p result))
-        (stderr-truncated (tool-process-result-stderr-truncated-p result)))
+  (let ((exit-code (execution-process-result-exit-code result))
+        (stdout (execution-process-result-stdout result))
+        (stderr (execution-process-result-stderr result))
+        (stdout-truncated (execution-process-result-stdout-truncated-p result))
+        (stderr-truncated (execution-process-result-stderr-truncated-p result)))
     (with-output-to-string (output)
       (format output "language: ~(~A~)~%exit_code: ~D~%stdout:~%"
               language exit-code)
@@ -89,7 +89,6 @@ and :ARGUMENTS. WORKSPACE-DIRECTORY is where the transient script is written;
 WORKING-DIRECTORY is the authorized process working directory. Returns the
 formatted language/exit-code/stdout/stderr string."
   (check-type adapter run-code-adapter)
-  (check-type execution-context tool-execution-context)
   (let* ((config (run-code-adapter-config adapter)))
     (unless (run-code-config-enabled-p config)
       (%run-code-error "run_code is disabled by configuration."))
@@ -112,7 +111,7 @@ formatted language/exit-code/stdout/stderr string."
                  (reduce #'%run-code-min-nil-value
                          (list (run-code-config-timeout config)
                                requested-timeout
-                               (tool-execution-context-timeout execution-context))
+                               (execution-context-timeout execution-context))
                          :initial-value nil))
                (max-output (min requested-max-output
                                 (run-code-config-max-output-bytes config)
@@ -130,7 +129,7 @@ formatted language/exit-code/stdout/stderr string."
                                          (not (position #\Null item))))
                                   extra-arguments)))
             (%run-code-error "run_code :arguments must be a list of strings without NUL."))
-          (authorize-tool-path execution-context directory :read)
+          (execution-context-resolve-path execution-context directory :read)
           (let* ((extension (getf language :extension))
                  (script-path
                    (merge-pathnames
@@ -139,7 +138,7 @@ formatted language/exit-code/stdout/stderr string."
                     workspace-directory)))
             (unwind-protect
                  (progn
-                   (write-tool-file execution-context script-path code
+                   (execution-context-write-file execution-context script-path code
                                     :if-exists :error)
                    (let* ((script-string (namestring script-path))
                           (language-arguments
@@ -155,7 +154,7 @@ formatted language/exit-code/stdout/stderr string."
                         (prog1
                             (%run-code-format-result
                              (getf language :name)
-                             (run-tool-process execution-context
+                             (execution-context-run-process execution-context
                                                (namestring (getf language :executable))
                                                arguments-list
                                                :directory directory

@@ -16,17 +16,14 @@
      ,@body))
 
 (defun %terminal-tool-id (execution-context)
-  (or (let ((definition (tool-execution-context-definition execution-context)))
-        (and definition (tool-definition-id definition)))
+  (or (execution-context-tool-id execution-context)
       :terminal))
 
 (defun %terminal-cancelled-p (execution-context)
-  (let ((token (and execution-context
-                    (tool-execution-context-cancellation-token execution-context))))
-    (and token
-         (handler-case
-             (not (null (tool-cancellation-requested-p token)))
-           (error () t)))))
+  (and execution-context
+       (handler-case
+           (not (null (execution-context-cancellation-requested-p execution-context)))
+         (error () t))))
 
 (defun %utf8-char-width (character)
   (let ((code (char-code character)))
@@ -132,7 +129,7 @@
   (let ((process (%terminal-session-process session)))
     (when process
       (ailh-kernel:with-cleanup-errors-ignored
-       (terminate-tool-process process))
+       (execution-process-kill-tree process))
       (ailh-kernel:with-cleanup-errors-ignored
        (ailh-platform:host-process-close process)))))
 
@@ -224,9 +221,9 @@
   (let ((shell (terminal-manager-shell manager)))
     (unless shell
       (error 'terminal-unavailable :reason "No shell executable is available for terminals."))
-    (let* ((prepared (prepare-tool-process execution-context
-                                           (namestring shell) nil
-                                           :directory directory))
+    (let* ((prepared (execution-context-prepare-process execution-context
+                                                        (namestring shell) nil
+                                                        :directory directory))
            (program (getf prepared :program))
            (arguments (getf prepared :arguments))
            (environment (getf prepared :environment)))
@@ -260,7 +257,6 @@
                                      &key working-directory mode)
   "Open a persistent shell session and return its summary plist."
   (check-type manager terminal-manager)
-  (check-type execution-context tool-execution-context)
   (unless (terminal-config-enabled-p (terminal-manager-config manager))
     (error 'terminal-error :reason "Persistent terminal tools are disabled by configuration."))
   (when (%terminal-manager-closed-p manager)
@@ -310,8 +306,7 @@
                                :created-at created-at))
           (when (%terminal-cancelled-p execution-context)
             (%terminal-session-close session)
-            (error 'tool-execution-cancelled
-                   :tool-id (%terminal-tool-id execution-context)
+            (error 'execution-cancelled
                    :reason "Terminal open was cancelled."))
           (%terminal-start-reader session
                                   (terminal-config-max-buffer-bytes
@@ -337,8 +332,7 @@
   (let ((remaining (max 0 (or wait-ms 0))))
     (loop while (plusp remaining)
           do (when (%terminal-cancelled-p execution-context)
-               (error 'tool-execution-cancelled
-                      :tool-id (%terminal-tool-id execution-context)
+               (error 'execution-cancelled
                       :reason "Terminal wait was cancelled."))
              (let ((slice (min 20 remaining)))
                (platform-sleep (/ slice 1000.0))
@@ -372,7 +366,6 @@
 (defun %terminal-manager-send-body (manager execution-context session-id input
                                      &key (newline t) (wait-ms 200))
   (check-type manager terminal-manager)
-  (check-type execution-context tool-execution-context)
   (unless (stringp input)
     (error 'terminal-error :reason "Terminal input must be a string."))
   (when (position #\Null input)
@@ -407,7 +400,6 @@
 (defun %terminal-manager-read-body (manager execution-context session-id
                                      &key (wait-ms 0))
   (check-type manager terminal-manager)
-  (check-type execution-context tool-execution-context)
   (unless (and (integerp wait-ms) (<= 0 wait-ms) (<= wait-ms 60000))
     (error 'terminal-error
            :reason (format nil "Terminal wait-ms must be 0..60000, got ~S." wait-ms)))

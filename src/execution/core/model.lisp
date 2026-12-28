@@ -26,9 +26,15 @@
    (profile :initarg :profile
             :initform nil
             :reader execution-request-profile)
+   (profile-id :initarg :profile-id
+               :initform nil
+               :reader %execution-request-profile-id-slot)
    (parameters :initarg :parameters
                :initform nil
                :reader execution-request-parameters)
+   (input :initarg :input
+          :initform nil
+          :reader %execution-request-input-slot)
    (context :initarg :context
             :initform nil
             :reader execution-request-context)
@@ -41,18 +47,36 @@
    (principal :initarg :principal
               :initform nil
               :reader execution-request-principal)
+   (agent-id :initarg :agent-id
+             :initform nil
+             :reader execution-request-agent-id)
+   (task-id :initarg :task-id
+            :initform nil
+            :reader execution-request-task-id)
+   (run-id :initarg :run-id
+           :initform nil
+           :reader execution-request-run-id)
    (capability-token :initarg :capability-token
                      :initform nil
                      :reader execution-request-capability-token)
    (timeout :initarg :timeout
             :initform nil
             :reader execution-request-timeout)
+   (deadline :initarg :deadline
+             :initform nil
+             :reader execution-request-deadline)
+   (idempotency-key :initarg :idempotency-key
+                    :initform nil
+                    :reader execution-request-idempotency-key)
    (resource-limits :initarg :resource-limits
                     :initform nil
                     :reader execution-request-resource-limits)
    (cancellation-token :initarg :cancellation-token
                        :initform nil
                        :reader execution-request-cancellation-token)
+   (isolation-session :initarg :isolation-session
+                      :initform nil
+                      :accessor %execution-request-isolation-session)
    (metadata :initarg :metadata
              :initform nil
              :reader execution-request-metadata)
@@ -63,7 +87,9 @@
 
 Every backend execution must carry an allowed POLICY-DECISION; requests built
 directly by callers remain inert until evaluated by a security manager or
-execution service."))
+execution service. Target RFC-0012 fields (principal, agent/task/run ids,
+profile-id, input, deadline, idempotency-key) and legacy execution fields are
+both accepted; their accessors project a consistent view."))
 
 (defmethod initialize-instance :after ((request execution-request) &key)
   (unless (or (execution-request-id request)
@@ -78,9 +104,23 @@ execution service."))
   (let ((profile (execution-request-profile request)))
     (unless (or (null profile) (typep profile 'execution-profile))
       (%execution-invalid-request "Execution request profile must be NIL or an EXECUTION-PROFILE.")))
+  (let ((profile-id (%execution-request-profile-id-slot request)))
+    (unless (or (null profile-id) (%valid-id-p profile-id))
+      (%execution-invalid-request "Execution request profile-id must be NIL or a valid identifier."))
+    (when (and (null profile-id) (execution-request-profile request))
+      (setf (slot-value request 'profile-id)
+            (execution-profile-id (execution-request-profile request)))))
   (unless (or (null (execution-request-parameters request))
               (%proper-plist-p (execution-request-parameters request)))
     (%execution-invalid-request "Execution request parameters must be NIL or a property list."))
+  (let ((parameters (execution-request-parameters request))
+        (input (%execution-request-input-slot request)))
+    (cond
+      ((and (null parameters) (%proper-plist-p input))
+       ;; Input is often a plist payload; expose it through the legacy view too.
+       (setf (slot-value request 'parameters) (copy-tree input)))
+      ((and (null input) parameters)
+       (setf (slot-value request 'input) (copy-tree parameters)))))
   (let ((token (execution-request-capability-token request)))
     (unless (or (null token)
                 (typep token 'capability)
@@ -95,6 +135,19 @@ execution service."))
     (unless (or (null timeout)
                 (and (realp timeout) (plusp timeout)))
       (%execution-invalid-request "Execution request timeout must be NIL or a positive real.")))
+  (let ((deadline (execution-request-deadline request)))
+    (unless (or (null deadline)
+                (and (realp deadline) (plusp deadline))
+                (typep deadline 'ailh-platform:deadline))
+      (%execution-invalid-request
+       "Execution request deadline must be NIL, a positive real, or a platform deadline.")))
+  (let ((key (execution-request-idempotency-key request)))
+    (unless (or (null key)
+                (and (stringp key) (plusp (length key)))
+                (and (symbolp key) key)
+                (integerp key))
+      (%execution-invalid-request
+       "Execution request idempotency-key must be NIL, a symbol, an integer, or a non-empty string.")))
   (let ((limits (execution-request-resource-limits request)))
     (unless (or (null limits) (%proper-plist-p limits))
       (%execution-invalid-request "Execution request resource-limits must be NIL or a property list."))
@@ -113,48 +166,120 @@ execution service."))
       (%execution-invalid-request
        "Execution request security-decision must be NIL or a POLICY-DECISION."))))
 
-(defun make-execution-request (&key id operation backend-id profile parameters context
-                                    tool-id tool-call-id principal capability-token timeout
-                                    resource-limits cancellation-token metadata
-                                    security-decision)
-  "Create a validated EXECUTION-REQUEST."
-  (make-instance 'execution-request
-                 :id id
-                 :operation operation
-                 :backend-id backend-id
-                 :profile profile
-                 :parameters parameters
-                 :context context
-                 :tool-id tool-id
-                 :tool-call-id tool-call-id
-                 :principal principal
-                 :capability-token capability-token
-                 :timeout timeout
-                 :resource-limits resource-limits
-                 :cancellation-token cancellation-token
-                 :metadata metadata
-                 :security-decision security-decision))
+(defun execution-request-profile-id (request)
+  "Return REQUEST's profile id, falling back to its attached profile."
+  (check-type request execution-request)
+  (or (%execution-request-profile-id-slot request)
+      (let ((profile (execution-request-profile request)))
+        (and profile (execution-profile-id profile)))))
 
-(defun copy-execution-request (request &key profile metadata security-decision
-                                                  resource-limits timeout)
-  "Return a copy of REQUEST, optionally replacing PROFILE, METADATA, decision, limits, or timeout."
+(defun execution-request-input (request)
+  "Return REQUEST's input payload, falling back to legacy parameters."
+  (check-type request execution-request)
+  (let ((input (%execution-request-input-slot request)))
+    (if (or input (null (execution-request-parameters request)))
+        input
+        (execution-request-parameters request))))
+
+(defun execution-request-isolation-session (request)
+  "Return the ISOLATION-SESSION associated with REQUEST, or NIL."
+  (check-type request execution-request)
+  (or (%execution-request-isolation-session request)
+      (getf (execution-request-metadata request) :isolation-session)))
+
+(defun execution-request-with-isolation-session (request isolation-session
+                                                         &key profile security-decision)
+  "Return a copy of REQUEST carrying ISOLATION-SESSION."
   (check-type request execution-request)
   (make-execution-request
    :id (execution-request-id request)
    :operation (execution-request-operation request)
    :backend-id (execution-request-backend-id request)
    :profile (or profile (execution-request-profile request))
+   :profile-id (execution-request-profile-id request)
    :parameters (copy-tree (execution-request-parameters request))
+   :input (copy-tree (execution-request-input request))
    :context (execution-request-context request)
    :tool-id (execution-request-tool-id request)
    :tool-call-id (execution-request-tool-call-id request)
    :principal (execution-request-principal request)
+   :agent-id (execution-request-agent-id request)
+   :task-id (execution-request-task-id request)
+   :run-id (execution-request-run-id request)
+   :capability-token (execution-request-capability-token request)
+   :timeout (execution-request-timeout request)
+   :deadline (execution-request-deadline request)
+   :idempotency-key (execution-request-idempotency-key request)
+   :resource-limits (copy-tree (execution-request-resource-limits request))
+   :cancellation-token (execution-request-cancellation-token request)
+   :isolation-session isolation-session
+   :metadata (copy-tree (execution-request-metadata request))
+   :security-decision (or security-decision
+                          (execution-request-security-decision request))))
+
+(defun make-execution-request (&key id operation backend-id profile profile-id parameters
+                                    input context tool-id tool-call-id principal agent-id
+                                    task-id run-id capability-token timeout deadline
+                                    idempotency-key resource-limits cancellation-token
+                                    isolation-session metadata security-decision)
+  "Create a validated EXECUTION-REQUEST."
+  (make-instance 'execution-request
+                 :id id
+                 :operation operation
+                 :backend-id backend-id
+                 :profile profile
+                 :profile-id profile-id
+                 :parameters parameters
+                 :input input
+                 :context context
+                 :tool-id tool-id
+                 :tool-call-id tool-call-id
+                 :principal principal
+                 :agent-id agent-id
+                 :task-id task-id
+                 :run-id run-id
+                 :capability-token capability-token
+                 :timeout timeout
+                 :deadline deadline
+                 :idempotency-key idempotency-key
+                 :resource-limits resource-limits
+                 :cancellation-token cancellation-token
+                 :isolation-session isolation-session
+                 :metadata metadata
+                 :security-decision security-decision))
+
+(defun copy-execution-request (request &key profile metadata security-decision
+                                                  resource-limits timeout
+                                                  cancellation-token deadline
+                                                  idempotency-key isolation-session)
+  "Return a copy of REQUEST, optionally replacing profile, metadata, decision, limits, or timing."
+  (check-type request execution-request)
+  (make-execution-request
+   :id (execution-request-id request)
+   :operation (execution-request-operation request)
+   :backend-id (execution-request-backend-id request)
+   :profile (or profile (execution-request-profile request))
+   :profile-id (execution-request-profile-id request)
+   :parameters (copy-tree (execution-request-parameters request))
+   :input (copy-tree (execution-request-input request))
+   :context (execution-request-context request)
+   :tool-id (execution-request-tool-id request)
+   :tool-call-id (execution-request-tool-call-id request)
+   :principal (execution-request-principal request)
+   :agent-id (execution-request-agent-id request)
+   :task-id (execution-request-task-id request)
+   :run-id (execution-request-run-id request)
    :capability-token (execution-request-capability-token request)
    :timeout (or timeout (execution-request-timeout request))
+   :deadline (or deadline (execution-request-deadline request))
+   :idempotency-key (or idempotency-key (execution-request-idempotency-key request))
    :resource-limits (if resource-limits
                         (copy-tree resource-limits)
                         (copy-tree (execution-request-resource-limits request)))
-   :cancellation-token (execution-request-cancellation-token request)
+   :cancellation-token (or cancellation-token
+                          (execution-request-cancellation-token request))
+   :isolation-session (or isolation-session
+                          (execution-request-isolation-session request))
    :metadata (if metadata
                  (copy-tree metadata)
                  (copy-tree (execution-request-metadata request)))
@@ -169,16 +294,26 @@ execution service."))
         :backend-id (execution-request-backend-id request)
         :profile (let ((profile (execution-request-profile request)))
                    (and profile (execution-profile-id profile)))
+        :profile-id (execution-request-profile-id request)
         :parameters (copy-tree (execution-request-parameters request))
+        :input (copy-tree (execution-request-input request))
         :tool-id (execution-request-tool-id request)
         :tool-call-id (execution-request-tool-call-id request)
         :principal (let ((principal (execution-request-principal request)))
                      (and principal (security-principal-id principal)))
+        :agent-id (execution-request-agent-id request)
+        :task-id (execution-request-task-id request)
+        :run-id (execution-request-run-id request)
         :capability-token (let ((token (execution-request-capability-token request)))
                             (if (typep token 'capability)
                                 (capability-id token)
                                 token))
         :timeout (execution-request-timeout request)
+        :deadline (let ((deadline (execution-request-deadline request)))
+                    (if (typep deadline 'ailh-platform:deadline)
+                        :deadline
+                        deadline))
+        :idempotency-key (execution-request-idempotency-key request)
         :resource-limits (copy-tree (execution-request-resource-limits request))
         :metadata (copy-tree (execution-request-metadata request))
         :security-decision (let ((decision (execution-request-security-decision request)))
@@ -209,6 +344,21 @@ execution service."))
    (stderr-truncated-p :initarg :stderr-truncated-p
                        :initform nil
                        :reader execution-result-stderr-truncated-p)
+   (stdout-reference :initarg :stdout-reference
+                     :initform nil
+                     :reader execution-result-stdout-reference)
+   (stderr-reference :initarg :stderr-reference
+                     :initform nil
+                     :reader execution-result-stderr-reference)
+   (artifact-references :initarg :artifact-references
+                        :initform nil
+                        :reader execution-result-artifact-references)
+   (error-code :initarg :error-code
+               :initform nil
+               :reader execution-result-error-code)
+   (error-message :initarg :error-message
+                  :initform nil
+                  :reader execution-result-error-message)
    (value :initarg :value
           :initform nil
           :reader execution-result-value)
@@ -265,6 +415,17 @@ STATUS is one of :COMPLETED, :FAILED, :CANCELLED, :TIMED-OUT, :REJECTED,
   (unless (or (null (execution-result-metadata result))
               (%proper-plist-p (execution-result-metadata result)))
     (%execution-invalid-request "Execution result metadata must be NIL or a property list."))
+  (unless (or (null (execution-result-artifact-references result))
+              (listp (execution-result-artifact-references result)))
+    (%execution-invalid-request "Execution result artifact-references must be NIL or a list."))
+  (unless (or (null (execution-result-error-code result))
+              (symbolp (execution-result-error-code result))
+              (and (stringp (execution-result-error-code result))
+                   (plusp (length (execution-result-error-code result)))))
+    (%execution-invalid-request "Execution result error-code must be NIL, a symbol, or a non-empty string."))
+  (unless (or (null (execution-result-error-message result))
+              (stringp (execution-result-error-message result)))
+    (%execution-invalid-request "Execution result error-message must be NIL or a string."))
   (let ((usage (execution-result-resource-usage result)))
     (unless (or (null usage) (%proper-plist-p usage))
       (%execution-invalid-request "Execution result resource-usage must be NIL or a property list."))
@@ -278,8 +439,10 @@ STATUS is one of :COMPLETED, :FAILED, :CANCELLED, :TIMED-OUT, :REJECTED,
 
 (defun make-execution-result (&key execution-id backend-id (status :completed) exit-code
                                    (stdout "") (stderr "") stdout-truncated-p
-                                   stderr-truncated-p value condition started-at
-                                   completed-at duration resource-usage metadata)
+                                   stderr-truncated-p stdout-reference stderr-reference
+                                   artifact-references error-code error-message value
+                                   condition started-at completed-at ended-at duration
+                                   resource-usage metadata)
   "Create a validated EXECUTION-RESULT."
   (make-instance 'execution-result
                  :execution-id execution-id
@@ -290,10 +453,15 @@ STATUS is one of :COMPLETED, :FAILED, :CANCELLED, :TIMED-OUT, :REJECTED,
                  :stderr stderr
                  :stdout-truncated-p (and stdout-truncated-p t)
                  :stderr-truncated-p (and stderr-truncated-p t)
+                 :stdout-reference stdout-reference
+                 :stderr-reference stderr-reference
+                 :artifact-references artifact-references
+                 :error-code error-code
+                 :error-message error-message
                  :value value
                  :condition condition
                  :started-at started-at
-                 :completed-at completed-at
+                 :completed-at (or completed-at ended-at)
                  :duration duration
                  :resource-usage resource-usage
                  :metadata metadata))
@@ -318,6 +486,11 @@ STATUS is one of :COMPLETED, :FAILED, :CANCELLED, :TIMED-OUT, :REJECTED,
       :stderr (or (getf value :stderr) "")
       :stdout-truncated-p (getf value :stdout-truncated-p)
       :stderr-truncated-p (getf value :stderr-truncated-p)
+      :stdout-reference (getf value :stdout-reference)
+      :stderr-reference (getf value :stderr-reference)
+      :artifact-references (getf value :artifact-references)
+      :error-code (getf value :error-code)
+      :error-message (getf value :error-message)
       :value (getf value :value)
       :condition (getf value :condition)
       :started-at (getf value :started-at)
@@ -332,23 +505,34 @@ STATUS is one of :COMPLETED, :FAILED, :CANCELLED, :TIMED-OUT, :REJECTED,
       :status :completed
       :value value))))
 
+(defun execution-result-ended-at (result)
+  "Return RESULT's completion/end timestamp."
+  (check-type result execution-result)
+  (execution-result-completed-at result))
+
 (defun copy-execution-result (result &key metadata resource-usage
-                                              started-at completed-at duration)
-  "Return a copy of RESULT, optionally replacing metadata, usage, or timing."
+                                              started-at completed-at ended-at duration
+                                              status error-code error-message)
+  "Return a copy of RESULT, optionally replacing metadata, usage, state, or timing."
   (check-type result execution-result)
   (make-execution-result
    :execution-id (execution-result-execution-id result)
    :backend-id (execution-result-backend-id result)
-   :status (execution-result-status result)
+   :status (or status (execution-result-status result))
    :exit-code (execution-result-exit-code result)
    :stdout (execution-result-stdout result)
    :stderr (execution-result-stderr result)
    :stdout-truncated-p (execution-result-stdout-truncated-p result)
    :stderr-truncated-p (execution-result-stderr-truncated-p result)
+   :stdout-reference (execution-result-stdout-reference result)
+   :stderr-reference (execution-result-stderr-reference result)
+   :artifact-references (copy-list (execution-result-artifact-references result))
+   :error-code (or error-code (execution-result-error-code result))
+   :error-message (or error-message (execution-result-error-message result))
    :value (execution-result-value result)
    :condition (execution-result-condition result)
    :started-at (or started-at (execution-result-started-at result))
-   :completed-at (or completed-at (execution-result-completed-at result))
+   :completed-at (or ended-at completed-at (execution-result-completed-at result))
    :duration (or duration (execution-result-duration result))
    :resource-usage (if resource-usage
                        (copy-tree resource-usage)
@@ -373,6 +557,11 @@ STATUS is one of :COMPLETED, :FAILED, :CANCELLED, :TIMED-OUT, :REJECTED,
         :stderr (execution-result-stderr result)
         :stdout-truncated-p (execution-result-stdout-truncated-p result)
         :stderr-truncated-p (execution-result-stderr-truncated-p result)
+        :stdout-reference (execution-result-stdout-reference result)
+        :stderr-reference (execution-result-stderr-reference result)
+        :artifact-references (copy-list (execution-result-artifact-references result))
+        :error-code (execution-result-error-code result)
+        :error-message (execution-result-error-message result)
         :value (execution-result-value result)
         :condition (execution-result-condition result)
         :started-at (execution-result-started-at result)

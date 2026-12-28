@@ -4,9 +4,13 @@
   ((name :initarg :name
          :initform "execution-service"
          :reader execution-service-name)
-   (backends :initarg :backends
-             :initform nil
-             :accessor %execution-service-backends)
+   (backend-registry :initarg :backend-registry
+                     :initform nil
+                     :accessor execution-service-backend-registry)
+   (profiles :initform (make-hash-table :test #'equal)
+             :reader %execution-service-profiles)
+   (profile-order :initform nil
+                  :accessor %execution-service-profile-order)
    (default-profile :initarg :default-profile
                     :initform nil
                     :accessor execution-service-default-profile)
@@ -34,6 +38,26 @@
    (audit-sink :initarg :audit-sink
                :initform nil
                :accessor execution-service-audit-sink)
+   (event-bus :initarg :event-bus
+              :initform nil
+              :accessor execution-service-event-bus)
+   (effect-pipeline :initarg :effect-pipeline
+                    :initform nil
+                    :accessor execution-service-effect-pipeline)
+   (isolation-provider :initarg :isolation-provider
+                       :initform nil
+                       :accessor execution-service-isolation-provider)
+   (idempotency-max-records :initarg :idempotency-max-records
+                            :initform 1000
+                            :reader execution-service-idempotency-max-records)
+   (idempotency-results :initform (make-hash-table :test #'equal)
+                        :reader %execution-service-idempotency-results)
+   (idempotency-order :initform nil
+                      :accessor %execution-service-idempotency-order)
+   (sessions :initform (make-hash-table :test #'equal)
+             :reader %execution-service-sessions)
+   (session-order :initform nil
+                  :accessor %execution-service-session-order)
    (active-executions :initform (make-hash-table :test #'equal)
                       :reader %execution-service-active-executions)
    (active-order :initform nil
@@ -44,14 +68,115 @@
              :accessor execution-service-closed-p)
    (lock :initform (make-lock :name "execution-service")
          :reader %execution-service-lock))
-  (:documentation "Backend registry, router, and fail-closed security enforcement point.
+  (:documentation "Execution Service: authorization enforcement point, backend router, session lifecycle manager, and isolation-session coordinator.
+
+Backends are held in the separate EXECUTION-BACKEND-REGISTRY. Callers submit
+validated EXECUTION-REQUESTs directly via EXECUTION-SERVICE-SUBMIT or through
+the protected :EXECUTION/SUBMIT Effect handler; the service authorizes via the
+RFC-0023 security pipeline, resolves the Execution Profile, selects a backend
+fail-closed (never downgrading isolation), creates and verifies an
+ISOLATION-SESSION, enforces quotas/resource limits/idempotency, emits lifecycle
+events, and returns a bounded EXECUTION-RESULT.
 
 RFC-0023/RFC-0024 extension seam: identity/tenant/trust inputs and
 governance/oversight policies attach through request inputs, capability
-tokens, SECURITY-MANAGER policies, governance/approval hooks, and audit sinks
-provided to EVALUATE-EXECUTION-SECURITY/EXECUTE-WITH-SERVICE. The service and
-its backends only consume the final correlated security decision, obligations,
-and execution profile; they never host policy or identity logic themselves."))
+tokens, SECURITY-MANAGER policies, governance/approval hooks, and audit sinks.
+The service and its backends only consume the final correlated security
+decision, obligations, and execution profile; they never host policy or
+identity logic themselves."))
+
+;;; Registries and session lookup
+
+(defun %execution-service-session-register (service session)
+  (with-lock ((%execution-service-lock service))
+    (setf (gethash (execution-session-id session)
+                   (%execution-service-sessions service))
+          session)
+    (unless (member (execution-session-id session)
+                    (%execution-service-session-order service)
+                    :test #'equal)
+      (setf (%execution-service-session-order service)
+            (append (%execution-service-session-order service)
+                    (list (execution-session-id session))))))
+  session)
+
+(defun %execution-service-bounded-sessions (service)
+  (let ((max-records (execution-service-idempotency-max-records service)))
+    (when (and (integerp max-records) (plusp max-records))
+      (with-lock ((%execution-service-lock service))
+        (let ((order (%execution-service-session-order service)))
+          (when (> (length order) max-records)
+            (let ((drop (subseq order 0 (- (length order) max-records))))
+              (dolist (id drop)
+                (remhash id (%execution-service-sessions service)))
+              (setf (%execution-service-session-order service)
+                    (subseq order (- (length order) max-records))))))))))
+
+(defun execution-service-session (service execution-id)
+  "Return SESSION for EXECUTION-ID, or NIL."
+  (check-type service execution-service)
+  (with-lock ((%execution-service-lock service))
+    (or (let ((entry (gethash execution-id
+                             (%execution-service-active-executions service))))
+          (and entry (getf entry :session)))
+        (gethash execution-id (%execution-service-sessions service)))))
+
+(defun execution-service-sessions (service)
+  "Return a snapshot list of execution sessions known to SERVICE."
+  (check-type service execution-service)
+  (with-lock ((%execution-service-lock service))
+    (loop for id in (copy-list (%execution-service-session-order service))
+          for session = (gethash id (%execution-service-sessions service))
+          when session collect session)))
+
+;;; Profiles
+
+(defun execution-service-find-profile (service profile-id)
+  "Return PROFILE-ID's registered Execution Profile in SERVICE, or NIL."
+  (check-type service execution-service)
+  (with-lock ((%execution-service-lock service))
+    (gethash profile-id (%execution-service-profiles service))))
+
+(defun execution-service-profiles (service)
+  "Return a snapshot list of Execution Profiles registered in SERVICE."
+  (check-type service execution-service)
+  (with-lock ((%execution-service-lock service))
+    (loop for id in (copy-list (%execution-service-profile-order service))
+          for profile = (gethash id (%execution-service-profiles service))
+          when profile collect profile)))
+
+(defun %execution-service-register-profile (service profile &key replace)
+  (check-type service execution-service)
+  (check-type profile execution-profile)
+  (let ((id (execution-profile-id profile)))
+    (with-lock ((%execution-service-lock service))
+      (let ((existing (gethash id (%execution-service-profiles service))))
+        (when (and existing (not replace))
+          (%execution-invalid-profile
+           (format nil "Execution profile ~S is already registered." id)))
+        (setf (gethash id (%execution-service-profiles service)) profile)
+        (unless (member id (%execution-service-profile-order service) :test #'equal)
+          (setf (%execution-service-profile-order service)
+                (append (%execution-service-profile-order service) (list id))))))
+    profile))
+
+(defun execution-service-register-profile (service profile &key replace)
+  "Register PROFILE in SERVICE and return PROFILE."
+  (%execution-service-register-profile service profile :replace replace))
+
+(defun execution-service-unregister-profile (service profile-id)
+  "Remove PROFILE-ID from SERVICE and return true when removed."
+  (check-type service execution-service)
+  (with-lock ((%execution-service-lock service))
+    (let ((existing (gethash profile-id (%execution-service-profiles service))))
+      (when existing
+        (remhash profile-id (%execution-service-profiles service))
+        (setf (%execution-service-profile-order service)
+              (remove profile-id (%execution-service-profile-order service)
+                      :test #'equal)))
+      (not (null existing)))))
+
+;;; Active execution snapshots
 
 (defun %execution-request-capability-id (request)
   (let ((token (execution-request-capability-token request)))
@@ -63,6 +188,11 @@ and execution profile; they never host policy or identity logic themselves."))
   (list :execution-id (getf entry :execution-id)
         :backend-id (getf entry :backend-id)
         :capability-id (getf entry :capability-id)
+        :session-id (let ((session (getf entry :session)))
+                      (and session (execution-session-id session)))
+        :isolation-session-id
+        (let ((isolation (getf entry :isolation-session)))
+          (and isolation (isolation-session-id isolation)))
         :started-at (getf entry :started-at)
         :cancel-requested-p (and (getf entry :cancel-requested-p) t)))
 
@@ -75,7 +205,8 @@ and execution profile; they never host policy or identity logic themselves."))
                (gethash id (%execution-service-active-executions service))))
             (copy-list (%execution-service-active-order service)))))
 
-(defun %execution-service-register-active (service request backend)
+(defun %execution-service-register-active (service request backend
+                                           &key session isolation-session)
   (let ((id (execution-request-id request)))
     (with-lock ((%execution-service-lock service))
       (setf (gethash id (%execution-service-active-executions service))
@@ -84,8 +215,11 @@ and execution profile; they never host policy or identity logic themselves."))
                   :backend backend
                   :backend-id (execution-backend-id backend)
                   :capability-id (%execution-request-capability-id request)
+                  :session session
+                  :isolation-session isolation-session
                   :started-at (platform-monotonic-seconds)
-                  :cancel-requested-p nil))
+                  :cancel-requested-p nil
+                  :terminate-requested-p nil))
       (unless (member id (%execution-service-active-order service) :test #'equal)
         (setf (%execution-service-active-order service)
               (append (%execution-service-active-order service) (list id)))))
@@ -97,6 +231,10 @@ and execution profile; they never host policy or identity logic themselves."))
     (setf (%execution-service-active-order service)
           (remove execution-id (%execution-service-active-order service)
                   :test #'equal))))
+
+(defun %execution-service-active-entry (service execution-id)
+  (with-lock ((%execution-service-lock service))
+    (gethash execution-id (%execution-service-active-executions service))))
 
 (defun execution-service-cancel-capability (service capability-id
                                                      &key reason (terminate nil))
@@ -117,19 +255,32 @@ without error. Backend cancellation failures are isolated per execution."
             (setf (getf (gethash id (%execution-service-active-executions service))
                         :cancel-requested-p)
                   t)
+            (when terminate
+              (setf (getf (gethash id (%execution-service-active-executions service))
+                          :terminate-requested-p)
+                    t))
             (setf targets
-                  (append targets (list (list id (getf entry :backend)))))))))
+                  (append targets (list (list id (getf entry :backend)
+                                              (getf entry :request)))))))))
     (let (cancelled)
       (dolist (target targets)
-        (handler-case
-            (progn
-              (if terminate
-                  (terminate-execution (second target) (first target)
-                                       :reason (or reason "capability revoked"))
-                  (cancel-execution (second target) (first target)
-                                    :reason (or reason "capability revoked")))
-              (setf cancelled (append cancelled (list (first target)))))
-          (error () nil)))
+        (let ((execution-id (first target))
+              (backend (second target))
+              (request (third target)))
+          (handler-case
+              (progn
+                (let ((token (and request
+                                  (execution-request-cancellation-token request))))
+                  (when (typep token 'ailh-platform:cancellation-token)
+                    (cancel-cancellation-token
+                     token (or reason "capability revoked"))))
+                (if terminate
+                    (execution-backend-terminate backend execution-id
+                                                :reason (or reason "capability revoked"))
+                    (execution-backend-cancel backend execution-id
+                                             :reason (or reason "capability revoked")))
+                (setf cancelled (append cancelled (list execution-id))))
+            (error () nil))))
       cancelled)))
 
 (defun %execution-service-on-capability-revocation (service capability policy reason)
@@ -156,7 +307,9 @@ without error. Backend cancellation failures are isolated per execution."
       (unregister-capability-revocation-listener (car entry) (cdr entry))))
   (setf (%execution-service-revocation-listener service) nil))
 
-(defmethod initialize-instance :after ((service execution-service) &key)
+;;; Construction and validation
+
+(defmethod initialize-instance :after ((service execution-service) &key backends)
   (unless (%non-empty-string-p (execution-service-name service))
     (%execution-invalid-backend "Execution service name must be a non-empty string."))
   (let ((profile (execution-service-default-profile service)))
@@ -188,6 +341,47 @@ without error. Backend cancellation failures are isolated per execution."
                 (and (realp approval-timeout) (plusp approval-timeout)))
       (%execution-invalid-backend
        "Execution service approval timeout must be NIL or a positive real.")))
+  (let ((max-records (execution-service-idempotency-max-records service)))
+    (unless (and (integerp max-records) (plusp max-records))
+      (%execution-invalid-backend
+       "Execution service idempotency-max-records must be a positive integer.")))
+  (let ((registry (execution-service-backend-registry service)))
+    (cond
+      ((null registry)
+       (setf (execution-service-backend-registry service)
+             (make-execution-backend-registry
+              :backends (copy-list backends))))
+      ((not (typep registry 'execution-backend-registry))
+       (%execution-invalid-backend
+        "Execution service backend registry must be NIL or an EXECUTION-BACKEND-REGISTRY."))
+      (backends
+       (dolist (backend backends)
+         (execution-backend-registry-register
+          registry backend :replace nil)))))
+  (let ((event-bus (execution-service-event-bus service))
+        (effect-pipeline (execution-service-effect-pipeline service)))
+    (when (and event-bus (not (typep event-bus 'event-bus)))
+      (%execution-invalid-backend
+       "Execution service event-bus must be NIL or an EVENT-BUS."))
+    (when (and effect-pipeline (not (typep effect-pipeline 'effect-pipeline)))
+      (%execution-invalid-backend
+       "Execution service effect-pipeline must be NIL or an EFFECT-PIPELINE.")))
+  (let ((provider (execution-service-isolation-provider service)))
+    (when (and provider (not (typep provider 'isolation-provider)))
+      (%execution-invalid-backend
+       "Execution service isolation-provider must be NIL or an ISOLATION-PROVIDER.")))
+  ;; Built-in profiles are always available; an explicit default wins.
+  (dolist (profile (list (make-default-execution-profile)
+                         (make-trusted-internal-execution-profile)
+                         (make-restricted-shell-execution-profile)
+                         (make-browser-sandbox-execution-profile)
+                         (make-container-sandbox-execution-profile)
+                         (make-remote-worker-execution-profile)))
+    (unless (execution-service-find-profile service (execution-profile-id profile))
+      (%execution-service-register-profile service profile)))
+  (let ((default (execution-service-default-profile service)))
+    (when default
+      (%execution-service-register-profile service default :replace t)))
   (setf (execution-service-approval-hook service)
         (normalize-security-approval-hook
          (execution-service-approval-hook service))
@@ -202,10 +396,13 @@ without error. Backend cancellation failures are isolated per execution."
      "Execution service audit sink must be NIL, a function, or an fbound symbol."))
   (%install-execution-service-revocation-listener service))
 
-(defun make-execution-service (&key (name "execution-service") backends default-profile
+(defun make-execution-service (&key (name "execution-service") backends
+                                    backend-registry default-profile
                                     security-manager security-pipeline usage-ledger
                                     approval-hook (approval-policy :ask)
-                                    approval-timeout governance-hooks audit-sink)
+                                    approval-timeout governance-hooks audit-sink
+                                    event-bus effect-pipeline isolation-provider
+                                    (idempotency-max-records 1000))
   "Create an EXECUTION-SERVICE with explicit SECURITY-MANAGER or SECURITY-PIPELINE.
 
 Signals SECURITY-MANAGER-MISSING when neither a manager nor a pipeline service
@@ -232,9 +429,14 @@ can supply one."
         (unless (typep backend 'execution-backend)
           (%execution-invalid-backend
            (format nil "Expected an EXECUTION-BACKEND, got ~S." backend)))))
+    (when backend-registry
+      (unless (typep backend-registry 'execution-backend-registry)
+        (%execution-invalid-backend
+         "Execution service backend-registry must be NIL or an EXECUTION-BACKEND-REGISTRY.")))
     (make-instance 'execution-service
                    :name name
                    :backends (copy-list backends)
+                   :backend-registry backend-registry
                    :default-profile default-profile
                    :security-manager effective-manager
                    :security-pipeline security-pipeline
@@ -243,65 +445,60 @@ can supply one."
                    :approval-policy approval-policy
                    :approval-timeout approval-timeout
                    :governance-hooks governance-hooks
-                   :audit-sink audit-sink)))
+                   :audit-sink audit-sink
+                   :event-bus event-bus
+                   :effect-pipeline effect-pipeline
+                   :isolation-provider isolation-provider
+                   :idempotency-max-records idempotency-max-records)))
+
+;;; Backend registry delegation
 
 (defun execution-service-register-backend (service backend &key replace)
-  "Register BACKEND in SERVICE."
+  "Register BACKEND in SERVICE's registry."
   (check-type service execution-service)
   (check-type backend execution-backend)
-  (with-lock ((%execution-service-lock service))
-    (when (execution-service-closed-p service)
-      (error 'execution-backend-unavailable
-             :reason "Execution service is closed."))
-    (let* ((id (execution-backend-id backend))
-           (existing (find id (%execution-service-backends service)
-                           :key #'execution-backend-id :test #'equal)))
-      (when (and existing (not replace))
-        (%execution-invalid-backend
-         (format nil "Execution backend ~S is already registered." id)))
-      (if existing
-          (setf (%execution-service-backends service)
-                (mapcar (lambda (candidate)
-                          (if (equal (execution-backend-id candidate) id)
-                              backend
-                              candidate))
-                        (%execution-service-backends service)))
-          (setf (%execution-service-backends service)
-                (append (%execution-service-backends service) (list backend)))))
-    backend))
+  (when (execution-service-closed-p service)
+    (error 'execution-backend-unavailable
+           :reason "Execution service is closed."))
+  (execution-backend-registry-register
+   (execution-service-backend-registry service) backend :replace replace))
 
 (defun execution-service-unregister-backend (service backend-id)
   "Remove BACKEND-ID from SERVICE and return true when removed."
   (check-type service execution-service)
-  (with-lock ((%execution-service-lock service))
-    (let ((before (length (%execution-service-backends service))))
-      (setf (%execution-service-backends service)
-            (remove backend-id (%execution-service-backends service)
-                    :key #'execution-backend-id :test #'equal))
-      (< (length (%execution-service-backends service)) before))))
+  (execution-backend-registry-unregister
+   (execution-service-backend-registry service) backend-id))
 
 (defun execution-service-find-backend (service backend-id)
   "Return BACKEND-ID's backend in SERVICE, or NIL."
   (check-type service execution-service)
-  (with-lock ((%execution-service-lock service))
-    (find backend-id (%execution-service-backends service)
-          :key #'execution-backend-id :test #'equal)))
+  (execution-backend-registry-find
+   (execution-service-backend-registry service) backend-id))
 
 (defun execution-service-backends (service)
   "Return a snapshot list of backends registered in SERVICE."
   (check-type service execution-service)
-  (with-lock ((%execution-service-lock service))
-    (copy-list (%execution-service-backends service))))
+  (execution-backend-registry-backends
+   (execution-service-backend-registry service)))
 
 (defun select-execution-backend (service request)
-  "Select a backend from SERVICE for REQUEST.
+  "Select a backend from SERVICE for REQUEST fail-closed.
 
-When REQUEST specifies :BACKEND-ID, that backend must exist and support the
-operation; otherwise the first available backend supporting the operation is used."
+When REQUEST specifies :BACKEND-ID, that backend must exist, support the
+operation, be available, and meet the required isolation level. Otherwise the
+first available backend that supports the operation and required isolation
+level is selected. A backend that would lower the required isolation level is
+never selected; isolated selection failure signals EXECUTION-ISOLATION-UNSUPPORTED."
   (check-type service execution-service)
   (check-type request execution-request)
-  (let ((operation (execution-request-operation request))
-        (requested-id (execution-request-backend-id request)))
+  (let* ((operation (execution-request-operation request))
+         (requested-id (execution-request-backend-id request))
+         (profile (or (execution-request-profile request)
+                      (and (execution-request-profile-id request)
+                           (execution-service-find-profile
+                            service (execution-request-profile-id request)))
+                      (execution-service-default-profile service)))
+         (required (execution-required-isolation-level profile request)))
     (if requested-id
         (let ((backend (execution-service-find-backend service requested-id)))
           (unless backend
@@ -317,32 +514,75 @@ operation; otherwise the first available backend supporting the operation is use
             (error 'execution-backend-unavailable
                    :backend-id requested-id
                    :reason "Requested backend is not available."))
+          (when (and required
+                     (not (backend-supports-isolation-level-p backend required)))
+            (error 'execution-isolation-unsupported
+                   :backend-id requested-id
+                   :required-level required
+                   :backend-level (backend-declared-isolation-level backend)
+                   :reason (format nil "Requested backend ~S declares isolation ~S below required ~S."
+                                   requested-id
+                                   (backend-declared-isolation-level backend)
+                                   required)))
           backend)
-        (or (find-if (lambda (backend)
-                       (and (backend-available-p backend)
-                            (backend-supports-operation-p backend operation)))
-                     (execution-service-backends service))
-            (error 'execution-backend-unavailable
-                   :reason (format nil "No available backend supports operation ~S."
-                                   operation))))))
+        (let* ((operation-candidates
+                 (remove-if-not
+                  (lambda (backend)
+                    (and (backend-available-p backend)
+                         (backend-supports-operation-p backend operation)))
+                  (execution-service-backends service)))
+               (selected
+                 (find-if (lambda (backend)
+                            (or (null required)
+                                (backend-supports-isolation-level-p backend required)))
+                          operation-candidates)))
+          (cond
+            (selected selected)
+            (operation-candidates
+             (error 'execution-isolation-unsupported
+                    :backend-id nil
+                    :required-level required
+                    :backend-level (backend-declared-isolation-level
+                                    (first operation-candidates))
+                    :reason (format nil "No available backend supports operation ~S at required isolation level ~S."
+                                    operation required)))
+            (t
+             (error 'execution-backend-unavailable
+                    :reason (format nil "No available backend supports operation ~S."
+                                    operation))))))))
 
-(defun execution-service-health (service)
-  "Return a plist summarizing SERVICE and all backend health entries."
-  (check-type service execution-service)
-  (let* ((backends (execution-service-backends service))
-         (entries (mapcar #'backend-health backends)))
+;;; Health and security decision helpers
+
+(defgeneric execution-service-health (service)
+  (:documentation "Return a plist summarizing SERVICE, its backends, profiles, and sessions."))
+
+(defmethod execution-service-health ((service execution-service))
+  (let* ((registry (execution-service-backend-registry service))
+         (entries (mapcar #'backend-health
+                          (execution-service-backends service)))
+         (profiles (mapcar #'execution-profile-id
+                           (execution-service-profiles service))))
     (list :name (execution-service-name service)
           :closed-p (execution-service-closed-p service)
           :default-profile (let ((profile (execution-service-default-profile service)))
                              (and profile (execution-profile-id profile)))
+          :profiles profiles
           :security-manager (let ((manager (execution-service-security-manager service)))
                               (and manager (security-manager-name manager)))
           :usage-ledger (execution-usage-ledger-snapshot
                          (execution-service-usage-ledger service))
           :backends entries
           :backend-count (length entries)
+          :backend-registry
+          (and registry (execution-backend-registry-data registry))
+          :active-executions (length (execution-service-active-executions service))
+          :session-count (length (execution-service-sessions service))
+          :isolation-provider
+          (let ((provider (execution-service-isolation-provider service)))
+            (and provider (isolation-provider-capabilities provider)))
           :healthy-p (and (not (execution-service-closed-p service))
-                          (every (lambda (entry) (not (null (getf entry :healthy)))) entries)))))
+                          (every (lambda (entry) (not (null (getf entry :healthy))))
+                                 entries)))))
 
 (defun %execution-decision-timeout-constraint (decision)
   (let ((result nil))
@@ -388,15 +628,27 @@ operation; otherwise the first available backend supporting the operation is use
                          (%execution-merge-resource-limit limits key value)))))
     limits))
 
+(defun %execution-request-deadline-seconds (request)
+  "Return the remaining seconds represented by REQUEST's deadline, or NIL."
+  (let ((deadline (execution-request-deadline request)))
+    (cond
+      ((null deadline) nil)
+      ((typep deadline 'ailh-platform:deadline)
+       (deadline-remaining deadline))
+      ((realp deadline) deadline)
+      (t nil))))
+
 (defun %execution-request-with-decision-constraints (request decision)
   (let* ((decision-timeout (%execution-decision-timeout-constraint decision))
          (request-timeout (execution-request-timeout request))
+         (deadline-seconds (%execution-request-deadline-seconds request))
          (effective-timeout
-           (cond
-             ((and decision-timeout request-timeout)
-              (min decision-timeout request-timeout))
-             (decision-timeout decision-timeout)
-             (t request-timeout)))
+           (reduce (lambda (left right)
+                     (cond ((null left) right)
+                           ((null right) left)
+                           (t (min left right))))
+                   (list request-timeout decision-timeout deadline-seconds)
+                   :initial-value nil))
          (request-limits (execution-request-resource-limits request))
          (effective-limits
            (%execution-decision-resource-limits decision request-limits)))
@@ -464,9 +716,12 @@ EXECUTION-SECURITY-DENIED. Capability validation conditions propagate unchanged.
             pipeline security-request
             :capability-token capability-token
             :capability-context
-            (list :session-id (getf metadata :session-id)
-                  :task-id (getf metadata :task-id)
-                  :agent-id (or (getf metadata :agent-id)
+            (list :session-id (or (getf metadata :session-id)
+                                  (execution-request-task-id request))
+                  :task-id (or (execution-request-task-id request)
+                               (getf metadata :task-id))
+                  :agent-id (or (execution-request-agent-id request)
+                                (getf metadata :agent-id)
                                 (and principal (security-principal-id principal))))
             :existing-decision existing-decision))
          (decision (security-decision-result-decision result)))
@@ -480,158 +735,132 @@ EXECUTION-SECURITY-DENIED. Capability validation conditions propagate unchanged.
             (security-decision-result-correlation-id result)
             result)))
 
-(defun execute-with-service (service request
-                             &key security-manager security-pipeline
-                                  approval-hook approval-policy
-                                  approval-timeout governance-hooks audit-sink)
-  "Route REQUEST through SERVICE and execute it on the selected backend.
+;;; Events and lifecycle helpers
 
-Profile restrictions and unified security authorization/approval/governance are
-enforced fail-closed before the backend is started or invoked. Approval,
-governance, and audit settings default to the service configuration. Decision
-obligations are normalized into request timeout/resource constraints before
-isolation planning and backend execution.
-
-RFC-0023 identity/tenant/trust and RFC-0024 governance/oversight extension
-points live in the supplied security protocol/request/hooks, not in this
-service or its backends; this function only consumes the correlated decision."
-  (check-type service execution-service)
-  (check-type request execution-request)
-  (when (execution-service-closed-p service)
-    (error 'execution-backend-unavailable :reason "Execution service is closed."))
-  (let ((profile (or (execution-request-profile request)
-                     (execution-service-default-profile service)))
-        (operation (execution-request-operation request)))
-    (unless (execution-profile-allows-operation-p profile operation)
-      (error 'execution-profile-denied
-             :profile-id (execution-profile-id profile)
-             :operation operation
-             :reason "Operation is not permitted by execution profile."))
-    (multiple-value-bind (effective-decision security-correlation-id
-                          security-result)
-        (let ((existing (execution-request-security-decision request))
-              (manager (or security-manager
-                           (execution-service-security-manager service))))
-          (when (and existing (not (policy-decision-allowed-p existing)))
-            (error 'execution-security-denied
-                   :decision existing
-                   :reason (or (policy-decision-reason existing)
-                               "Security policy did not allow execution request.")))
-          (evaluate-execution-security
-           request
-           :security-manager manager
-           :security-pipeline (or security-pipeline
-                                  (execution-service-security-pipeline service))
-           :existing-decision existing
-           :approval-hook (or approval-hook
-                              (execution-service-approval-hook service))
-           :approval-policy (or approval-policy
-                                (execution-service-approval-policy service))
-           :approval-timeout (or approval-timeout
-                                 (execution-service-approval-timeout service))
-           :governance-hooks (or governance-hooks
-                                 (execution-service-governance-hooks service))
-           :audit-sink (or audit-sink
-                           (execution-service-audit-sink service))))
-      (let* ((backend (select-execution-backend service request))
-             (started (ensure-backend-started backend))
-             (profile-request
-               (if (eq profile (execution-request-profile request))
-                   request
-                   (copy-execution-request request :profile profile)))
-             (constrained-request
-               (%execution-request-with-decision-constraints
-                profile-request effective-decision))
-             (limits (execution-effective-resource-limits
-                      profile constrained-request))
-             (isolation-plan (prepare-execution-isolation
-                              started constrained-request limits))
-             (backend-request
-               (progn
-                 (validate-execution-isolation
-                  started constrained-request isolation-plan)
-                 (execution-request-with-isolation-plan
-                  constrained-request isolation-plan
-                  :profile profile
-                  :security-decision effective-decision)))
-             (ledger (execution-service-usage-ledger service))
-             (backend-id (execution-backend-id started))
-             (metadata (execution-request-metadata request))
-             (principal (execution-request-principal request))
-             (principal-id (and principal (security-principal-id principal)))
-             (agent-id (or (getf metadata :agent-id)
-                           (getf metadata :agent)
-                           principal-id))
-             (security-audit
-               (security-audit-record-data
-                (security-decision-result-audit-record security-result))))
-        (let ((reservation (execution-usage-ledger-reserve
-                            ledger backend-id
-                            :principal-id principal-id
-                            :agent-id agent-id))
-              (execution-id (execution-request-id request)))
-          (%execution-service-register-active service request started)
-          (unwind-protect
-               (let* ((raw-result
-                        (handler-case (execute started backend-request)
-                          (error (condition)
-                            (ailh-kernel:with-best-effort-value (nil)
-                              (execution-usage-ledger-commit
-                               ledger reservation :usage '(:executions 1)
-                               :execution-id execution-id))
-                            (error condition))))
-                      (ledger-usage (execution-result-usage raw-result
-                                                            :include-execution t)))
-                 (multiple-value-bind (updated-backend-usage sequence)
-                     (execution-usage-ledger-commit
-                      ledger reservation :usage ledger-usage
-                      :execution-id (or (execution-result-execution-id raw-result)
-                                        execution-id))
-                   (declare (ignore updated-backend-usage))
-                   (execution-enforce-resource-limits
-                    ledger-usage limits backend-id)
-                   (copy-execution-result
-                    raw-result
-                    :metadata
-                    (append (list :execution-backend-id backend-id
-                                  :execution-usage ledger-usage
-                                  :execution-usage-sequence sequence
-                                  :execution-isolation-level
-                                  (execution-isolation-plan-isolation-level
-                                   isolation-plan)
-                                  :execution-isolation
-                                  (execution-isolation-plan-data isolation-plan)
-                                  :security-correlation-id
-                                  security-correlation-id
-                                  :security-audit security-audit)
-                            (copy-tree (execution-result-metadata raw-result))))))
-            (%execution-service-unregister-active service execution-id)))))))
-
-(defun close-execution-service (service &key (dispose t))
-  "Stop (and optionally dispose) all backends and mark SERVICE closed."
-  (check-type service execution-service)
-  (let ((backends (execution-service-backends service)))
-    (dolist (backend backends)
+(defun %execution-service-emit (service type data)
+  (let ((bus (execution-service-event-bus service)))
+    (when bus
       (handler-case
-          (if dispose
-              (dispose-backend backend)
-              (stop-backend backend))
-        (error () nil)))
-    (%remove-execution-service-revocation-listener service)
+          (dispatch-event
+           bus
+           (make-runtime-event type :data data :source :execution-service)
+           :mode :emit)
+        (error () nil))))
+  nil)
+
+(defun %execution-event-data (request session profile backend
+                              &key isolation-session isolation-provider
+                                   security-correlation-id outcome reason
+                                   error-code error-message extra)
+  (append
+   (list :execution-id (execution-request-id request)
+         :request-id (execution-request-id request)
+         :session-id (and session (execution-session-id session))
+         :backend-id (and backend (execution-backend-id backend))
+         :profile-id (and profile (execution-profile-id profile))
+         :profile-version (and profile (execution-profile-version profile))
+         :isolation-session-id (and isolation-session
+                                    (isolation-session-id isolation-session))
+         :isolation-provider-id
+         (or (and isolation-session
+                  (isolation-session-provider-id isolation-session))
+             (and isolation-provider
+                  (isolation-provider-id isolation-provider)))
+         :isolation-level (and isolation-session
+                               (isolation-session-level isolation-session))
+         :principal-id (let ((principal (execution-request-principal request)))
+                         (and principal (security-principal-id principal)))
+         :agent-id (execution-request-agent-id request)
+         :task-id (execution-request-task-id request)
+         :run-id (execution-request-run-id request)
+         :capability-id (%execution-request-capability-id request)
+         :state (and session (execution-session-state session))
+         :status outcome
+         :outcome outcome
+         :reason reason
+         :error-code error-code
+         :error-message error-message
+         :correlation-id (or security-correlation-id
+                             (getf (execution-request-metadata request)
+                                   :correlation-id))
+         :metadata (copy-tree (execution-request-metadata request)))
+   (copy-tree extra)))
+
+(defun %execution-service-error-result (request backend-id status error-code reason
+                                        &key started-at)
+  (let ((now (platform-monotonic-seconds)))
+    (make-execution-result
+     :execution-id (execution-request-id request)
+     :backend-id backend-id
+     :status status
+     :error-code error-code
+     :error-message reason
+     :started-at (or started-at now)
+     :completed-at now
+     :duration (and started-at (max 0 (- now started-at))))))
+
+(defun %execution-service-final-state-for-status (status)
+  (case status
+    (:completed :completed)
+    (:failed :failed)
+    (:cancelled :cancelled)
+    (:timed-out :timed-out)
+    (:indeterminate :indeterminate)
+    (:rejected :failed)
+    (otherwise :failed)))
+
+(defun %execution-service-final-event-for-status (status)
+  (case status
+    (:completed :execution/completed)
+    (:failed :execution/failed)
+    (:cancelled :execution/cancelled)
+    (:timed-out :execution/timed-out)
+    (:indeterminate :execution/indeterminate)
+    (:rejected :execution/failed)
+    (otherwise :execution/failed)))
+
+(defun %execution-service-transition-session (session new-state &key reason)
+  (when (and session (not (execution-session-terminal-p session)))
+    (if (execution-state-transition-allowed-p
+         (execution-session-state session) new-state)
+        (transition-execution-state session new-state :reason reason)
+        (transition-execution-state session new-state :reason reason)))
+  session)
+
+(defun %execution-service-provider-for (service backend)
+  (or (execution-service-isolation-provider service)
+      (make-local-isolation-provider :id :backend-declared :backend backend)))
+
+(defun %execution-service-release-isolation (provider isolation-session)
+  (when (and provider isolation-session
+             (not (isolation-session-released-p isolation-session)))
+    (handler-case
+        (isolation-provider-release provider isolation-session)
+      (error () (setf (isolation-session-state isolation-session) :failed)))))
+
+(defun %execution-service-idempotency-lookup (service key)
+  (when key
     (with-lock ((%execution-service-lock service))
-      (setf (execution-service-closed-p service) t))
-    service))
+      (gethash key (%execution-service-idempotency-results service)))))
 
-(defun install-execution-service (context service)
-  "Install SERVICE as CONTEXT's :EXECUTION-SERVICE service and return SERVICE."
-  (check-type context context)
-  (check-type service execution-service)
-  (context-install-service context :execution-service service)
-  service)
-
-(defun context-execution-service (context)
-  "Return the EXECUTION-SERVICE resolved for CONTEXT, or NIL when absent."
-  (check-type context context)
-  (multiple-value-bind (service found-p)
-      (context-resolve-service context :execution-service)
-    (and found-p service)))
+(defun %execution-service-idempotency-store (service key result)
+  (when key
+    (let ((max-records (execution-service-idempotency-max-records service)))
+      (with-lock ((%execution-service-lock service))
+        (setf (gethash key (%execution-service-idempotency-results service))
+              result)
+        (unless (member key (%execution-service-idempotency-order service)
+                        :test #'equal)
+          (setf (%execution-service-idempotency-order service)
+                (append (%execution-service-idempotency-order service)
+                        (list key))))
+        (when (and (integerp max-records) (plusp max-records)
+                   (> (length (%execution-service-idempotency-order service))
+                      max-records))
+          (let* ((order (%execution-service-idempotency-order service))
+                 (drop (subseq order 0 (- (length order) max-records))))
+            (dolist (id drop)
+              (remhash id (%execution-service-idempotency-results service)))
+            (setf (%execution-service-idempotency-order service)
+                  (subseq order (- (length order) max-records))))))))
+  result)

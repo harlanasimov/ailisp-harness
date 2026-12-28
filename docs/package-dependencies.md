@@ -20,7 +20,7 @@ project root can be supplied for fixture and seeded-cycle tests.
 
 ```text
 <!-- generated-package-dependencies:start -->
-Package dependency graph: 46 packages, 240 edges
+Package dependency graph: 46 packages, 239 edges
   ailh-agent-codec -> ailh-agent-runtime, ailh-event-catalog, ailh-ir, ailh-kernel, ailh-llm
   ailh-agent-protocol -> ailh-kernel
   ailh-agent-runtime -> ailh-agent-protocol, ailh-definition-registry, ailh-event-catalog, ailh-ir, ailh-kernel, ailh-llm, ailh-persistence, ailh-platform, ailh-security, ailh-telemetry, ailh-tools, ailh-transport
@@ -36,8 +36,8 @@ Package dependency graph: 46 packages, 240 edges
   ailh-definition-registry -> ailh-kernel, ailh-platform
   ailh-event-catalog -> ailh-kernel
   ailh-example -> ailh-kernel
-  ailh-execution-adapters -> ailh-config, ailh-execution-core, ailh-ir, ailh-kernel, ailh-platform, ailh-security, ailh-telemetry, ailh-tools
-  ailh-execution-core -> ailh-kernel, ailh-platform, ailh-security
+  ailh-execution-adapters -> ailh-config, ailh-execution-core, ailh-kernel, ailh-platform, ailh-security, ailh-telemetry
+  ailh-execution-core -> ailh-event-catalog, ailh-kernel, ailh-platform, ailh-security
   ailh-identity -> ailh-event-catalog, ailh-kernel, ailh-persistence, ailh-platform, ailh-security
   ailh-integrations -> ailh-config, ailh-context, ailh-ir, ailh-json, ailh-kernel, ailh-platform, ailh-telemetry, ailh-tools, ailh-transport
   ailh-ir -> ailh-definition-registry, ailh-kernel

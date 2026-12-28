@@ -409,7 +409,8 @@ Return the canonical pathname. IF-EXISTS is :ERROR, :SUPERSEDE, or :APPEND."
   process)
 
 (defun %run-program-sbcl (execution-context program arguments directory
-                          normalized-environment timeout max-output-bytes)
+                          normalized-environment timeout max-output-bytes
+                          &key process-tracker)
   (let ((out-path (%unique-process-temp-path "stdout"))
         (err-path (%unique-process-temp-path "stderr"))
         (process nil)
@@ -435,6 +436,8 @@ Return the canonical pathname. IF-EXISTS is :ERROR, :SUPERSEDE, or :APPEND."
                       :error err-path
                       :directory (namestring directory)
                       :environment normalized-environment))
+               (when process-tracker
+                 (funcall process-tracker process))
                (loop
                  (when (tool-execution-cancelled-p execution-context)
                    (%kill-process-tree process)
@@ -476,6 +479,9 @@ Return the canonical pathname. IF-EXISTS is :ERROR, :SUPERSEDE, or :APPEND."
           (%kill-process-tree process))
         (ailh-kernel:with-cleanup-errors-ignored
        (ailh-platform:host-process-close process)))
+      (when process-tracker
+        (ailh-kernel:with-cleanup-errors-ignored
+         (funcall process-tracker nil)))
       (when (probe-file out-path) (ailh-kernel:with-cleanup-errors-ignored
        (delete-file out-path)))
       (when (probe-file err-path) (ailh-kernel:with-cleanup-errors-ignored
@@ -596,7 +602,8 @@ fails closed when no backend can enforce the policy."
                 :permission permission
                 :security-decision security-decision))))))
 
-(defun %execute-prepared-tool-process (execution-context prepared)
+(defun %execute-prepared-tool-process (execution-context prepared
+                                       &key process-tracker)
   "Execute an already validated/prepared process invocation and return TOOL-PROCESS-RESULT."
   (let ((effective-program (getf prepared :program))
         (effective-arguments (getf prepared :arguments))
@@ -608,7 +615,8 @@ fails closed when no backend can enforce the policy."
         (%run-program-sbcl execution-context effective-program
                            effective-arguments true-directory
                            normalized-environment effective-timeout
-                           effective-max-output)
+                           effective-max-output
+                           :process-tracker process-tracker)
         (handler-case
             (multiple-value-bind (stdout stderr exit-code)
                 (uiop:run-program (cons effective-program effective-arguments)
@@ -633,13 +641,14 @@ fails closed when no backend can enforce the policy."
                             (format nil "Failed to execute program ~S: ~A"
                                     effective-program condition)))))))
 
-(defun %local-process-backend-handler (backend request)
+(defun %local-process-backend-handler (backend request &optional process-tracker)
   (declare (ignore backend))
   (let* ((parameters (execution-request-parameters request))
          (execution-context (getf parameters :execution-context))
          (prepared (getf parameters :prepared))
          (started (platform-monotonic-seconds))
-         (result (%execute-prepared-tool-process execution-context prepared))
+         (result (%execute-prepared-tool-process execution-context prepared
+                                                 :process-tracker process-tracker))
          (completed (platform-monotonic-seconds))
          (duration (max 0 (- completed started)))
          (stdout (tool-process-result-stdout result))
@@ -664,15 +673,44 @@ fails closed when no backend can enforce the policy."
 (defun make-local-process-execution-backend (&key (id :local-process)
                                                    (name "Local process execution backend"))
   "Create the unified execution backend that runs allowlisted child processes."
-  (make-function-execution-backend
-   :id id
-   :name name
-   :operations '(:process)
-   :handler #'%local-process-backend-handler
-   :capabilities (list :operations '(:process)
-                       :isolation-level :l3
-                       :sandbox-aware-p t)
-   :configuration (list :kind :local-process)))
+  (let ((active-processes (make-hash-table :test #'equal))
+        (lock (make-lock :name "local-process-backend-active")))
+    (flet ((record-process (execution-id process)
+             (with-lock (lock)
+               (if process
+                   (setf (gethash execution-id active-processes) process)
+                   (remhash execution-id active-processes))))
+           (kill-active-process (execution-id)
+             (let ((process (with-lock (lock)
+                              (gethash execution-id active-processes))))
+               (when process
+                 (ailh-kernel:with-cleanup-errors-ignored
+                   (%kill-process-tree process)))
+               process)))
+      (make-function-execution-backend
+       :id id
+       :name name
+       :operations '(:process)
+       :handler (lambda (backend request)
+                  (%local-process-backend-handler
+                   backend request
+                   (let ((execution-id (execution-request-id request)))
+                     (lambda (process)
+                       (record-process execution-id process)))))
+       :cancel-function (lambda (backend execution-id &key reason)
+                          (declare (ignore backend reason))
+                          (not (null (kill-active-process execution-id))))
+       :terminate-function (lambda (backend execution-id &key reason)
+                             (declare (ignore backend reason))
+                             (not (null (kill-active-process execution-id))))
+       :cleanup-function (lambda (backend execution-id)
+                           (declare (ignore backend))
+                           (kill-active-process execution-id)
+                           t)
+       :capabilities (list :operations '(:process)
+                           :isolation-level :l3
+                           :sandbox-aware-p t)
+       :configuration (list :kind :local-process)))))
 
 (defun make-local-process-execution-service
     (&key (name "local-process-execution-service")
@@ -730,6 +768,18 @@ evaluation and execution through the local process backend."
                                     execution-context))
                    :security-decision decision))
          (result (execute-with-service service request)))
+    (case (execution-result-status result)
+      (:timed-out
+       (error 'tool-timeout-error
+              :tool-id (%boundary-tool-id execution-context)
+              :timeout (getf prepared :timeout)
+              :reason (or (execution-result-error-message result)
+                          "Tool process execution exceeded its timeout.")))
+      (:cancelled
+       (error 'tool-execution-cancelled
+              :tool-id (%boundary-tool-id execution-context)
+              :reason (or (execution-result-error-message result)
+                          "Tool process execution was cancelled."))))
     (make-instance 'tool-process-result
                    :exit-code (or (execution-result-exit-code result) -1)
                    :stdout (or (execution-result-stdout result) "")
@@ -744,3 +794,56 @@ evaluation and execution through the local process backend."
   (when process
     (%kill-process-tree process))
   process)
+
+;;; Execution boundary protocol methods
+
+(defmethod ailh-execution-core:execution-process-result-exit-code
+    ((result tool-process-result))
+  (tool-process-result-exit-code result))
+
+(defmethod ailh-execution-core:execution-process-result-stdout
+    ((result tool-process-result))
+  (tool-process-result-stdout result))
+
+(defmethod ailh-execution-core:execution-process-result-stderr
+    ((result tool-process-result))
+  (tool-process-result-stderr result))
+
+(defmethod ailh-execution-core:execution-process-result-stdout-truncated-p
+    ((result tool-process-result))
+  (tool-process-result-stdout-truncated-p result))
+
+(defmethod ailh-execution-core:execution-process-result-stderr-truncated-p
+    ((result tool-process-result))
+  (tool-process-result-stderr-truncated-p result))
+
+(defmethod ailh-execution-core:execution-context-prepare-process
+    ((execution-context tool-execution-context) program arguments
+     &key directory environment timeout max-output-bytes)
+  (prepare-tool-process execution-context program arguments
+                        :directory directory
+                        :environment environment
+                        :timeout timeout
+                        :max-output-bytes max-output-bytes))
+
+(defmethod ailh-execution-core:execution-context-run-process
+    ((execution-context tool-execution-context) program arguments
+     &key directory environment timeout max-output-bytes)
+  (run-tool-process execution-context program arguments
+                    :directory directory
+                    :environment environment
+                    :timeout timeout
+                    :max-output-bytes max-output-bytes))
+
+(defmethod ailh-execution-core:execution-context-resolve-path
+    ((execution-context tool-execution-context) path mode)
+  (authorize-tool-path execution-context path mode))
+
+(defmethod ailh-execution-core:execution-context-write-file
+    ((execution-context tool-execution-context) path content
+     &key (if-exists :error))
+  (write-tool-file execution-context path content :if-exists if-exists))
+
+(defmethod ailh-execution-core:execution-execute-prepared-process
+    ((execution-context tool-execution-context) prepared)
+  (%execute-prepared-tool-process execution-context prepared))

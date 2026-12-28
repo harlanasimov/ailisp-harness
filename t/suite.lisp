@@ -399,6 +399,10 @@
   :in :ailh
   :description "Deterministic orchestration scheduling, DAG validation, durable recovery, approvals, and skill selection conformance tests.")
 
+(def-suite :ailh-m45a
+  :in :ailh
+  :description "RFC-0012 M45A execution backend/service split, isolation sessions, and :execution/submit Effect tests.")
+
 (def-suite :ailh-security-execution-conformance
   :in :ailh
   :description "Security and execution conformance tests for fail-closed policy, timeout/cancel, sandbox/quota, audit correlation, and portability boundaries.")

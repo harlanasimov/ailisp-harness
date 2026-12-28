@@ -2,7 +2,7 @@
   :description "AILisp Harness execution core."
   :version (:read-file-line "VERSION")
   :license "AGPL-3.0-only"
-  :depends-on ("ailh-kernel" "ailh-platform" "ailh-security")
+  :depends-on ("ailh-kernel" "ailh-platform" "ailh-foundation" "ailh-security")
   :in-order-to ((test-op (test-op "ailh-tests")))
   :pathname "src/execution/core"
   :serial t
@@ -10,14 +10,21 @@
                (:file "conditions")
                (:file "profile")
                (:file "model")
+               (:file "session")
+               (:file "events")
+               (:file "context")
                (:file "ledger")
                (:file "backend")
+               (:file "backend-registry")
                (:file "advanced")
                (:file "isolation")
+               (:file "isolation-session")
                (:file "container")
                (:file "remote")
                (:file "remote-message")
                (:file "remote-channel")
                (:file "remote-backend")
                (:file "service")
+   (:file "service-lifecycle")
+               (:file "effect")
                (:file "plugin")))

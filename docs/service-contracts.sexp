@@ -202,6 +202,14 @@
    (:kernel/service-available :kernel/service-unavailable :kernel/service-rebound)
    :protected t :permissions (:execution) :notes
    "Protected execution service core plugin contract; consumes the protected security manager, security pipeline, and usage ledger services.")
+  (:id :execution-backend-registry :contract-version "1.0" :status :active :kind
+   :core-service :category :execution :owner-system "ailh-execution-core"
+   :interface-system "ailh-execution-core" :implementation-systems nil :provider-plugin
+   :core/execution-service :required-services nil :optional-services nil
+   :consumer-systems nil :composition-systems nil :events
+   (:kernel/service-available :kernel/service-unavailable :kernel/service-rebound)
+   :protected t :permissions (:execution) :notes
+   "Protected execution backend registry contract owned by the execution service plugin; providers register and resolve backends through the service registry rather than calling adapter internals.")
   (:id :execution :contract-version "1.0" :status :active :kind :core-service :category
    :execution :owner-system "ailh-execution-core" :interface-system "ailh-execution-core"
    :implementation-systems ("ailh-execution-adapters") :provider-plugin :core/execution
@@ -294,9 +302,8 @@
    :category nil :owner-system "ailh-tools" :interface-system "ailh-tools"
    :implementation-systems nil :provider-plugin :core/tool-registry :required-services
    nil :optional-services nil :consumer-systems
-   ("ailh-agent-runtime" "ailh-builtins" "ailh-control" "ailh-execution-adapters"
-    "ailh-integrations" "ailh-orchestration" "ailh-orchestration-runtime" "ailh-services"
-    "ailh-skills")
+   ("ailh-agent-runtime" "ailh-builtins" "ailh-control" "ailh-integrations"
+    "ailh-orchestration" "ailh-orchestration-runtime" "ailh-services" "ailh-skills")
    :composition-systems nil :events
    (:kernel/service-available :kernel/service-unavailable :kernel/service-rebound)
    :protected nil :permissions nil :notes
