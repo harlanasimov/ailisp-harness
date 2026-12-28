@@ -51,6 +51,11 @@ end-to-end acceptance suite:
   `:ailh-observability` — model request/stream event order, usage/cost
   accounting, redaction, persistence codecs/replay/outbox, and observability
   aggregation.
+- `:ailh-llm-provider-contract` (`t/llm/provider-contract-tests.lisp`) —
+  offline recorded HTTP/SSE fixtures for DeepSeek, OpenAI-compatible, Anthropic,
+  and Gemini adapters, provider plugin install/replace/uninstall, credential
+  reference validation, retry-after/redaction, usage statistics,
+  cancellation/timeouts, and idempotent gateway retry/deduplication.
 
 The secondary-development example matrix (`examples/mini-app`, `mini-agent`,
 `mini-harness`, `mini-harness-profile`, `plugins/hello`, and `profiles/`) is

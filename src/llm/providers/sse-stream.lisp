@@ -25,6 +25,16 @@
 (defgeneric %sse-dispatch-event (stream event-name data)
   (:documentation "Translate one SSE event into a list of stream events."))
 
+(defgeneric %sse-handle-eof (stream)
+  (:documentation "Handle end-of-stream for STREAM and return pending events."))
+
+(defmethod %sse-handle-eof ((stream sse-http-stream))
+  (%sse-close-http stream)
+  (%provider-transient-response (%sse-stream-provider stream)
+                                "SSE stream ended before a terminal event."
+                                :code :incomplete-stream
+                                :secret (%sse-stream-secret stream)))
+
 (defmethod initialize-instance :after ((stream sse-http-stream) &key)
   (let ((provider (%sse-stream-provider stream))
         (request (%sse-stream-request stream)))
@@ -150,11 +160,11 @@
     (multiple-value-bind (event-name data)
         (%sse-read-event stream)
       (when (null data)
-        (%sse-close-http stream)
-        (%provider-transient-response (%sse-stream-provider stream)
-                                      "SSE stream ended before a terminal event."
-                                      :code :incomplete-stream
-                                      :secret (%sse-stream-secret stream)))
+        (let ((eof-events (%sse-handle-eof stream)))
+          (%sse-stream-enqueue stream eof-events)
+          (when (%sse-stream-pending stream)
+            (return (pop (%sse-stream-pending stream))))
+          (return nil)))
       (handler-case
           (progn
             (%sse-stream-enqueue stream (%sse-dispatch-event stream event-name data))

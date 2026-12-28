@@ -169,7 +169,7 @@ scoped contributions, plugin-tree bundle gating, and plugin lifecycle cleanup.
 | `:core/context` (`ailh-context-bridge`) | `:core-base`, `:core-context` | `:context-controller` | `:model` (required `:context-budgets`, `:context-compaction`, `:context-spill`, `:content-store` services; provides per-agent controllers through `context-controller-for-run`) |
 | `:core/model-gateway` (`ailh-llm`) | `:core-base`, `:core-model`, `:core-providers` | `:model-gateway`, `:provider-registry` | `:name`, `:max-prompt-tokens`, `:max-total-tokens`, `:default-timeout`, `:request-validation`, `:access-policy-middleware`, `:token-estimate-middleware`, `:budget-middleware`, `:telemetry-middleware` |
 | `:core/credential-provider` (`ailh-llm-providers`) | `:core-base`, `:core-providers` | `:credential-provider` | — (environment credential provider by default) |
-| `:provider/deepseek`, `:provider/openai-compatible` (`ailh-llm-providers`) | `:core-providers` | register into `:provider-registry` (required service injection); optional `:credential-provider` service injection | provider id/base URL/endpoint/model/timeouts/credential env/default max tokens/replace-provider and API-specific keys |
+| `:provider/deepseek`, `:provider/openai-compatible`, `:provider/anthropic`, `:provider/gemini` (`ailh-llm-providers`) | `:core-providers` | register into `:provider-registry` (required service injection); optional `:credential-provider` service injection | provider id/base URL/endpoint/model/timeouts/credential env or credential name/default max tokens/replace-provider and API-specific keys |
 | `:core/content-store` (`ailh-content`) | `:core-base`, `:core-context`, `:core-storage` | `:content-store`, `:artifact-service` (artifact metadata/version/provenance over content store) | — (resolves `:content-store-backend`) |
 | `:provider/content-memory`, `:provider/content-file` (`ailh-content`) | `:core-base`, `:core-context`, `:core-storage` | `:content-store-backend` | `:directory` (file provider only) |
 | `:core/attachment-store` (`ailh-content`) | `:core-base`, `:core-context`, `:core-storage` | `:attachment-store` | — (resolves `:attachment-store-backend`) |
@@ -209,7 +209,7 @@ profile/patch rules (`:disabled t`, `:replace t`); for example
 `:provider/execution-*` rows can be replaced by alternate backend providers.
 
 <!-- generated-service-contract-summary:start -->
-The core catalog contains 51 built-in descriptors and the service contract
+The core catalog contains 53 built-in descriptors and the service contract
 inventory contains 60 contracts (60 active, 0 reserved, 0 planned), including
 22 protected contracts. The table above and these counts are generated from
 the canonical service contract source catalog and the built-in core catalog by

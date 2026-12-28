@@ -168,7 +168,8 @@ when `XDG_DATA_HOME` is set); only active `:plugins` rows are loaded.
   registry/executor, tool approval/question provider rows, agent loop, skills,
   workflow, scheduler, subagent manager, and orchestration runtime), and `:core-providers` (`:core/model-gateway`,
   `:core/credential-provider`, `:provider/deepseek`,
-  `:provider/openai-compatible`). Selecting `:core-providers` or
+  `:provider/openai-compatible`, `:provider/anthropic`,
+  `:provider/gemini`). Selecting `:core-providers` or
   `:core-storage` together with `:core-base` merges duplicate rows by plugin
   id. Default storage provider rows use the memory backends; replace them in a
   profile or patch with `:replace t` and an absolute
@@ -252,9 +253,11 @@ when `XDG_DATA_HOME` is set); only active `:plugins` rows are loaded.
   (`:request-validation`, `:access-policy-middleware`,
   `:token-estimate-middleware`, `:budget-middleware`,
   `:telemetry-middleware`);
-  `:provider/deepseek` and `:provider/openai-compatible` accept provider
-  connection/model/credential-environment keys (never raw secrets) plus
-  `:model-capabilities` when overriding model capabilities (capability entries
+  `:provider/deepseek`, `:provider/openai-compatible`,
+  `:provider/anthropic`, and `:provider/gemini` accept provider
+  connection/model/credential-reference keys (`:credential-env` or
+  `:credential-name`; never raw secrets) plus `:model-capabilities` when
+  overriding model capabilities (capability entries
   accept structured-output, input/output modality lists, per-direction modality
   support maps with `:native/:transformed/:unsupported/:unknown`, and supported
   sampling parameter keys); they optionally

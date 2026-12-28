@@ -64,6 +64,7 @@
                  (:file "llm-retry-tests")
                  (:file "llm-stream-tests")
                  (:file "providers-tests")
+                 (:file "provider-contract-tests")
                  (:file "m31-tests")
                  (:file "m25-ecosystem-tests")
                  (:file "rfc0006-contract-tests")

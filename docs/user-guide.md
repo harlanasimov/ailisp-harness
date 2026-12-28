@@ -113,6 +113,13 @@ export DEEPSEEK_API_KEY="..."
 
 OpenAI-compatible services use the `:provider/openai-compatible` row with
 `:base-url` or `:endpoint` and `:credential-env "OPENAI_API_KEY"`.
+Anthropic Messages and Gemini generateContent services use the
+`:provider/anthropic` (`ANTHROPIC_API_KEY`) and `:provider/gemini`
+(`GEMINI_API_KEY`) rows with the same reference-only credential contract;
+`:credential-name` selects a named credential provider entry instead of an
+environment variable. Built-in provider plugins register through
+`:provider-registry` and the normal plugin lifecycle, so they can be replaced or
+disabled by profile rows/patch operations.
 
 Every `run`/`chat` prompt is appended to the durable session. Use `--session ID`
 to resume a specific session, or `--continue` for the most recently active one.

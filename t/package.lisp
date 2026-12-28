@@ -548,11 +548,17 @@
                 #:+credential-provider-service-contract-version+ #:install-credential-provider #:context-credential-provider
                 #:credential-provider-core-plugin #:make-credential-provider-core-plugin
                 #:credential-provider-plugin-provider
-                #:make-http-request #:deepseek-default-model-capabilities #:provider-diagnostics
+                #:make-http-request #:deepseek-default-model-capabilities
+                #:anthropic-default-model-capabilities #:gemini-default-model-capabilities
+                #:provider-diagnostics
                 #:http-provider-base-url #:http-provider-model #:http-provider-credential-reference
                 #:http-provider-credential-provider #:http-provider-attribution-headers #:http-provider-diagnostics
                 #:deepseek-provider #:make-deepseek-provider #:openai-compatible-provider
-                #:make-openai-compatible-provider #:make-provider-from-config #:install-provider-from-config)
+                #:make-openai-compatible-provider #:anthropic-provider #:make-anthropic-provider
+                #:gemini-provider #:make-gemini-provider
+                #:anthropic-provider-plugin #:make-anthropic-provider-plugin
+                #:gemini-provider-plugin #:make-gemini-provider-plugin
+                #:make-provider-from-config #:install-provider-from-config)
   (:import-from #:ailh-management #:invalid-plugin-store #:plugin-store-error
                                  #:make-plugin-store #:plugin-store-descriptors
                                  #:plugin-store-find-descriptor #:plugin-install

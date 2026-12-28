@@ -194,6 +194,13 @@ Subclasses implement protocol-specific request encoding, response parsing, and
 stream event translation. Provider instances hold credential references and
 injected collaborators, never resolved secret values."))
 
+(defgeneric %provider-request-url (provider &key stream-p)
+  (:documentation "Return the request URL for PROVIDER, optionally for STREAM-P."))
+
+(defmethod %provider-request-url ((provider http-llm-provider) &key stream-p)
+  (declare (ignore stream-p))
+  (%provider-url provider))
+
 (defmethod initialize-instance :after ((provider http-llm-provider) &key)
   (let ((base-url (%validate-base-url (http-provider-base-url provider)))
         (endpoint (%validate-endpoint (http-provider-endpoint provider)))
@@ -374,7 +381,7 @@ Callers must pass only safe, already-redacted data."))
         (http-transport-open-stream
          (http-provider-transport provider)
          (make-http-request :method :post
-                            :url (%provider-url provider)
+                            :url (%provider-request-url provider :stream-p t)
                             :headers (%provider-http-headers provider secret
                                                               :accept "text/event-stream"
                                                               :content-type "application/json")
@@ -392,7 +399,7 @@ Callers must pass only safe, already-redacted data."))
         (http-transport-send
          (http-provider-transport provider)
          (make-http-request :method :post
-                            :url (%provider-url provider)
+                            :url (%provider-request-url provider)
                             :headers (%provider-http-headers provider secret
                                                               :accept "application/json"
                                                               :content-type "application/json")
@@ -558,6 +565,7 @@ Callers must pass only safe, already-redacted data."))
       (http-header-value headers "request-id")
       (http-header-value headers "x-ds-trace-id")
       (http-header-value headers "x-trace-id")
+      (http-header-value headers "x-goog-request-id")
       (http-header-value headers "anthropic-request-id")))
 
 (defun %parse-http-date-seconds (text)
@@ -625,8 +633,11 @@ Callers must pass only safe, already-redacted data."))
                                 (and (stringp candidate) candidate))))
                  (code-raw (cond
                              ((typep error-object 'json-object)
-                              (or (json-object-get error-object "code")
-                                  (json-object-get error-object "type")))
+                              (let ((status (json-object-get error-object "status")))
+                                (if (and (stringp status) (plusp (length status)))
+                                    status
+                                    (or (json-object-get error-object "code")
+                                        (json-object-get error-object "type")))))
                              (t (json-object-get decoded "code"))))
                  (code (cond
                          ((stringp code-raw) code-raw)

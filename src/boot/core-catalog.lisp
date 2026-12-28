@@ -499,6 +499,20 @@ the :BUILT-IN source type."
                '((:id :provider-registry :contract-version "1.0"))
                :optional-consumed-services
                '((:id :credential-provider :contract-version "1.0")))
+     (manifest :provider/anthropic
+               "AILH-LLM-PROVIDERS:MAKE-ANTHROPIC-PROVIDER-PLUGIN"
+               "Built-in Anthropic provider plugin."
+               :system "ailh-llm-providers"
+               :required-dependencies '(:core/model-gateway)
+               :required-consumed-services '((:id :provider-registry :contract-version "1.0"))
+               :optional-consumed-services '((:id :credential-provider :contract-version "1.0")))
+     (manifest :provider/gemini
+               "AILH-LLM-PROVIDERS:MAKE-GEMINI-PROVIDER-PLUGIN"
+               "Built-in Gemini provider plugin."
+               :system "ailh-llm-providers"
+               :required-dependencies '(:core/model-gateway)
+               :required-consumed-services '((:id :provider-registry :contract-version "1.0"))
+               :optional-consumed-services '((:id :credential-provider :contract-version "1.0")))
      (manifest :core/example "AILH-EXAMPLE:MAKE-EXAMPLE-CORE-PLUGIN" "Built-in minimal example core plugin module following the core plugin template." :system "ailh-example" :provided-services '((:id :example/service :version "1.0"))))))
 (defun %builtin-descriptor-from-manifest (manifest)
   (unless (and (listp manifest) (evenp (length manifest)) manifest)

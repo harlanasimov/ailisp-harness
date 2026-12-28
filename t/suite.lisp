@@ -99,6 +99,10 @@
   :in :ailh-llm
   :description "RFC-0006 provider-neutral message, stream, response, error, and capability contract tests.")
 
+(def-suite :ailh-llm-provider-contract
+  :in :ailh-llm
+  :description "Offline provider adapter contract tests, recorded HTTP/SSE fixtures, and provider plugin lifecycle tests.")
+
 (def-suite :ailh-llm-provider
   :in :ailh-llm
   :description "Provider registry, context resolution, and fake provider tests.")

@@ -97,7 +97,7 @@
          (run-manager
            (ailh-boot:core-plugin-catalog-find-descriptor
             catalog :core/run-manager)))
-    (is (= 51 (length descriptor-ids)))
+    (is (= 53 (length descriptor-ids)))
     (dolist (id '(:core/agent-registry :core/agent-loop :core/run-manager))
       (is (member id descriptor-ids :test #'eq)))
     (is (= 35 (length (getf base :plugin-ids))))

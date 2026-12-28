@@ -189,12 +189,18 @@
              (kind (cond
                      ((eq plugin :provider/deepseek) :deepseek)
                      ((eq plugin :provider/openai-compatible) :openai-compatible)
+                     ((eq plugin :provider/anthropic) :anthropic)
+                     ((eq plugin :provider/gemini) :gemini)
                      (t nil))))
         (when (and kind (getf row :active-p))
           (let* ((config (getf row :config))
                  (provider-id
                    (or (getf config :provider-id)
-                       (if (eq kind :deepseek) :deepseek :openai-compatible)))
+                       (ecase kind
+                         (:deepseek :deepseek)
+                         (:openai-compatible :openai-compatible)
+                         (:anthropic :anthropic)
+                         (:gemini :gemini))))
                  (rest (%remove-plist-keys config '(:provider-id :kind :id))))
             (push (append (list :kind kind :id provider-id) rest)
                   configs)))))))

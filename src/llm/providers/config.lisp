@@ -13,9 +13,11 @@
     (case value
       (:deepseek :deepseek)
       (:openai-compatible :openai-compatible)
+      (:anthropic :anthropic)
+      (:gemini :gemini)
       (otherwise
        (error 'invalid-provider-config
-              :reason (format nil "Unknown provider kind ~S (expected :deepseek or :openai-compatible)."
+              :reason (format nil "Unknown provider kind ~S (expected :deepseek, :openai-compatible, :anthropic, or :gemini)."
                               kind))))))
 
 (defun %provider-config-error (control &rest arguments)
@@ -29,13 +31,16 @@
   (validate-config-plist (default-config-schema-registry) :provider config
                          :error-function #'%provider-config-error
                          :validate-children nil)
-  (when (and (eq kind :deepseek) (config-plist-key-p config :include-stream-usage))
+  (when (and (member kind '(:deepseek :anthropic :gemini) :test #'eq)
+             (config-plist-key-p config :include-stream-usage))
     (error 'invalid-provider-config
            :reason "Provider option :include-stream-usage is only valid for :openai-compatible."))
-  (when (and (eq kind :openai-compatible) (config-plist-key-p config :api-version))
+  (when (and (member kind '(:openai-compatible :gemini) :test #'eq)
+             (config-plist-key-p config :api-version))
     (error 'invalid-provider-config
-           :reason "Provider option :api-version is only valid for :deepseek."))
-  (when (and (eq kind :deepseek) (config-plist-key-p config :reasoning-effort))
+           :reason "Provider option :api-version is only valid for Messages providers."))
+  (when (and (member kind '(:deepseek :anthropic :gemini) :test #'eq)
+             (config-plist-key-p config :reasoning-effort))
     (error 'invalid-provider-config
            :reason "Provider option :reasoning-effort is only valid for :openai-compatible."))
   (when (and (config-plist-key-p config :reasoning-effort)
@@ -78,6 +83,8 @@
   (case kind
     (:deepseek (make-environment-credential-reference :variable "DEEPSEEK_API_KEY"))
     (:openai-compatible (make-environment-credential-reference :variable "OPENAI_API_KEY"))
+    (:anthropic (make-environment-credential-reference :variable "ANTHROPIC_API_KEY"))
+    (:gemini (make-environment-credential-reference :variable "GEMINI_API_KEY"))
     (otherwise (error 'invalid-provider-config
                       :reason "Cannot choose a default credential reference for unknown provider kind."))))
 
@@ -134,9 +141,9 @@
                                          (diagnostics nil diagnostics-supplied-p))
   "Create a concrete provider from declarative CONFIG plist.
 
-CONFIG :KIND must be :DEEPSEEK or :OPENAI-COMPATIBLE. Credentials must be
-declared through :CREDENTIAL-REFERENCE, :CREDENTIAL-ENV, or :CREDENTIAL-NAME;
-raw secret values are rejected without echoing them."
+CONFIG :KIND must be :DEEPSEEK, :OPENAI-COMPATIBLE, :ANTHROPIC, or :GEMINI.
+Credentials must be declared through :CREDENTIAL-REFERENCE, :CREDENTIAL-ENV,
+or :CREDENTIAL-NAME; raw secret values are rejected without echoing them."
   (unless (config-proper-plist-p config)
     (error 'invalid-provider-config
            :reason "Provider configuration must be an even-length property list."))
@@ -206,7 +213,13 @@ raw secret values are rejected without echoing them."
        (when (config-plist-key-p config :reasoning-effort)
          (setf args (%append-config-option args :reasoning-effort
                                            (getf config :reasoning-effort))))
-       (apply #'make-openai-compatible-provider args)))))
+       (apply #'make-openai-compatible-provider args))
+      (:anthropic
+       (when (config-plist-key-p config :api-version)
+         (setf args (%append-config-option args :api-version (getf config :api-version))))
+       (apply #'make-anthropic-provider args))
+      (:gemini
+       (apply #'make-gemini-provider args)))))
 
 (defun %replace-config-key (config key value)
   (let ((copy (copy-list config)))

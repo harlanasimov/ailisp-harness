@@ -582,7 +582,7 @@ version, and no domain directly imports a storage backend.
 | System | Owns | Consumes / forbidden |
 | --- | --- | --- |
 | `ailh-llm` (L2 protocol/gateway) | Provider-neutral message IR, content blocks, model request/response/stream, model capabilities/routing, gateway/middleware abstract contracts, provider registry protocol, typed model errors | Consumes kernel/foundation and security protocol; contains no vendor payload or credential storage |
-| `ailh-llm-providers` (L2 provider) | Concrete DeepSeek/OpenAI-compatible adapters and provider plugins; credential provider plugin | Depends on `ailh-llm` public protocol, `ailh-platform` transport primitives; never imported by capability consumers |
+| `ailh-llm-providers` (L2 provider) | Concrete DeepSeek/OpenAI-compatible/Anthropic/Gemini adapters and provider plugins; credential provider plugin | Depends on `ailh-llm` public protocol, `ailh-platform` transport primitives; never imported by capability consumers |
 | `ailh-agent-protocol` | Run/Agent Loop/Context Controller/Agent Definition contracts and conditions | Stable protocol surface; no concrete provider/loop dependencies |
 | `ailh-agent-runtime` | Agent definitions/registry, Run Manager default implementation, default loop, handoff/delegation orchestration, run limits, run persistence integration | Consumes public service contracts (`:run-manager`, `:agent-loop`, `:model-gateway`, `:context-controller`, `:tool-executor`, `:security-manager`, `:persistence-service`); never imports provider/integration packages |
 | `ailh-context` | Prompt sections/registry, instruction loading, context budgets, compaction/spill policies, context snapshot and provenance models | No concrete agent/model/protocol provider imports |

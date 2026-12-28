@@ -132,7 +132,9 @@
          :plugin-ids '(:core/model-gateway
                        :core/credential-provider
                        :provider/deepseek
-                       :provider/openai-compatible)
+                       :provider/openai-compatible
+                       :provider/anthropic
+                       :provider/gemini)
          :default-enabled-p nil)
    (list :id :core-example
          :description "Minimal built-in example core plugin module."

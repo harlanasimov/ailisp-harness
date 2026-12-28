@@ -4,7 +4,7 @@
   :description "Concrete provider configuration plist."
   :fields
   (list
-        (config-field-spec :kind :enum :choices '(:deepseek :openai-compatible) :normalizer :keyword
+        (config-field-spec :kind :enum :choices '(:deepseek :openai-compatible :anthropic :gemini) :normalizer :keyword
            :required-p t)
         (config-field-spec :id :symbol :allow-nil t)
         (config-field-spec :base-url :string :allow-nil t)

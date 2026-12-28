@@ -118,6 +118,7 @@
                 #:message-content-blocks
                 #:message-tool-calls
                 #:message-tool-call-id
+                #:message-tool-name
                 #:make-token-usage
                 #:completion-request
                 #:completion-request-model
@@ -125,6 +126,8 @@
                 #:completion-request-temperature
                 #:completion-request-max-tokens
                 #:completion-request-tools
+                #:completion-request-tool-choice
+                #:completion-request-response-format
                 #:make-completion-response
                 #:content-block
                 #:text-block
@@ -132,6 +135,7 @@
                 #:text-block-text
                 #:reasoning-block
                 #:make-reasoning-block
+                #:reasoning-block-text
                 #:image-block
                 #:image-block-uri
                 #:image-block-media-type
@@ -244,6 +248,8 @@
    #:make-http-request
    ;; Model capabilities
    #:deepseek-default-model-capabilities
+   #:anthropic-default-model-capabilities
+   #:gemini-default-model-capabilities
    #:make-attribution-headers
    #:provider-diagnostics
    ;; Concrete adapters
@@ -260,10 +266,15 @@
    #:http-provider-attribution-headers
    #:http-provider-model-capabilities
    #:http-provider-diagnostics
+   #:anthropic-messages-provider
    #:deepseek-provider
    #:make-deepseek-provider
+   #:anthropic-provider
+   #:make-anthropic-provider
    #:openai-compatible-provider
    #:make-openai-compatible-provider
+   #:gemini-provider
+   #:make-gemini-provider
    ;; Config/factory
    #:make-provider-from-config
    #:install-provider-from-config
@@ -274,4 +285,8 @@
    #:deepseek-provider-plugin
    #:make-deepseek-provider-plugin
    #:openai-compatible-provider-plugin
-   #:make-openai-compatible-provider-plugin))
+   #:make-openai-compatible-provider-plugin
+   #:anthropic-provider-plugin
+   #:make-anthropic-provider-plugin
+   #:gemini-provider-plugin
+   #:make-gemini-provider-plugin))

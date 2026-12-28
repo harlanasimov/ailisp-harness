@@ -5,10 +5,11 @@
 (test pilot-core-plugin-catalog-config-specs-and-validation
   (let* ((catalog (ailh-boot:default-core-plugin-catalog))
          (descriptor-ids (ailh-boot:core-plugin-catalog-plugin-ids catalog)))
-    (is (= 51 (length descriptor-ids)))
+    (is (= 53 (length descriptor-ids)))
     (dolist (id '(:core/observability :core/skills
                   :core/credential-provider
-                  :provider/deepseek :provider/openai-compatible))
+                  :provider/deepseek :provider/openai-compatible
+                  :provider/anthropic :provider/gemini))
       (is (member id descriptor-ids :test #'eq)))
     (dolist (bundle '(:core-observability :core-skills :core-orchestration
                       :core-providers))
@@ -115,7 +116,7 @@
                           host
                           :bundles '(:core-base :core-observability
                                      :core-skills :core-providers))))
-             (is (= 39 (length loaded)))
+             (is (= 41 (length loaded)))
              (is (member :core/observability
                          (mapcar #'ailh-kernel:plugin-descriptor-id loaded)
                          :test #'eq))
@@ -129,6 +130,12 @@
                          (mapcar #'ailh-kernel:plugin-descriptor-id loaded)
                          :test #'eq))
              (is (member :provider/openai-compatible
+                         (mapcar #'ailh-kernel:plugin-descriptor-id loaded)
+                         :test #'eq))
+             (is (member :provider/anthropic
+                         (mapcar #'ailh-kernel:plugin-descriptor-id loaded)
+                         :test #'eq))
+             (is (member :provider/gemini
                          (mapcar #'ailh-kernel:plugin-descriptor-id loaded)
                          :test #'eq)))
            (ailh-boot:bootstrap-start host)
@@ -162,7 +169,7 @@
              (is (typep providers 'ailh-llm:provider-registry))
              (is (eq providers
                      (context-resolve-service context :provider-registry)))
-             (is (equal '(:deepseek :openai-compatible)
+             (is (equal '(:anthropic :deepseek :gemini :openai-compatible)
                         (sort (provider-registry-ids providers)
                               #'string< :key #'symbol-name)))
              )
@@ -181,7 +188,9 @@
                (is (has-data-p :service-id :credential-provider))
                (is (has-data-p :plugin-id :core/model-gateway))
                (is (has-data-p :provider-id :deepseek))
-               (is (has-data-p :provider-id :openai-compatible))))
+               (is (has-data-p :provider-id :openai-compatible))
+               (is (has-data-p :provider-id :anthropic))
+               (is (has-data-p :provider-id :gemini))))
            (let ((kernel (ailh-boot:bootstrap-host-kernel host)))
              (ailh-boot:bootstrap-shutdown host)
              (let ((services (kernel-service-registry kernel)))
@@ -248,6 +257,10 @@
                            (getf report :loaded-plugin-ids) :test #'eq))
                (is (member :provider/deepseek
                            (getf report :loaded-plugin-ids) :test #'eq))
+               (is (member :provider/anthropic
+                           (getf report :loaded-plugin-ids) :test #'eq))
+               (is (member :provider/gemini
+                           (getf report :loaded-plugin-ids) :test #'eq))
                (is (not (member :core/observability
                                 (getf report :loaded-plugin-ids) :test #'eq)))
                (is (not (member :provider/openai-compatible
@@ -270,8 +283,9 @@
                         (kernel-find-plugin kernel :custom/observability))))
                (is (null (kernel-find-plugin kernel
                                              :provider/openai-compatible)))
-               (is (equal '(:deepseek)
-                          (provider-registry-ids providers)))
+               (is (equal '(:anthropic :deepseek :gemini)
+                          (sort (provider-registry-ids providers)
+                                #'string< :key #'symbol-name)))
                (is (eq skills (ailh-skills:context-skill-registry context)))
                (is (not (null (ailh-skills:skill-registry-find
                                skills :equity-research)))))

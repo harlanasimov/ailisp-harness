@@ -490,7 +490,10 @@ pipeline, and Agent Runtime/MCP sampling never call the gateway directly.
 Model lifecycle events (`:model/request-*`/`:model/stream-*`) are emitted with
 redacted usage/cost/audit metadata, aggregated by observability, and persisted
 through event-store/outbox codecs and optional `:core/run-manager` wiring.
-Multimodal media limits remain follow-ups.
+`ailh-llm-providers` now also provides Anthropic and Gemini adapters plus
+recorded HTTP/SSE offline contract fixtures; provider plugins register only
+through `:provider-registry` and credential configuration accepts references
+(environment or named) only. Multimodal media limits remain follow-ups.
 
 # D41 — Keep Session, Workspace, Task, and Artifact as independent L2 domains
 
