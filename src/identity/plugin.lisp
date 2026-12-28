@@ -33,13 +33,23 @@
                      :accessor %identity-plugin-security-manager)
    (security-pipeline :initarg :security-pipeline
                       :initform nil
-                      :accessor %identity-plugin-security-pipeline))
+                      :accessor %identity-plugin-security-pipeline)
+   (store :initarg :store
+          :initform nil
+          :accessor %identity-plugin-store)
+   (persistence-service :initarg :persistence-service
+                        :initform nil
+                        :accessor %identity-plugin-persistence-service)
+   (restore-p :initarg :restore-p
+              :initform t
+              :accessor %identity-plugin-restore-p))
   (:documentation "Protected core identity plugin providing identity, tenant,
 delegation, trust, and federation service contracts."))
 
 (defun make-identity-core-plugin
     (&key (id :core/identity) (version +ailisp-harness-version+)
-          service event-sink security-manager security-pipeline)
+          service event-sink security-manager security-pipeline
+          store persistence-service (restore-p t))
   "Create the protected built-in RFC-0023 identity core plugin."
   (when (and service (not (typep service 'identity-service)))
     (error 'identity-invalid
@@ -47,6 +57,13 @@ delegation, trust, and federation service contracts."))
   (when (and event-sink (not (functionp event-sink)))
     (error 'identity-invalid
            :reason "Identity plugin event-sink must be NIL or a function."))
+  (when (and store (not (typep store 'identity-store)))
+    (error 'identity-invalid
+           :reason "Identity plugin store must be NIL or an IDENTITY-STORE."))
+  (when (and persistence-service
+             (not (typep persistence-service 'persistence-service)))
+    (error 'identity-invalid
+           :reason "Identity plugin persistence-service must be NIL or a PERSISTENCE-SERVICE."))
   (make-instance 'identity-core-plugin
                  :id id
                  :name "Core identity plugin"
@@ -58,6 +75,9 @@ delegation, trust, and federation service contracts."))
                  :event-sink event-sink
                  :security-manager security-manager
                  :security-pipeline security-pipeline
+                 :store store
+                 :persistence-service persistence-service
+                 :restore-p restore-p
                  :provided-services
                  (list (list :id :identity-service
                              :version +identity-service-contract-version+)
@@ -78,6 +98,12 @@ delegation, trust, and federation service contracts."))
   (or (%identity-plugin-security-manager plugin)
       (nth-value 0 (context-resolve-service context :security-manager))))
 
+(defun %identity-plugin-resolve-persistence-service (plugin context)
+  (or (%identity-plugin-persistence-service plugin)
+      (multiple-value-bind (service found-p)
+          (context-resolve-service context :persistence-service)
+        (and found-p service))))
+
 (defmethod plugin-activate ((plugin identity-core-plugin) context)
   (let* ((service
            (or (%identity-plugin-service plugin)
@@ -86,8 +112,14 @@ delegation, trust, and federation service contracts."))
                 :security-manager
                 (%identity-plugin-resolve-security-manager plugin context)
                 :security-pipeline
-                (%identity-plugin-security-pipeline plugin)))))
+                (%identity-plugin-security-pipeline plugin)
+                :store (%identity-plugin-store plugin)
+                :persistence-service
+                (%identity-plugin-resolve-persistence-service plugin context)))))
     (setf (%identity-plugin-service plugin) service)
+    (when (and (identity-service-store service)
+               (%identity-plugin-restore-p plugin))
+      (restore-identity-service service))
     (dolist (service-id +identity-service-ids+)
       (plugin-provide-service
        service-id
@@ -122,7 +154,10 @@ delegation, trust, and federation service contracts."))
   (setf (%identity-plugin-service plugin) nil
         (%identity-plugin-event-sink plugin) nil
         (%identity-plugin-security-manager plugin) nil
-        (%identity-plugin-security-pipeline plugin) nil)
+        (%identity-plugin-security-pipeline plugin) nil
+        (%identity-plugin-store plugin) nil
+        (%identity-plugin-persistence-service plugin) nil
+        (%identity-plugin-restore-p plugin) t)
   plugin)
 
 (defmethod plugin-health ((plugin identity-core-plugin) context)

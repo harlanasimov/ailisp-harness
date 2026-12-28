@@ -163,7 +163,7 @@ contracts, not direct package wiring.
 | L2 Capability domain | `ailh-llm` | `src/llm/`, `ailh-llm.asd` | Provider-neutral Model Gateway, message IR, streaming, routing, middleware, token/cost accounting; `:core/model-gateway` |
 | L2 Capability domain | `ailh-llm-providers` | `src/llm/providers/`, `ailh-llm-providers.asd` | Credential provider core plugin and concrete DeepSeek/OpenAI-compatible/Anthropic/Gemini provider plugins (`:core/credential-provider`, `:provider/deepseek`, `:provider/openai-compatible`, `:provider/anthropic`, `:provider/gemini`) |
 | L2 Capability domain | `ailh-security` | `src/security/`, `ailh-security.asd` | Security principal/request, policies, capability lifecycle, approval/governance hooks, audit, and redacted persistence codecs; `:core/security-manager` |
-| L2 Capability domain | `ailh-identity` | `src/identity/`, `ailh-identity.asd` | RFC-0023 identity/principal registry, agent/workload identity, credential-reference-only authentication providers, trusted tenant contexts/scopes, delegation chains with capability narrowing/ancestor revocation, trust records/policies, federation/mapping adapters, and identity persistence codecs; `:core/identity` providing `:identity-service`, `:tenant-service`, `:delegation-service`, `:trust-service`, `:federation-service` |
+| L2 Capability domain | `ailh-identity` | `src/identity/`, `ailh-identity.asd` | RFC-0023 identity/principal registry, agent/workload identity, credential-reference-only authentication providers, trusted tenant contexts/scopes, delegation chains with capability narrowing/ancestor revocation, trust records/policies, federation/mapping adapters, validated security inputs, identity-security policy callback composition, durable identity/credential/tenant/delegation/trust record store and persistence codecs; `:core/identity` providing `:identity-service`, `:tenant-service`, `:delegation-service`, `:trust-service`, `:federation-service` |
 | L2 Capability domain | `ailh-execution-core` | `src/execution/core/`, `ailh-execution-core.asd` | Execution service/backend protocols, request/result models, quotas, and security boundary contracts |
 | L2 Capability domain | `ailh-execution-adapters` | `src/execution/adapters/`, `ailh-execution-adapters.asd` | Advanced execution facade, local/terminal/browser/computer/worktree backend provider plugins, optional browser/computer-use adapter provider plugins; `:core/execution` |
 | L2 Capability domain | `ailh-tools` | `src/tools/`, `ailh-tools.asd` | Tool validation, scope-aware registry, permissions/approval hooks, guarded execution pipeline, sandbox policy, optional interaction provider plugins; `:core/tool-registry`, `:core/tool-executor` |
@@ -298,7 +298,7 @@ modules are created only when their RFC phase starts.
 | `ailh-persistence-sqlite` | L2 | New | SQLite provider (RFC-0015) | Optional relational persistence provider adapter over native libsqlite3; file or `:memory:` database paths, `:provider/persistence-sqlite` |
 | `ailh-recovery` | L2 | New | Execution recovery (RFC-0028) | Baseline recovery manager/scanners moved from `ailh-persistence`; undo/compensation, recovery plans/operations, execution journal coordination |
 | `ailh-security` | L2 | Retain (narrow) | Authorization core (RFC-0012/0023/0024) | Authorization, policy decision, capability lifecycle, approval/audit hooks, and redacted persistence codecs; never imports `ailh-identity` or `ailh-governance` |
-| `ailh-identity` | L2 | New | Identity/trust (RFC-0023) | Identity/principal registry, agent/workload identity, credential-reference authentication providers, trusted tenant context/isolation, delegation chain/narrowing/ancestor revocation, trust evidence/policy, federation/mapping adapters, and identity persistence codecs |
+| `ailh-identity` | L2 | New | Identity/trust (RFC-0023) | Identity/principal registry, agent/workload identity, credential-reference authentication providers, trusted tenant context/isolation, delegation chain/narrowing/ancestor revocation, trust evidence/policy, federation/mapping adapters, validated security inputs/policy callback, and durable identity record store/codecs |
 | `ailh-governance` | L2 | New | Governance (RFC-0024) | Risk classification, behavior boundaries, policy lifecycle, oversight, emergency control |
 | `ailh-capability` | L2 | New | Runtime capability (RFC-0029) | Capability contracts, catalog/query/resolution; distinct from `auth-capability`; delegates composition plans/activation to RFC-0005 |
 | `ailh-isolation` | L2 | New | Runtime isolation (RFC-0030) | Isolation levels 0–4, trust profiles, OS sandbox/process/container/VM providers |
@@ -514,12 +514,20 @@ capability modules, and session history is never mutated.
 credential-reference authentication providers, tenant contexts/isolation,
 delegation chains/narrowing/ancestor revocation, trust evidence/policy, and
 federation/mapping adapters. Identity modules attach through validated
-principals, request metadata, policy and capability contracts, and the
+principals, requests, capabilities, and policy inputs
+(`validated-security-principal`, `validated-security-request`,
+`validated-security-capability`, `validated-security-policy-input`) and the
 `principal-to-security-principal` / `make-security-request-for-principal` /
-`authorize-identity-request` bridge while authorization remains
-`authorize-security-request` in `ailh-security`; RFC-0024 governance/oversight
-remains a future module attaching through `security-governance-hook`,
-`security-approval-hook`, and audit sinks. Execution adapters never evaluate
+`authorize-identity-request` bridge. Identity authorization engines compose as
+AILH-SECURITY policy callbacks/policies (`make-identity-security-policy`,
+`register-identity-security-policy`) evaluated by the existing security policy
+manager; authorization remains `authorize-security-request` in `ailh-security`
+and `ailh-security` never depends on `ailh-identity`. Durable identity,
+credential, principal, tenant, delegation, trust, and federation records use
+the `identity-store` / persistence-service wiring and registered codecs over
+AILH-PERSISTENCE protocols; RFC-0024 governance/oversight remains a future
+module attaching through `security-governance-hook`, `security-approval-hook`,
+and audit sinks. Execution adapters never evaluate
 identity or policy; authorization and governance remain separate and only
 narrow or deny; credentials are references only and never enter prompts/logs.
 
@@ -548,7 +556,7 @@ security boundaries.
 | RFC-0010 | Session, workspace, task, and artifact domain model; Task lifecycle/state authority | `ailh-session` Session aggregate, `ailh-workspace` Workspace, `ailh-task` Task, `ailh-content` Artifact/`:artifact-service`, `ailh-persistence` stores; `ailh-orchestration` and `ailh-workflow` consume `ailh-task` |
 | RFC-0012 | Execution backends, execution requests/sessions/profiles, sandbox/resource/network/secret constraints; consumes RFC-0023 authorization and RFC-0024 governance; no duplicate capability/authorization/policy engine | `ailh-execution-core`, `ailh-execution-adapters`, target `ailh-isolation` |
 | RFC-0015 | Persistence substrate only (repositories, event log, transactional outbox/inbox and dispatcher, idempotency, leases, checkpoint storage, snapshots, schema migrations); execution recovery semantics belong to RFC-0028 | `ailh-persistence`, `ailh-persistence-sql`, `ailh-persistence-postgres`, `ailh-persistence-sqlite`, owning-domain codecs/snapshots; Refactored in M38A with provider protocol, migration, concurrency, recovery-boundary, and DB-driver-isolation conformance tests |
-| RFC-0023 | Sole identity, Principal, authentication, authorization, `auth-capability` issuance/validation/delegation/revocation, Trust, Tenant, security policy decisions, Security Manager coordination | `ailh-security` authorization/policy/capability/audit pipeline plus `ailh-identity` implementation of identity/principal registry, agent/workload identity, credential-reference authentication providers, trusted tenant context/isolation, delegation chains/narrowing/ancestor revocation, trust evidence/policy, federation/mapping adapters, and identity persistence codecs; Runtime/domain consumers use `:security-manager`; identity supplies validated `security-principal`/`security-request`/narrowed capability inputs without a second authorization path |
+| RFC-0023 | Sole identity, Principal, authentication, authorization, `auth-capability` issuance/validation/delegation/revocation, Trust, Tenant, security policy decisions, Security Manager coordination | `ailh-security` authorization/policy/capability/audit pipeline plus `ailh-identity` implementation of identity/principal registry, agent/workload identity, credential-reference authentication providers, trusted tenant context/isolation, delegation chains/narrowing/ancestor revocation, trust evidence/policy, federation/mapping adapters, validated security inputs and policy callbacks, and durable identity record storage/codecs; Runtime/domain consumers use `:security-manager`; identity supplies validated `security-principal`/`security-request`/capability/policy inputs without a second authorization path |
 | RFC-0018 | Runtime instance operations, leases/fencing, worker registry, scheduler recovery, HA | `ailh-boot`/`ailh-services` (Runtime instance lifecycle orchestration); future `ailh-operations` (lease/worker/scheduler-recovery coordination); `ailh-persistence` (durable lease/fencing records); Kernel exposes no lease/scheduler primitives |
 | RFC-0025 | Lisp image lifecycle, live programming, definition management, runtime introspection | `ailh-kernel` introspection; future `ailh-image` and `ailh-devtools` |
 | RFC-0026 | Governed self-modification of plugins/Definitions/data, validation pipeline, deployment, change rollback/recovery; Kernel code/Definitions remain immutable (offline Image rebuild/switch); execution recovery belongs to RFC-0028 | future `ailh-change` over `ailh-image`, `ailh-security`, `ailh-governance`, and `ailh-persistence` |

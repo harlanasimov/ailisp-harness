@@ -844,3 +844,35 @@ Compatibility/migration: existing memory/file/SQL stores, `pconf-check-*`
 contracts, and callback-free persistence usages remain valid; destination
 filtering is an optional keyword on `outbox-pending`/`claim-outbox`, and new
 codecs are additive registrations with `:replace t`.
+
+## D57 — Compose identity authorization as AILH-SECURITY policy callbacks with durable identity records
+
+RFC-0023 authorization remains owned by `ailh-security`: `ailh-identity`
+supplies validated `security-principal`, `security-request`, capability, and
+policy-input values through public `ailh-security` protocols, and its
+authorization engine is composed as a `security-policy` callback registered on
+the existing `security-manager` (`make-identity-security-policy`,
+`register-identity-security-policy`). The callback validates principal
+registry activity, trusted tenant context and cross-tenant boundaries,
+delegation chains/narrowed capability registration, and contextual trust, then
+returns `POLICY-DECISION` values through `authorize-security-request`. There is
+no second authorization entry point, and `ailh-security` never depends on
+`ailh-identity`; identity merely depends on the security public protocol.
+
+Identity records (identity, principal, credential reference, tenant,
+delegation, trust evidence/policy/record, federation/mapping) gain explicit
+safe plist serialization, owner-registered persistence snapshot codecs, and an
+`identity-store` over `ailh-persistence` `state-repository`/`persistence-service`
+protocols. `persist-identity-service` / `restore-identity-service` restore
+registry state as the authoritative persisted source without emitting domain
+events, and plugin activation attaches/resolves the persisted store through the
+`:persistence-service` service when present. Credential snapshots retain only
+opaque provider references (no secret material); event payloads and diagnostic
+`credential-data` continue to redact credential locators. Memory, file, and SQL
+provider backends work through the same persistence protocols with no database
+driver imports in capability modules.
+
+Compatibility/migration: existing in-memory service creation remains valid
+(store is optional), existing identity codecs remain additive with `:replace t`,
+and security policies remain opt-in composition rather than a default policy
+attached to every manager.

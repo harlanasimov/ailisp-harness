@@ -121,46 +121,6 @@ owned by credential providers."))
   (and (member (identity-status identity) '(:active :verified) :test #'eq)
        (not (identity-expired-p identity :now now))))
 
-(defun identity-data (identity)
-  "Return a safe plist representation of IDENTITY with redacted attributes."
-  (check-type identity identity)
-  (list :id (identity-id identity)
-        :identity-type (identity-type identity)
-        :issuer (identity-issuer identity)
-        :subject (identity-subject identity)
-        :tenant-id (identity-tenant-id identity)
-        :attributes (%redact-plist (identity-attributes identity))
-        :status (identity-status identity)
-        :created-at (identity-created-at identity)
-        :expires-at (identity-expires-at identity)
-        :version (identity-version identity)
-        :metadata (%redact-plist (identity-metadata identity))))
-
-(defun identity-to-plist (identity)
-  "Return a persistence-safe plist representation of IDENTITY."
-  (identity-data identity))
-
-(defun identity-from-plist (data)
-  "Reconstruct an IDENTITY from DATA, failing closed on malformed data."
-  (unless (and (%proper-plist-p data)
-               (%safe-data-p data)
-               (%identifier-p (getf data :id)))
-    (error 'identity-invalid
-           :reason (format nil "Identity snapshot must be a safe plist with an id, got ~S."
-                           data)))
-  (make-identity
-   :id (getf data :id)
-   :identity-type (or (getf data :identity-type) :agent)
-   :issuer (getf data :issuer)
-   :subject (getf data :subject)
-   :tenant-id (getf data :tenant-id)
-   :attributes (getf data :attributes)
-   :status (or (getf data :status) :active)
-   :created-at (getf data :created-at)
-   :expires-at (getf data :expires-at)
-   :version (or (getf data :version) 1)
-   :metadata (getf data :metadata)))
-
 (defclass agent-identity (identity)
   ((definition-id :initarg :definition-id
                   :initform nil
@@ -272,7 +232,7 @@ expiry, and allowed service scope. Preferred over shared static API keys."))
 (defun make-workload-identity (&key id runtime-id tenant-id audience
                                     allowed-scopes allowed-scope issuer subject
                                     attributes (status :active) created-at
-                                    expires-at metadata)
+                                    expires-at (version 1) metadata)
   "Create a validated WORKLOAD-IDENTITY record."
   (let ((scopes (or allowed-scopes
                     (and allowed-scope (list allowed-scope))
@@ -287,6 +247,7 @@ expiry, and allowed service scope. Preferred over shared static API keys."))
                    :status status
                    :created-at created-at
                    :expires-at expires-at
+                   :version version
                    :metadata metadata
                    :runtime-id runtime-id
                    :audience audience
@@ -304,6 +265,113 @@ expiry, and allowed service scope. Preferred over shared static API keys."))
   "Return the primary allowed scope for WORKLOAD-IDENTITY, if any."
   (check-type identity workload-identity)
   (first (workload-identity-allowed-scopes identity)))
+
+(defun identity-data (identity)
+  "Return a safe plist representation of IDENTITY with redacted attributes.
+
+Subclass-specific fields are retained so persistence round-trips preserve
+Agent and Workload identity bindings."
+  (check-type identity identity)
+  (let ((base (list :id (identity-id identity)
+                    :identity-type (identity-type identity)
+                    :identity-class (cond
+                                      ((typep identity 'agent-identity)
+                                       :agent-identity)
+                                      ((typep identity 'workload-identity)
+                                       :workload-identity)
+                                      (t :identity))
+                    :issuer (identity-issuer identity)
+                    :subject (identity-subject identity)
+                    :tenant-id (identity-tenant-id identity)
+                    :attributes (%redact-plist (identity-attributes identity))
+                    :status (identity-status identity)
+                    :created-at (identity-created-at identity)
+                    :expires-at (identity-expires-at identity)
+                    :version (identity-version identity)
+                    :metadata (%redact-plist (identity-metadata identity)))))
+    (cond
+      ((typep identity 'agent-identity)
+       (append base
+               (list :definition-id (agent-identity-definition-id identity)
+                     :definition-version
+                     (agent-identity-definition-version identity)
+                     :run-id (agent-identity-run-id identity)
+                     :parent-principal-id
+                     (agent-identity-parent-principal-id identity))))
+      ((typep identity 'workload-identity)
+       (append base
+               (list :runtime-id (workload-identity-runtime-id identity)
+                     :audience (workload-identity-audience identity)
+                     :allowed-scopes
+                     (copy-list (workload-identity-allowed-scopes identity)))))
+      (t base))))
+
+(defun identity-to-plist (identity)
+  "Return a persistence-safe plist representation of IDENTITY."
+  (identity-data identity))
+
+(defun identity-from-plist (data)
+  "Reconstruct an IDENTITY from DATA, failing closed on malformed data."
+  (unless (and (%proper-plist-p data)
+               (%safe-data-p data)
+               (%identifier-p (getf data :id)))
+    (error 'identity-invalid
+           :reason (format nil "Identity snapshot must be a safe plist with an id, got ~S."
+                           data)))
+  (let ((class (or (getf data :identity-class)
+                   (cond
+                     ((or (getf data :runtime-id)
+                          (getf data :allowed-scopes))
+                      :workload-identity)
+                     ((or (getf data :definition-id)
+                          (getf data :run-id))
+                      :agent-identity)
+                     (t :identity)))))
+    (case class
+      (:agent-identity
+       (make-agent-identity
+        :id (getf data :id)
+        :issuer (getf data :issuer)
+        :subject (getf data :subject)
+        :tenant-id (getf data :tenant-id)
+        :attributes (getf data :attributes)
+        :status (or (getf data :status) :active)
+        :created-at (getf data :created-at)
+        :expires-at (getf data :expires-at)
+        :version (or (getf data :version) 1)
+        :metadata (getf data :metadata)
+        :definition-id (getf data :definition-id)
+        :definition-version (getf data :definition-version)
+        :run-id (getf data :run-id)
+        :parent-principal-id (getf data :parent-principal-id)))
+      (:workload-identity
+       (make-workload-identity
+        :id (getf data :id)
+        :runtime-id (getf data :runtime-id)
+        :tenant-id (getf data :tenant-id)
+        :audience (getf data :audience)
+        :allowed-scopes (getf data :allowed-scopes)
+        :issuer (getf data :issuer)
+        :subject (getf data :subject)
+        :attributes (getf data :attributes)
+        :status (or (getf data :status) :active)
+        :created-at (getf data :created-at)
+        :expires-at (getf data :expires-at)
+        :version (or (getf data :version) 1)
+        :metadata (getf data :metadata)))
+      (otherwise
+       (make-identity
+        :id (getf data :id)
+        :identity-type (or (getf data :identity-type) :agent)
+        :issuer (getf data :issuer)
+        :subject (getf data :subject)
+        :tenant-id (getf data :tenant-id)
+        :attributes (getf data :attributes)
+        :status (or (getf data :status) :active)
+        :created-at (getf data :created-at)
+        :expires-at (getf data :expires-at)
+        :version (or (getf data :version) 1)
+        :metadata (getf data :metadata))))))
 
 (defclass principal ()
   ((id :initarg :id :reader principal-id)
@@ -425,14 +493,46 @@ validated before security requests are built."))
           :version (principal-version principal)
           :metadata (%redact-plist (principal-metadata principal)))))
 
-(defun principal-to-security-principal (principal)
-  "Convert PRINCIPAL to an AILH-SECURITY SECURITY-PRINCIPAL.
+(defun principal-to-plist (principal)
+  "Return a persistence-safe plist representation of PRINCIPAL."
+  (principal-data principal))
 
-Only safe attributes and verified tenant/trust metadata are forwarded; no
-credential reference is ever included."
-  (check-type principal principal)
+(defun principal-from-plist (data)
+  "Reconstruct a PRINCIPAL from DATA, failing closed on malformed data."
+  (unless (and (%proper-plist-p data)
+               (%safe-data-p data)
+               (%identifier-p (getf data :id)))
+    (error 'identity-invalid
+           :reason (format nil "Principal snapshot must be a safe plist with an id, got ~S."
+                           data)))
+  (let* ((identity-data (getf data :identity))
+         (identity (and identity-data (identity-from-plist identity-data)))
+         (context-data (getf data :tenant-context))
+         (tenant-context
+           (and context-data
+                (make-tenant-context
+                 :tenant-id (getf context-data :tenant-id)
+                 :tenant-epoch (or (getf context-data :tenant-epoch) 1)
+                 :isolation-mode
+                 (or (getf context-data :isolation-mode) :logical)
+                 :policy-version
+                 (or (getf context-data :policy-version) 0)
+                 :trusted-creator
+                 (or (getf context-data :trusted-creator) :identity-service)
+                 :created-at (getf context-data :created-at)))))
+    (make-principal
+     :id (getf data :id)
+     :identity identity
+     :principal-type (or (getf data :principal-type) :agent)
+     :tenant-context tenant-context
+     :attributes (getf data :attributes)
+     :status (or (getf data :status) :active)
+     :trust-context (getf data :trust-context)
+     :version (or (getf data :version) 1)
+     :metadata (getf data :metadata))))
+
+(defun %security-principal-for-context (principal tenant-context)
   (let* ((identity (principal-identity principal))
-         (tenant-context (principal-tenant-context principal))
          (attributes (%redact-plist (principal-attributes principal)))
          (security-attributes
            (%merge-plists
@@ -448,11 +548,20 @@ credential reference is ever included."
                   :tenant-policy-version
                   (and tenant-context
                        (tenant-context-policy-version tenant-context))
-                  :trust-context (%redact-plist (principal-trust-context principal))))))
+                  :trust-context
+                  (%redact-plist (principal-trust-context principal))))))
     (make-security-principal
      :id (principal-id principal)
      :kind (principal-type principal)
      :attributes security-attributes)))
+
+(defun principal-to-security-principal (principal)
+  "Convert PRINCIPAL to an AILH-SECURITY SECURITY-PRINCIPAL.
+
+Only safe attributes and verified tenant/trust metadata are forwarded; no
+credential reference is ever included."
+  (check-type principal principal)
+  (%security-principal-for-context principal (principal-tenant-context principal)))
 
 (defun make-security-request-for-principal
     (principal action &key resource context tool-id permission sandbox-policy

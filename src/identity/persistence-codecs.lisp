@@ -22,19 +22,25 @@
 (defun %identity-snapshot-data (value)
   (let ((data
           (cond
-            ((typep value 'identity) (identity-data value))
-            ((typep value 'tenant) (tenant-data value))
-            ((typep value 'delegation) (delegation-data value))
-            ((typep value 'trust-record) (trust-record-data value))
-            ((typep value 'identity-federation) (federation-data value))
-            ((typep value 'identity-mapping) (identity-mapping-data value))
+            ((typep value 'identity) (identity-to-plist value))
+            ((typep value 'principal) (principal-to-plist value))
+            ((typep value 'identity-credential)
+             (identity-credential-to-plist value))
+            ((typep value 'tenant) (tenant-to-plist value))
+            ((typep value 'delegation) (delegation-to-plist value))
+            ((typep value 'trust-record) (trust-record-to-plist value))
+            ((typep value 'trust-evidence) (trust-evidence-to-plist value))
+            ((typep value 'trust-policy) (trust-policy-to-plist value))
+            ((typep value 'identity-federation) (federation-to-plist value))
+            ((typep value 'identity-mapping)
+             (identity-mapping-to-plist value))
             (t (error 'identity-invalid
                       :reason (format nil "Unsupported identity snapshot value ~S."
                                       value))))))
     (unless (%identity-safe-plist-p data)
       (error 'identity-invalid
              :reason "Identity snapshot contains non-portable data."))
-    (%redact-plist data)))
+    data))
 
 (defun %identity-snapshot-decode (source data)
   (unless (%identity-safe-plist-p data)
@@ -43,9 +49,14 @@
                            data)))
   (cond
     ((string= source "identity-record") (identity-from-plist data))
+    ((string= source "principal-record") (principal-from-plist data))
+    ((string= source "credential-record")
+     (identity-credential-from-plist data))
     ((string= source "tenant-record") (tenant-from-plist data))
     ((string= source "delegation-record") (delegation-from-plist data))
     ((string= source "trust-record") (trust-record-from-plist data))
+    ((string= source "trust-evidence") (trust-evidence-from-plist data))
+    ((string= source "trust-policy") (trust-policy-from-plist data))
     ((string= source "identity-mapping") (identity-mapping-from-plist data))
     ((string= source "federation-record") (federation-from-plist data))
     (t (error 'identity-invalid
@@ -82,9 +93,13 @@
                      :redaction-policy :credential-references-redacted)
      :replace t))
   (dolist (source-reference '("identity-record"
+                              "principal-record"
+                              "credential-record"
                               "tenant-record"
                               "delegation-record"
                               "trust-record"
+                              "trust-evidence"
+                              "trust-policy"
                               "federation-record"
                               "identity-mapping"))
     (%register-identity-snapshot-codec registry source-reference))

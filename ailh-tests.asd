@@ -133,7 +133,8 @@
    (:module "identity"
     :pathname "identity"
     :serial t
-    :components ((:file "identity-tests")))
+    :components ((:file "identity-tests")
+                 (:file "identity-security-persistence-tests")))
    (:module "task"
     :pathname "task"
     :serial t

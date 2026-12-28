@@ -34,7 +34,7 @@ Production packages are grouped by runtime role. Every package declares one
 | L2 Capability domain | `ailh-llm` | `src/llm/`, `ailh-llm.asd` | Provider-neutral Model Gateway, message IR, streaming, routing, middleware, token/cost accounting; `:core/model-gateway` |
 | L2 Capability domain | `ailh-llm-providers` | `src/llm/providers/`, `ailh-llm-providers.asd` | Credential provider core plugin and concrete DeepSeek/OpenAI-compatible/Anthropic/Gemini provider plugins (`:core/credential-provider`, `:provider/deepseek`, `:provider/openai-compatible`, `:provider/anthropic`, `:provider/gemini`) |
 | L2 Capability domain | `ailh-security` | `src/security/`, `ailh-security.asd` | Security principal/request, policies, capability lifecycle, approval/governance hooks, audit, and redacted persistence codecs; `:core/security-manager` |
-| L2 Capability domain | `ailh-identity` | `src/identity/`, `ailh-identity.asd` | RFC-0023 identity/principal registry, agent/workload identity, credential-reference-only authentication providers, trusted tenant contexts/scopes, delegation chains with capability narrowing and ancestor revocation, trust evidence/policy, federation/mapping adapters, and identity persistence codecs; `:core/identity` providing `:identity-service`, `:tenant-service`, `:delegation-service`, `:trust-service`, `:federation-service` |
+| L2 Capability domain | `ailh-identity` | `src/identity/`, `ailh-identity.asd` | RFC-0023 identity/principal registry, agent/workload identity, credential-reference-only authentication providers, trusted tenant contexts/scopes, delegation chains with capability narrowing and ancestor revocation, trust evidence/policy, federation/mapping adapters, validated security inputs/policy callback composition, durable identity/credential/tenant/delegation/trust record store and persistence codecs; `:core/identity` providing `:identity-service`, `:tenant-service`, `:delegation-service`, `:trust-service`, `:federation-service` |
 | L2 Capability domain | `ailh-execution-core` | `src/execution/core/`, `ailh-execution-core.asd` | Execution service/backend protocols, request/result models, quotas, and security boundary contracts |
 | L2 Capability domain | `ailh-execution-adapters` | `src/execution/adapters/`, `ailh-execution-adapters.asd` | Advanced execution facade, local/terminal/browser/computer/worktree backend provider plugins, optional browser/computer-use adapter provider plugins; `:core/execution` |
 | L2 Capability domain | `ailh-tools` | `src/tools/`, `ailh-tools.asd` | Tool validation, scope-aware registry, permissions/approval hooks, guarded execution pipeline, sandbox policy, optional interaction provider plugins; `:core/tool-registry`, `:core/tool-executor` |
@@ -130,11 +130,14 @@ protected metadata.
   `t/session/persistence-domain-wiring-tests.lisp` — RFC-0015 provider
   protocol, migration/concurrency/recovery-boundary, domain codec/snapshot,
   and durable outbox delivery contracts.
-- `t/identity/identity-tests.lisp` — RFC-0023 identity/principal registry,
-  agent/workload identity, credential-reference authentication providers,
-  trusted tenant context/isolation, delegation chain/narrowing/ancestor
-  revocation, trust evidence/policy/evaluation, federation/mapping adapters,
-  security-principal integration, and identity persistence codecs.
+- `t/identity/identity-tests.lisp` and
+  `t/identity/identity-security-persistence-tests.lisp` — RFC-0023
+  identity/principal registry, agent/workload identity, credential-reference
+  authentication providers, trusted tenant context/isolation, delegation
+  chain/narrowing/ancestor revocation, trust evidence/policy/evaluation,
+  federation/mapping adapters, security-principal/validated-input/policy
+  callback integration without a second authorization path, durable identity
+  record store/codecs, file persistence round-trips, and service restore.
 - `t/architecture/package-graph-tests.lisp` — database-driver confinement guard.
 - `./scripts/contract-matrix.sh --check` — generated contract/event matrix,
   service inventory, export-map counters, and package dependency baseline.

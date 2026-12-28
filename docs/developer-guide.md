@@ -407,7 +407,10 @@ Existing shared contracts are the attachment points for future modules:
   identity/principal, credential-reference authentication providers, trusted
   tenant contexts/scopes, delegation chains/narrowing/ancestor revocation,
   trust evidence/policy, and federation/mapping adapters with `:core/identity`
-  services and persistence codecs; future owners are `ailh-governance`,
+  services, validated security inputs/policy callbacks composed into the
+  AILH-SECURITY policy manager, and durable identity/credential/tenant/trust/
+  delegation record stores and persistence codecs; future owners are
+  `ailh-governance`,
   `ailh-capability`, `ailh-memory`, `ailh-inference`,
   `ailh-isolation`, `ailh-dsl`, `ailh-image`, `ailh-change`, `ailh-operations`,
   `ailh-evaluation`, `ailh-devtools`, and `ailh-testing` as mapped in the
@@ -609,6 +612,14 @@ Determine the owning layer before editing:
   in the [RFC-0006 gap matrix](rfc-0006-gap-matrix.md).
 - Tool/execution/security behavior: `ailh-tools`, `ailh-builtins`,
   `ailh-execution-core`, `ailh-execution-adapters`, `ailh-security`.
+- Identity/tenant/delegation/trust/federation behavior: `ailh-identity`
+  (`src/identity/`) supplies validated security principals/requests/capabilities/
+  policy inputs and registers its authorization engine as an `ailh-security`
+  `security-policy` callback; its durable record store and codecs depend only
+  on `ailh-persistence` protocols. `ailh-security` never imports
+  `ailh-identity`. Identity regression coverage lives in
+  `t/identity/identity-tests.lisp` and
+  `t/identity/identity-security-persistence-tests.lisp`.
 - Agent/context/session behavior: `ailh-agent-protocol`,
   `ailh-agent-runtime`, `ailh-context`,
   `ailh-context-bridge`, `ailh-session`, `ailh-workspace`, `ailh-task`,

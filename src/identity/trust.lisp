@@ -115,6 +115,10 @@ method, issue time, validity period, and safe payload."))
         :status (trust-evidence-status evidence)
         :metadata (%redact-plist (trust-evidence-metadata evidence))))
 
+(defun trust-evidence-to-plist (evidence)
+  "Return a persistence-safe plist representation of TRUST-EVIDENCE."
+  (trust-evidence-data evidence))
+
 (defclass trust-policy ()
   ((id :initarg :id :reader trust-policy-id)
    (domain :initarg :domain :initform :platform :reader trust-policy-domain)
@@ -209,6 +213,29 @@ attributes, never permission levels; authorization remains in AILH-SECURITY."))
         :allow-cross-domain-p (trust-policy-allow-cross-domain-p policy)
         :allowed-levels (copy-list (trust-policy-allowed-levels policy))
         :metadata (%redact-plist (trust-policy-metadata policy))))
+
+(defun trust-policy-to-plist (policy)
+  "Return a persistence-safe plist representation of TRUST-POLICY."
+  (trust-policy-data policy))
+
+(defun trust-policy-from-plist (data)
+  "Reconstruct a TRUST-POLICY from DATA, failing closed on malformed data."
+  (unless (and (%proper-plist-p data)
+               (%safe-data-p data)
+               (%identifier-p (getf data :id)))
+    (error 'identity-invalid
+           :reason (format nil "Trust policy snapshot must be a safe plist with an id, got ~S."
+                           data)))
+  (make-trust-policy
+   :id (getf data :id)
+   :domain (or (getf data :domain) :platform)
+   :version (or (getf data :version) 1)
+   :minimum-level (or (getf data :minimum-level) :identified)
+   :required-evidence-types (getf data :required-evidence-types)
+   :max-evidence-age (getf data :max-evidence-age)
+   :allow-cross-domain-p (getf data :allow-cross-domain-p)
+   :allowed-levels (getf data :allowed-levels)
+   :metadata (getf data :metadata)))
 
 (defun verify-trust-evidence (evidence &key policy (now (platform-universal-time)))
   "Validate EVIDENCE against POLICY and NOW, signaling TRUST-EVIDENCE-INVALID
@@ -367,12 +394,17 @@ evidence, risk attributes, policy version, evaluation time, and validity."))
    :subject-id (getf data :subject-id)
    :source (getf data :source)
    :method (getf data :method)
+   :type (or (getf data :type) :identity-verification)
    :issued-at (or (getf data :issued-at) 0)
    :valid-until (getf data :valid-until)
    :verified-p (getf data :verified-p)
    :payload (getf data :payload)
    :status (or (getf data :status) :valid)
    :metadata (getf data :metadata)))
+
+(defun trust-evidence-from-plist (data)
+  "Reconstruct a TRUST-EVIDENCE from DATA, failing closed on malformed data."
+  (%trust-evidence-from-plist data))
 
 (defun trust-record-from-plist (data)
   "Reconstruct a TRUST-RECORD from DATA, failing closed on malformed data."

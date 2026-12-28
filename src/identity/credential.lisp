@@ -17,9 +17,11 @@
    (version :initarg :version
             :initform 1
             :reader credential-reference-version))
-  (:documentation "Opaque credential reference. The locator identifies a
-secret in an external credential provider and is never copied into prompts,
-logs, audit records, event payloads, or persistence snapshots."))
+  (:documentation "Opaque credential reference. The locator is an opaque
+provider-owned secret reference; it is never copied into prompts, logs, audit
+records, event payloads, or diagnostic CREDENTIAL-DATA, and appears only in
+the credential persistence record so the provider can resolve it after
+restart."))
 
 (defmethod initialize-instance :after ((reference credential-reference) &key)
   (unless (%identifier-p (credential-reference-id reference))
@@ -250,6 +252,81 @@ prompts, logs, events, or audit payloads."
         :scope (%redact-value (credential-scope credential))
         :metadata (%redact-plist (credential-metadata credential))
         :version (credential-version credential)))
+
+(defun identity-credential-to-plist (credential)
+  "Return a persistence-safe plist representation of IDENTITY-CREDENTIAL.
+
+The provider-owned credential reference locator is retained so restored
+credential metadata remains usable; diagnostic CREDENTIAL-DATA continues to
+omit it."
+  (check-type credential identity-credential)
+  (let* ((reference (credential-reference-of credential))
+         (data
+           (list :id (credential-id credential)
+                 :identity-id (credential-identity-id credential)
+                 :credential-type (credential-type credential)
+                 :issuer (credential-issuer credential)
+                 :reference
+                 (list :id (credential-reference-id reference)
+                       :provider-id (credential-reference-provider-id reference)
+                       :locator (credential-reference-locator reference)
+                       :label (credential-reference-label reference)
+                       :version (credential-reference-version reference))
+                 :provider-id (credential-provider-id credential)
+                 :status (credential-status credential)
+                 :issued-at (credential-issued-at credential)
+                 :expires-at (credential-expires-at credential)
+                 :rotated-at (credential-rotated-at credential)
+                 :revoked-at (credential-revoked-at credential)
+                 :revocation-reason (credential-revocation-reason credential)
+                 :scope (%redact-value (credential-scope credential))
+                 :metadata (%redact-plist (credential-metadata credential))
+                 :version (credential-version credential))))
+    (unless (%identity-safe-plist-p data)
+      (error 'identity-credential-invalid
+             :credential-id (credential-id credential)
+             :reason "Credential snapshot contains non-portable data."))
+    data))
+
+(defun identity-credential-from-plist (data)
+  "Reconstruct an IDENTITY-CREDENTIAL from DATA, failing closed on malformed data."
+  (unless (and (%proper-plist-p data)
+               (%safe-data-p data)
+               (%identifier-p (getf data :id))
+               (%identifier-p (getf data :identity-id)))
+    (error 'identity-credential-invalid
+           :credential-id (and (%proper-plist-p data) (getf data :id))
+           :reason "Credential snapshot must be a safe plist with ids."))
+  (let ((reference-data (getf data :reference)))
+    (unless (and (%proper-plist-p reference-data)
+                 (%identifier-p (getf reference-data :id))
+                 (%identifier-p (getf reference-data :provider-id))
+                 (%non-empty-string-p (getf reference-data :locator)))
+      (error 'identity-credential-invalid
+             :credential-id (getf data :id)
+             :reason "Credential snapshot requires a complete credential reference."))
+    (make-identity-credential
+     :id (getf data :id)
+     :identity-id (getf data :identity-id)
+     :credential-type (or (getf data :credential-type) :api-key)
+     :issuer (getf data :issuer)
+     :reference (make-credential-reference
+                 :id (getf reference-data :id)
+                 :provider-id (getf reference-data :provider-id)
+                 :locator (getf reference-data :locator)
+                 :label (getf reference-data :label)
+                 :version (or (getf reference-data :version) 1))
+     :provider-id (or (getf data :provider-id)
+                      (getf reference-data :provider-id))
+     :status (or (getf data :status) :active)
+     :issued-at (getf data :issued-at)
+     :expires-at (getf data :expires-at)
+     :rotated-at (getf data :rotated-at)
+     :revoked-at (getf data :revoked-at)
+     :revocation-reason (getf data :revocation-reason)
+     :scope (getf data :scope)
+     :metadata (getf data :metadata)
+     :version (or (getf data :version) 1))))
 
 (defclass authentication-context ()
   ((issuer :initarg :issuer :initform nil :reader authentication-context-issuer)

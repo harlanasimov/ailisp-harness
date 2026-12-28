@@ -34,7 +34,25 @@
   (:import-from #:ailh-persistence
                 #:current-persistence-codec-registry
                 #:register-persistence-event-codec
-                #:register-persistence-snapshot-codec)
+                #:register-persistence-snapshot-codec
+                #:persistence-codec-registry
+                #:encode-registered-persistence-value
+                #:decode-registered-persistence-value
+                #:state-repository
+                #:repository-get
+                #:repository-save
+                #:repository-delete
+                #:repository-list
+                #:repository-exists-p
+                #:make-memory-state-repository
+                #:make-persistent-record
+                #:persistent-record-kind
+                #:persistent-record-payload
+                #:entity-version
+                #:persistence-service
+                #:persistence-service-state-repository
+                #:find-state-repository
+                #:call-with-transaction)
   (:import-from #:ailh-event-catalog
                 #:current-event-catalog
                 #:register-event-type)
@@ -70,6 +88,7 @@
                 #:capability-data
                 #:validate-capability
                 #:issue-capability
+                #:register-capability
                 #:delegate-capability
                 #:revoke-capability
                 #:find-capability
@@ -82,7 +101,18 @@
                 #:security-decision-result-data
                 #:policy-decision
                 #:policy-decision-decision
-                #:policy-decision-reason)
+                #:policy-decision-reason
+                #:make-policy-decision
+                #:make-security-policy
+                #:register-policy
+                #:security-request-context
+                #:security-request-tool-id
+                #:security-request-permission
+                #:security-request-sandbox-policy
+                #:security-request-risk-level
+                #:security-request-requires-approval-p
+                #:security-request-data
+                #:security-error)
   (:documentation "RFC-0023 identity, principal, credential/authentication,
 tenant, delegation, trust, and federation substrate.
 
@@ -186,6 +216,8 @@ narrowed capability inputs through the security public protocol.")
    #:principal-trust-context
    #:principal-active-p
    #:principal-data
+   #:principal-to-plist
+   #:principal-from-plist
    #:principal-to-security-principal
    #:make-security-request-for-principal
    ;; Credentials and authentication providers
@@ -215,6 +247,8 @@ narrowed capability inputs through the security public protocol.")
    #:credential-metadata
    #:credential-active-p
    #:credential-data
+   #:identity-credential-to-plist
+   #:identity-credential-from-plist
    #:authentication-context
    #:make-authentication-context
    #:authentication-context-issuer
@@ -335,6 +369,8 @@ narrowed capability inputs through the security public protocol.")
    #:trust-evidence-payload
    #:trust-evidence-status
    #:trust-evidence-data
+   #:trust-evidence-to-plist
+   #:trust-evidence-from-plist
    #:trust-policy
    #:make-trust-policy
    #:trust-policy-id
@@ -346,6 +382,8 @@ narrowed capability inputs through the security public protocol.")
    #:trust-policy-allow-cross-domain-p
    #:trust-policy-allowed-levels
    #:trust-policy-data
+   #:trust-policy-to-plist
+   #:trust-policy-from-plist
    #:trust-record
    #:make-trust-record
    #:trust-record-subject-id
@@ -430,6 +468,7 @@ narrowed capability inputs through the security public protocol.")
    #:identity-service-security-manager
    #:identity-service-security-pipeline
    #:identity-service-event-sink
+   #:identity-service-store
    #:create-identity
    #:register-identity
    #:find-identity
@@ -473,6 +512,31 @@ narrowed capability inputs through the security public protocol.")
    #:find-trust-record
    #:list-trust-records
    #:authorize-identity-request
+   ;; Security integration: policy callbacks and validated inputs
+   #:identity-security-policy-callback
+   #:make-identity-security-policy
+   #:register-identity-security-policy
+   #:validated-security-principal
+   #:validated-security-request
+   #:validated-security-capability
+   #:validated-security-policy-input
+   ;; Durable identity records and stores
+   #:+identity-record-kinds+
+   #:identity-store
+   #:make-identity-store
+   #:identity-store-repository
+   #:identity-store-persistence-service
+   #:identity-store-codec-registry
+   #:identity-record-kind
+   #:identity-record-source-reference
+   #:identity-record-id
+   #:identity-store-save
+   #:identity-store-load
+   #:identity-store-list
+   #:identity-store-delete
+   #:identity-store-exists-p
+   #:persist-identity-service
+   #:restore-identity-service
    ;; Condition helpers
    #:identity-condition-id
    #:identity-condition-reason

@@ -15,6 +15,9 @@
    (event-sink :initarg :event-sink
                :initform nil
                :reader identity-service-event-sink)
+   (store :initarg :store
+          :initform nil
+          :reader identity-service-store)
    (identities :initform (make-hash-table :test #'equal)
                :reader %identity-service-identities)
    (identity-order :initform '()
@@ -78,9 +81,11 @@ identity-mapping adapters."))
 
 (defun make-identity-service (&key (name "default-identity-service")
                                    security-manager security-pipeline
-                                   event-sink)
+                                   event-sink store persistence-service
+                                   repository codec-registry)
   "Create an IDENTITY-SERVICE with in-memory registries and injected security
-integration points."
+integration points. STORE, or PERSISTENCE-SERVICE/REPOSITORY, enables durable
+identity record persistence through AILH-PERSISTENCE protocols."
   (when (and security-manager
              (not (typep security-manager 'security-manager)))
     (error 'identity-invalid
@@ -92,11 +97,23 @@ integration points."
   (when (and event-sink (not (functionp event-sink)))
     (error 'identity-invalid
            :reason "Identity service event-sink must be NIL or a function."))
-  (make-instance 'identity-service
-                 :name name
-                 :security-manager security-manager
-                 :security-pipeline security-pipeline
-                 :event-sink event-sink))
+  (when (and store (not (typep store 'identity-store)))
+    (error 'identity-invalid
+           :reason "Identity service store must be NIL or an IDENTITY-STORE."))
+  (let ((effective-store
+          (or store
+              (when (or persistence-service repository)
+                (make-identity-store
+                 :repository repository
+                 :persistence-service persistence-service
+                 :codec-registry (or codec-registry
+                                     (current-persistence-codec-registry)))))))
+    (make-instance 'identity-service
+                   :name name
+                   :security-manager security-manager
+                   :security-pipeline security-pipeline
+                   :event-sink event-sink
+                   :store effective-store)))
 
 (defun %store-entry (table id value order replace condition-type description)
   (multiple-value-bind (existing present-p) (gethash id table)

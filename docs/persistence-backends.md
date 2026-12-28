@@ -165,18 +165,28 @@ functions for tests and replacement registries):
 | `ailh-orchestration` | orchestration coordination/blackboard/handoff/plan events | `orchestration-agent-descriptor` |
 | `ailh-workflow` | `:workflow`, `:workflow-version` | `orchestration-workflow-version` |
 | `ailh-security` | `:security/policy`, `:security/approval` | `security-audit-record` |
+| `ailh-identity` | `:identity/*`, `:principal/*`, `:tenant/*`, `:delegation/*`, `:trust/*`, `:federation/*` | `identity-record`, `principal-record`, `credential-record`, `tenant-record`, `delegation-record`, `trust-record`, `trust-evidence`, `trust-policy`, `federation-record`, `identity-mapping` |
 
 Security event and audit snapshot codecs normalize embedded security objects to
 safe plists and redact sensitive keys such as tokens, API keys, passwords, and
-authorization credentials before persistence. Governance codecs will register
-with the same mechanism when `ailh-governance` lands. Unregistered event types
-and malformed snapshot payloads continue to fail closed with
+authorization credentials before persistence. Identity codecs preserve safe
+credential provider references (never secret material) in credential snapshot
+records while redacting credential locators from event payloads and diagnostic
+data; `ailh-identity` exposes `identity-store` record operations and
+`persist-identity-service` / `restore-identity-service` over persistence state
+repositories and persistence services, so identity records survive memory/file/
+SQL provider restarts without importing a database driver. Governance codecs
+will register with the same mechanism when `ailh-governance` lands. Unregistered
+event types and malformed snapshot payloads continue to fail closed with
 `invalid-persistence-codec`.
 
 `t/session/persistence-domain-wiring-tests.lisp`
 (`:ailh-persistence-domain-wiring`) verifies every owning-domain event and
 snapshot codec registration, snapshot round-trips, security redaction, and
-fail-closed malformed input handling.
+fail-closed malformed input handling. Identity record codecs, credential
+reference persistence, memory/file state repositories, optimistic concurrency,
+and service restore are covered by
+`t/identity/identity-security-persistence-tests.lisp`.
 
 ## Durable outbox dispatcher
 

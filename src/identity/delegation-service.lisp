@@ -267,6 +267,7 @@ keyword arguments :constraints, :max-depth, :expires-at, :id, :tenant-id,
                 :metadata (%merge-plists
                            (list :delegation-delegator delegator-id)
                            metadata)))
+             (manager (identity-service-security-manager service))
              (delegation
                (make-delegation
                 :id (or id (%new-id "delegation"))
@@ -289,6 +290,9 @@ keyword arguments :constraints, :max-depth, :expires-at, :id, :tenant-id,
                                  :narrowed-capability-id
                                  (capability-id narrowed-capability))
                            metadata))))
+        (when (and manager
+                   (find-capability manager (capability-id parent-capability)))
+          (register-capability manager narrowed-capability :replace t))
         (with-lock ((%identity-service-lock service))
           (setf (%identity-service-delegation-order service)
                 (%store-entry (%identity-service-delegations service)

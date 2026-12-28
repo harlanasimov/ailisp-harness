@@ -433,10 +433,16 @@ explicit local non-system principal, and return that principal."
 
 (defun authorize-identity-request (service principal-or-id action
                                    &key resource context metadata
-                                     capability-token tenant-id
-                                     security-pipeline)
-  "Build a SECURITY-REQUEST from a validated identity principal and delegate to
-AUTHORIZE-SECURITY-REQUEST. No second authorization path is introduced."
+                                     capability-token capability-id
+                                     delegation-id tenant-id
+                                     security-pipeline
+                                     (now (platform-universal-time)))
+  "Build a validated SECURITY-REQUEST from an identity principal and delegate
+to AUTHORIZE-SECURITY-REQUEST. No second authorization path is introduced.
+
+When DELEGATION-ID is supplied, the delegation chain is validated and its
+narrowed capability is forwarded to the existing security pipeline capability
+check unless an explicit matching CAPABILITY-TOKEN is provided."
   (check-type service identity-service)
   (let* ((principal (%resolve-principal-object service principal-or-id))
          (pipeline (or security-pipeline
@@ -445,26 +451,43 @@ AUTHORIZE-SECURITY-REQUEST. No second authorization path is introduced."
       (error 'principal-disabled
              :principal-id (principal-id principal)
              :reason "Cannot authorize a disabled principal."))
-    (when tenant-id
-      (let ((resolved (resolve-tenant-context service principal tenant-id)))
-        (setf metadata
-              (%merge-plists
-               (list :tenant-id (tenant-context-tenant-id resolved)
-                     :tenant-epoch (tenant-context-tenant-epoch resolved)
-                     :isolation-mode (tenant-context-isolation-mode resolved)
-                     :tenant-policy-version
-                     (tenant-context-policy-version resolved))
-               metadata))))
     (unless pipeline
       (error 'identity-invalid
              :reason "No security pipeline is injected for identity authorization."))
     (let* ((request
-             (make-security-request-for-principal
-              principal action
+             (validated-security-request
+              service principal action
               :resource resource
               :context context
-              :metadata metadata)))
+              :metadata metadata
+              :tenant-id tenant-id
+              :delegation-id delegation-id
+              :capability-id capability-id
+              :now now))
+           (request-tenant
+             (getf (security-request-metadata request) :tenant-id))
+           (delegation
+             (when delegation-id
+               (validate-delegation
+                service delegation-id
+                :request-context
+                (if request-tenant
+                    (list :tenant-id request-tenant
+                          :principal (principal-id principal))
+                    (list :principal (principal-id principal)))
+                :now now)))
+           (reference (and delegation
+                           (delegation-capability-reference delegation)))
+           (effective-capability-token
+             (if capability-token
+                 capability-token
+                 reference)))
+      (when (and reference capability-token
+                 (not (equal (%identity-capability-token-id capability-token)
+                             reference)))
+        (error 'delegation-invalid
+               :reason "Capability token does not match delegation capability."))
       (authorize-security-request
        pipeline request
-       :capability-token capability-token
+       :capability-token effective-capability-token
        :capability-context context))))

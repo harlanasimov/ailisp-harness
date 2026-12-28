@@ -15,7 +15,10 @@
      (:artifact/created :artifact/available :artifact/superseded
       :artifact/archived :artifact/deleted))
     (:security
-     (:security/policy :security/approval)))
+     (:security/policy :security/approval))
+    (:identity
+     (:identity/registered :principal/created :tenant/created
+      :delegation/created :trust/evaluated :federation/created)))
   "Domain-owned event codecs that must be registered in the default registry.")
 
 (defparameter *domain-wiring-snapshot-codecs*
@@ -23,7 +26,17 @@
     ("workspace-state" . :workspace)
     ("task-state" . :task)
     ("artifact-state" . :content)
-    ("security-audit-record" . :security))
+    ("security-audit-record" . :security)
+    ("identity-record" . :identity)
+    ("principal-record" . :identity)
+    ("credential-record" . :identity)
+    ("tenant-record" . :identity)
+    ("delegation-record" . :identity)
+    ("trust-record" . :identity)
+    ("trust-evidence" . :identity)
+    ("trust-policy" . :identity)
+    ("federation-record" . :identity)
+    ("identity-mapping" . :identity))
   "Domain-owned snapshot codecs and their expected owner keywords.")
 
 (test domain-persistence-codecs-register-events-and-roundtrip
