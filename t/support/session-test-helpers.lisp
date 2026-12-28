@@ -56,7 +56,7 @@
                            :model model
                            :usage (list :prompt-tokens 7 :completion-tokens 3)))))
          (provider (make-fake-provider :id provider-id :responses effective-responses))
-         (context (make-context))
+         (context (make-effect-context))
          (definition (session-test-sample-definition))
          (executor
            (make-tool-executor

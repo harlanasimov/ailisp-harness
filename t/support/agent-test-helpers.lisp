@@ -1,12 +1,32 @@
 (in-package #:ailh-tests)
 
-(defun make-provider-context (provider)
-  (let ((context (make-context)))
-    (install-provider-registry
-     context
-     (make-provider-registry :providers (list provider)))
-    (install-default-model-gateway context)
+(defun ensure-model-effect-handlers-for-kernel (kernel &key owner)
+  (let ((pipeline (kernel-effect-pipeline kernel)))
+    (unless (and (effect-pipeline-handler pipeline :model/complete)
+                 (effect-pipeline-handler pipeline :model/stream-open))
+      (ailh-llm:install-model-effect-handlers pipeline :owner owner)))
+  kernel)
+
+(defun make-effect-context (&rest context-arguments)
+  (let* ((kernel (ensure-model-effect-handlers-for-kernel (make-kernel)))
+         (context (apply #'make-context context-arguments)))
+    (context-bind-service-registry context (kernel-service-registry kernel))
     context))
+
+(defun make-model-effect-context (&key provider
+                                      (provider-registry-p t)
+                                      (gateway-p t))
+  (let ((context (make-effect-context)))
+    (when provider-registry-p
+      (install-provider-registry
+       context
+       (make-provider-registry :providers (when provider (list provider)))))
+    (when gateway-p
+      (install-default-model-gateway context))
+    context))
+
+(defun make-provider-context (provider)
+  (make-model-effect-context :provider provider))
 
 (defun %standalone-argument-present-p (arguments key)
   (loop for tail on arguments by #'cddr

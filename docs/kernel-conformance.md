@@ -61,6 +61,18 @@ Tool definitions marked side-effect-free map to `:pure` Effects; others map to
 retry/approval policy remains authoritative. Standalone executors built without
 `:effect-pipeline` keep their previous direct-call behavior.
 
+### Model execution effect boundary
+
+Model Effects are registered by `:core/model-gateway` during plugin
+activation and unregistered on stop/unload. Handlers execute through the
+Kernel Effect pipeline's policy, authorization, cancellation, deadline, and
+Effect budget checks, enforce provider access policy, propagate the executing
+Context/deadline/cancellation token into gateway calls, and record audit
+metadata. Submission helpers map Effect statuses to structured LLM conditions
+(`effect-denied`, `effect-unauthorized`, `unknown-effect-handler`,
+`model-request-cancelled`, `provider-timeout-error`) and never bypass the
+pipeline.
+
 ### Managed Fiber/Context migration (K11)
 
 `context-kernel` resolves the Kernel associated with a Context through the
@@ -118,10 +130,13 @@ clean.
   direct or sequential execution while preserving results and error contracts.
 - K10 routes tool execution through the Effect pipeline as a pilot; legacy
   standalone executors without an Effect pipeline remain supported for
-  embedding and compatibility tests.
+  embedding and compatibility tests. Model calls follow the same pattern:
+  `:core/model-gateway` registers `:model/complete` and `:model/stream-open`
+  handlers and Agent Runtime/MCP sampling submit model Effects (no direct
+  gateway/provider calls).
 - K11 migrates the main model/tool/orchestration/workflow/control execution
   seams. RFC-0007/0009 Run Manager, Agent Runtime/Context and RFC-0010
   domain modules are implemented separately in M37; remaining RFC-0006 model
-  gateway/Effect boundary and RFC-0011 orchestration domain scope (concrete
-  provider features, complete orchestration domain, etc.) remain tracked in
-  the roadmap.
+  lifecycle event/usage persistence and RFC-0011 orchestration domain scope
+  (concrete provider features, complete orchestration domain, etc.) remain
+  tracked in the roadmap.

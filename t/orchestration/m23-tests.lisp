@@ -57,7 +57,7 @@
     path))
 
 (defun m23-provider-context (provider)
-  (let ((context (make-context)))
+  (let ((context (make-effect-context)))
     (install-provider-registry
      context
      (make-provider-registry :providers (list provider)))

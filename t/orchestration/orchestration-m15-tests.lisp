@@ -418,7 +418,7 @@
                          (string= "hello" (message-content event))))
                   (session-log-model-messages (session-handle-log reader))))
         (session-handle-close reader)))
-    (let* ((slow-context (make-context))
+    (let* ((slow-context (make-effect-context))
            (provider (make-fake-provider
                       :id :echo
                       :responses (list '(:content "slow" :delay 0.15))))
@@ -443,7 +443,7 @@
                          (eq :steer (message-event-delivery event))))
                   (session-log-events (session-handle-log reader))))
         (session-handle-close reader)))
-    (let* ((slow-context (make-context))
+    (let* ((slow-context (make-effect-context))
            (provider (make-fake-provider
                       :id :echo
                       :responses (list '(:content "late" :delay 0.15)))))
@@ -474,7 +474,7 @@
     (signals duplicate-managed-subagent
       (subagent-manager-spawn manager "alpha" "dup" spec
                               :parent-context context)))
-  (let* ((context (make-context))
+  (let* ((context (make-effect-context))
          (provider (make-fake-provider
                     :id :fake :responses (list '(:content "slow" :delay 0.15) "fast"))))
     (install-provider-registry
@@ -502,7 +502,7 @@
      parent (make-message-event :message (make-assistant-message "parent answer")))
     (session-handle-flush parent)
     (session-handle-close parent)
-    (let* ((context (make-context))
+    (let* ((context (make-effect-context))
            (provider (make-fake-provider :id :fake :responses (list "forked reply")))
            (manager (make-subagent-manager :backend backend))
            (spec (make-standalone-subagent :id :forked-worker :provider-id :fake
@@ -540,7 +540,7 @@
           (subagent-manager-fork manager "bad-fork" "x" spec "parent-session"
                                  :provider :local :session-id "bad-fork-session"
                                  :parent-context context)))))
-  (let* ((context (make-context))
+  (let* ((context (make-effect-context))
          (provider (make-fake-provider :id :fake :responses (list '(:content "slow" :delay 0.15) "fast")))
          (manager (make-subagent-manager :max-active-subagents 4))
          (spec (make-standalone-subagent :id :worker :provider-id :fake :model "m")))
@@ -767,7 +767,7 @@
 
 (test m15-managed-subagent-uses-injected-agent-loop-and-scoped-registries
   (let* ((provider (make-fake-provider :id :fake :responses (list "unused")))
-         (context (make-context))
+         (context (make-effect-context))
          (provider-registry (make-instance 'm15-test-custom-provider-registry))
          (surface (make-scope :name :managed-surface))
          (local-tool (make-tool-definition :id :local-tool

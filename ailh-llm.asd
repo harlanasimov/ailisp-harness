@@ -30,6 +30,7 @@
    (:file "gateway")
    (:file "gateway-stream")
    (:file "gateway-api")
+   (:file "model-effect")
    (:file "plugin")
    (:file "fake")
    (:file "client")

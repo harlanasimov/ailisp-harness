@@ -478,8 +478,13 @@ RFC error categories and HTTP mapping, `model-capabilities` modality/
 structured-output/tool-choice/sampling negotiation, extended retry policy, and
 fallback request preservation; `ailh-llm-providers` keeps vendor payloads,
 credentials, and transport details isolated. The contract gap matrix is
-[RFC-0006 gap matrix](rfc-0006-gap-matrix.md); Effect mediation and advanced
-router/access-policy work remain pending.
+[RFC-0006 gap matrix](rfc-0006-gap-matrix.md). M37A also aligned request
+context/middleware/router/circuit-breaker/access-policy/redaction/accounting
+and the Model Effect boundary: `:core/model-gateway` registers
+`:model/complete` and `:model/stream-open` handlers on the Kernel Effect
+pipeline, and Agent Runtime/MCP sampling never call the gateway directly.
+Durable model event/usage persistence and multimodal media limits remain
+follow-ups.
 
 # D41 — Keep Session, Workspace, Task, and Artifact as independent L2 domains
 

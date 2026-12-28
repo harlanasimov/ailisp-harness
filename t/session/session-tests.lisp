@@ -337,7 +337,7 @@
                       :id :fake
                       :responses (list (list :kind :authentication
                                              :message "bad key"))))
-           (context (make-context))
+           (context (make-effect-context))
            (agent (make-standalone-agent :context context
                               :provider-id :fake
                               :model "test-model"

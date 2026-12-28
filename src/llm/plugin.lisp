@@ -29,7 +29,13 @@
                       :accessor model-gateway-plugin-provider-registry)
    (created-gateway-p :initform nil :accessor %model-gateway-plugin-created-gateway-p)
    (created-provider-registry-p :initform nil
-                                :accessor %model-gateway-plugin-created-provider-registry-p))
+                                :accessor %model-gateway-plugin-created-provider-registry-p)
+   (effect-pipeline :initform nil
+                    :accessor %model-gateway-plugin-effect-pipeline)
+   (complete-effect-handler :initform nil
+                            :accessor %model-gateway-plugin-complete-effect-handler)
+   (stream-open-effect-handler :initform nil
+                               :accessor %model-gateway-plugin-stream-open-effect-handler))
   (:documentation "Core model gateway plugin providing :MODEL-GATEWAY and :PROVIDER-REGISTRY.
 
 The plugin validates shared config specs for gateway middleware and limits,
@@ -177,6 +183,17 @@ context, and owns cleanup/health/diagnostics."))
                             :value gateway
                             :scope :singleton
                             :contract-version +model-gateway-service-contract-version+)
+    (let* ((kernel (current-kernel))
+           (pipeline (and kernel (kernel-effect-pipeline kernel))))
+      (unless (typep pipeline 'effect-pipeline)
+        (%model-effect-invalid
+         "The :core/model-gateway plugin requires the Kernel Effect pipeline."
+         :effect-pipeline-missing))
+      (multiple-value-bind (complete stream-open)
+          (install-model-effect-handlers pipeline :owner (plugin-id plugin))
+        (setf (%model-gateway-plugin-effect-pipeline plugin) pipeline
+              (%model-gateway-plugin-complete-effect-handler plugin) complete
+              (%model-gateway-plugin-stream-open-effect-handler plugin) stream-open)))
     (diagnostics-emit context :info
                       (format nil "Model gateway core plugin ~S started."
                               (plugin-id plugin))
@@ -185,6 +202,20 @@ context, and owns cleanup/health/diagnostics."))
                                   :reused-gateway-p reuse-p
                                   :gateway-health (gateway-health gateway)))
     plugin))
+
+(defun %model-gateway-plugin-unregister-effect-handlers (plugin)
+  (let ((pipeline (%model-gateway-plugin-effect-pipeline plugin))
+        (complete (%model-gateway-plugin-complete-effect-handler plugin))
+        (stream-open (%model-gateway-plugin-stream-open-effect-handler plugin)))
+    (when pipeline
+      (when complete
+        (effect-pipeline-unregister-handler pipeline complete))
+      (when stream-open
+        (effect-pipeline-unregister-handler pipeline stream-open)))
+    (setf (%model-gateway-plugin-effect-pipeline plugin) nil
+          (%model-gateway-plugin-complete-effect-handler plugin) nil
+          (%model-gateway-plugin-stream-open-effect-handler plugin) nil))
+  plugin)
 
 (defmethod plugin-stop ((plugin model-gateway-core-plugin) context)
   (let ((gateway (model-gateway-plugin-gateway plugin))
@@ -195,6 +226,7 @@ context, and owns cleanup/health/diagnostics."))
                                 (plugin-id plugin))
                         :data (list :plugin-id (plugin-id plugin)
                                     :service-ids '(:model-gateway :provider-registry))))
+    (%model-gateway-plugin-unregister-effect-handlers plugin)
     (setf (model-gateway-plugin-gateway plugin) nil
           (model-gateway-plugin-provider-registry plugin) nil
           (%model-gateway-plugin-created-gateway-p plugin) nil
@@ -203,6 +235,7 @@ context, and owns cleanup/health/diagnostics."))
 
 (defmethod plugin-unload ((plugin model-gateway-core-plugin) context)
   (declare (ignore context))
+  (%model-gateway-plugin-unregister-effect-handlers plugin)
   (setf (model-gateway-plugin-gateway plugin) nil
         (model-gateway-plugin-provider-registry plugin) nil)
   plugin)

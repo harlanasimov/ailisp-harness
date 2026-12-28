@@ -30,6 +30,34 @@
                 #:make-scope-resource
                 #:own-resource-in-current-owner
                 #:current-kernel
+                #:context-kernel
+                #:kernel-effect-pipeline
+                #:effect
+                #:make-effect
+                #:effect-type
+                #:effect-payload
+                #:effect-metadata
+                #:effect-deadline
+                #:effect-cancellation-token
+                #:effect-handler
+                #:effect-handler-execute
+                #:effect-pipeline
+                #:effect-pipeline-register-handler
+                #:effect-pipeline-unregister-handler
+                #:effect-pipeline-handler
+                #:submit-effect
+                #:effect-result-status
+                #:effect-result-value
+                #:effect-result-condition
+                #:effect-result-audit-record
+                #:current-effect-cancellation-token
+                #:effect-cancelled
+                #:effect-cancelled-reason
+                #:effect-timeout
+                #:effect-timeout-seconds
+                #:effect-denied
+                #:effect-unauthorized
+                #:unknown-effect-handler
                 #:kernel-service-registry
                 #:service-registry-resolve
                 #:diagnostics-emit
@@ -39,7 +67,6 @@
                 #:context-correlation-id
                 #:context-runtime-id
                 #:context-cancellation-token
-                #:context-kernel
                 #:context-disposed-p
                 #:current-context
                 #:current-fiber
@@ -118,6 +145,7 @@
                 #:platform-sleep
                 #:platform-now
                 #:platform-universal-time
+                #:deadline
                 #:deadline-expired-p
                 #:deadline-remaining
                 #:make-platform-deadline
@@ -357,4 +385,10 @@ streaming protocol, provider registry, retry/timeout handling, and fake provider
    #:model-router #:make-model-router #:router-model-registry #:router-policies
    #:router-health-registry #:router-configuration #:router-aliases #:router-candidates
    #:resolve-model-alias #:filter-candidates #:rank-candidates #:select-candidate #:route-request
+   ;; Model Effect boundary
+   #:+model-complete-effect-type+ #:+model-stream-open-effect-type+ #:model-effect-error
+   #:model-effect-handler #:model-complete-effect-handler #:model-stream-open-effect-handler
+   #:make-model-complete-effect #:make-model-stream-open-effect
+   #:install-model-effect-handlers #:submit-model-complete-effect
+   #:submit-model-stream-open-effect #:context-model-effect-pipeline
    ))

@@ -639,10 +639,13 @@ cost budget). Errors normalize to typed model conditions (`authentication`,
 provider or gateway directly. They construct a `model-request` and submit a
 `:model/complete` or `:model/stream-open` Effect. The `:core/model-gateway`
 plugin registers the matching Effect handler; the handler resolves policy,
-budget, and a `:model-gateway` service, invokes the gateway, maps results/errors
-to `effect-result`, and emits model lifecycle events. Streaming is bounded,
-incremental, cancelable, and emits normalized `stream-event` values; no
-provider payload escapes `ailh-llm-providers`.
+budget, and a `:model-gateway` service, enforces Effect
+policy/authorization/cancellation/deadline/budget with audit metadata, invokes
+the gateway, and maps results/errors to `effect-result`/typed conditions.
+Streaming is bounded, incremental, cancelable, and emits normalized
+`stream-event` values; no provider payload escapes `ailh-llm-providers`.
+Durable `:model/request-*`/`:model/stream-*` event and usage/cost persistence
+wiring remains follow-up work on top of the Effect boundary.
 
 Model event contracts (namespaced keywords): `:model/request-started`,
 `:model/request-completed`, `:model/request-failed`, `:model/stream-started`,

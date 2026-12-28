@@ -56,7 +56,7 @@
   (string-trim '(#\Newline #\Return) text))
 
 (defun security-provider-context (provider)
-  (let ((context (make-context)))
+  (let ((context (make-effect-context)))
     (install-provider-registry
      context
      (make-provider-registry :providers (list provider)))

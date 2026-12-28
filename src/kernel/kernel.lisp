@@ -77,6 +77,7 @@
   (:documentation "Plugin kernel owning a registry, context, observers, and lifecycle."))
 
 (defun make-kernel (&key context observers config event-contract-registry
+                          effect-pipeline
                           (authorize nil) (on-failure nil)
                           (history-limit +default-kernel-history-limit+))
   "Create and return a kernel in state :CREATED.
@@ -84,7 +85,9 @@
 If CONTEXT is NIL a fresh context is created; otherwise CONTEXT is used as the
 kernel's dependency-injection container. When CONTEXT is already bound to a
 service registry, the kernel adopts that registry as its authoritative service
-source instead of replacing the binding. OBSERVERS is an optional list of
+source instead of replacing the binding. EFFECT-PIPELINE optionally injects a
+preconfigured effect pipeline (for policy/authorization/audit hooks); otherwise
+a fresh pipeline is created. OBSERVERS is an optional list of
 lifecycle observers invoked in order. CONFIG is NIL or an object implementing
 the minimal kernel configuration protocol (KERNEL-CONFIGURATION-P); schema,
 layer, and effective configuration resolution belong to AILH-CONFIG and are
@@ -93,6 +96,7 @@ predicate receiving a request plist and defaulting to allow-all. ON-FAILURE is
 an optional host callback invoked with a report plist when a fatal Kernel
 inconsistency is recorded; the host remains responsible for Runtime shutdown."
   (check-type context (or null context))
+  (check-type effect-pipeline (or null effect-pipeline))
   (check-type observers list)
   (check-type authorize (or null function))
   (check-type on-failure (or null function))
@@ -135,7 +139,8 @@ inconsistency is recorded; the host remains responsible for Runtime shutdown."
                           (make-fiber-supervisor
                            :id (%next-object-id "kernel-fiber-supervisor")
                            :failure-limit history-limit)
-                          :effect-pipeline (make-effect-pipeline))))
+                          :effect-pipeline (or effect-pipeline
+                                               (make-effect-pipeline)))))
     (unless (context-runtime-id context)
       (setf (context-runtime-id context) (%next-object-id "runtime")))
     (setf (context-active-scope context) (kernel-root-scope kernel))

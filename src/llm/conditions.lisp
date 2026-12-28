@@ -356,6 +356,10 @@ KIND classifies the failure, CODE is a stable provider-neutral failure code
   ()
   (:documentation "Signaled when the model router cannot select an eligible candidate."))
 
+(define-condition model-effect-error (model-gateway-error)
+  ()
+  (:documentation "Signaled for invalid Model Effect payloads or missing Effect pipeline."))
+
 
 (defparameter +model-error-categories+
   '(:authentication :authorization :invalid-request :unsupported-capability

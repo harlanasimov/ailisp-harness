@@ -43,7 +43,7 @@
      :model (completion-request-model request))))
 
 (defun orchestration-test-echo-context ()
-  (let ((context (make-context)))
+  (let ((context (make-effect-context)))
     (install-provider-registry
      context
      (make-provider-registry
@@ -296,7 +296,7 @@
     (signals skill-load-error (load-skill-file 42))
     (let* ((skill (make-skill :id :context-skill :instructions "Context."))
            (registry (make-skill-registry :skills (list skill)))
-           (context (make-context)))
+           (context (make-effect-context)))
       (signals skill-registry-missing (context-skill-registry context))
       (is (eq registry (install-skill-registry context registry)))
       (is (eq registry (context-skill-registry context)))
@@ -576,7 +576,7 @@
   (let* ((provider (make-fake-provider
                     :id :fake
                     :responses (list (list :kind :authentication :message "bad key"))))
-         (context (make-context))
+         (context (make-effect-context))
          (workflow
            (make-workflow
             :id :provider-failure
@@ -638,7 +638,7 @@
                                    (list (list :id "c1"
                                                :name :echo
                                                :arguments (list :text "hi")))))))
-         (context (make-context))
+         (context (make-effect-context))
          (created-agents '())
          (workflow
            (make-workflow
@@ -742,7 +742,7 @@
   (signals invalid-subagent
     (make-standalone-subagent :id :x :provider-id :fake :model "m" :timeout 0))
   (let* ((provider (make-instance 'orchestration-echo-provider :id :echo))
-         (parent (make-context :trace-id "parent"))
+         (parent (make-effect-context :trace-id "parent"))
          (child (make-isolated-subagent-context parent)))
     (is (not (eq parent child)))
     (is (null (context-trace-id child)))
@@ -763,7 +763,7 @@
 
 (test subagent-isolated-context-derives-scoped-model-gateway
   (let* ((provider (make-fake-provider :id :fake :responses (list "ok")))
-         (parent (make-context)))
+         (parent (make-effect-context)))
     (install-provider-registry
      parent
      (make-provider-registry :providers (list provider)))
@@ -778,7 +778,7 @@
                    (context-provider-registry child))))
       (is (eq (context-provider-registry child)
               (ailh-llm:model-gateway-provider-registry child-gateway)))))
-  (let ((parent (make-context)))
+  (let ((parent (make-effect-context)))
     (install-provider-registry parent (make-provider-registry))
     (let ((child (make-isolated-subagent-context parent)))
       (signals model-gateway-missing (context-model-gateway child)))))
@@ -793,7 +793,7 @@
                                     :name :echo
                                     :arguments (list :text "hi"))))
                   (list :content "done" :finish-reason :stop))))
-         (parent (make-context))
+         (parent (make-effect-context))
          (definition (orchestration-test-echo-definition))
          (executor (orchestration-test-echo-executor))
          (registry (make-tool-registry :definitions (list definition)))
@@ -839,7 +839,7 @@
                                     :name :echo
                                     :arguments (list :text "second"))))
                   (list :content "finished" :finish-reason :stop))))
-         (parent (make-context))
+         (parent (make-effect-context))
          (registry (make-tool-registry
                     :definitions (list (orchestration-test-echo-definition))))
          (subagent (make-standalone-subagent :id :budgeted
@@ -879,7 +879,7 @@
                         (list (list :id "c1"
                                     :name :echo
                                     :arguments (list :text "hi")))))))
-         (parent (make-context))
+         (parent (make-effect-context))
          (registry (make-tool-registry
                     :definitions (list (orchestration-test-echo-definition))))
          (subagent (make-standalone-subagent :id :turn-budgeted
@@ -905,7 +905,7 @@
   (let* ((provider (make-fake-provider
                     :id :fake
                     :responses (list (list :kind :authentication :message "bad key"))))
-         (parent (make-context))
+         (parent (make-effect-context))
          (subagent (make-standalone-subagent :id :failing
                                   :provider-id :fake
                                   :model "test-model")))
@@ -953,7 +953,7 @@
                                                :name :echo
                                                :arguments (list :text "b"))))
                              (list :content "two" :finish-reason :stop))))
-         (parent (make-context))
+         (parent (make-effect-context))
          (registry (make-tool-registry
                     :definitions (list (orchestration-test-echo-definition))))
          (subagent (make-standalone-subagent :id :batch-worker
@@ -989,14 +989,14 @@
         (is (not (eq (context-provider-registry first-context)
                      (context-provider-registry second-context)))))))
   (signals invalid-subagent-execution
-    (run-subagent-tasks (make-context)
+    (run-subagent-tasks (make-effect-context)
                         (make-standalone-subagent :id :x :provider-id :fake :model "m")
                         "not-a-list"))
   (signals invalid-subagent-execution
-    (run-subagent-tasks (make-context)
+    (run-subagent-tasks (make-effect-context)
                         (make-standalone-subagent :id :x :provider-id :fake :model "m")
                         (list "ok" 42)))
-  (is (null (run-subagent-tasks (make-context)
+  (is (null (run-subagent-tasks (make-effect-context)
                                 (make-standalone-subagent :id :x :provider-id :fake :model "m")
                                 '()))))
 
@@ -1083,7 +1083,7 @@
            (make-fake-provider
             :id :fake
             :responses (list (list :content "unused" :finish-reason :stop))))
-         (parent (make-context))
+         (parent (make-effect-context))
          (provider-registry
            (make-instance 'orchestration-test-custom-provider-registry))
          (surface (make-scope :name :subagent-surface))
@@ -1156,7 +1156,7 @@
                     :id :batch
                     :provider-id :fake
                     :model "test-model")))
-    (let ((results (run-subagent-tasks (make-context) subagent
+    (let ((results (run-subagent-tasks (make-effect-context) subagent
                                        (list "first" "second")
                                        :agent-loop loop)))
       (is (= 2 (length results)))
@@ -1167,6 +1167,6 @@
       (is (= 2 (length (orchestration-test-mock-agent-loop-build-calls loop))))
       (is (= 2 (length (orchestration-test-mock-agent-loop-run-calls loop)))))
     (signals invalid-subagent-execution
-      (run-subagent (make-context) subagent "task" :agent-loop 42))
+      (run-subagent (make-effect-context) subagent "task" :agent-loop 42))
     (signals invalid-subagent-execution
-      (run-subagent (make-context) subagent "task" :agent-loop nil))))
+      (run-subagent (make-effect-context) subagent "task" :agent-loop nil))))

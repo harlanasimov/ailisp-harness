@@ -3,12 +3,7 @@
 (in-suite :ailh-llm-stream)
 
 (defun stream-test-provider-context (provider)
-  (let ((context (make-context)))
-    (install-provider-registry
-     context
-     (make-provider-registry :providers (list provider)))
-    (install-default-model-gateway context)
-    context))
+  (make-provider-context provider))
 
 (test content-block-model-and-message-blocks
   (let* ((text (make-text-block "hello"))

@@ -514,6 +514,13 @@ LSP-SERVERS are supplied."
       (register :run-manager run-manager)
       (when effective-agent-loop
         (register :agent-loop effective-agent-loop)))
+    (let ((existing-kernel (context-kernel context)))
+      (when existing-kernel
+        (ensure-model-effect-handlers-for-kernel existing-kernel
+                                                 :owner :core/model-gateway)))
+    (context-bind-service-registry context registry)
+    (let ((kernel (make-kernel :context context)))
+      (ensure-model-effect-handlers-for-kernel kernel :owner :core/model-gateway))
     registry))
 
 

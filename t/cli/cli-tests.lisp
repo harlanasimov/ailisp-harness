@@ -193,6 +193,7 @@
          (profile (make-headless-profile
                    :id "test"
                    :context context
+                   :kernel (context-kernel context)
                    :session-backend backend
                    :runtime runtime
                    :provider-id :fake
@@ -447,7 +448,7 @@
                      (make-headless-profile
                       :id "diagnostic-cli"
                       :context context
-                      :kernel (make-kernel :context context)
+                      :kernel (context-kernel context)
                       :session-backend (make-memory-session-backend)
                       :runtime runtime
                       :provider-id :fake

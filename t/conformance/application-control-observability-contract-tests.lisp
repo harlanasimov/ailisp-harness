@@ -5,7 +5,8 @@
 ;;; R5-07 application/control/observability contract tests
 
 (defun r507-provider-context (&rest providers)
-  (let ((context (make-context)))
+  (let ((context (make-model-effect-context
+                  :provider-registry-p nil :gateway-p nil)))
     (install-provider-registry
      context
      (make-provider-registry :providers (copy-list providers)))

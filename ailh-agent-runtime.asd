@@ -23,6 +23,7 @@
    (:file "agent")
    (:file "managed-execution")
    (:file "state")
+   (:file "model-effect")
    (:file "loop-steps")
    (:file "loop")
    (:file "runtime-protocol")

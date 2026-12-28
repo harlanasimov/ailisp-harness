@@ -27,7 +27,7 @@
                  :model-capabilities (copy-list capabilities)))
 
 (defun m31-context (&rest providers)
-  (let ((context (make-context)))
+  (let ((context (make-effect-context)))
     (install-provider-registry
      context
      (make-provider-registry :providers (copy-list providers)))
@@ -446,7 +446,7 @@
                    :fallback-on '(:timeout :transient)
                    :registry registry)))
       (provider-registry-register registry route)
-      (let* ((context (make-context))
+      (let* ((context (make-effect-context))
              (gateway (m31-gateway context :provider-registry registry)))
         (install-provider-registry context registry)
         (multiple-value-bind (response request-context)
@@ -460,9 +460,9 @@
           (is (eq :backup (request-context-selected-provider request-context)))
           (is (= 1 (getf (model-gateway-stats gateway) :fallbacks)))))))
   (signals model-gateway-error
-    (make-model-gateway :context (make-context) :name ""))
+    (make-model-gateway :context (make-effect-context) :name ""))
   (signals model-gateway-error
-    (make-model-gateway :context (make-context) :middleware (list 42))))
+    (make-model-gateway :context (make-effect-context) :middleware (list 42))))
 
 (test m31-gateway-stream-accounting-and-telemetry
   (let* ((collector (make-telemetry-collector))
@@ -681,7 +681,7 @@
                                     (lambda (arguments execution-context)
                                       (declare (ignore execution-context))
                                       (format nil "echo:~A" (getf arguments :text))))))
-         (context (make-context))
+         (context (make-effect-context))
          (execution-context (make-tool-execution-context
                              :context context
                              :definition definition))
@@ -809,13 +809,13 @@
     (gateway-close gateway)))
 
 (test m31-context-model-gateway-requires-explicit-installation
-  (let ((context (make-context)))
+  (let ((context (make-effect-context)))
     (signals model-gateway-missing (context-model-gateway context))
     (is (null (context-resolve-service context :model-gateway)))
     (let ((gateway (install-default-model-gateway context :name "standalone-test")))
       (is (typep gateway 'model-gateway))
       (is (eq gateway (context-model-gateway context)))
       (is (string= "standalone-test" (model-gateway-name gateway)))))
-  (let ((context (make-context)))
+  (let ((context (make-effect-context)))
     (ailh-kernel:context-install-service context :model-gateway :not-a-gateway)
     (signals model-gateway-error (context-model-gateway context))))

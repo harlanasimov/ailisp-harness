@@ -368,14 +368,17 @@ bindings; it contains no plugin-id dispatch."
                               collect (if (string= role "assistant")
                                           (make-assistant-message text)
                                           (make-user-message text)))))
-                     (completion
-                       (complete-once-with-context
-                        context selected-id
+                     (pipeline (context-model-effect-pipeline context))
+                     (effect
+                       (make-model-complete-effect
                         (make-completion-request
                          :model effective-model
                          :messages messages
                          :temperature (getf request :temperature)
-                         :max-tokens (getf request :max-tokens))))
+                         :max-tokens (getf request :max-tokens))
+                        :provider-id selected-id
+                        :context context))
+                     (completion (submit-model-complete-effect pipeline effect))
                      (response-message (completion-response-message completion)))
                 (list :role "assistant"
                       :content (message-content response-message)

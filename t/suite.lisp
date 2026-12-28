@@ -115,6 +115,10 @@
   :in :ailh-llm
   :description "Request context, middleware, routing, circuit breaker, retry, access policy, and accounting tests.")
 
+(def-suite :ailh-llm-effect
+  :in :ailh-llm
+  :description "Model Effect handler lifecycle, policy, authorization, cancellation, deadline, budget, and audit tests.")
+
 (def-suite :ailh-tools
   :in :ailh
   :description "Tool call, definition, registry, and execution tests.")
@@ -138,6 +142,10 @@
 (def-suite :ailh-agent-protocol
   :in :ailh-agent
   :description "Agent runtime protocol, fake runtime conformance, transitions, event query, context hooks, tool dispatch, and lifecycle observation tests.")
+
+(def-suite :ailh-agent-effect
+  :in :ailh-agent
+  :description "Agent Loop Model Effect routing, policy/authorization fail-closed, timeout/cancellation, and no-bypass boundary tests.")
 
 (def-suite :ailh-session
   :in :ailh

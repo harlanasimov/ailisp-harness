@@ -67,7 +67,8 @@
                  (:file "m31-tests")
                  (:file "m25-ecosystem-tests")
                  (:file "rfc0006-contract-tests")
-                 (:file "gateway-policy-resilience-tests")))
+                 (:file "gateway-policy-resilience-tests")
+                 (:file "model-effect-tests")))
    (:module "content"
     :pathname "content"
     :serial t
@@ -104,6 +105,7 @@
                  (:file "agent-tests")
                  (:file "agent-event-tests")
                  (:file "agent-protocol-tests")
+                 (:file "model-effect-boundary-tests")
                  (:file "runtime-contracts-tests")
                  (:module "lifecycle"
                   :pathname "lifecycle"

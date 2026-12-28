@@ -29,7 +29,7 @@
             do (write-char character output)))))
 
 (defun m20-context-with-provider (provider)
-  (let ((context (make-context)))
+  (let ((context (make-effect-context)))
     (install-provider-registry
      context
      (make-provider-registry :providers (list provider)))
@@ -105,7 +105,7 @@
     (let* ((workspace (merge-pathnames "workspace/" directory))
            (outside (merge-pathnames "outside/" directory))
            (additional (merge-pathnames "additional/" directory))
-           (context (make-context))
+           (context (make-effect-context))
            (runtime nil))
       (ensure-directories-exist workspace)
       (ensure-directories-exist outside)
@@ -315,7 +315,7 @@
     (let* ((workspace (merge-pathnames "workspace/" directory))
            (outside (merge-pathnames "outside/" directory))
            (subdir (merge-pathnames "sub/" workspace))
-           (context (make-context))
+           (context (make-effect-context))
            (runtime nil))
       (ensure-directories-exist workspace)
       (ensure-directories-exist outside)
@@ -487,7 +487,7 @@
            (progn
              (setf runtime
                    (m20-make-runtime
-                    (make-context) workspace
+                    (make-effect-context) workspace
                     :web-config web-config
                     :allow-network-p t
                     :web-transport transport
@@ -543,7 +543,7 @@
                (is (not (search "Second title" search-result)))
                (is (equal '(("AAPL" 1)) (reverse search-calls))))
              ;; Sandbox network denial (runtime allow-network-p NIL).
-             (let* ((no-network-context (make-context))
+             (let* ((no-network-context (make-effect-context))
                     (no-network-config
                       (make-runtime-config
                        :id "m20-no-network"
@@ -567,7 +567,7 @@
              ;; Disabled web tools.
              (setf runtime-disabled
                    (m20-make-runtime
-                    (make-context) workspace
+                    (make-effect-context) workspace
                     :web-config (make-web-config :enabled-p nil)
                     :allow-network-p t
                     :web-transport transport))
@@ -576,7 +576,7 @@
                          :web_fetch '(:url "https://example.test/ok")))
              ;; No search backend configured.
              (let ((plain-runtime
-                     (m20-make-runtime (make-context) workspace
+                     (m20-make-runtime (make-effect-context) workspace
                                        :web-config
                                        (make-web-config
                                         :enabled-p t
@@ -762,7 +762,7 @@
            (progn
              (setf runtime
                    (m20-make-runtime
-                    (make-context) workspace
+                    (make-effect-context) workspace
                     :web-config
                     (make-web-config
                      :enabled-p t
@@ -959,7 +959,7 @@
            (ailh-platform:with-runtime-adapter (adapter)
              (setf tavily-runtime
                    (m20-make-runtime
-                    (make-context) workspace
+                    (make-effect-context) workspace
                     :allow-network-p t
                     :web-config
                     (make-web-config
@@ -970,7 +970,7 @@
                     :web-transport transport))
              (setf brave-runtime
                    (m20-make-runtime
-                    (make-context) workspace
+                    (make-effect-context) workspace
                     :allow-network-p t
                     :web-config
                     (make-web-config
@@ -1102,7 +1102,7 @@
              (let* ((runtime
                       (setf runtime
                             (m20-make-runtime
-                             (make-context) workspace
+                             (make-effect-context) workspace
                              :allow-network-p t
                              :web-config
                              (make-web-config
@@ -1474,7 +1474,7 @@
 (test m20-builtin-tool-filters-and-defaults
   (session-with-temp-dir (directory)
     (let* ((workspace (merge-pathnames "workspace/" directory))
-           (context (make-context))
+           (context (make-effect-context))
            (runtime nil))
       (ensure-directories-exist workspace)
       (unwind-protect

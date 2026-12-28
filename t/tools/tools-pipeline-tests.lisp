@@ -1300,7 +1300,7 @@
   (let ((platform (default-native-platform)))
     (when (platform-threading-supported-p platform)
       (with-platform (platform)
-        (let* ((kernel (make-kernel))
+        (let* ((kernel (ensure-model-effect-handlers-for-kernel (make-kernel)))
                (context (make-context :parent (kernel-context kernel)))
                (definition (pipeline-echo-definition
                             :id :fiber-echo

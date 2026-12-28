@@ -98,10 +98,11 @@ Status legend:
 | RFC requirement | Current implementation | Status / remaining work |
 | --- | --- | --- |
 | Telemetry, metrics, request traces, cost model | Gateway spans/metrics, stream metrics, usage-source accounting, pricing lookup, and cost computation exist; token usage preserves cached/reasoning/audio/image fields and marks estimated usage, cost records include prompt/completion/cached tokens and estimated flag, and retry diagnostics/access-policy error paths redact sensitive values (`redact-sensitive-text`/`redact-sensitive-data`). | Aligned |
-| Model lifecycle events and Effect boundary | `:model/complete`/`:model/stream-open` Effect handlers and model event/usage persistence wiring remain the next M37A task; existing gateway emits telemetry and diagnostics. | Deferred (Model Effect boundary task) |
+| Model Effect boundary | `ailh-llm` defines `:model/complete` and `:model/stream-open` Effect classes/handlers owned by `:core/model-gateway`; plugin activation registers handlers on the Kernel Effect pipeline and stop/unload unregisters them. Handlers resolve the gateway per executing context, enforce Effect policy/authorization/cancellation/deadline and Effect budget, enforce provider access policy, propagate request context/deadline/cancellation into gateway calls, map outcomes to structured conditions, and record Effect audit metadata. Agent Runtime and MCP sampling submit model Effects instead of calling the gateway directly. Tests cover handler lifecycle, fail-closed policy/authorization, timeout/cancellation aborts, and no-bypass guards. | Aligned |
+| Model lifecycle event/usage persistence | Existing gateway emits telemetry/diagnostics and Effect audit records; durable `:model/request-*`/`:model/stream-*` event and usage/cost persistence wiring remains pending. | Partial |
 | Configuration schema and validation | Provider/model-capability/model-route config domains are registered and validated; capability schema now includes structured output, input/output modalities, modality support maps, and sampling parameters; credentials remain references. | Aligned |
-| Offline deterministic contract tests | `t/llm/rfc0006-contract-tests.lisp` (`:ailh-llm-contract`) covers message IR, content block metadata, model request/response/usage, stream events/envelope/interface, typed errors/categories/status mapping, retry policy, capability negotiation validation, gateway capability rejection, provider introspection, and routing fallback preservation. `t/llm/gateway-policy-resilience-tests.lisp` (`:ailh-llm-resilience`) covers request-context propagation, deterministic middleware order, router strategies/aliases/constraints, circuit breaker/half-open recovery, fallback without capability downgrade, timeout/cancellation/budget, idempotency/uncertain execution, access policy, redaction, and cost/accounting using fake providers only. Existing provider/recorded/fake tests cover adapters and replay. | Aligned |
-| RFC acceptance criteria | Message/request/response/stream/error/capability, request context/middleware/router/circuit-breaker/access-policy, redaction, and accounting tests pass offline without real network; provider adapters remain isolated. Multimodal conversion metadata/media-fetch limits and the Model Effect boundary remain M37A follow-ups. | Partial |
+| Offline deterministic contract tests | `t/llm/rfc0006-contract-tests.lisp` (`:ailh-llm-contract`) covers message IR, content block metadata, model request/response/usage, stream events/envelope/interface, typed errors/categories/status mapping, retry policy, capability negotiation validation, gateway capability rejection, provider introspection, and routing fallback preservation. `t/llm/gateway-policy-resilience-tests.lisp` (`:ailh-llm-resilience`) covers request-context propagation, deterministic middleware order, router strategies/aliases/constraints, circuit breaker/half-open recovery, fallback without capability downgrade, timeout/cancellation/budget, idempotency/uncertain execution, access policy, redaction, and cost/accounting using fake providers only. `t/llm/model-effect-tests.lisp` (`:ailh-llm-effect`) covers Model Effect handler registration/unregistration/cleanup, policy/authorization fail-closed behavior, budget, deadline, cancellation, audit, and streaming; `t/agent/model-effect-boundary-tests.lisp` (`:ailh-agent-effect`) covers Agent Loop Effect routing, policy/authorization denial, timeout/cancellation aborts, and static no-bypass guards. Existing provider/recorded/fake tests cover adapters and replay. | Aligned |
+| RFC acceptance criteria | Message/request/response/stream/error/capability, request context/middleware/router/circuit-breaker/access-policy, Model Effect boundary, redaction, and accounting tests pass offline without real network; provider adapters remain isolated. Multimodal conversion metadata/media-fetch limits and durable model lifecycle event/usage persistence remain M37A follow-ups. | Partial |
 
 ## 9. Verification
 
@@ -118,14 +119,15 @@ sbcl --noinform --non-interactive \
 
 The full quality gate is `./scripts/check.sh`; the focused gateway tests are
 `t/llm/rfc0006-contract-tests.lisp`,
-`t/llm/gateway-policy-resilience-tests.lisp`, `t/llm/llm-model-tests.lisp`,
+`t/llm/gateway-policy-resilience-tests.lisp`,
+`t/llm/model-effect-tests.lisp`, `t/llm/llm-model-tests.lisp`,
 `t/llm/llm-stream-tests.lisp`, `t/llm/llm-retry-tests.lisp`,
-`t/llm/providers-tests.lisp`, and `t/llm/m25-ecosystem-tests.lisp`.
+`t/llm/providers-tests.lisp`, `t/llm/m25-ecosystem-tests.lisp`, and
+`t/agent/model-effect-boundary-tests.lisp`.
 
 ## 10. Remaining M37A work from this matrix
 
-1. Model Effect boundary (`:model/complete`, `:model/stream-open`) and model
-   event/usage/cost persistence wiring.
+1. Model lifecycle event/usage/cost persistence wiring.
 2. Multimodal conversion metadata recording, per-modality media-fetch/size
    limits, standalone `model-spec` registry, and tri-state capability flags.
 3. Provider adapter contract expansion (recorded/live-gated provider plugin

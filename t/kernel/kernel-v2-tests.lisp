@@ -944,7 +944,7 @@
                   :model "test-model"
                   :scope 42)))
   (let* ((scope (make-scope :name :orchestrator))
-         (context (make-context))
+         (context (make-effect-context))
          (provider (make-fake-provider :id :fake :responses (list "done"))))
     (install-provider-registry
      context

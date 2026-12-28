@@ -107,9 +107,14 @@
                 #:llm-cancellation-requested-p #:make-assistant-stream-accumulator
                 #:assistant-stream-accumulate #:assistant-stream-accumulator-response
                 #:llm-stream-cancelled #:llm-stream-cancelled-reason
-                #:complete-once-with-context #:stream-once-with-context #:retry-policy
+                #:+model-complete-effect-type+ #:+model-stream-open-effect-type+
+                #:make-model-complete-effect #:make-model-stream-open-effect
+                #:submit-model-complete-effect #:submit-model-stream-open-effect
+                #:context-model-effect-pipeline #:model-effect-error #:model-request-cancelled
+                #:retry-policy
                 #:make-retry-policy #:retry-policy-max-attempts #:retry-policy-delay
-                #:retryable-error-p #:provider-error #:make-provider-error
+                #:retryable-error-p #:provider-error #:provider-error-message
+                #:make-provider-error
                 #:provider-rate-limit-error #:provider-rate-limit-error-retry-after
                 #:make-message)
   (:import-from #:ailh-persistence

@@ -298,13 +298,7 @@
 (defun %call-model-stream (state request attempt)
   (let* ((agent (agent-run-state-agent state))
          (provider-id (agent-provider-id agent))
-         (token (agent-run-state-cancellation-token state))
-         (stream (stream-once-with-context
-                  (agent-context agent)
-                  provider-id
-                  request
-                  :timeout (agent-timeout agent)
-                  :cancellation-token token))
+         (stream (%submit-agent-model-stream-open state request attempt))
          (accumulator (make-assistant-stream-accumulator)))
     (unwind-protect
          (handler-case
@@ -348,12 +342,7 @@
      (lambda ()
        (if (agent-streaming-p agent)
            (%call-model-stream state request attempt)
-           (let ((response (complete-once-with-context
-                            (agent-context agent)
-                            (agent-provider-id agent)
-                            request
-                            :timeout (agent-timeout agent)
-                            :cancellation-token token)))
+           (let ((response (%submit-agent-model-complete state request attempt)))
              (%emit-completion-stream-summary state response attempt)
              (%signal-if-cancelled state)
              response)))

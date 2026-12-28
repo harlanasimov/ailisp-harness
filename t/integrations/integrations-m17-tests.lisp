@@ -785,7 +785,7 @@
                                                          :name :MCP__MOCK__BIG
                                                          :arguments '())))
                                        "done")))
-           (context (make-context))
+           (context (make-effect-context))
            (meter (make-token-meter
                    :model "mock-model"
                    :budget (make-context-budget :context-window 100000)))
