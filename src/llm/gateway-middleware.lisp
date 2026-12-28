@@ -75,12 +75,103 @@ execute tools."))
              :message "Model request deadline expired before dispatch.")))
   (funcall next request))
 
+(defclass access-policy-middleware (model-middleware)
+  ((policy :initarg :policy :initform nil :reader access-policy-middleware-policy))
+  (:documentation "Enforces provider access policy rules against model requests."))
+
+(defun make-provider-access-policy-middleware (&key policy (priority 20))
+  "Create model gateway middleware enforcing a PROVIDER-ACCESS-POLICY."
+  (when (and policy (not (typep policy 'provider-access-policy)))
+    (error 'model-gateway-error
+           :reason "Access policy middleware :POLICY must be NIL or a PROVIDER-ACCESS-POLICY."
+           :code :invalid-access-policy))
+  (make-instance 'access-policy-middleware
+                 :name :access-policy
+                 :priority priority
+                 :policy policy))
+
+(defun make-access-policy-middleware (&key policy (priority 20))
+  "Alias constructor for access-policy middleware."
+  (make-provider-access-policy-middleware :policy policy :priority priority))
+
+(defun %middleware-find-provider (gateway provider-id)
+  (let* ((registry (or (model-gateway-provider-registry gateway)
+                       (let ((context (model-gateway-context gateway)))
+                         (and context (context-provider-registry context))))))
+    (and registry provider-id
+         (handler-case (provider-registry-find registry provider-id)
+           (error () nil)))))
+
+(defmethod process-model-request ((middleware access-policy-middleware)
+                                  gateway request context next)
+  (let* ((policy (or (access-policy-middleware-policy middleware)
+                     (model-gateway-access-policy gateway)))
+         (provider-id (request-context-provider-id context))
+         (provider (%middleware-find-provider gateway provider-id)))
+    (when (and policy
+               (not (and provider (typep provider 'routing-provider))))
+      (handler-case
+          (progn
+            (enforce-provider-access-policy policy request
+                                            :provider provider
+                                            :provider-id provider-id
+                                            :model (completion-request-model request))
+            (setf (request-context-access-policy-decision context)
+                  (list :decision :allowed
+                        :provider-id provider-id
+                        :model (completion-request-model request))))
+        (provider-access-denied (condition)
+          (setf (request-context-access-policy-decision context)
+                (list :decision :denied
+                      :provider-id provider-id
+                      :model (completion-request-model request)
+                      :rule (provider-access-denied-rule condition)
+                      :code (provider-error-code condition)))
+          (error condition))
+        (model-request-budget-error (condition)
+          (setf (request-context-access-policy-decision context)
+                (list :decision :denied
+                      :provider-id provider-id
+                      :model (completion-request-model request)
+                      :rule :max-token-budget
+                      :code (model-request-budget-error-kind condition)))
+          (error condition))))
+    (unless (request-context-estimated-input-tokens context)
+      (setf (request-context-estimated-input-tokens context)
+            (estimate-request-input-tokens request))))
+  (funcall next request))
+
+(defclass token-estimate-middleware (model-middleware)
+  ()
+  (:documentation "Records deterministic prompt/output token estimates on request context metadata."))
+
+(defun make-token-estimate-middleware (&key (priority 30))
+  "Create model gateway middleware estimating request tokens."
+  (make-instance 'token-estimate-middleware
+                 :name :token-estimate
+                 :priority priority))
+
+(defmethod process-model-request ((middleware token-estimate-middleware)
+                                  gateway request context next)
+  (declare (ignore middleware gateway))
+  (let* ((input (estimate-request-input-tokens request))
+         (max-output (or (completion-request-max-tokens request)
+                         (getf (completion-request-limits request) :max-output-tokens)))
+         (output (or max-output 0)))
+    (setf (request-context-estimated-input-tokens context) input
+          (request-context-metadata context)
+          (append (list :token-estimate (list :input-tokens input
+                                              :max-output-tokens max-output
+                                              :total-estimate (+ input output)))
+                  (request-context-metadata context))))
+  (funcall next request))
+
 (defclass budget-middleware (model-middleware)
   ()
   (:documentation "Rejects requests exceeding configured prompt/cumulative token budgets."))
 
-(defun make-budget-middleware (&key (priority 20))
-  "Create model gateway middleware enforcing a token/cost budget."
+(defun make-budget-middleware (&key (priority 40))
+  "Create a model gateway middleware enforcing a token/cost budget."
   (make-instance 'budget-middleware
                  :name :budget
                  :priority priority))
@@ -92,7 +183,8 @@ execute tools."))
         (prompt-limit (model-gateway-max-prompt-tokens gateway))
         (total-limit (model-gateway-max-total-tokens gateway)))
     (when prompt-limit
-      (let ((estimate (estimate-request-input-tokens request)))
+      (let ((estimate (or (request-context-estimated-input-tokens context)
+                          (estimate-request-input-tokens request))))
         (when (> estimate prompt-limit)
           (error 'model-request-budget-error
                  :provider-id provider-id
@@ -121,8 +213,8 @@ execute tools."))
   ()
   (:documentation "Annotates request context metadata with correlation attributes."))
 
-(defun make-telemetry-middleware (&key (priority 30))
-  "Create model gateway middleware recording telemetry."
+(defun make-telemetry-middleware (&key (priority 50))
+  "Create a model gateway middleware recording telemetry."
   (make-instance 'telemetry-middleware
                  :name :telemetry
                  :priority priority))
@@ -133,13 +225,23 @@ execute tools."))
   (setf (request-context-metadata context)
         (append (list :gateway.trace-id (request-context-trace-id context)
                       :gateway.span-id (request-context-span-id context)
-                      :gateway.correlation-id (request-context-correlation-id context))
+                      :gateway.correlation-id (request-context-correlation-id context)
+                      :gateway.request-id (request-context-id context)
+                      :gateway.agent-id (request-context-agent-id context)
+                      :gateway.run-id (request-context-run-id context)
+                      :gateway.task-id (request-context-task-id context)
+                      :gateway.runtime-id (request-context-runtime-id context))
                 (request-context-metadata context)))
   (funcall next request))
 
 (defun default-model-middleware ()
-  "Return the default middleware chain in deterministic order."
+  "Return the default middleware chain in deterministic priority order.
+
+The chain runs request validation, access policy, token estimation, budget
+enforcement, and telemetry annotation in that order."
   (list (make-request-validation-middleware)
+        (make-provider-access-policy-middleware)
+        (make-token-estimate-middleware)
         (make-budget-middleware)
         (make-telemetry-middleware)))
 
@@ -181,7 +283,9 @@ execute tools."))
 (defun make-model-gateway (&key (name "model-gateway")
                                 context provider-registry middleware configuration
                                 pricing telemetry-collector default-retry-policy
-                                default-timeout max-prompt-tokens max-total-tokens)
+                                default-timeout max-prompt-tokens max-total-tokens
+                                router access-policy provider-access-policy
+                                health-registry circuit-breaker model-aliases)
   "Create a validated MODEL-GATEWAY."
   (unless (%gateway-id-string-p name)
     (error 'model-gateway-error
@@ -208,6 +312,30 @@ execute tools."))
     (error 'model-gateway-error
            :reason "Gateway :TELEMETRY-COLLECTOR must be NIL or a TELEMETRY-COLLECTOR."
            :code :invalid-gateway-config))
+  (when (and router (not (typep router 'model-router)))
+    (error 'model-gateway-error
+           :reason "Gateway :ROUTER must be NIL or a MODEL-ROUTER."
+           :code :invalid-gateway-config))
+  (let ((effective-policy (or access-policy provider-access-policy)))
+    (when (and effective-policy (not (typep effective-policy 'provider-access-policy)))
+      (error 'model-gateway-error
+             :reason "Gateway :ACCESS-POLICY must be NIL or a PROVIDER-ACCESS-POLICY."
+             :code :invalid-gateway-config)))
+  (when (and health-registry (not (typep health-registry 'provider-health-registry)))
+    (error 'model-gateway-error
+           :reason "Gateway :HEALTH-REGISTRY must be NIL or a PROVIDER-HEALTH-REGISTRY."
+           :code :invalid-gateway-config))
+  (when (and circuit-breaker
+             (not (or (typep circuit-breaker 'provider-health-registry)
+                      (listp circuit-breaker))))
+    (error 'model-gateway-error
+           :reason "Gateway :CIRCUIT-BREAKER must be NIL, a PROVIDER-HEALTH-REGISTRY, or a plist."
+           :code :invalid-gateway-config))
+  (when (and model-aliases
+             (not (and (listp model-aliases) (evenp (length model-aliases)))))
+    (error 'model-gateway-error
+           :reason "Gateway :MODEL-ALIASES must be NIL or a plist/alist."
+           :code :invalid-gateway-config))
   (when (and pricing
              (not (or (typep pricing 'model-pricing)
                       (functionp pricing)
@@ -227,20 +355,38 @@ execute tools."))
     (error 'model-gateway-error
            :reason "Gateway :PRICING must be NIL, a MODEL-PRICING, a function, a pricing plist, or an alist."
            :code :invalid-gateway-config))
-  (make-instance 'model-gateway
-                 :name name
-                 :context context
-                 :provider-registry provider-registry
-                 :middleware (%normalize-gateway-middleware middleware)
-                 :configuration (copy-tree configuration)
-                 :pricing pricing
-                 :telemetry-collector telemetry-collector
-                 :default-retry-policy default-retry-policy
-                 :default-timeout default-timeout
-                 :max-prompt-tokens (%positive-optional-integer
-                                     max-prompt-tokens "Gateway max-prompt-tokens")
-                 :max-total-tokens (%positive-optional-integer
-                                    max-total-tokens "Gateway max-total-tokens")))
+  (let* ((effective-health
+           (or health-registry
+               (cond
+                 ((null circuit-breaker) nil)
+                 ((typep circuit-breaker 'provider-health-registry) circuit-breaker)
+                 ((listp circuit-breaker)
+                  (apply #'make-provider-health-registry circuit-breaker)))))
+         (gateway
+           (make-instance 'model-gateway
+                          :name name
+                          :context context
+                          :provider-registry provider-registry
+                          :middleware (%normalize-gateway-middleware middleware)
+                          :configuration (copy-tree configuration)
+                          :pricing pricing
+                          :telemetry-collector telemetry-collector
+                          :default-retry-policy default-retry-policy
+                          :default-timeout default-timeout
+                          :max-prompt-tokens (%positive-optional-integer
+                                              max-prompt-tokens "Gateway max-prompt-tokens")
+                          :max-total-tokens (%positive-optional-integer
+                                             max-total-tokens "Gateway max-total-tokens")
+                          :router router
+                          :access-policy (or access-policy provider-access-policy)
+                          :health-registry effective-health
+                          :model-aliases (copy-tree model-aliases))))
+    (when router
+      (when (and effective-health (null (router-health-registry router)))
+        (setf (slot-value router 'health-registry) effective-health))
+      (when (and provider-registry (null (router-model-registry router)))
+        (setf (slot-value router 'model-registry) provider-registry)))
+    gateway))
 
 (defgeneric model-gateway-for-context (gateway context provider-registry)
   (:documentation "Return a model gateway bound to CONTEXT and PROVIDER-REGISTRY.
@@ -262,4 +408,8 @@ implementations may specialize this generic to preserve their behavior."))
    :default-retry-policy (model-gateway-default-retry-policy gateway)
    :default-timeout (model-gateway-default-timeout gateway)
    :max-prompt-tokens (model-gateway-max-prompt-tokens gateway)
-   :max-total-tokens (model-gateway-max-total-tokens gateway)))
+   :max-total-tokens (model-gateway-max-total-tokens gateway)
+   :router (model-gateway-router gateway)
+   :access-policy (model-gateway-access-policy gateway)
+   :health-registry (model-gateway-health-registry gateway)
+   :model-aliases (model-gateway-model-aliases gateway)))

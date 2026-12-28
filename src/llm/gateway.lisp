@@ -440,6 +440,7 @@ LLM-PROVIDER. Returns true when valid or signals MODEL-CAPABILITY-ERROR."))
                                       operation timeout cancellation-token context)
   (when (eq operation :complete)
     (%check-model-request-cancelled context cancellation-token))
+  (setf (request-context-execution-status context) :dispatched)
   (let* ((parent (request-context-telemetry-context context))
          (attributes (%gateway-octet-pairs
                       (list :provider-id provider-id
@@ -448,27 +449,36 @@ LLM-PROVIDER. Returns true when valid or signals MODEL-CAPABILITY-ERROR."))
                             :request-id (request-context-id context)
                             :trace.id (request-context-trace-id context)
                             :correlation.id (request-context-correlation-id context)))))
-    (call-with-telemetry-span
-     (format nil "model.attempt.~A" (string-downcase (symbol-name operation)))
-     :model
-     (lambda ()
-       (%call-provider-operation-once
-        provider-id
-        (lambda ()
-          (let ((result
-                  (ecase operation
-                    (:complete (provider-complete provider request))
-                    (:stream (provider-stream provider request)))))
-            (%gateway-validate-response provider-id operation result)
-            (when (eq operation :complete)
-              (%check-model-request-cancelled context cancellation-token))
-            (if (eq operation :stream)
-                (%wrap-stream-guards result timeout provider-id cancellation-token)
-                result)))
-        timeout))
-     :attributes attributes
-     :context parent
-     :collector (%gateway-collector gateway))))
+    (handler-case
+        (let ((result
+                (call-with-telemetry-span
+                 (format nil "model.attempt.~A" (string-downcase (symbol-name operation)))
+                 :model
+                 (lambda ()
+                   (%call-provider-operation-once
+                    provider-id
+                    (lambda ()
+                      (let ((result
+                              (ecase operation
+                                (:complete (provider-complete provider request))
+                                (:stream (provider-stream provider request)))))
+                        (%gateway-validate-response provider-id operation result)
+                        (when (eq operation :complete)
+                          (%check-model-request-cancelled context cancellation-token))
+                        (if (eq operation :stream)
+                            (%wrap-stream-guards result timeout provider-id cancellation-token)
+                            result)))
+                    timeout))
+                 :attributes attributes
+                 :context parent
+                 :collector (%gateway-collector gateway))))
+          (gateway-clear-uncertain-execution context)
+          (setf (request-context-execution-status context)
+                (if (eq operation :stream) :streaming :completed))
+          result)
+      (provider-error (condition)
+        (gateway-mark-uncertain-execution context condition)
+        (error condition)))))
 
 (defun %gateway-invoke-direct-provider (gateway provider request context
                                        operation timeout cancellation-token)
@@ -477,10 +487,13 @@ LLM-PROVIDER. Returns true when valid or signals MODEL-CAPABILITY-ERROR."))
          (model (completion-request-model request)))
     (handler-case
         (progn
+          (gateway-health-allow-request-p gateway provider-id model)
+          (gateway-enforce-access-policy gateway request context provider provider-id model)
           (%validate-request-capability provider provider-id model request operation)
           (let ((result (%gateway-invoke-provider-once
                          gateway provider provider-id request operation
                          timeout cancellation-token context)))
+            (gateway-health-record-success gateway provider-id model)
             (setf (request-context-selected-provider context) provider-id
                   (request-context-selected-model context)
                   (or (and (typep result 'completion-response)
@@ -496,6 +509,7 @@ LLM-PROVIDER. Returns true when valid or signals MODEL-CAPABILITY-ERROR."))
                    :reason :ok))
             result))
       (provider-error (condition)
+        (gateway-health-record-failure gateway provider-id model condition)
         (%gateway-record-attempt
          gateway context
          (append (list :attempt-index attempt-index
@@ -578,6 +592,11 @@ LLM-PROVIDER. Returns true when valid or signals MODEL-CAPABILITY-ERROR."))
                          :reason :ineligible)))
                     (handler-case
                         (progn
+                          (gateway-health-allow-request-p
+                           gateway target-pid effective-model)
+                          (gateway-enforce-access-policy
+                           gateway target-request context target-provider
+                           target-pid effective-model)
                           (%validate-request-capability
                            target-provider target-pid effective-model
                            target-request operation)
@@ -585,6 +604,8 @@ LLM-PROVIDER. Returns true when valid or signals MODEL-CAPABILITY-ERROR."))
                                          gateway target-provider target-pid
                                          target-request operation timeout
                                          cancellation-token context)))
+                            (gateway-health-record-success
+                             gateway target-pid effective-model)
                             (setf (request-context-selected-provider context) target-pid
                                   (request-context-selected-model context) effective-model)
                             (record (%routing-attempt-record
@@ -605,6 +626,8 @@ LLM-PROVIDER. Returns true when valid or signals MODEL-CAPABILITY-ERROR."))
                             (return-from %gateway-invoke-route
                               (error condition)))))))
             (provider-error (condition)
+              (gateway-health-record-failure
+               gateway target-pid target-model condition)
               (setf last-error condition)
               (record (%routing-attempt-record
                        attempt-number target target-pid target-model :error
@@ -700,6 +723,9 @@ LLM-PROVIDER. Returns true when valid or signals MODEL-CAPABILITY-ERROR."))
              #'invoke
              :policy retry-policy
              :sleep-function #'checked-sleep
+             :retry-allowed-function
+             (lambda (condition)
+               (gateway-retry-allowed-p gateway provider context condition))
              :on-retry
              (lambda (condition attempt delay)
                (incf (request-context-retry-count context))
@@ -741,6 +767,9 @@ LLM-PROVIDER. Returns true when valid or signals MODEL-CAPABILITY-ERROR."))
       (setf (request-context-usage context) usage
             (request-context-usage-source context) usage-source
             (request-context-cost context) cost
+            (request-context-execution-status context)
+            (if (request-context-uncertain-execution-p context)
+                :uncertain :completed)
             (request-context-finish-reason context)
             (completion-response-finish-reason response)
             (request-context-duration-seconds context)
@@ -788,6 +817,9 @@ LLM-PROVIDER. Returns true when valid or signals MODEL-CAPABILITY-ERROR."))
       (values usage usage-source cost))))
 
 (defun %gateway-record-failure (gateway context condition &key operation)
+  (unless (request-context-uncertain-execution-p context)
+    (setf (request-context-execution-status context)
+          (if (typep condition 'model-request-cancelled) :cancelled :failed)))
   (setf (request-context-error context)
         (prin1-to-string (type-of condition))
         (request-context-duration-seconds context)
@@ -818,16 +850,33 @@ LLM-PROVIDER. Returns true when valid or signals MODEL-CAPABILITY-ERROR."))
                                  cancellation-token deadline stream-p policy
                                  kernel-context)
   (declare (ignore gateway))
-  (let ((context (or request-context
-                     (make-model-request-context
-                      :provider-id provider-id
-                      :selected-provider (provider-id provider)
-                      :selected-model (completion-request-model request)
-                      :cancellation-token cancellation-token
-                      :kernel-context kernel-context
-                      :deadline deadline
-                      :stream-p stream-p
-                      :metadata (when policy (list :policy policy))))))
+  (let* ((hints (request-context-hints-from-request request))
+         (effective-deadline
+           (or deadline
+               (let ((timeout (getf hints :timeout)))
+                 (and timeout (make-platform-deadline timeout)))))
+         (context (or request-context
+                      (make-model-request-context
+                       :request-id (getf hints :request-id)
+                       :trace-id (getf hints :trace-id)
+                       :span-id (getf hints :span-id)
+                       :parent-span-id (getf hints :parent-span-id)
+                       :correlation-id (getf hints :correlation-id)
+                       :agent-id (getf hints :agent-id)
+                       :run-id (getf hints :run-id)
+                       :task-id (getf hints :task-id)
+                       :runtime-id (getf hints :runtime-id)
+                       :session-id (getf hints :session-id)
+                       :idempotency-key (getf hints :idempotency-key)
+                       :provider-id provider-id
+                       :selected-provider (provider-id provider)
+                       :selected-model (completion-request-model request)
+                       :cancellation-token cancellation-token
+                       :kernel-context kernel-context
+                       :deadline effective-deadline
+                       :stream-p stream-p
+                       :metadata (when policy (list :policy policy))))))
+    (%apply-request-context-hints context request)
     (when request-context
       (setf (request-context-provider-id context) provider-id
             (request-context-selected-provider context) (provider-id provider)

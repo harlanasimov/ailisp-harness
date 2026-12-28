@@ -248,7 +248,10 @@ when `XDG_DATA_HOME` is set); only active `:plugins` rows are loaded.
   `:core/observability` accepts `:service-name`, `:provenance-enabled`,
   `:cost-enabled`, and `:otlp-endpoint`; `:core/skills` accepts
   `:skill-directories`, `:layer-name`, and `:priority`; `:core/model-gateway`
-  accepts `:name`, token/timeout limits, and boolean middleware toggles;
+  accepts `:name`, token/timeout limits, and boolean middleware toggles
+  (`:request-validation`, `:access-policy-middleware`,
+  `:token-estimate-middleware`, `:budget-middleware`,
+  `:telemetry-middleware`);
   `:provider/deepseek` and `:provider/openai-compatible` accept provider
   connection/model/credential-environment keys (never raw secrets) plus
   `:model-capabilities` when overriding model capabilities (capability entries

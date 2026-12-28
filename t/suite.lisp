@@ -111,6 +111,10 @@
   :in :ailh-llm
   :description "Block streaming protocol, accumulators, cancellation, fault, and replay tests.")
 
+(def-suite :ailh-llm-resilience
+  :in :ailh-llm
+  :description "Request context, middleware, routing, circuit breaker, retry, access policy, and accounting tests.")
+
 (def-suite :ailh-tools
   :in :ailh
   :description "Tool call, definition, registry, and execution tests.")

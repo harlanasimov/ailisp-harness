@@ -461,6 +461,13 @@ never send undocumented capability flags on the wire."))
   (declare (ignore provider))
   :healthy)
 
+(defgeneric provider-supports-idempotency-p (provider)
+  (:documentation "Return true when PROVIDER supports caller-supplied idempotency keys."))
+
+(defmethod provider-supports-idempotency-p ((provider llm-provider))
+  (declare (ignore provider))
+  nil)
+
 (defmethod provider-model-capability ((provider llm-provider) model)
   (check-type model string)
   (find model (provider-model-capabilities provider)

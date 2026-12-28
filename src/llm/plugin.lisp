@@ -12,6 +12,10 @@
   (let ((middleware '()))
     (when (plugin-config-value plugin :request-validation)
       (push (make-request-validation-middleware) middleware))
+    (when (plugin-config-value plugin :access-policy-middleware)
+      (push (make-provider-access-policy-middleware) middleware))
+    (when (plugin-config-value plugin :token-estimate-middleware)
+      (push (make-token-estimate-middleware) middleware))
     (when (plugin-config-value plugin :budget-middleware)
       (push (make-budget-middleware) middleware))
     (when (plugin-config-value plugin :telemetry-middleware)
@@ -49,6 +53,12 @@ context, and owns cleanup/health/diagnostics."))
         (make-config-spec :request-validation
                           :type '(member t nil)
                           :default t)
+        (make-config-spec :access-policy-middleware
+                          :type '(member t nil)
+                          :default t)
+        (make-config-spec :token-estimate-middleware
+                          :type '(member t nil)
+                          :default t)
         (make-config-spec :budget-middleware
                           :type '(member t nil)
                           :default t)
@@ -64,6 +74,8 @@ context, and owns cleanup/health/diagnostics."))
           (max-total-tokens nil max-total-tokens-supplied-p)
           (default-timeout nil default-timeout-supplied-p)
           (request-validation nil request-validation-supplied-p)
+          (access-policy-middleware nil access-policy-middleware-supplied-p)
+          (token-estimate-middleware nil token-estimate-middleware-supplied-p)
           (budget-middleware nil budget-middleware-supplied-p)
           (telemetry-middleware nil telemetry-middleware-supplied-p))
   "Create the built-in core model gateway plugin."
@@ -90,6 +102,10 @@ context, and owns cleanup/health/diagnostics."))
                     (list :default-timeout default-timeout))
                   (when request-validation-supplied-p
                     (list :request-validation request-validation))
+                  (when access-policy-middleware-supplied-p
+                    (list :access-policy-middleware access-policy-middleware))
+                  (when token-estimate-middleware-supplied-p
+                    (list :token-estimate-middleware token-estimate-middleware))
                   (when budget-middleware-supplied-p
                     (list :budget-middleware budget-middleware))
                   (when telemetry-middleware-supplied-p

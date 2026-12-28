@@ -66,7 +66,8 @@
                  (:file "providers-tests")
                  (:file "m31-tests")
                  (:file "m25-ecosystem-tests")
-                 (:file "rfc0006-contract-tests")))
+                 (:file "rfc0006-contract-tests")
+                 (:file "gateway-policy-resilience-tests")))
    (:module "content"
     :pathname "content"
     :serial t

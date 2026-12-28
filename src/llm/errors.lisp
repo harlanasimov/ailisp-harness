@@ -20,6 +20,10 @@
   (declare (ignore condition))
   t)
 
+(defmethod retryable-error-p ((condition provider-circuit-open))
+  (declare (ignore condition))
+  nil)
+
 (defparameter +provider-error-kinds+
   '(:timeout :rate-limit :transient :authentication :authorization
     :invalid-request :unsupported-capability :context-overflow :context-length

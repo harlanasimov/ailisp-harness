@@ -72,6 +72,12 @@
                     (and (%gateway-stream-finish-error stream)
                          (prin1-to-string
                           (type-of (%gateway-stream-finish-error stream)))))
+                (request-context-execution-status context)
+                (cond
+                  ((eq effective-status :ok) :completed)
+                  ((eq effective-status :cancelled) :cancelled)
+                  ((request-context-uncertain-execution-p context) :uncertain)
+                  (t :failed))
                 (request-context-ended-p context) t)
           (%gateway-finish-request-span gateway context span effective-status
                                         :usage accounted

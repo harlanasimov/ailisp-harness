@@ -338,6 +338,24 @@ KIND classifies the failure, CODE is a stable provider-neutral failure code
   ()
   (:documentation "Signaled when a model request observes cooperative cancellation."))
 
+(define-condition provider-access-denied (provider-authorization-error)
+  ((rule :initarg :rule
+         :initform nil
+         :reader provider-access-denied-rule))
+  (:report (lambda (condition stream)
+             (format stream "Provider access denied~@[ by rule ~S~]: ~A"
+                     (provider-access-denied-rule condition)
+                     (provider-error-message condition))))
+  (:documentation "Signaled when provider access policy denies a request."))
+
+(define-condition provider-circuit-open (provider-unavailable-error)
+  ()
+  (:documentation "Signaled when a provider circuit breaker rejects a request."))
+
+(define-condition routing-error (model-gateway-error)
+  ()
+  (:documentation "Signaled when the model router cannot select an eligible candidate."))
+
 
 (defparameter +model-error-categories+
   '(:authentication :authorization :invalid-request :unsupported-capability

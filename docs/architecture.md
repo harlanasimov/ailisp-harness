@@ -531,7 +531,7 @@ security boundaries.
 | RFC-0008 | Plugin packaging, manifest v2, Plugin Manager APIs/implementation, and lifecycle entry points consuming RFC-0003 semantics | `ailh-kernel` manifest/plugin-manager/loader, `ailh-boot` core catalog and plugin tree, `ailh-management` plugin store; R2 manifest v2 plus Plugin Manager discover/register/resolve/initialize/activate/deactivate/stop/unload/restart/recover implementation over RFC-0003 lifecycle |
 | RFC-0004 | Service registry lifecycle/replacement and typed event dispatch/delivery semantics | `ailh-kernel` registry/event bus, `ailh-event-catalog`; R3 implements explicit service states/dependency constraints/consumer-impact replacement, event metadata/filters/async dispatch/failure isolation/authorization, lifecycle-event dispatch with registered contracts, owner-lifecycle service/event gating, handler-fiber cancellation during deactivation, and explicit in-memory delivery semantics |
 | RFC-0005 | Plugin composition, profiles, bundles, configuration precedence, lock manifests, profile switching | `ailh-boot` (composition/lock/profile switching), `ailh-config`, narrow `ailh-management`; R4 implements Bundle/Profile/Composition/Plan/Lock models, deterministic recursive bundle resolution, fixed five-tier precedence, governed resolution, life-cycle activation/deactivation, diff-based profile switching with active-execution protection and rollback, and schema-version 1 lock manifests; `ailh-services` is the runtime-config consumer and canonical profile-file facade |
-| RFC-0006 | Model gateway and provider protocol: provider-neutral message/request/response/usage/stream IR, typed errors, capability negotiation, routing/middleware/retry/fallback, provider isolation | `ailh-llm` contracts (`message`, `model-request`, `model-response`, canonical `stream-event` classes, RFC error categories, `model-capabilities`, `validate-model-request`, gateway/request context/middleware/retry/fallback and token/cost accounting); `ailh-llm-providers` DeepSeek/OpenAI-compatible adapters, credentials, HTTP/SSE transport; contract gap matrix in [RFC-0006 gap matrix](rfc-0006-gap-matrix.md); model Effect boundary, router strategies/circuit breaker, and provider access policy remain M37A follow-up |
+| RFC-0006 | Model gateway and provider protocol: provider-neutral message/request/response/usage/stream IR, typed errors, capability negotiation, routing/middleware/retry/fallback, provider isolation | `ailh-llm` contracts (`message`, `model-request`, `model-response`, canonical `stream-event` classes, RFC error categories, `model-capabilities`, `validate-model-request`, gateway/request context/middleware, router/aliases, circuit breaker, access policy, idempotency/uncertain execution, redaction, and token/cost accounting); `ailh-llm-providers` DeepSeek/OpenAI-compatible adapters, credentials, HTTP/SSE transport; contract gap matrix in [RFC-0006 gap matrix](rfc-0006-gap-matrix.md); model Effect boundary and multimodal conversion/media-fetch limits remain M37A follow-up |
 | RFC-0007 | Agent Run/Step lifecycle, Run Manager, replaceable Agent Loop boundary, limits, run events | `ailh-agent-protocol` Run/Agent Loop/Run Manager contracts; `ailh-agent-runtime` Run Manager, default Agent Loop, and `:core/run-manager`/`:core/agent-registry`/`:core/agent-loop` plugins; legacy agent systems and `:agent-manager` service removed in M37A |
 | RFC-0009 | Immutable Agent Definition/Registry, Context management/default Agent Loop, Handoff transfer; consumes RFC-0007 Run lifecycle; no mutable Agent Instance/Agent State | `ailh-agent-protocol` registry API, `ailh-agent-runtime` `define-agent`/`define-agent-policy` and handoff orchestration, `ailh-context` immutable Context Snapshot, `ailh-context-bridge` run-level context controller |
 | RFC-0010 | Session, workspace, task, and artifact domain model; Task lifecycle/state authority | `ailh-session` Session aggregate, `ailh-workspace` Workspace, `ailh-task` Task, `ailh-content` Artifact/`:artifact-service`, `ailh-persistence` stores; `ailh-orchestration` and `ailh-workflow` consume `ailh-task` |
@@ -840,12 +840,14 @@ Implementation status: M37 implements RFC-0007/0009/0010 (`ailh-agent-runtime`,
 `:core/run-manager`, RFC-0009 Agent Definition registry API/DSL and Context
 Snapshot, `ailh-workspace`, `ailh-task`, and `:artifact-service` plus RFC
 runtime/domain event contracts). RFC-0006 message/request/response/stream/error/
-capability contract alignment is complete with focused contract tests and the
-[RFC-0006 gap matrix](rfc-0006-gap-matrix.md); the `:model/complete`/
-`:model/stream-open` Effect boundary, router strategies/circuit breaker, and
-provider access policy remain pending, and the remaining Phase 2 contracts
-(execution/isolation, persistence/recovery, workflow/tool/skill adaptation) are
-tracked in [Roadmap](roadmap.md) M37–M48.
+capability alignment plus request context, deterministic middleware, model
+router/aliases, health/circuit breaker, bounded idempotent retry/fallback,
+provider access policy, redaction, and token/cost accounting are complete with
+focused contract tests and the [RFC-0006 gap matrix](rfc-0006-gap-matrix.md);
+the `:model/complete`/`:model/stream-open` Effect boundary and multimodal
+conversion metadata/media-fetch limits remain pending, and the remaining Phase
+2 contracts (execution/isolation, persistence/recovery, workflow/tool/skill
+adaptation) are tracked in [Roadmap](roadmap.md) M37–M48.
 
 ### Kernel execution model (R1)
 
@@ -988,9 +990,23 @@ the default scheduling/cancellation implementation:
 
 `ailh-llm` owns provider-neutral message IR, content blocks, request/response
 validation, stream events, tool-call normalization, provider capability
-catalogs, routing/fallback, retry/timeout/cancellation, middleware, token/cost
+catalogs, routing/aliases, provider health and circuit breaking, access policy,
+sensitive-data redaction, routing/fallback, retry/timeout/cancellation,
+idempotency/uncertain execution, deterministic middleware, token/cost
 accounting, and provider registry contracts. The built-in `:core/model-gateway`
 plugin publishes `:model-gateway` and `:provider-registry`.
+
+The default model middleware chain is deterministic by priority: request
+validation, provider access policy, token estimation, budget enforcement, and
+telemetry annotation. Request metadata/extensions can propagate request,
+correlation, trace/span, agent/run/task/runtime/session ids, deadline, and
+idempotency keys into `model-request-context`; explicit contexts retain
+precedence. `model-router` resolves model aliases and applies routing policies
+and constraints; `provider-health-registry`/`circuit-breaker` gates dispatch
+and supports half-open recovery. Retrying timeout/transport failures requires
+an idempotency key or provider idempotency support; otherwise the request is
+marked with uncertain-execution metadata. Diagnostics and access-policy errors
+redact sensitive values.
 
 Context convenience APIs (`context-model-gateway`, `complete-with-context`,
 `stream-with-context`, and the agent-loop model call path) require the gateway
@@ -1212,8 +1228,8 @@ typed event handling, health reporting, and reversible cleanup.
   The RFC-0002–0005/0008 baseline and M37 RFC-0007/0009/0010 agent/domain
   modules are implemented; RFC-0006 message/stream/response/error/capability
   contracts are aligned per [RFC-0006 gap matrix](rfc-0006-gap-matrix.md), while
-  the model Effect boundary, advanced routing, and remaining Phase 2 contracts
-  remain partial per [Roadmap](roadmap.md).
+  the model Effect boundary, multimodal conversion/media-fetch limits, and
+  remaining Phase 2 contracts remain partial per [Roadmap](roadmap.md).
 
 ## 7. Development entry points
 

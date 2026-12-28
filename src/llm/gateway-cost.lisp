@@ -146,9 +146,21 @@ marked :ESTIMATED so callers can distinguish them from provider metering."
                  (t 0))))
          (effective-total (or total
                               (+ effective-prompt effective-completion))))
-    (values (make-token-usage :prompt-tokens effective-prompt
-                              :completion-tokens effective-completion
-                              :total-tokens effective-total)
+    (values (make-token-usage
+             :prompt-tokens effective-prompt
+             :completion-tokens effective-completion
+             :total-tokens effective-total
+             :cached-input-tokens (and usage
+                                       (token-usage-cached-input-tokens usage))
+             :reasoning-tokens (and usage (token-usage-reasoning-tokens usage))
+             :audio-input-tokens (and usage
+                                      (token-usage-audio-input-tokens usage))
+             :audio-output-tokens (and usage
+                                       (token-usage-audio-output-tokens usage))
+             :image-input-tokens (and usage
+                                      (token-usage-image-input-tokens usage))
+             :estimated-p (or (and usage (token-usage-estimated-p usage))
+                              (eq source :estimated)))
             source)))
 
 (defun compute-model-cost (pricing usage &key usage-source)
@@ -160,27 +172,42 @@ marked :ESTIMATED so callers can distinguish them from provider metering."
     (when (null tokens)
       (return-from compute-model-cost
         (list :available-p nil :source :unavailable :total-cost nil
-              :usage-source usage-source)))
-    (if (null pricing)
-        (list :available-p nil
-              :source :unavailable
-              :total-cost nil
-              :currency nil
-              :usage-source usage-source)
-        (let* ((price (if (typep pricing 'model-pricing)
-                          pricing
-                          (apply #'make-model-pricing pricing)))
-               (prompt (or (token-usage-prompt-tokens tokens) 0))
-               (completion (or (token-usage-completion-tokens tokens) 0))
-               (input-cost (* (/ prompt 1000000.0)
-                              (model-pricing-input-per-million price)))
-               (output-cost (* (/ completion 1000000.0)
-                               (model-pricing-output-per-million price))))
-          (list :available-p t
-                :source :estimated
-                :currency (model-pricing-currency price)
-                :input-cost input-cost
-                :output-cost output-cost
-                :total-cost (+ input-cost output-cost)
+              :usage-source usage-source :prompt-tokens nil
+              :completion-tokens nil :cached-input-tokens nil
+              :estimated-p nil)))
+    (let ((prompt (or (token-usage-prompt-tokens tokens) 0))
+          (completion (or (token-usage-completion-tokens tokens) 0))
+          (cached (or (token-usage-cached-input-tokens tokens) 0))
+          (usage-estimated-p (token-usage-estimated-p tokens)))
+      (if (null pricing)
+          (list :available-p nil
+                :source :unavailable
+                :total-cost nil
+                :currency nil
                 :usage-source usage-source
-                :pricing (model-pricing-data price))))))
+                :prompt-tokens prompt
+                :completion-tokens completion
+                :cached-input-tokens cached
+                :estimated-p (or (not (eq usage-source :provider))
+                                 usage-estimated-p))
+          (let* ((price (if (typep pricing 'model-pricing)
+                            pricing
+                            (apply #'make-model-pricing pricing)))
+                 (input-cost (* (/ prompt 1000000.0)
+                                (model-pricing-input-per-million price)))
+                 (output-cost (* (/ completion 1000000.0)
+                                 (model-pricing-output-per-million price))))
+            (list :available-p t
+                  :source :estimated
+                  :currency (model-pricing-currency price)
+                  :input-cost input-cost
+                  :output-cost output-cost
+                  :total-cost (+ input-cost output-cost)
+                  :prompt-tokens prompt
+                  :completion-tokens completion
+                  :cached-input-tokens cached
+                  :usage-source usage-source
+                  :estimated-p (or (not (eq usage-source :provider))
+                                   usage-estimated-p
+                                   (plusp cached))
+                  :pricing (model-pricing-data price)))))))

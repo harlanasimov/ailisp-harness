@@ -112,7 +112,8 @@ Expiry is mapped to PROVIDER-TIMEOUT-ERROR for PROVIDER-ID."
                         (policy (make-retry-policy))
                         timeout
                         (sleep-function #'sleep)
-                        on-retry)
+                        on-retry
+                        retry-allowed-function)
   "Invoke zero-argument OPERATION with timeout and retry handling for PROVIDER-ID.
 
 Each attempt is bounded by TIMEOUT when non-NIL. Retryable provider errors are
@@ -127,6 +128,7 @@ to PROVIDER-UNEXPECTED-ERROR."
   (check-type timeout (or null (real (0))))
   (check-type sleep-function (or null function))
   (check-type on-retry (or null function))
+  (check-type retry-allowed-function (or null function))
   (let ((max-attempts (retry-policy-max-attempts policy))
         (sleeper (or sleep-function #'platform-sleep))
         (attempt 1))
@@ -135,6 +137,8 @@ to PROVIDER-UNEXPECTED-ERROR."
           (return (call-with-timeout timeout operation provider-id))
         (provider-error (condition)
           (if (and (%retryable-error-for-policy-p condition policy)
+                   (or (null retry-allowed-function)
+                       (funcall retry-allowed-function condition))
                    (< attempt max-attempts))
               (let* ((policy-delay (retry-policy-jittered-delay policy attempt))
                      (retry-after (and (retry-policy-respect-retry-after policy)

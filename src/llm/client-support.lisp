@@ -40,13 +40,18 @@
     (diagnostics-emit
      context
      :warn
-     (format nil "Provider ~S ~A attempt ~D failed (~A); retrying after ~,3Fs."
-             provider-id operation attempt condition delay)
-     :data (list :provider-id provider-id
-                 :operation operation
-                 :attempt attempt
-                 :delay delay
-                 :condition condition))))
+     (redact-sensitive-text
+      (format nil "Provider ~S ~A attempt ~D failed (~A); retrying after ~,3Fs."
+              provider-id operation attempt condition delay))
+     :data (redact-sensitive-data
+            (list :provider-id provider-id
+                  :operation operation
+                  :attempt attempt
+                  :delay delay
+                  :condition (redact-sensitive-text
+                              (handler-case (format nil "~A" condition)
+                                (error ()
+                                  (prin1-to-string (type-of condition))))))))))
 
 (defun %call-provider-operation-once (provider-id operation timeout)
   (handler-case

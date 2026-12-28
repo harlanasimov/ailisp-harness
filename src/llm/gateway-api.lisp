@@ -12,13 +12,18 @@
   (check-type gateway model-gateway)
   (check-type request completion-request)
   (%gateway-check-open gateway)
-  (let* ((provider (%gateway-top-provider gateway provider-id))
-         (retry (if retry-policy-supplied-p
+  (let* ((retry (if retry-policy-supplied-p
                     retry-policy
                     (model-gateway-default-retry-policy gateway)))
          (effective-timeout (if timeout-supplied-p
                                 timeout
                                 (model-gateway-default-timeout gateway)))
+         (target (multiple-value-list
+                  (gateway-resolve-request-target
+                   gateway request provider-id :policy policy)))
+         (provider (first target))
+         (request (second target))
+         (provider-id (third target))
          (context (%gateway-prepare-context gateway provider provider-id request
                                                request-context cancellation-token
                                                deadline nil policy kernel-context))
@@ -71,14 +76,19 @@
   (check-type gateway model-gateway)
   (check-type request completion-request)
   (%gateway-check-open gateway)
-  (let* ((provider (%gateway-top-provider gateway provider-id))
-         (retry (if retry-policy-supplied-p
+  (let* ((retry (if retry-policy-supplied-p
                     retry-policy
                     (model-gateway-default-retry-policy gateway)))
          (effective-timeout (if timeout-supplied-p
                                 timeout
                                 (model-gateway-default-timeout gateway)))
          (operation :stream)
+         (target (multiple-value-list
+                  (gateway-resolve-request-target
+                   gateway request provider-id :policy policy)))
+         (provider (first target))
+         (request (second target))
+         (provider-id (third target))
          (context (%gateway-prepare-context gateway provider provider-id request
                                                request-context cancellation-token
                                                deadline t policy kernel-context))
@@ -128,14 +138,31 @@ symbol, or a model id string shared by a registered provider."
       ((and (listp model-reference) (keywordp (first model-reference)))
        (setf provider-id (getf model-reference :provider-id)
              model (getf model-reference :model)))
+      ((and (symbolp model-reference)
+            (not (gateway-find-provider gateway model-reference))
+            (gateway-model-alias gateway model-reference))
+       (let ((alias (gateway-model-alias gateway model-reference)))
+         (setf provider-id (or (getf alias :provider-id) (getf alias :provider))
+               model (getf alias :model))))
       ((symbolp model-reference)
        (setf provider-id model-reference))
       ((stringp model-reference)
-       (setf model model-reference))
+       (let ((alias (gateway-model-alias gateway model-reference)))
+         (if alias
+             (setf provider-id (or (getf alias :provider-id)
+                                   (getf alias :provider))
+                   model (or (getf alias :model) model-reference))
+             (setf model model-reference))))
       (t
        (%gateway-invalid
         (format nil "Invalid model reference ~S." model-reference)
         :invalid-request)))
+    (when (and model (null provider-id))
+      (let ((alias (gateway-model-alias gateway model)))
+        (when alias
+          (setf provider-id (or (getf alias :provider-id)
+                                (getf alias :provider))
+                model (or (getf alias :model) model)))))
     (let* ((provider (if provider-id
                          (provider-registry-find registry provider-id)
                          (find-if (lambda (candidate)
@@ -193,6 +220,9 @@ symbol, or a model id string shared by a registered provider."
                                           :priority (model-middleware-priority middleware))
                                     (list :name :function :priority 100)))
                               (model-gateway-middleware gateway))
+          :circuit-breaker (gateway-circuit-snapshot gateway)
+          :access-policy (let ((policy (model-gateway-access-policy gateway)))
+                           (and policy (provider-access-policy-data policy)))
           :telemetry-collector-health (and collector
                                             (telemetry-collector-health collector))
           :stats (model-gateway-stats gateway))))

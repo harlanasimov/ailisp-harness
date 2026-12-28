@@ -75,33 +75,33 @@ Status legend:
 | RFC requirement | Current implementation | Status / remaining work |
 | --- | --- | --- |
 | Adapter base, registry, capability/health introspection | `llm-provider` base class, provider registry, `provider-model-capabilities`, and added `provider-capabilities`/`provider-health` generics; concrete adapters remain in `ailh-llm-providers`. | Aligned |
-| Provider completion/stream invocation context | Gateway request context carries request id, trace/correlation ids, deadline, cancellation token, attempts, provider/model, usage/cost, and middleware policy. `provider-complete`/`provider-stream` keep `(provider request)` signatures; gateway/request-context supplies context and policy. | Partial (per-call provider `:context`/`:policy` keyword arguments are not added to the provider generics) |
+| Provider completion/stream invocation context | Gateway request context carries request id, correlation/trace/span, deadline, cancellation, idempotency key, execution status/uncertainty, agent/run/task/runtime/session ids, attempts, provider/model, usage/cost, and middleware policy; request metadata/extensions hints are propagated and explicit contexts retain precedence. `provider-complete`/`provider-stream` keep `(provider request)` signatures; gateway/request-context supplies context and policy. | Partial (per-call provider `:context`/`:policy` keyword arguments are not added to the provider generics) |
 | SSE/HTTP transport, cancellation, error redaction | SSE parser, HTTP transport, cancellation, sanitized errors, and bounded cleanup live in `ailh-llm-providers`; transport failures map to `provider-transport-error`/category `:transport`. | Aligned |
-| Provider access policy and security classification enforcement | Request metadata can carry data classification, and gateway budget/middleware hooks exist; a dedicated provider access-policy middleware (allowed/denied providers/models/modalities/classification) is not yet implemented. | Deferred (M37A follow-up) |
+| Provider access policy and security classification enforcement | `provider-access-policy` validates allowed/denied providers/models/modalities/classifications, request cost, token budget, and external-network restrictions; enforced by `access-policy-middleware` for direct providers and by gateway target checks for routing targets. Access decisions are recorded on request context and denials signal `provider-access-denied` with the triggering rule. | Aligned |
 | Credential isolation | Credential resolution, environment/named references, and redaction are exclusively in `ailh-llm-providers`; core never stores or logs secrets. | Aligned |
 
 ## 7. Gateway, routing, retry, and resilience (RFC-0006 §13–§15)
 
 | RFC requirement | Current implementation | Status / remaining work |
 | --- | --- | --- |
-| Gateway class, request context, middleware, accounting | `model-gateway`, `model-request-context`, middleware pipeline, telemetry spans/metrics, pricing, token usage, and cost accounting are implemented; RFC wrapper names `model-gateway-complete`, `model-gateway-stream`, `model-gateway-resolve-model`, `model-gateway-health`, `model-gateway-close` are exported. | Aligned |
+| Gateway class, request context, middleware, accounting | `model-gateway`, `model-request-context`, deterministic middleware pipeline (`request-validation`, `access-policy`, `token-estimate`, `budget`, `telemetry` by priority), telemetry spans/metrics, pricing, token usage (including cached/reasoning fields), and provider-vs-estimated cost accounting are implemented; request context propagates request/correlation/trace/span, deadline, cancellation, idempotency, execution status, and agent/run/task/runtime/session identity; RFC wrapper names `model-gateway-complete`, `model-gateway-stream`, `model-gateway-resolve-model`, `model-gateway-health`, `model-gateway-close` are exported. | Aligned |
 | Error categories and condition hierarchy | `+model-error-categories+` and `model-error-category` normalize provider conditions into the closed RFC category set; new typed conditions cover authorization, quota, transport, internal, content-filter, unsupported-capability, parse, unavailable, and server failures; old provider classes remain for compatibility and map to canonical categories. | Aligned |
 | HTTP status/error mapping | `map-provider-status` maps 401 authentication, 403 authorization, 402 quota, 408/504 timeout, 429 rate-limit, 502/503/529 provider-unavailable, other 5xx server-error, 413 context-length, other 4xx invalid-request, and remaining codes to generic provider errors. | Aligned |
-| Bounded retry policy | `retry-policy` supports max-attempts, base/max delay, multiplier, jitter strategies (`:none/:full/:equal`), retryable-error filters, and retry-after support (`respect-retry-after`); `call-with-retry` honors retry-after when enabled. | Aligned |
-| Bounded fallback and request preservation | `routing-provider` tries ordered targets with bounded fallback; fallback kinds include RFC categories; fallback rebuilds model requests while preserving request id, message IR, tools, tool choice, response format, sampling, limits, modalities, metadata, and extensions. | Aligned |
-| Model router strategies and aliases | Existing routing-provider supports ordered targets, feature `requires` filtering, diagnostics, and fallback. Full RFC `model-router` strategies (`:explicit :priority :capability :cost :latency :round-robin`), aliases, and `routing-result` API are not implemented. | Deferred (M37A follow-up) |
-| Health states and circuit breaker | Provider health generic defaults to `:healthy`; routing diagnostics exist. Full `:healthy/:degraded/:open/:half-open/:disabled` health state machine, thresholds, probe counts, and recovery are not implemented. | Deferred (M37A follow-up) |
-| Idempotency/uncertain execution metadata | Retries are bounded and request-context attempts are recorded; provider idempotency keys and explicit uncertain-execution status metadata are not implemented. | Deferred |
+| Bounded retry policy | `retry-policy` supports max-attempts, base/max delay, multiplier, jitter strategies (`:none/:full/:equal`), retryable-error filters, and retry-after support (`respect-retry-after`); `call-with-retry` honors retry-after and an optional retry-safety predicate. Gateway retries timeout/transport failures only when an idempotency key is present or `provider-supports-idempotency-p` is true; otherwise the failure is marked uncertain and re-signaled. | Aligned |
+| Bounded fallback and request preservation | `routing-provider` tries ordered targets with bounded fallback; fallback kinds include RFC categories; fallback rebuilds model requests while preserving request id, message IR, tools, tool choice, response format, sampling, limits, modalities, metadata, and extensions. Required capabilities (request-derived or target `requires`) are validated on each target so fallback never silently downgrades capability. | Aligned |
+| Model router strategies and aliases | `model-router` implements `routing-policy` (`:explicit :priority :capability :cost :latency :round-robin`), constraints (features, modalities, tools, structured output, context/output bounds, cost/latency limits, allowed/denied providers/models, classification/residency), preferences, health filtering, aliases, deterministic tie-breaking, and `routing-result` with alternatives/reason; gateway target resolution integrates router decisions and model aliases. | Aligned |
+| Health states and circuit breaker | `provider-health-registry`/`circuit-breaker` implement `:healthy/:degraded/:open/:half-open/:disabled` states with configurable failure threshold/observation window/open duration/half-open probes/recovery threshold and injectable clock; gateway checks health before dispatch, records success/failure, signals `provider-circuit-open` with code `:circuit-open`, and supports half-open recovery; router filters open/disabled candidates. | Aligned |
+| Idempotency/uncertain execution metadata | Request context records `idempotency-key`, `execution-status` (`:pending/:dispatched/:completed/:streaming/:failed/:cancelled/:uncertain`), and uncertain-execution flags/reason; timeout/transport/parse-error failures may mark uncertain execution; `provider-supports-idempotency-p` advertises provider support; idempotency-key retries clear uncertainty only after confirmed success. | Aligned |
 
 ## 8. Observability, cost, configuration, and tests (RFC-0006 §18, §19, §23–§24)
 
 | RFC requirement | Current implementation | Status / remaining work |
 | --- | --- | --- |
-| Telemetry, metrics, request traces, cost model | Gateway spans/metrics, stream metrics, usage-source accounting, pricing lookup, and cost computation exist; new token usage fields flow into usage/accounting data. | Aligned |
+| Telemetry, metrics, request traces, cost model | Gateway spans/metrics, stream metrics, usage-source accounting, pricing lookup, and cost computation exist; token usage preserves cached/reasoning/audio/image fields and marks estimated usage, cost records include prompt/completion/cached tokens and estimated flag, and retry diagnostics/access-policy error paths redact sensitive values (`redact-sensitive-text`/`redact-sensitive-data`). | Aligned |
 | Model lifecycle events and Effect boundary | `:model/complete`/`:model/stream-open` Effect handlers and model event/usage persistence wiring remain the next M37A task; existing gateway emits telemetry and diagnostics. | Deferred (Model Effect boundary task) |
 | Configuration schema and validation | Provider/model-capability/model-route config domains are registered and validated; capability schema now includes structured output, input/output modalities, modality support maps, and sampling parameters; credentials remain references. | Aligned |
-| Offline deterministic contract tests | `t/llm/rfc0006-contract-tests.lisp` (`:ailh-llm-contract`) covers message IR, content block metadata, model request/response/usage, stream events/envelope/interface, typed errors/categories/status mapping, retry policy, capability negotiation validation, gateway capability rejection, provider introspection, and routing fallback preservation. Existing provider/recorded/fake tests cover adapters and replay. | Aligned |
-| RFC acceptance criteria | Message/request/response/stream/error/capability contract tests pass offline; provider adapters remain isolated; router strategy/circuit-breaker/access-policy integration tests remain future work. | Partial |
+| Offline deterministic contract tests | `t/llm/rfc0006-contract-tests.lisp` (`:ailh-llm-contract`) covers message IR, content block metadata, model request/response/usage, stream events/envelope/interface, typed errors/categories/status mapping, retry policy, capability negotiation validation, gateway capability rejection, provider introspection, and routing fallback preservation. `t/llm/gateway-policy-resilience-tests.lisp` (`:ailh-llm-resilience`) covers request-context propagation, deterministic middleware order, router strategies/aliases/constraints, circuit breaker/half-open recovery, fallback without capability downgrade, timeout/cancellation/budget, idempotency/uncertain execution, access policy, redaction, and cost/accounting using fake providers only. Existing provider/recorded/fake tests cover adapters and replay. | Aligned |
+| RFC acceptance criteria | Message/request/response/stream/error/capability, request context/middleware/router/circuit-breaker/access-policy, redaction, and accounting tests pass offline without real network; provider adapters remain isolated. Multimodal conversion metadata/media-fetch limits and the Model Effect boundary remain M37A follow-ups. | Partial |
 
 ## 9. Verification
 
@@ -117,7 +117,8 @@ sbcl --noinform --non-interactive \
 ```
 
 The full quality gate is `./scripts/check.sh`; the focused gateway tests are
-`t/llm/rfc0006-contract-tests.lisp`, `t/llm/llm-model-tests.lisp`,
+`t/llm/rfc0006-contract-tests.lisp`,
+`t/llm/gateway-policy-resilience-tests.lisp`, `t/llm/llm-model-tests.lisp`,
 `t/llm/llm-stream-tests.lisp`, `t/llm/llm-retry-tests.lisp`,
 `t/llm/providers-tests.lisp`, and `t/llm/m25-ecosystem-tests.lisp`.
 
@@ -125,9 +126,7 @@ The full quality gate is `./scripts/check.sh`; the focused gateway tests are
 
 1. Model Effect boundary (`:model/complete`, `:model/stream-open`) and model
    event/usage/cost persistence wiring.
-2. Formal model router (`model-router`, routing policies/strategies, aliases,
-   routing results) and circuit-breaker health states.
-3. Provider access-policy middleware, data-classification enforcement, and
-   multimodal conversion metadata/media-fetch limits.
-4. Provider adapter contract expansion (recorded/live-gated provider plugin
+2. Multimodal conversion metadata recording, per-modality media-fetch/size
+   limits, standalone `model-spec` registry, and tri-state capability flags.
+3. Provider adapter contract expansion (recorded/live-gated provider plugin
    validation and optional additional providers).

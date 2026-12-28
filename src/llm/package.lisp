@@ -95,6 +95,8 @@
                 #:telemetry-context-agent-id
                 #:telemetry-context-task-id
                 #:telemetry-context-runtime-id
+                #:telemetry-context-run-id
+                #:telemetry-context-metadata
                 #:telemetry-context-child
                 #:current-telemetry-context
                 #:with-telemetry-context
@@ -117,6 +119,8 @@
                 #:platform-now
                 #:platform-universal-time
                 #:deadline-expired-p
+                #:deadline-remaining
+                #:make-platform-deadline
                 #:cancellation-token
                 #:cancellation-token-cancelled-p
                 #:cancellation-token-reason
@@ -247,11 +251,17 @@ streaming protocol, provider registry, retry/timeout handling, and fake provider
    #:request-context-usage #:request-context-usage-source #:request-context-cost
    #:request-context-finish-reason #:request-context-error #:request-context-duration-seconds
    #:request-context-retry-count #:request-context-fallback-count #:request-context-stream-p
-   #:request-context-stream-metrics #:request-context-ended-p #:model-request-context-data #:model-gateway
+   #:request-context-stream-metrics #:request-context-ended-p #:model-request-context-data
+   #:request-context-idempotency-key #:request-context-execution-status
+   #:request-context-uncertain-execution-p #:request-context-uncertain-execution-reason
+   #:request-context-estimated-input-tokens #:request-context-access-policy-decision
+   #:request-context-hints-from-request #:request-context-request-id-hint #:model-gateway
    #:make-model-gateway #:model-gateway-for-context #:model-gateway-name #:model-gateway-context
    #:model-gateway-provider-registry #:model-gateway-middleware #:model-gateway-configuration
    #:model-gateway-pricing #:model-gateway-telemetry-collector #:model-gateway-default-retry-policy
    #:model-gateway-default-timeout #:model-gateway-max-prompt-tokens #:model-gateway-max-total-tokens
+   #:model-gateway-router #:model-gateway-access-policy #:model-gateway-health-registry
+   #:model-gateway-model-aliases
    #:model-gateway-stats #:gateway-state #:gateway-complete #:gateway-stream #:model-gateway-complete
    #:model-gateway-stream #:model-gateway-resolve-model #:model-gateway-health #:model-gateway-close
    #:gateway-resolve-model #:gateway-health #:gateway-close #:gateway-pricing #:gateway-stream-request-context
@@ -259,6 +269,8 @@ streaming protocol, provider registry, retry/timeout handling, and fake provider
    ;; Middleware
    #:model-middleware #:model-middleware-name #:model-middleware-priority #:make-function-middleware
    #:process-model-request #:make-request-validation-middleware #:make-budget-middleware
+   #:make-access-policy-middleware #:make-provider-access-policy-middleware
+   #:make-token-estimate-middleware
    #:make-telemetry-middleware #:default-model-middleware
    ;; Pricing and accounting
    #:model-pricing #:make-model-pricing #:model-pricing-input-per-million #:model-pricing-output-per-million
@@ -300,7 +312,9 @@ streaming protocol, provider registry, retry/timeout handling, and fake provider
    #:stream-state #:stream-cancel-function #:stream-metadata #:stream-next #:cancel-stream #:close-stream
    #:provider-authorization-error #:provider-quota-exceeded-error #:provider-transport-error
    #:provider-internal-error #:provider-content-filter-error #:provider-unsupported-capability-error
-   #:provider-parse-error #:provider-unavailable-error #:provider-server-error #:+model-error-categories+
+   #:provider-parse-error #:provider-unavailable-error #:provider-server-error
+   #:provider-access-denied #:provider-access-denied-rule #:provider-circuit-open #:routing-error
+   #:+model-error-categories+
    #:model-error-category #:+provider-error-kinds+ #:retry-policy-jitter #:retry-policy-retryable-errors
    #:retry-policy-respect-retry-after #:retry-policy-jittered-delay #:+retry-jitter-strategies+
    #:model-capabilities #:model-capability-supports-structured-output-p #:model-capability-input-modalities
@@ -310,4 +324,37 @@ streaming protocol, provider registry, retry/timeout handling, and fake provider
    #:capabilities-structured-output #:capabilities-streaming #:capabilities-reasoning-output
    #:capabilities-context-window #:capabilities-max-output-tokens #:model-capability-modality-support
    #:+model-modality-support-values+ #:validate-model-request
+   ;; Provider access policy, redaction, health and circuit breaker
+   #:+provider-data-classifications+ #:+provider-access-policy-keys+ #:provider-access-policy
+   #:make-provider-access-policy #:provider-access-policy-allowed-providers
+   #:provider-access-policy-denied-providers #:provider-access-policy-allowed-models
+   #:provider-access-policy-denied-models #:provider-access-policy-allowed-modalities
+   #:provider-access-policy-allowed-classifications #:provider-access-policy-max-request-cost
+   #:provider-access-policy-max-token-budget #:provider-access-policy-allow-network-p
+   #:provider-access-policy-allowed-data-classifications
+   #:provider-access-policy-external-network-allowed-p #:provider-access-policy-data
+   #:enforce-provider-access-policy #:redact-sensitive-text #:redact-sensitive-data
+   #:provider-health-entry #:provider-health-registry #:circuit-breaker
+   #:make-provider-health-registry #:make-circuit-breaker
+   #:provider-health-registry-failure-threshold #:provider-health-registry-observation-window
+   #:provider-health-registry-open-duration #:provider-health-registry-half-open-probe-count
+   #:provider-health-registry-recovery-threshold #:provider-health-registry-failure-categories
+   #:provider-health-registry-state #:provider-health-registry-available-p
+   #:provider-health-registry-allow-request-p #:provider-health-registry-begin-probe
+   #:provider-health-registry-record-success #:provider-health-registry-record-failure
+   #:provider-health-registry-disable #:provider-health-registry-enable
+   #:provider-health-registry-reset #:provider-health-registry-snapshot
+   #:provider-health-state #:provider-health-record-success #:provider-health-record-failure
+   #:provider-health-snapshot #:provider-supports-idempotency-p
+   ;; Model routing and aliases
+   #:+routing-strategies+ #:+routing-constraint-keys+ #:routing-policy #:make-routing-policy
+   #:policy-name #:policy-strategy #:policy-constraints #:policy-preferences #:policy-fallbacks
+   #:policy-limits #:routing-policy-name #:routing-policy-strategy #:routing-policy-constraints
+   #:routing-policy-preferences #:routing-policy-fallbacks #:routing-policy-limits
+   #:routing-result #:make-routing-result #:routing-result-model #:routing-result-provider
+   #:routing-result-provider-id #:routing-result-policy #:routing-result-reason
+   #:routing-result-alternatives #:routing-result-metadata
+   #:model-router #:make-model-router #:router-model-registry #:router-policies
+   #:router-health-registry #:router-configuration #:router-aliases #:router-candidates
+   #:resolve-model-alias #:filter-candidates #:rank-candidates #:select-candidate #:route-request
    ))

@@ -69,6 +69,8 @@
                  :max-total-tokens nil
                  :default-timeout nil
                  :request-validation t
+                 :access-policy-middleware t
+                 :token-estimate-middleware t
                  :budget-middleware t
                  :telemetry-middleware t)
                (plugin-config gateway-plugin)))
@@ -152,7 +154,7 @@
              (is (eq gateway
                      (context-resolve-service context :model-gateway)))
              (is (eq gateway (context-model-gateway context)))
-             (is (= 3 (length (ailh-llm:model-gateway-middleware gateway))))
+             (is (= 5 (length (ailh-llm:model-gateway-middleware gateway))))
              (is (typep credential-provider
                         'ailh-llm-providers:environment-credential-provider))
              (is (eq credential-provider
