@@ -95,6 +95,11 @@ Dependencies are service IDs.
 | `:capability-service` | `1.0` active | `ailh-security` / `ailh-security` | `:core/security-manager` / — | `:security-manager` / — | Yes (`:security`) | `ailh-execution-core`, `ailh-services`, `ailh-tools` (`C`) |
 | `:audit-service` | `1.0` active | `ailh-security` / `ailh-security` | `:core/security-manager` / — | `:security-manager` / — | Yes (`:security`) | `ailh-execution-core`, `ailh-services`, `ailh-tools` (`C`) |
 | `:security-pipeline` | `1.0` active | `ailh-security` / `ailh-security` | `:core/security-manager` / — | `:security-manager` / — | Yes (`:security`) | `ailh-execution-core`, `ailh-tools`, `ailh-workflow` (`C`) |
+| `:identity-service` | `1.0` active | `ailh-identity` / `ailh-identity` | `:core/identity` / — | — / `:security-manager`, `:security-pipeline` | Yes (`:identity`) | provider-only replacement contract |
+| `:tenant-service` | `1.0` active | `ailh-identity` / `ailh-identity` | `:core/identity` / — | — / `:security-manager` | Yes (`:tenant`) | provider-only replacement contract |
+| `:delegation-service` | `1.0` active | `ailh-identity` / `ailh-identity` | `:core/identity` / — | — / `:security-manager`, `:capability-service` | Yes (`:delegation`) | provider-only replacement contract |
+| `:trust-service` | `1.0` active | `ailh-identity` / `ailh-identity` | `:core/identity` / — | — / `:security-manager` | Yes (`:trust`) | provider-only replacement contract |
+| `:federation-service` | `1.0` active | `ailh-identity` / `ailh-identity` | `:core/identity` / — | — / `:identity-service`, `:trust-service` | Yes (`:federation`) | provider-only replacement contract |
 | `:execution-service` | `1.0` active | `ailh-execution-core` / `ailh-execution-core` | `:core/execution-service` / — | `:security-manager`, `:security-pipeline`, `:execution-usage-ledger` / — | Yes (`:execution`) | `ailh-builtins`, `ailh-orchestration`, `ailh-services`, `ailh-tools` (`C`) |
 | `:execution` | `1.0` active | `ailh-execution-core` / `ailh-execution-core` | `:core/execution` / `ailh-execution-adapters` | `:execution-service`, `:security-manager` / `:execution-backend-local-process`, `:execution-backend-terminal`, `:execution-backend-browser`, `:execution-backend-computer`, `:execution-backend-worktree`, `:browser-adapter`, `:computer-use-adapter` | Yes (`:execution`) | `ailh-builtins`, `ailh-tools` (`C`) |
 | `:execution-usage-ledger` | `1.0` active | `ailh-execution-core` / `ailh-execution-core` | `:core/execution-usage-ledger` / — | — / — | Yes (`:execution`) | provider-only replacement contract |
@@ -211,9 +216,9 @@ profile/patch rules (`:disabled t`, `:replace t`); for example
 `:provider/execution-*` rows can be replaced by alternate backend providers.
 
 <!-- generated-service-contract-summary:start -->
-The core catalog contains 55 built-in descriptors and the service contract
-inventory contains 60 contracts (60 active, 0 reserved, 0 planned), including
-22 protected contracts. The table above and these counts are generated from
+The core catalog contains 56 built-in descriptors and the service contract
+inventory contains 65 contracts (65 active, 0 reserved, 0 planned), including
+27 protected contracts. The table above and these counts are generated from
 the canonical service contract source catalog and the built-in core catalog by
 `scripts/contract-matrix.sh --write`. The generated machine-readable artifact is
 `docs/service-contracts.sexp`. Plugin scopes dispose backend registrations

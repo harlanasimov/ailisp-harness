@@ -124,13 +124,13 @@
         (%run-all-plugin-boundary-check nil)
       (is (= 0 code))
       (is (string= "" error-output))
-      (is (search "Roles: protocol=11 host/application=7 core=23 protocol/provider=4 plugin=1"
+      (is (search "Roles: protocol=11 host/application=7 core=24 protocol/provider=4 plugin=1"
                   output))
       (is (search "Host allowlist: 7 reviewed packages" output))
       (is (search "Host core plugin exceptions: none" output))
       (is (search "Package cycles: none" output))
       (is (search "Plugin manifest cycles: none" output))
-      (is (search "Service contracts: 60 (active=60, reserved=0, planned=0)"
+      (is (search "Service contracts: 65 (active=65, reserved=0, planned=0)"
                   output))
       (is (search "Service contract dependency cycles: none" output))
       (is (search "Violations: none" output)))
@@ -457,6 +457,7 @@ overrides instead of mutating shared executor hooks.")
     ("ailh-persistence-postgres" . "t/session/persistence-relational-provider-tests.lisp")
     ("ailh-persistence-sqlite" . "t/session/persistence-relational-provider-tests.lisp")
     ("ailh-orchestration-runtime" . "t/plugins/orchestration-core-plugin-tests.lisp")
+    ("ailh-identity" . "t/identity/identity-tests.lisp")
     ("ailh-security" . "t/plugins/security-execution-plugin-tests.lisp")
     ("ailh-session" . "t/plugins/storage-core-plugin-tests.lisp")
     ("ailh-task" . "t/task/domain-tests.lisp")
@@ -538,7 +539,7 @@ overrides instead of mutating shared executor hooks.")
                   "plugin ~S factory service contracts must match descriptor ~S"
                   id id))))))
     (let ((protected-contracts (ailh-boot:protected-service-contracts)))
-      (is (= 22 (length protected-contracts)))
+      (is (= 27 (length protected-contracts)))
       (dolist (protected protected-contracts)
         (let ((entry (find (getf protected :id) contracts
                            :key (lambda (contract) (getf contract :id))

@@ -129,6 +129,44 @@
   (:kernel/service-available :kernel/service-unavailable :kernel/service-rebound)
   :protected t :permissions (:security) :notes
   "Protected security pipeline service and factory; injects security manager, event bus, audit sink, and governance/approval defaults for workflow, execution, and tool consumers.")
+ (:id :identity-service :contract-version "1.0" :status :active :kind :core-service
+  :category :identity :owner-system "ailh-identity" :interface-system "ailh-identity"
+  :implementation-systems nil :provider-plugin :core/identity :required-services nil
+  :optional-services (:security-manager :security-pipeline) :consumer-systems nil
+  :composition-systems nil :events
+  (:kernel/service-available :kernel/service-unavailable :kernel/service-rebound)
+  :protected t :permissions (:security) :notes
+  "Protected RFC-0023 identity and principal registry, agent/workload identity, credential-reference authentication provider, and validated security-principal bridge.")
+ (:id :tenant-service :contract-version "1.0" :status :active :kind :core-service
+  :category :tenant :owner-system "ailh-identity" :interface-system "ailh-identity"
+  :implementation-systems nil :provider-plugin :core/identity :required-services nil
+  :optional-services (:security-manager) :consumer-systems nil :composition-systems nil
+  :events (:kernel/service-available :kernel/service-unavailable :kernel/service-rebound)
+  :protected t :permissions (:security) :notes
+  "Protected RFC-0023 tenant registry, trusted tenant-context creation, isolation levels, and tenant/scope boundary checks.")
+ (:id :delegation-service :contract-version "1.0" :status :active :kind :core-service
+  :category :delegation :owner-system "ailh-identity" :interface-system "ailh-identity"
+  :implementation-systems nil :provider-plugin :core/identity :required-services nil
+  :optional-services (:security-manager :capability-service) :consumer-systems nil
+  :composition-systems nil :events
+  (:kernel/service-available :kernel/service-unavailable :kernel/service-rebound)
+  :protected t :permissions (:security) :notes
+  "Protected RFC-0023 delegation record/chain registry with max-depth enforcement, monotonic capability narrowing, and ancestor revocation propagation.")
+ (:id :trust-service :contract-version "1.0" :status :active :kind :core-service
+  :category :trust :owner-system "ailh-identity" :interface-system "ailh-identity"
+  :implementation-systems nil :provider-plugin :core/identity :required-services nil
+  :optional-services (:security-manager) :consumer-systems nil :composition-systems nil
+  :events (:kernel/service-available :kernel/service-unavailable :kernel/service-rebound)
+  :protected t :permissions (:security) :notes
+  "Protected RFC-0023 trust evidence, trust policy, trust record, and contextual trust evaluation service; trust never bypasses authorization.")
+ (:id :federation-service :contract-version "1.0" :status :active :kind :core-service
+  :category :federation :owner-system "ailh-identity" :interface-system "ailh-identity"
+  :implementation-systems nil :provider-plugin :core/identity :required-services nil
+  :optional-services (:identity-service :trust-service) :consumer-systems nil
+  :composition-systems nil :events
+  (:kernel/service-available :kernel/service-unavailable :kernel/service-rebound)
+  :protected t :permissions (:security) :notes
+  "Protected RFC-0023 identity federation, explicit identity-mapping adapter, and external credential validation service without internal capability propagation.")
  (:id :execution-service :contract-version "1.0" :status :active :kind :core-service
   :category :execution :owner-system "ailh-execution-core" :interface-system
   "ailh-execution-core" :implementation-systems nil :provider-plugin

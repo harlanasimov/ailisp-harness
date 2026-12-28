@@ -115,7 +115,32 @@
          :contract-version "1.0"
          :category :policy
          :permission :policy
-         :description "Protected model gateway, provider routing, model event, and usage/cost accounting contract."))
+         :description "Protected model gateway, provider routing, model event, and usage/cost accounting contract.")
+   (list :id :identity-service
+         :contract-version "1.0"
+         :category :identity
+         :permission :security
+         :description "Protected identity and principal registry and authentication provider contract.")
+   (list :id :tenant-service
+         :contract-version "1.0"
+         :category :tenant
+         :permission :security
+         :description "Protected tenant boundary and trusted tenant-context contract.")
+   (list :id :delegation-service
+         :contract-version "1.0"
+         :category :delegation
+         :permission :security
+         :description "Protected delegation chain, capability narrowing, and ancestor revocation contract.")
+   (list :id :trust-service
+         :contract-version "1.0"
+         :category :trust
+         :permission :security
+         :description "Protected trust evidence, policy, and evaluation contract.")
+   (list :id :federation-service
+         :contract-version "1.0"
+         :category :federation
+         :permission :security
+         :description "Protected identity federation and mapping adapter contract."))
   "Protected/trusted service contracts that require explicit trust and permission.")
 
 (defun protected-service-contracts ()

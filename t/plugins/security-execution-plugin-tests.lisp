@@ -81,7 +81,7 @@
          (local-process
            (ailh-boot:core-plugin-catalog-find-descriptor
             catalog :provider/execution-local-process)))
-    (is (= 55 (length descriptor-ids)))
+    (is (= 56 (length descriptor-ids)))
     (dolist (id '(:core/security-manager :core/execution-usage-ledger
                   :core/execution-service :core/execution
                   :provider/execution-local-process
@@ -92,7 +92,7 @@
                   :provider/browser-adapter
                   :provider/computer-use-adapter))
       (is (member id descriptor-ids :test #'eq)))
-    (is (= 35 (length (getf base :plugin-ids))))
+    (is (= 36 (length (getf base :plugin-ids))))
     (is (= 13 (length (getf tools :plugin-ids))))
     (is (= 11 (length (getf execution :plugin-ids))))
     (dolist (bundle (list base tools execution))
@@ -154,7 +154,7 @@
                             :browser-adapter :computer-use-adapter))
       (is (ailh-boot:protected-service-p contract)
           "contract ~S must be protected" contract))
-    (is (= 22 (length (ailh-boot:protected-service-contracts))))
+    (is (= 27 (length (ailh-boot:protected-service-contracts))))
     (signals invalid-plugin-config-value
       (ailh-security:make-security-core-plugin :approval-policy :bogus))
     (signals invalid-plugin-config-value

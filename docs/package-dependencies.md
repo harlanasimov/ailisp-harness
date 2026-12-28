@@ -20,7 +20,7 @@ project root can be supplied for fixture and seeded-cycle tests.
 
 ```text
 <!-- generated-package-dependencies:start -->
-Package dependency graph: 45 packages, 234 edges
+Package dependency graph: 46 packages, 239 edges
   ailh-agent-codec -> ailh-agent-runtime, ailh-event-catalog, ailh-ir, ailh-kernel, ailh-llm
   ailh-agent-protocol -> ailh-kernel
   ailh-agent-runtime -> ailh-agent-protocol, ailh-definition-registry, ailh-event-catalog, ailh-ir, ailh-kernel, ailh-llm, ailh-persistence, ailh-platform, ailh-telemetry, ailh-tools, ailh-transport
@@ -38,6 +38,7 @@ Package dependency graph: 45 packages, 234 edges
   ailh-example -> ailh-kernel
   ailh-execution-adapters -> ailh-config, ailh-execution-core, ailh-ir, ailh-kernel, ailh-platform, ailh-security, ailh-telemetry, ailh-tools
   ailh-execution-core -> ailh-kernel, ailh-platform, ailh-security
+  ailh-identity -> ailh-event-catalog, ailh-kernel, ailh-persistence, ailh-platform, ailh-security
   ailh-integrations -> ailh-config, ailh-context, ailh-ir, ailh-json, ailh-kernel, ailh-platform, ailh-telemetry, ailh-tools, ailh-transport
   ailh-ir -> ailh-definition-registry, ailh-kernel
   ailh-json -> ailh-kernel
@@ -72,7 +73,7 @@ Cycles: none
 
 The architecture tests enforce the no-cycle guard on every run and use seeded
 cycle fixtures to prove that the guard fails when a cycle is introduced. The
-current graph has 45 packages, 234 edges, and zero cycles.
+current graph has 46 packages, 239 edges, and zero cycles.
 
 ## Dependency rules
 

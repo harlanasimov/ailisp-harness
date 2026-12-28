@@ -75,7 +75,7 @@
                  "ailh-ir" "ailh-json" "ailh-telemetry" "ailh-transport")
     (:capability "ailh-agent-codec" "ailh-agent-protocol" "ailh-agent-runtime"
                  "ailh-builtins" "ailh-content" "ailh-context" "ailh-context-bridge" "ailh-execution-adapters"
-                 "ailh-example" "ailh-execution-core" "ailh-integrations" "ailh-llm"
+                 "ailh-example" "ailh-execution-core" "ailh-identity" "ailh-integrations" "ailh-llm"
                  "ailh-llm-providers" "ailh-observability"
                  "ailh-orchestration" "ailh-orchestration-runtime"
                  "ailh-orchestration-runtime-protocol" "ailh-persistence"

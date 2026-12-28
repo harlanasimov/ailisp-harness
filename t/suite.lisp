@@ -31,6 +31,10 @@
   :in :ailh
   :description "Security principal, request, policy, decision, audit-level, and capability contract tests.")
 
+(def-suite :ailh-identity
+  :in :ailh
+  :description "RFC-0023 identity, principal, credential-reference authentication, tenant, delegation, trust, and federation contract tests.")
+
 (def-suite :ailh-kernel
   :in :ailh
   :description "Plugin kernel registry and lifecycle tests.")

@@ -19,6 +19,7 @@
                        :core/persistence
                        :provider/persistence-memory
                        :core/security-manager
+                       :core/identity
                        :core/execution-usage-ledger
                        :core/execution-service
                        :provider/execution-local-process

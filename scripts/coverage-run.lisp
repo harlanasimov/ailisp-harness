@@ -17,6 +17,7 @@
                       "ailh-foundation"
                       "ailh-example"
                       "ailh-security"
+                      "ailh-identity"
                       "ailh-tools"
                       "ailh-execution-core"
                       "ailh-execution-adapters"

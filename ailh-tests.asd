@@ -130,6 +130,10 @@
     :pathname "workspace"
     :serial t
     :components ((:file "domain-tests")))
+   (:module "identity"
+    :pathname "identity"
+    :serial t
+    :components ((:file "identity-tests")))
    (:module "task"
     :pathname "task"
     :serial t

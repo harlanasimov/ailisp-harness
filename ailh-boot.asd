@@ -11,6 +11,7 @@
    (:file "conditions")
    (:file "core-bundles")
    (:file "core-catalog")
+   (:file "core-catalog-assembly")
    (:file "service-protection")
    (:file "service-contract-catalog-core")
    (:file "service-contract-catalog-runtime")

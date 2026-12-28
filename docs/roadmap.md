@@ -91,7 +91,7 @@ target module map and status definition are recorded in
 | RFC-0020 | Testing, simulation and reliability | Baseline | Deterministic offline suites, recorded-provider fixtures, fault-injection/security/stress/property/portability tests exist; reusable `ailh-testing` simulation DSL and scenario contracts remain |
 | RFC-0021 | Workflow, planning and durable execution | Partial | K11 parallel workflow activities run in managed Kernel Fibers with ordered results; baseline `ailh-workflow`/`ailh-orchestration` covers sequential/versioned DAG workflows, workflow versions, durable events/projections, approvals, timers/signals, retries/compensation, and recovery; Phase 2 `:workflow-service`/`:workflow/activity-dispatch` Effect contracts, `:task-service` adaptation, and parser limitation convergence remain (M48A) |
 | RFC-0022 | Skills, tool discovery and marketplace | Partial | K10 routes guarded tool execution through the Kernel `:tool/execute` Effect pipeline when an executor has an Effect pipeline; baseline `ailh-skills`/`ailh-tools`/`ailh-builtins`/`ailh-integrations` provides skills catalog/selection/lazy loading, guarded tool registry/pipeline, built-ins, and MCP/LSP; Phase 2 service/effect adaptation, generic capability discovery via RFC-0029, runtime composition via RFC-0005, and external marketplace distribution/signing/trust remain (M48) |
-| RFC-0023 | Identity, authorization and trust | Baseline | Security principal/request/policy decision/capability delegation/revocation/audit pipeline exists; identity/authentication/tenant/trust evidence/federation providers remain |
+| RFC-0023 | Identity, authorization and trust | Partial | Security principal/request/policy decision/capability delegation/revocation/audit pipeline and RFC-0023 `ailh-identity` substrate (identity/principal registry, agent/workload identity, credential-reference authentication providers, trusted tenant contexts/scopes, delegation chains/capability narrowing/ancestor revocation, trust evidence/policy/evaluation, federation/mapping adapters, identity event/snapshot codecs, `:core/identity` protected services) are implemented; remaining RFC-0023 advanced policy/governance acceptance items are tracked with M38/M44 paths |
 | RFC-0024 | Governance, oversight and policy lifecycle | Baseline | Governance/approval hooks, risk level, decision audit, durable workflow approvals exist; policy lifecycle/simulation/rollback, dual approval, oversight sessions, emergency control remain |
 | RFC-0025 | Lisp image, live programming and introspection | Baseline | Sole normative owner for image/live-programming/introspection: kernel introspection, definition registry, plugin upgrade/rollback, REPL/CLI integration exist; Image Manager, image lifecycle/compatibility, definition management and controlled redefinition APIs remain |
 | RFC-0026 | Self-modification, validation and recovery | Planned | No `ailh-change`; Change/ChangeSet lifecycle, validation pipeline, deployment and recovery managers not implemented |
@@ -144,15 +144,16 @@ policy above.
 | Target | Work package | RFCs | Main outcomes | Prerequisites |
 | --- | --- | --- | --- | --- |
 | 0.5.0 | M37A (delivered) | RFC-0006, RFC-0007/0009 follow-up | Remove legacy agent compatibility surface; align model gateway, middleware, routing, circuit breaker, retry/idempotency, access policy, redaction, and accounting; register `:model/complete`/`:model/stream-open` Effect handlers; model events/usage/cost persistence; Anthropic/Gemini adapters and offline provider contract tests; 0.5.0 exit gate | M37 |
-| 0.6.0 | M38A (delivered), M38 (identity part) | RFC-0015, RFC-0023 | Persistence service protocol convergence with PostgreSQL/SQLite providers (RFC-0015 Refactored); `ailh-identity` identity/principal/tenant/credential/trust/delegation adapters | M37A |
+| 0.6.0 | M38A (delivered), M38 (identity part delivered) | RFC-0015, RFC-0023 | Persistence service protocol convergence with PostgreSQL/SQLite providers (RFC-0015 Refactored); `ailh-identity` identity/principal/agent/workload/credential-reference/tenant/delegation/trust/federation substrate with protected services and tests | M37A |
 | 0.7.0 | M45A, M41 | RFC-0012, RFC-0014 | Execution service/backend registry split + `:execution/submit` Effect; isolation session contract; `ailh-dsl` authoring/expansion/validation | RFC-0006, RFC-0015, RFC-0023 |
 | 0.8.0 | M38 (governance part), M39, M42A | RFC-0024, RFC-0029, RFC-0025 | `ailh-governance` policy lifecycle/oversight/emergency control; `ailh-capability` discovery/resolution; `ailh-image` image lifecycle/live redefinition | RFC-0014, RFC-0012, RFC-0023 |
 | 0.9.0 | M44, M43, M42B, M42C, M45B, M44A | RFC-0028, RFC-0027, RFC-0026, RFC-0016, RFC-0030, RFC-0011 | Recovery/undo/journal; recursive inference; change management; development/REPL governance; isolation levels 0–4 providers; orchestration convergence | RFC-0012, RFC-0015, RFC-0023, RFC-0024, RFC-0025 |
 | 0.10.0 | M46A, M40, M48A, M47, M48, M46B | RFC-0017, RFC-0013, RFC-0021, RFC-0018, RFC-0022, RFC-0020 | Evaluation/quality; memory subsystem; durable workflow/activity Effects; deployment/operations/HA; marketplace trust; testing/simulation DSL | RFC-0011, RFC-0012, RFC-0014, RFC-0015, RFC-0017, RFC-0023, RFC-0028, RFC-0029 |
 | 1.0.0 | M46C, final convergence | RFC-0019, RFC-0001 | `ailh-devtools` workbench read models/consoles; all RFCs Refactored; security/performance/release verification | All previous |
 
-The 0.5.0/M37A work package and the 0.6.0/M38A persistence substrate exit gate
-are delivered; the remaining active 0.6.0 work is M38 identity convergence.
+The 0.5.0/M37A work package, the 0.6.0/M38A persistence substrate exit gate,
+and the 0.6.0/M38 RFC-0023 identity substrate are delivered; M38 governance
+work targets 0.8.0.
 Each task must add or update the owning package boundary, service contract
 catalog, event descriptors, configuration schema, tests, and documentation.
 Breaking changes do not keep legacy compatibility shims before 1.0; replace
@@ -363,12 +364,16 @@ Dependencies: M38A, RFC-0009/0010, and (for governance) M41. Target release:
   issue/delegate/revoke, approval/governance hooks, correlated audit pipeline.
 - [x] Protected service contracts, external provider trust, and fail-closed
   authorization boundaries.
-- [ ] **RFC-0023 identity/trust (0.6.0):** add `ailh-identity` at L2 with
-  identity/principal registry, authentication and credential providers,
-  tenant/scope boundaries, delegation-chain and trust evidence/federation
-  adapters; expose validated principals/requests/capabilities to
-  `ailh-security` without a second authorization path; add fail-closed tenant
-  isolation, revocation, credential-reference, and audit tests.
+- [x] **RFC-0023 identity/trust (0.6.0):** add `ailh-identity` at L2 with
+  identity/principal registry, agent/workload identity, authentication and
+  credential providers holding references only, trusted tenant context/scope
+  boundaries with isolation levels, delegation chains/max-depth/capability
+  narrowing/ancestor revocation, trust evidence/policy/evaluation, and
+  federation identity-mapping adapters; expose validated
+  principals/requests/capabilities to `ailh-security` without a second
+  authorization path; add fail-closed tenant isolation, revocation,
+  credential-reference, and contract tests (`t/identity/identity-tests.lisp`,
+  `:core/identity` protected services, identity event/snapshot codecs).
 - [ ] **RFC-0024 governance (0.8.0):** add `ailh-governance` at L2 with risk
   classification, behavior boundaries/autonomy profiles, policy
   lifecycle/versioning/simulation/rollback, dual approval and separation of

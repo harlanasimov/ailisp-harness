@@ -133,7 +133,7 @@ ailh-platform
       -> ailh-foundation (ailh-config, registries, IR, JSON, telemetry, transport)
           -> protocol libraries (ailh-agent-protocol, protocol modules)
           -> capability modules (ailh-llm, ailh-content, ailh-security,
-             ailh-execution-core, ailh-tools, ailh-agent-runtime, ailh-context,
+             ailh-identity, ailh-execution-core, ailh-tools, ailh-agent-runtime, ailh-context,
              ailh-persistence, ailh-persistence-sql,
              ailh-persistence-postgres, ailh-persistence-sqlite,
              ailh-recovery, ailh-session, ailh-workspace, ailh-task,
@@ -220,7 +220,8 @@ Every production package is owned by an ASDF system and assigned to a layer:
   `ailh-event-catalog`, `ailh-ir`, `ailh-json`, `ailh-telemetry`,
   `ailh-transport`.
 - L2 Capability domains: `ailh-llm`, `ailh-llm-providers`,
-  `ailh-security`, `ailh-execution-core`, `ailh-execution-adapters`,
+  `ailh-security`, `ailh-identity`, `ailh-execution-core`,
+  `ailh-execution-adapters`,
   `ailh-tools`, `ailh-builtins`, `ailh-persistence`, `ailh-persistence-sql`,
   `ailh-persistence-postgres`, `ailh-persistence-sqlite`, `ailh-recovery`, `ailh-session`,
   `ailh-workspace`, `ailh-task`, `ailh-content`, `ailh-agent-protocol`,
@@ -402,7 +403,11 @@ Existing shared contracts are the attachment points for future modules:
   outbox delivery uses the injected-handler `outbox-dispatcher`
   (`make-outbox-dispatcher`, `dispatch-outbox`) with destination filtering,
   idempotent publish recovery, inbox deduplication, retry/dead-letter, and
-  reconciliation-required markers; future owners are `ailh-identity`, `ailh-governance`,
+  reconciliation-required markers; `ailh-identity` implements RFC-0023
+  identity/principal, credential-reference authentication providers, trusted
+  tenant contexts/scopes, delegation chains/narrowing/ancestor revocation,
+  trust evidence/policy, and federation/mapping adapters with `:core/identity`
+  services and persistence codecs; future owners are `ailh-governance`,
   `ailh-capability`, `ailh-memory`, `ailh-inference`,
   `ailh-isolation`, `ailh-dsl`, `ailh-image`, `ailh-change`, `ailh-operations`,
   `ailh-evaluation`, `ailh-devtools`, and `ailh-testing` as mapped in the

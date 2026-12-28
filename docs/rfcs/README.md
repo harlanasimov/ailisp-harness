@@ -56,7 +56,7 @@ service-provider domains rather than hardwired runtime modules.
 | RFC-0020 | [RFC-0020](./RFC-0020-testing-simulation-reliability.md) | Agent Testing, Simulation and Reliability Engineering | Draft | Baseline |
 | RFC-0021 | [RFC-0021](./RFC-0021-workflow-planning-execution.md) | Agent Workflow, Planning and Durable Execution | Draft | Partial |
 | RFC-0022 | [RFC-0022](./RFC-0022-skills-tool-marketplace.md) | Agent Skills, Tool Discovery and Capability Marketplace | Draft | Partial |
-| RFC-0023 | [RFC-0023](./RFC-0023-identity-authorization-trust.md) | Agent Identity, Authorization and Trust Management | Draft | Baseline |
+| RFC-0023 | [RFC-0023](./RFC-0023-identity-authorization-trust.md) | Agent Identity, Authorization and Trust Management | Draft | Partial |
 | RFC-0024 | [RFC-0024](./RFC-0024-governance-oversight-policy.md) | Agent Governance, Human Oversight and Policy Lifecycle Management | Draft | Baseline |
 | RFC-0025 | [RFC-0025](./RFC-0025-lisp-live-programming.md) | Lisp Image, Live Programming and Runtime Introspection | Proposed | Baseline |
 | RFC-0026 | [RFC-0026](./RFC-0026-self-modification.md) | Self-Modification, Code Validation and Recovery | Proposed | Planned |

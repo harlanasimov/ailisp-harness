@@ -5,7 +5,7 @@
 | RFC | 0023 |
 | Title | Agent Identity, Authorization and Trust Management |
 | Status | Draft |
-| Implementation | Baseline |
+| Implementation | Partial |
 | Category | Identity / Authorization / Trust |
 | Version | 0.1.0 |
 | Depends On | RFC-0002, RFC-0003, RFC-0004, RFC-0005, RFC-0008, RFC-0009, RFC-0010, RFC-0015 |

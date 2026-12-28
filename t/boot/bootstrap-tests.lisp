@@ -171,7 +171,7 @@
          (descriptors (ailh-boot:core-plugin-catalog-descriptors catalog))
          (report (ailh-boot:core-plugin-catalog-report catalog))
          (assembly (ailh-boot:core-plugin-bundle-assembly catalog)))
-    (is (= 55 (length descriptors)))
+    (is (= 56 (length descriptors)))
     (is (every (lambda (descriptor)
                  (eq :built-in
                      (ailh-kernel:plugin-descriptor-source-type descriptor)))
@@ -196,6 +196,7 @@
                  :provider/persistence-postgres
                  :provider/persistence-sqlite
                  :core/security-manager
+                 :core/identity
                  :core/execution-usage-ledger
                  :core/execution-service
                  :core/execution
@@ -246,7 +247,7 @@
     (is (getf report :ok))
     (is (null (getf report :issues)))
     (is (eq :built-in (getf report :source-type)))
-    (is (= 55 (length (getf report :plugins))))
+    (is (= 56 (length (getf report :plugins))))
     (is (equal '(:core-base :core-model :core-providers)
                (ailh-boot:core-plugin-descriptor-bundle-ids
                 catalog :core/model-gateway)))
@@ -265,6 +266,7 @@
                  :core/persistence
                  :provider/persistence-memory
                  :core/security-manager
+                 :core/identity
                  :core/execution-usage-ledger
                  :core/execution-service
                  :provider/execution-local-process
@@ -287,7 +289,7 @@
                  :core/workspace
                  :core/task)
                (getf assembly :plugin-ids)))
-    (is (<= (length (getf assembly :descriptors)) 55))
+    (is (<= (length (getf assembly :descriptors)) 56))
     (signals ailh-boot:core-plugin-bundle-error
       (ailh-boot:assemble-core-plugin-bundles catalog :bundles '(:missing-bundle)))))
 
@@ -401,7 +403,7 @@
                       'ailh-boot:core-plugin-catalog))
            (let ((loaded (ailh-boot:bootstrap-load-core-plugin-bundles
                           host :bundles '(:core-base))))
-             (is (= 35 (length loaded)))
+             (is (= 36 (length loaded)))
              (is (equal '(:core/prompt-registry
                           :core/workspace-instructions
                           :core/context-budgets
@@ -416,6 +418,7 @@
                           :core/persistence
                           :provider/persistence-memory
                           :core/security-manager
+                          :core/identity
                           :core/execution-usage-ledger
                           :core/execution-service
                           :provider/execution-local-process

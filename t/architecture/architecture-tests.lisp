@@ -1283,7 +1283,7 @@
 (test system-and-package-naming-conventions
   (let* ((canonical '("ailh" "ailh-platform" "ailh-kernel" "ailh-foundation" "ailh-llm"
                       "ailh-llm-providers" "ailh-content"
-                      "ailh-security" "ailh-execution-core" "ailh-tools" "ailh-execution-adapters"
+                      "ailh-security" "ailh-identity" "ailh-execution-core" "ailh-tools" "ailh-execution-adapters"
                       "ailh-builtins" "ailh-agent-protocol" "ailh-agent-codec" "ailh-agent-runtime"
                       "ailh-context" "ailh-context-bridge" "ailh-persistence"
                       "ailh-persistence-sql" "ailh-persistence-sqlite"
@@ -1952,7 +1952,10 @@
 (test core-plugin-catalog-boundaries
   (let ((kernel-package (%m29-read-file "src/kernel/package.lisp"))
         (boot-package (%m29-read-file "src/boot/package.lisp"))
-        (boot-catalog (%m29-read-file "src/boot/core-catalog.lisp"))
+        (boot-catalog
+          (concatenate 'string
+                       (%m29-read-file "src/boot/core-catalog.lisp")
+                       (%m29-read-file "src/boot/core-catalog-assembly.lisp")))
         (management-package (%m29-read-file "src/management/package.lisp"))
         (services-package (%m29-read-file "src/services/package.lisp"))
         (root (asdf:system-source-directory "ailh")))
