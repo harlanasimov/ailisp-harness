@@ -33,6 +33,27 @@
                principal)))
     principal))
 
+(defun %selection-context-tenant (context)
+  (cond
+    ((not (%plist-p context)) nil)
+    (t (or (getf context :tenant-id)
+           (getf context :identity-tenant-id)
+           (let ((principal (or (getf context :principal)
+                                (getf context :security-principal))))
+             (and (typep principal 'security-principal)
+                  (getf (security-principal-attributes principal) :tenant-id)))))))
+
+(defun %selection-tenant-denial (agent-id task context)
+  (let ((source-tenant (%selection-context-tenant context))
+        (target-tenant (%selection-task-tenant task)))
+    (when (and source-tenant target-tenant
+               (not (tenant-isolation-allowed-p source-tenant target-tenant)))
+      (make-policy-decision
+       :decision :deny
+       :reason (format nil "Tenant isolation denied selecting agent ~S for tenant ~S from tenant ~S."
+                       agent-id target-tenant source-tenant)
+       :matched-rules '(:tenant-isolation)))))
+
 (defun %selection-task-data (task)
   (cond
     ((typep task 'task-record)
@@ -79,6 +100,9 @@ metadata included in the security request metadata."
     (%selection-invalid
      (format nil "Agent selection security metadata must be NIL or a plist, got ~S."
              metadata)))
+  (let ((tenant-denial (%selection-tenant-denial agent-id task context)))
+    (when tenant-denial
+      (return-from evaluate-agent-selection-security tenant-denial)))
   (when security-manager
     (let* ((task-data (%selection-task-data task))
            (task-id (getf task-data :id))
@@ -94,7 +118,9 @@ metadata included in the security request metadata."
                     :task-type (getf task-data :type)
                     :required-capabilities
                     (copy-list (getf task-data :required-capabilities))
-                    :role (getf task-data :role))
+                    :role (getf task-data :role)
+                    :tenant-id (%selection-context-tenant context)
+                    :task-tenant-id (%selection-task-tenant task))
               (copy-list metadata)))
            (request
              (make-security-request

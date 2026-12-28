@@ -355,6 +355,10 @@
   :in :ailh
   :description "Orchestration decomposition, hierarchical budgets, handoffs, supervisors, schedulers, and versioned workflow graphs.")
 
+(def-suite :ailh-rfc0011
+  :in :ailh
+  :description "RFC-0011 target orchestration message delivery, task plans, coordination API, run manager, capability delegation, and restart policies.")
+
 (def-suite :ailh-hello-plugin
   :in :ailh
   :description "Reference HELLO plugin tests.")

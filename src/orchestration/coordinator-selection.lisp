@@ -15,7 +15,8 @@
    (agent-descriptor-id descriptor) task
    :security-manager (coordinator-security-manager coordinator)
    :principal (coordinator-principal coordinator)
-   :context (list :coordinator-id (coordinator-id coordinator))))
+   :context (list :coordinator-id (coordinator-id coordinator)
+                  :tenant-id (coordinator-tenant-id coordinator))))
 
 (defun %coordinator-select-descriptor (coordinator task agent-id
                                                   required-capabilities)

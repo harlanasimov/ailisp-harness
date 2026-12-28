@@ -142,6 +142,9 @@
                   (case action
                     (:planned :planned)
                     (:dispatched :dispatched)
+                    (:suspended :suspended)
+                    (:resumed :running)
+                    (:cancelled :cancelled)
                     (:finalized (or (getf data :status)
                                     (getf state :status)))
                     (otherwise (or (getf data :status)
@@ -182,13 +185,18 @@ with :INTERRUPTED-P/:RECOVERABLE-P true to model crash recovery."
       (%coordination-invalid
        (format nil "No durable coordination run data for ~S." run-id)))
     (let* ((status (getf run :status))
+           (last-action (getf run :last-action))
            (interrupted
-             (not (eq (getf run :last-action) :finalized)))
+             (and (not (eq last-action :finalized))
+                  (not (eq last-action :cancelled))))
            (restored (copy-list run)))
       (setf (getf restored :restored-p) t
             (getf restored :interrupted-p) (and interrupted t)
             (getf restored :recoverable-p) (and interrupted t)
-            (getf restored :status) (if interrupted :interrupted status))
+            (getf restored :status) (cond
+                                      (interrupted :interrupted)
+                                      ((eq last-action :cancelled) :cancelled)
+                                      (t status)))
       restored)))
 
 (defun restore-coordination-runs (target)

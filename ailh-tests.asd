@@ -149,7 +149,8 @@
     :components ((:file "orchestration-tests")
                  (:file "orchestration-m15-tests")
                  (:file "m23-tests")
-                 (:file "m35-tests")))
+                 (:file "m35-tests")
+                 (:file "rfc0011-tests")))
    (:module "integrations"
     :pathname "integrations"
     :serial t

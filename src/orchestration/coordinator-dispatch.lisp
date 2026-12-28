@@ -25,6 +25,8 @@
                             :task-description (task-description task)
                             :task-status (task-status task)
                             :task-revision (task-revision task))
+                      (when (coordinator-tenant-id coordinator)
+                        (list :tenant-id (coordinator-tenant-id coordinator)))
                       (copy-list context))
               "Coordinator handoff context"
               (lambda (reason)
@@ -36,12 +38,25 @@
                        (coordinator-budget coordinator)
                        :id (format nil "coordinator-task-~A" task-id)
                        :name (format nil "Coordinator task ~A" task-id)))))
+           (run (let ((manager (coordinator-run-manager coordinator)))
+                  (when manager
+                    (create-orchestration-run
+                     manager (agent-descriptor-id descriptor)
+                     (format nil "~A: ~A" (task-title task) (task-description task))
+                     :descriptor descriptor
+                     :task-id task-id
+                     :session-id (getf effective-context :session-id)
+                     :parent-run-id (getf effective-context :parent-run-id)
+                     :metadata (append (list :coordinator-id (coordinator-id coordinator)
+                                             :task-id task-id)
+                                       (getf effective-context :metadata nil))))))
            (handoff
              (request-handoff
               (coordinator-agent-registry coordinator)
               (or (getf (task-metadata task) :from-agent) :coordinator)
               descriptor
               (format nil "~A: ~A" (task-title task) (task-description task))
+              :run-id (and run (ailh-agent-runtime:run-id run))
               :context effective-context
               :budget effective-budget
               :max-depth (supervisor-max-depth (coordinator-supervisor coordinator))
@@ -56,6 +71,9 @@
                            :status :assigned
                            :assigned-agent-id (agent-descriptor-id descriptor)
                            :reason "coordinator-dispatch"))
+      (%coordinator-sync-task-service-assignment
+       coordinator task-id (agent-descriptor-id descriptor)
+       (or (and run (ailh-agent-runtime:run-id run)) (handoff-id handoff)))
       handoff)))
 
 (defun %coordinator-broadcast-results (coordinator summary)
@@ -85,6 +103,8 @@
            :budget (or budget (coordinator-budget coordinator))
            :cancellation-token (coordinator-cancellation-token coordinator)
            :update-tasks update-tasks)))
+    (dolist (result (getf summary :results))
+      (%coordinator-sync-task-service-state coordinator (getf result :task-id)))
     (%coordinator-broadcast-results coordinator summary)))
 
 (defun coordinator-run-task-graph (coordinator function
@@ -100,6 +120,8 @@
            :cancellation-token (coordinator-cancellation-token coordinator)
            :max-waves max-waves
            :update-tasks update-tasks)))
+    (dolist (result (getf summary :results))
+      (%coordinator-sync-task-service-state coordinator (getf result :task-id)))
     (%coordinator-broadcast-results coordinator summary)))
 
 (defun %coordinator-task-dependent-closure (store task-id)
@@ -131,7 +153,9 @@
                      (not (task-terminal-status-p (task-status current))))
             (task-store-cancel store id
                                :expected-revision (task-revision current)
-                               :reason effective-reason))))
+                               :reason effective-reason))
+          (when current
+            (%coordinator-sync-task-service-state coordinator id))))
       (dolist (handoff (coordinator-handoffs coordinator))
         (when (and (member (handoff-status handoff) '(:requested :accepted) :test #'eq)
                    (let ((task-ref (getf (handoff-context handoff) :task-id)))

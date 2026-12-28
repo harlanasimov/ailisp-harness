@@ -2,7 +2,11 @@
 
 ;;; Hierarchical orchestration budgets and deadlines
 
-(defparameter +budget-resources+ '(:turns :tool-calls :tokens))
+(defparameter +budget-resources+
+  '(:turns :tool-calls :tokens :model-requests :input-tokens :output-tokens
+    :agent-runs :child-tasks :recursion-depth :delegation-depth
+    :wall-clock :execution-time :memory :network :concurrent-runs)
+  "Recognized RFC-0011 hierarchical budget resource dimensions.")
 
 (defclass orchestration-budget ()
   ((id :initarg :id :reader budget-id)
@@ -57,15 +61,29 @@
                                         (max-turns nil max-turns-supplied-p)
                                         (max-tool-calls nil max-tool-calls-supplied-p)
                                         (max-tokens nil max-tokens-supplied-p)
+                                        (max-model-requests nil max-model-requests-supplied-p)
+                                        (max-input-tokens nil max-input-tokens-supplied-p)
+                                        (max-output-tokens nil max-output-tokens-supplied-p)
+                                        (max-agent-runs nil max-agent-runs-supplied-p)
+                                        (max-child-tasks nil max-child-tasks-supplied-p)
+                                        (max-recursion-depth nil max-recursion-depth-supplied-p)
+                                        (max-delegation-depth nil max-delegation-depth-supplied-p)
+                                        (max-wall-clock nil max-wall-clock-supplied-p)
+                                        (max-execution-time nil max-execution-time-supplied-p)
+                                        (max-memory nil max-memory-supplied-p)
+                                        (max-network nil max-network-supplied-p)
+                                        (max-concurrent-runs nil max-concurrent-runs-supplied-p)
                                         (timeout nil timeout-supplied-p)
                                         (deadline nil deadline-supplied-p)
                                         parent metadata
                                         (now (platform-monotonic-seconds)))
   "Create a hierarchical ORCHESTRATION-BUDGET.
 
-Limits are non-negative integer capacities for :TURNS, :TOOL-CALLS, and
-:TOKENS. :TIMEOUT is a non-negative duration measured against NOW; :DEADLINE is
-an absolute monotonic time. Children inherit the stricter deadline and cannot
+Limits are non-negative integer capacities for RFC-0011 resources such as
+:TURNS, :TOOL-CALLS, :TOKENS, :MODEL-REQUESTS, :INPUT-TOKENS, :OUTPUT-TOKENS,
+:AGENT-RUNS, :CHILD-TASKS, :RECURSION-DEPTH, :WALL-CLOCK, and :EXECUTION-TIME.
+:TIMEOUT is a non-negative duration measured against NOW; :DEADLINE is an
+absolute monotonic time. Children inherit the stricter deadline and cannot
 consume resources beyond any ancestor's remaining capacity."
   (unless (%budget-id-valid-p id)
     (%budget-invalid (format nil "Budget id must be a non-empty string or symbol, got ~S." id)))
@@ -81,20 +99,36 @@ consume resources beyond any ancestor's remaining capacity."
   (when (and timeout-supplied-p (not (realp now)))
     (%budget-invalid (format nil "Budget origin time must be a real, got ~S." now)))
   (let* ((limits nil)
-         (own-deadline nil))
-    (when max-turns-supplied-p
-      (%budget-validate-limit max-turns :turns)
-      (setf limits (append limits (list :turns max-turns))))
-    (when max-tool-calls-supplied-p
-      (%budget-validate-limit max-tool-calls :tool-calls)
-      (setf limits (append limits (list :tool-calls max-tool-calls))))
-    (when max-tokens-supplied-p
-      (%budget-validate-limit max-tokens :tokens)
-      (setf limits (append limits (list :tokens max-tokens))))
+         (own-deadline nil)
+         (entries
+           (list (list :turns max-turns max-turns-supplied-p)
+                 (list :tool-calls max-tool-calls max-tool-calls-supplied-p)
+                 (list :tokens max-tokens max-tokens-supplied-p)
+                 (list :model-requests max-model-requests max-model-requests-supplied-p)
+                 (list :input-tokens max-input-tokens max-input-tokens-supplied-p)
+                 (list :output-tokens max-output-tokens max-output-tokens-supplied-p)
+                 (list :agent-runs max-agent-runs max-agent-runs-supplied-p)
+                 (list :child-tasks max-child-tasks max-child-tasks-supplied-p)
+                 (list :recursion-depth max-recursion-depth max-recursion-depth-supplied-p)
+                 (list :delegation-depth max-delegation-depth max-delegation-depth-supplied-p)
+                 (list :wall-clock max-wall-clock max-wall-clock-supplied-p)
+                 (list :execution-time max-execution-time max-execution-time-supplied-p)
+                 (list :memory max-memory max-memory-supplied-p)
+                 (list :network max-network max-network-supplied-p)
+                 (list :concurrent-runs max-concurrent-runs max-concurrent-runs-supplied-p))))
+    (dolist (entry entries)
+      (destructuring-bind (resource value supplied-p) entry
+        (when supplied-p
+          (%budget-validate-limit value resource)
+          (setf limits (append limits (list resource value))))))
     (when deadline-supplied-p
       (setf own-deadline deadline))
     (when timeout-supplied-p
       (let ((candidate (+ now timeout)))
+        (setf own-deadline
+              (if own-deadline (min own-deadline candidate) candidate))))
+    (when max-wall-clock-supplied-p
+      (let ((candidate (+ now max-wall-clock)))
         (setf own-deadline
               (if own-deadline (min own-deadline candidate) candidate))))
     (let ((budget
@@ -113,6 +147,63 @@ consume resources beyond any ancestor's remaining capacity."
         (with-lock ((%budget-lock parent))
           (push budget (%budget-children parent))))
       budget)))
+
+(defun budget-child (parent &key id name
+                                (max-turns nil max-turns-supplied-p)
+                                (max-tool-calls nil max-tool-calls-supplied-p)
+                                (max-tokens nil max-tokens-supplied-p)
+                                (max-model-requests nil max-model-requests-supplied-p)
+                                (max-input-tokens nil max-input-tokens-supplied-p)
+                                (max-output-tokens nil max-output-tokens-supplied-p)
+                                (max-agent-runs nil max-agent-runs-supplied-p)
+                                (max-child-tasks nil max-child-tasks-supplied-p)
+                                (max-recursion-depth nil max-recursion-depth-supplied-p)
+                                (max-delegation-depth nil max-delegation-depth-supplied-p)
+                                (max-wall-clock nil max-wall-clock-supplied-p)
+                                (max-execution-time nil max-execution-time-supplied-p)
+                                (max-memory nil max-memory-supplied-p)
+                                (max-network nil max-network-supplied-p)
+                                (max-concurrent-runs nil max-concurrent-runs-supplied-p)
+                                (timeout nil timeout-supplied-p)
+                                (deadline nil deadline-supplied-p)
+                                metadata
+                                (now (platform-monotonic-seconds)))
+  "Create a child budget attached to PARENT with inherited constraints."
+  (check-type parent orchestration-budget)
+  (apply #'make-orchestration-budget
+         :id (or id (format nil "~A-child-~D" (budget-id parent)
+                            (1+ (length (budget-children parent)))))
+         :name name
+         :parent parent
+         :metadata metadata
+         :now now
+         (append
+          (when max-turns-supplied-p (list :max-turns max-turns))
+          (when max-tool-calls-supplied-p (list :max-tool-calls max-tool-calls))
+          (when max-tokens-supplied-p (list :max-tokens max-tokens))
+          (when max-model-requests-supplied-p
+            (list :max-model-requests max-model-requests))
+          (when max-input-tokens-supplied-p
+            (list :max-input-tokens max-input-tokens))
+          (when max-output-tokens-supplied-p
+            (list :max-output-tokens max-output-tokens))
+          (when max-agent-runs-supplied-p (list :max-agent-runs max-agent-runs))
+          (when max-child-tasks-supplied-p
+            (list :max-child-tasks max-child-tasks))
+          (when max-recursion-depth-supplied-p
+            (list :max-recursion-depth max-recursion-depth))
+          (when max-delegation-depth-supplied-p
+            (list :max-delegation-depth max-delegation-depth))
+          (when max-wall-clock-supplied-p
+            (list :max-wall-clock max-wall-clock))
+          (when max-execution-time-supplied-p
+            (list :max-execution-time max-execution-time))
+          (when max-memory-supplied-p (list :max-memory max-memory))
+          (when max-network-supplied-p (list :max-network max-network))
+          (when max-concurrent-runs-supplied-p
+            (list :max-concurrent-runs max-concurrent-runs))
+          (when timeout-supplied-p (list :timeout timeout))
+          (when deadline-supplied-p (list :deadline deadline)))))
 
 (defun budget-children (budget)
   "Return BUDGET's direct children in creation order."
@@ -244,29 +335,50 @@ Return BUDGET when healthy."
         (%budget-signal-exceeded budget :deadline deadline current-now 0))))
   budget)
 
-(defun budget-child (parent &key id name
-                                (max-turns nil max-turns-supplied-p)
-                                (max-tool-calls nil max-tool-calls-supplied-p)
-                                (max-tokens nil max-tokens-supplied-p)
-                                (timeout nil timeout-supplied-p)
-                                (deadline nil deadline-supplied-p)
-                                metadata
-                                (now (platform-monotonic-seconds)))
-  "Create a child budget attached to PARENT with inherited constraints."
-  (check-type parent orchestration-budget)
-  (apply #'make-orchestration-budget
-         :id (or id (format nil "~A-child-~D" (budget-id parent)
-                            (1+ (length (budget-children parent)))))
-         :name name
-         :parent parent
-         :metadata metadata
-         :now now
-         (append
-          (when max-turns-supplied-p (list :max-turns max-turns))
-          (when max-tool-calls-supplied-p (list :max-tool-calls max-tool-calls))
-          (when max-tokens-supplied-p (list :max-tokens max-tokens))
-          (when timeout-supplied-p (list :timeout timeout))
-          (when deadline-supplied-p (list :deadline deadline)))))
+(defclass coordination-budget (orchestration-budget)
+  ()
+  (:documentation "RFC-0011 coordination budget alias over ORCHESTRATION-BUDGET."))
+
+(defun make-coordination-budget (&rest arguments)
+  "Create an RFC-0011 COORDINATION-BUDGET using RFC field names.
+
+Supports :MAX-CHILD-TASKS, :MAX-AGENT-RUNS, :MAX-MODEL-REQUESTS,
+:MAX-INPUT-TOKENS, :MAX-OUTPUT-TOKENS, :MAX-TOOL-CALLS, :MAX-WALL-CLOCK, and
+:MAX-RECURSION-DEPTH in addition to ORCHESTRATION-BUDGET options."
+  (let ((budget (apply #'make-orchestration-budget arguments)))
+    (change-class budget 'coordination-budget)))
+
+(defun coordination-budget-max-child-tasks (budget)
+  "Return BUDGET's :CHILD-TASKS limit."
+  (budget-limit budget :child-tasks))
+
+(defun coordination-budget-max-agent-runs (budget)
+  "Return BUDGET's :AGENT-RUNS limit."
+  (budget-limit budget :agent-runs))
+
+(defun coordination-budget-max-model-requests (budget)
+  "Return BUDGET's :MODEL-REQUESTS limit."
+  (budget-limit budget :model-requests))
+
+(defun coordination-budget-max-input-tokens (budget)
+  "Return BUDGET's :INPUT-TOKENS limit."
+  (budget-limit budget :input-tokens))
+
+(defun coordination-budget-max-output-tokens (budget)
+  "Return BUDGET's :OUTPUT-TOKENS limit."
+  (budget-limit budget :output-tokens))
+
+(defun coordination-budget-max-tool-calls (budget)
+  "Return BUDGET's :TOOL-CALLS limit."
+  (budget-limit budget :tool-calls))
+
+(defun coordination-budget-max-wall-clock (budget)
+  "Return BUDGET's :WALL-CLOCK limit."
+  (budget-limit budget :wall-clock))
+
+(defun coordination-budget-max-recursion-depth (budget)
+  "Return BUDGET's :RECURSION-DEPTH limit."
+  (budget-limit budget :recursion-depth))
 
 (defun %budget-data-unlocked (budget)
   (list :id (budget-id budget)

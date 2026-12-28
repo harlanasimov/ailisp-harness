@@ -6,6 +6,12 @@
   ((id :initarg :id :reader coordinator-id)
    (target :initarg :target :reader %coordinator-target)
    (task-store :initarg :task-store :reader coordinator-task-store)
+   (task-service :initarg :task-service :initform nil
+                 :reader coordinator-task-service)
+   (run-manager :initarg :run-manager :initform nil
+                :reader coordinator-run-manager)
+   (assignments :initform (make-hash-table :test #'equal))
+   (assignment-order :initform '())
    (agent-registry :initarg :agent-registry :reader coordinator-agent-registry)
    (scheduler :initarg :scheduler :reader coordinator-scheduler)
    (message-router :initarg :message-router :reader coordinator-message-router)
@@ -15,6 +21,8 @@
                      :reader coordinator-security-manager)
    (principal :initarg :principal :initform nil
               :reader coordinator-principal)
+   (tenant-id :initarg :tenant-id :initform nil
+              :reader coordinator-tenant-id)
    (budget-feedback :initarg :budget-feedback :initform nil
                     :reader coordinator-budget-feedback)
    (execution-ledger :initarg :execution-ledger :initform nil
@@ -33,7 +41,8 @@
 (defun make-orchestration-coordinator (&key id log handle agent-registry scheduler
                                             message-router supervisor budget max-depth
                                             security-manager principal budget-feedback
-                                            execution-ledger cancellation-token)
+                                            execution-ledger cancellation-token
+                                            task-service tenant-id run-manager)
   "Create an ORCHESTRATION-COORDINATOR over LOG/HANDLE or a fresh session log."
   (when (and log handle)
     (%coordinator-invalid "Specify at most one of :LOG or :HANDLE."))
@@ -87,6 +96,18 @@
       (%coordinator-invalid
        (format nil "Coordinator cancellation token must be NIL or CANCELLATION-TOKEN, got ~S."
                cancellation-token)))
+    (when (and tenant-id (not (%tenant-id-p tenant-id)))
+      (%coordinator-invalid
+       (format nil "Coordinator tenant-id must be NIL, a symbol, or non-empty string, got ~S."
+               tenant-id)))
+    (when (and run-manager (not (typep run-manager 'ailh-agent-runtime:run-manager)))
+      (%coordinator-invalid
+       (format nil "Coordinator run-manager must be NIL or AILH-AGENT-RUNTIME:RUN-MANAGER, got ~S."
+               run-manager)))
+    (when (and task-service (not (typep task-service 'ailh-task:task-service)))
+      (%coordinator-invalid
+       (format nil "Coordinator task-service must be NIL or AILH-TASK:TASK-SERVICE, got ~S."
+               task-service)))
     (let* ((effective-id (or id (format nil "coordinator-~A" (gensym "C-"))))
            (registry (or agent-registry (make-agent-descriptor-registry)))
            (scheduler (or scheduler (make-orchestration-scheduler)))
@@ -108,6 +129,8 @@
                      :id effective-id
                      :target effective-target
                      :task-store effective-store
+                     :task-service task-service
+                     :run-manager run-manager
                      :agent-registry registry
                      :scheduler scheduler
                      :message-router router
@@ -115,6 +138,7 @@
                      :budget budget
                      :security-manager security-manager
                      :principal principal
+                     :tenant-id tenant-id
                      :budget-feedback
                      (or budget-feedback (make-coordination-budget-feedback))
                      :execution-ledger execution-ledger
@@ -137,6 +161,92 @@
                   (list (handoff-id handoff)))))
   handoff)
 
+(defun %coordinator-task-service (coordinator)
+  (coordinator-task-service coordinator))
+
+(defun %coordinator-sync-task-service-create (coordinator record)
+  (let ((service (%coordinator-task-service coordinator)))
+    (when service
+      (unless (handler-case (ailh-task:get-task service (task-id record))
+                (error () nil))
+        (handler-case
+            (ailh-task:create-task
+             service
+             (list :task-id (task-id record)
+                   :objective (or (task-title record) (task-id record))
+                   :description (or (task-description record) "")
+                   :owner (task-owner record)
+                   :assignee (task-assigned-agent-id record)
+                   :depends-on (task-blocked-by record)
+                   :retry-policy (getf (task-metadata record) :retry-policy)
+                   :metadata (append (task-metadata record)
+                                     (list :orchestration-task-id (task-id record)
+                                           :title (task-title record)))))
+          (error () nil))))))
+
+(defun %coordinator-sync-task-service-assignment (coordinator task-id agent-id
+                                                   &optional run-id)
+  (let ((service (%coordinator-task-service coordinator)))
+    (when service
+      (handler-case
+          (let* ((local (task-store-find (coordinator-task-store coordinator) task-id))
+                 (current (or (handler-case (ailh-task:get-task service task-id)
+                                (error () nil))
+                              (and local
+                                   (ailh-task:create-task
+                                    service
+                                    (list :task-id task-id
+                                          :objective (or (task-title local) task-id)
+                                          :description (or (task-description local) "")
+                                          :owner (task-owner local)
+                                          :metadata (append (task-metadata local)
+                                                            (list :title
+                                                                  (task-title local)))))))))
+            (when current
+              (when (member (ailh-task:task-state current) '(:created :pending) :test #'eq)
+                (setf current (ailh-task:task-ready service task-id)))
+              (when (member (ailh-task:task-state current) '(:ready :running) :test #'eq)
+                (handler-case
+                    (ailh-task:task-start
+                     service task-id
+                     (or run-id (format nil "task-~A" task-id))
+                     nil)
+                  (error () nil)))
+              (when agent-id
+                (handler-case
+                    (ailh-task:update-task service task-id (list :assignee agent-id))
+                  (error () nil)))))
+        (error () nil)))))
+
+(defun %coordinator-sync-task-service-state (coordinator task-id)
+  (let ((service (%coordinator-task-service coordinator)))
+    (when service
+      (let ((local (task-store-find (coordinator-task-store coordinator) task-id)))
+        (when local
+          (handler-case
+              (let* ((current (ailh-task:get-task service task-id))
+                     (current-state (ailh-task:task-state current)))
+                (case (task-status local)
+                  (:completed
+                   (when (eq current-state :running)
+                     (ailh-task:task-complete
+                      service task-id
+                      (let ((result (task-result-of local)))
+                        (if result
+                            (task-result-content result)
+                            (list :orchestration-task-id task-id))))))
+                  (:failed
+                   (when (member current-state '(:running :blocked) :test #'eq)
+                     (ailh-task:task-fail
+                      service task-id
+                      (or (getf (task-error local) :message) "Task failed."))))
+                  (:cancelled
+                   (unless (ailh-task:task-terminal-state-p current-state)
+                     (ailh-task:task-cancel
+                      service task-id
+                      (or (getf (task-error local) :message) "Task cancelled."))))))
+            (error () nil)))))))
+
 (defun %coordinator-publish (coordinator message)
   (message-router-publish (coordinator-message-router coordinator) message))
 
@@ -148,6 +258,7 @@
                                    :id id :title title :description description
                                    :blocked-by blocked-by :owner owner
                                    :write-scopes write-scopes :metadata metadata)))
+    (%coordinator-sync-task-service-create coordinator record)
     (%coordinator-publish
      coordinator
      (make-orchestration-message

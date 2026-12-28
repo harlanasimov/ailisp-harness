@@ -600,6 +600,7 @@ security boundaries.
 | RFC-0007 | Agent Run/Step lifecycle, Run Manager, replaceable Agent Loop boundary, limits, run events | `ailh-agent-protocol` Run/Agent Loop/Run Manager contracts; `ailh-agent-runtime` Run Manager, default Agent Loop, and `:core/run-manager`/`:core/agent-registry`/`:core/agent-loop` plugins; legacy agent systems and `:agent-manager` service removed in M37A; model/tool invocations flow through Kernel Effect boundaries and RFC-0007/0009 acceptance tests pass in the 0.5.0 release |
 | RFC-0009 | Immutable Agent Definition/Registry, Context management/default Agent Loop, Handoff transfer; consumes RFC-0007 Run lifecycle; no mutable Agent Instance/Agent State | `ailh-agent-protocol` registry API, `ailh-agent-runtime` `define-agent`/`define-agent-policy` and handoff orchestration, `ailh-context` immutable Context Snapshot, `ailh-context-bridge` run-level context controller |
 | RFC-0010 | Session, workspace, task, and artifact domain model; Task lifecycle/state authority | `ailh-session` Session aggregate, `ailh-workspace` Workspace, `ailh-task` Task, `ailh-content` Artifact/`:artifact-service`, `ailh-persistence` stores; `ailh-orchestration` and `ailh-workflow` consume `ailh-task` |
+| RFC-0011 | Multi-agent orchestration and coordination over RFC-0010 Tasks, RFC-0007 Runs, RFC-0023 security/tenant checks, and RFC-0015 persistence; in-process baseline with distributed remote workers remaining future evolution | `ailh-orchestration` (task plans/assignments, message router/delivery, coordination plan/run API, Run Manager executor, scheduler policies, supervisor restart/health, hierarchical budgets, capability delegation/tenant-isolated selection, descriptor/registry APIs, declarative group DSL, durable codecs/projections); orchestration export/facade budgets in [orchestration-export-map.md](orchestration-export-map.md); acceptance in `t/orchestration/rfc0011-tests.lisp` (`:ailh-rfc0011`) |
 | RFC-0012 | Execution backends, execution requests/sessions/state machine/profiles, separate backend registry, isolation-session provider seam, sandbox/resource/network/secret constraints, `:execution/submit` Effect and execution/isolation events; consumes RFC-0023 authorization and RFC-0024 governance; no duplicate capability/authorization/policy engine | `ailh-execution-core`, `ailh-execution-adapters`, future `ailh-isolation` |
 | RFC-0015 | Persistence substrate only (repositories, event log, transactional outbox/inbox and dispatcher, idempotency, leases, checkpoint storage, snapshots, schema migrations); execution recovery semantics belong to RFC-0028 | `ailh-persistence`, `ailh-persistence-sql`, `ailh-persistence-postgres`, `ailh-persistence-sqlite`, owning-domain codecs/snapshots; Refactored in M38A with provider protocol, migration, concurrency, recovery-boundary, and DB-driver-isolation conformance tests |
 | RFC-0023 | Sole identity, Principal, authentication, authorization, `auth-capability` issuance/validation/delegation/revocation, Trust, Tenant, security policy decisions, Security Manager coordination | `ailh-security` authorization/policy/capability/audit pipeline plus `ailh-identity` implementation of identity/principal registry, agent/workload identity, credential-reference authentication providers, trusted tenant context/isolation, delegation chains/narrowing/ancestor revocation, trust evidence/policy, federation/mapping adapters, validated security inputs and policy callbacks, and durable identity record storage/codecs; Runtime/domain consumers use `:security-manager`; identity supplies validated `security-principal`/`security-request`/capability/policy inputs without a second authorization path |
@@ -1204,9 +1205,17 @@ outcomes enter reconciliation rather than speculative re-execution.
 binding through `:core/skills`. `ailh-workflow` owns sequential and versioned
 DAG workflows, durable state/events/projections, approvals, timers/signals,
 retries, compensation, and recovery through `:core/workflow`.
-`ailh-orchestration` owns task DAGs, planning/jobs, coordination strategies,
-managed/fork subagents, durable records, and `:core/orchestration-scheduler`/
-`:core/subagent-manager` plugins; the core `ailh-orchestration-runtime` package
+`ailh-orchestration` owns task DAGs, task plans/assignments/resource
+requirements, message protocol/routing/delivery/ordering/dead-letter/retry/
+deduplication, coordination plan/run API and strategies, supervisor
+restart/backoff/stuck/health policies, hierarchical budgets, capability
+delegation and tenant-isolated fail-closed selection, recovery restarts,
+descriptor/registry APIs and declarative group DSL, durable records/codecs/
+projections, and `:core/orchestration-scheduler`/`:core/subagent-manager`
+plugins. `ailh-orchestration` schedules RFC-0010 Tasks through `:task-service`
+and executes Agent Runs through RFC-0007 `:run-manager`; `ailh-task` remains the
+sole Task state authority and `ailh-workflow` owns durable workflow execution
+without depending on `ailh-orchestration`. The core `ailh-orchestration-runtime` package
 implements the `:core/orchestration` product runtime, tools, and projections
 behind the stable `ailh-orchestration-runtime-protocol` generic-function
 interface. All orchestration services resolve skills, workflow,

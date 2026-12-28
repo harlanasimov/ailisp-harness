@@ -5,7 +5,7 @@
 | RFC | 0011 |
 | Title | Multi-Agent Orchestration and Coordination |
 | Status | Draft |
-| Implementation | Partial |
+| Implementation | Refactored |
 | Category | Orchestration / Coordination |
 | Version | 0.1.0 |
 | Depends On | RFC-0003, RFC-0004, RFC-0005, RFC-0007, RFC-0008, RFC-0009, RFC-0010, RFC-0015, RFC-0023, RFC-0028 |
@@ -2483,3 +2483,46 @@ composed by the bootstrap host from a service-driven All-Plugin tree, and then
 gradually evolve toward cross-process and distributed Multi-Agent collaboration,
 rather than introducing complex microservice and distributed messaging
 architectures from the start.
+
+---
+
+# 34. Implementation Evidence (M44A)
+
+The in-process orchestration convergence is implemented in
+`ailh-orchestration` over RFC-0007 `:run-manager`, RFC-0010 `:task-service`
+and Task domain records, RFC-0023 security/tenant decisions, and RFC-0015
+persistence protocols:
+
+- Agent descriptor/registry target fields and RFC-0009 definition adapters:
+  `agent-registry.lisp`, `registry-api.lisp`, `group-dsl.lisp`.
+- Task plans, resource requirements, assignments, coordinator task API, and
+  task-service synchronization: `task-planning.lisp`, `task-api.lisp`.
+- Message protocol, routing, ordering, acknowledgement, retry, deduplication,
+  expiration, dead letters, and durable message events:
+  `message.lisp`, `message-delivery.lisp`.
+- Coordination run/plan API, Run Manager execution adapter, and recovery
+  restart operations: `coordination-run-api.lisp`, `run-execution.lisp`,
+  `restarts.lisp`, `coordination-run.lisp`, `coordination-strategy-dispatch.lisp`.
+- Scheduler deadline/capability/resource policies, per-agent concurrency,
+  resource limits, and deadline failure: `scheduler.lisp`.
+- Supervisor restart policies, backoff, stuck-child detection, and health
+  reporting: `supervisor.lisp`.
+- Capability delegation intersection, handoff grants, tenant isolation, and
+  security-aware selection: `capability-delegation.lisp`, `handoff.lisp`,
+  `selection.lisp`, `coordinator-selection.lisp`, `coordinator-dispatch.lisp`.
+- Extended hierarchical budget dimensions and coordination budget accessors:
+  `budget.lisp`.
+- Structured RFC conditions and restart operations: `conditions.lisp`,
+  `restarts.lisp`.
+- Durable codecs/projections for agent messages, task plans, agent groups,
+  coordination run suspension/resumption/cancellation: `persistence-codecs.lisp`,
+  `coordination-run.lisp`.
+
+Verification: `:ailh-rfc0011` (`t/orchestration/rfc0011-tests.lisp`) covers
+messages, task plans/API, budgets, scheduler policies, supervisor restart
+policies, capability delegation/tenant isolation, coordination API/recovery,
+Run Manager execution, descriptor target fields, and the declarative group
+DSL; `:ailh-architecture` enforces the orchestration export/facade budgets in
+[orchestration-export-map.md](../orchestration-export-map.md). Distributed
+remote worker transport remains future evolution outside the in-process
+convergence scope.

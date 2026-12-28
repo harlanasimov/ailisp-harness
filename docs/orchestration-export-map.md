@@ -17,9 +17,9 @@ Related documents:
 
 | Group | Module / package | Source ownership |
 | --- | --- | --- |
-| `protocol` | `ailh-orchestration` core | `budget.lisp`, `message.lisp`, `handoff.lisp`, `agent-result.lisp`, `result-conflicts.lisp`, `result-aggregation.lisp`, `shared-artifact.lisp`, `blackboard.lisp`, `blackboard-projection.lisp`, `persistence-codecs.lisp`, protocol/shared conditions in `conditions.lisp` |
-| `task/registry` | `ailh-orchestration` core | `task.lisp`, `task-projection.lisp`, `task-store.lisp`, `planning.lisp`, `agent-registry.lisp`, task/planning/job/descriptor conditions in `conditions.lisp` |
-| `coordination` | `ailh-orchestration` core | `coordinator.lisp`, `scheduler.lisp`, `supervisor.lisp`, `group-member.lisp`, `group.lisp`, `group-registry.lisp`, `group-projection.lisp`, `coordination-strategy.lisp`, `coordination-strategy-selection.lisp`, `coordination-strategy-dispatch.lisp`, `coordination-strategies.lisp`, `coordination-strategies-review.lisp`, `coordination-strategies-blackboard.lisp`, `coordination-strategies-dynamic.lisp`, `coordination-run.lisp`, `selection.lisp`, `budget-feedback.lisp`, coordination/group/selection conditions |
+| `protocol` | `ailh-orchestration` core | `budget.lisp`, `message.lisp`, `message-delivery.lisp`, `handoff.lisp`, `capability-delegation.lisp`, `agent-result.lisp`, `result-conflicts.lisp`, `result-aggregation.lisp`, `shared-artifact.lisp`, `blackboard.lisp`, `blackboard-projection.lisp`, `persistence-codecs.lisp`, protocol/shared conditions in `conditions.lisp` |
+| `task/registry` | `ailh-orchestration` core | `task.lisp`, `task-projection.lisp`, `task-store.lisp`, `task-store-actions.lisp`, `planning.lisp`, `task-planning.lisp`, `task-api.lisp`, `agent-registry.lisp`, `registry-api.lisp`, `run-execution.lisp`, task/planning/job/descriptor conditions in `conditions.lisp` |
+| `coordination` | `ailh-orchestration` core | `coordinator.lisp`, `coordinator-selection.lisp`, `coordinator-dispatch.lisp`, `scheduler.lisp`, `supervisor.lisp`, `restarts.lisp`, `group-member.lisp`, `group.lisp`, `group-dsl.lisp`, `group-registry.lisp`, `group-projection.lisp`, `coordination-strategy.lisp`, `coordination-strategy-selection.lisp`, `coordination-strategy-dispatch.lisp`, `coordination-strategies.lisp`, `coordination-strategies-review.lisp`, `coordination-strategies-blackboard.lisp`, `coordination-strategies-dynamic.lisp`, `coordination-run.lisp`, `coordination-run-api.lisp`, `selection.lisp`, `budget-feedback.lisp`, coordination/group/selection conditions |
 | `workflow` | `ailh-workflow` | `src/workflow/` (`workflow-definition.lisp`, `workflow-run.lisp`, `workflow-version-definition.lisp`, `workflow-version-events.lisp`, `workflow-version-activity.lisp`, `workflow-version-run.lisp`, `persistence-codecs.lisp`, workflow conditions, and support) |
 | `skills` | `ailh-skills` | `src/skills/` (`skill.lisp`, `skill-catalog.lisp`, skill conditions, and local support) |
 | `subagent` | `ailh-orchestration` | `subagent.lisp`, `subagent-provider.lisp`, `subagent-runtime.lisp`, `subagent-local-provider.lisp`, `subagent-handles.lisp`, subagent conditions |
@@ -31,15 +31,15 @@ Related documents:
 
 | Package or module | Current exports | Approved target budget |
 | --- | ---: | ---: |
-| `ailh-orchestration` | 479 | 479 |
+| `ailh-orchestration` | 688 | 688 |
 | `ailh-workflow` | 105 | 105 |
 | `ailh-skills` | 58 | 58 |
 
 <!-- r401-package-budgets:end -->
 
-The `ailh-orchestration` budget is the sum of the approved protocol (132),
-task/registry (119), coordination (137), and retained subagent (91) facades.
-The core-only orchestration facade without subagent is 388 exports. The
+The `ailh-orchestration` budget is the sum of the approved protocol (244),
+task/registry (184), coordination (169), and retained subagent (91) facades.
+The core-only orchestration facade without subagent is 597 exports. The
 `ailh-orchestration-runtime` package owns the 37-symbol product-runtime
 mapping group; five model-tool builders are internal to it. The
 `ailh-workflow` package owns the 105-symbol workflow facade; three internal
@@ -52,158 +52,191 @@ This mapping is exhaustive and disjoint. The current `ailh-orchestration`
 external set is this mapping minus the product-runtime group, the five internal
 product tool builders, the workflow group owned by `ailh-workflow`, the skills
 group owned by `ailh-skills`, and the seven excluded internal helpers; those
-479 symbols are checked by the architecture export-budget test.
+688 symbols are checked by the architecture export-budget test.
 
 <!-- r401-mapping:start -->
 
 ### protocol
 
-Current unique exports: 133
+Current unique exports: 245
 
 ```text
-accept-handoff agent-result agent-result-agent-id agent-result-artifacts
-agent-result-completed-p agent-result-confidence agent-result-created-at
-agent-result-from-plist agent-result-id agent-result-metadata
-agent-result-output agent-result-output-schema agent-result-provenance
-agent-result-run-id agent-result-status agent-result-task-id
-agent-result-to-plist aggregate-results aggregation-conflict blackboard
-blackboard-access-denied blackboard-artifact blackboard-artifact-history
-blackboard-artifacts blackboard-default-access-policy blackboard-id
-blackboard-metadata blackboard-publish blackboard-snapshot blackboard-update
-blackboard-version-conflict budget-child budget-children budget-data
-budget-deadline budget-exceeded-p budget-expired-p budget-id budget-limit
-budget-parent budget-remaining budget-used cancel-handoff charge-budget
-check-budget complete-handoff create-shared-context delegation-context
-delegation-context-can-delegate-p delegation-context-chain
-delegation-context-child delegation-context-data delegation-context-depth
-delegation-context-id delegation-context-parent delegation-context-root-id
-delegation-depth-exceeded handoff-artifacts handoff-budget handoff-context
-handoff-delegation-context handoff-error handoff-from-agent handoff-history
-handoff-id handoff-metadata handoff-request handoff-request-transition
-handoff-result handoff-status handoff-task handoff-to-agent
-invalid-agent-result invalid-blackboard invalid-delegation-context
-invalid-handoff invalid-handoff-transition invalid-orchestration-message
-make-agent-result make-blackboard make-delegation-context make-message-router
-make-orchestration-budget make-orchestration-message message-router
-message-router-history message-router-publish message-router-subscribe
-message-router-subscriptions message-router-unsubscribe message-subscription-id
-orchestration-budget orchestration-budget-exceeded
-orchestration-budget-exceeded-limit orchestration-budget-exceeded-requested
-orchestration-budget-exceeded-resource orchestration-budget-exceeded-used
-orchestration-error orchestration-message orchestration-message-id
-orchestration-message-kind orchestration-message-metadata
-orchestration-message-payload orchestration-message-sequence
-orchestration-message-timestamp project-blackboards project-handoffs
-publish-task-artifact register-orchestration-persistence-codecs reject-handoff
-request-handoff resolve-result-conflicts restore-blackboard results-conflict-p
-retrieve-task-artifact share-agent-context shared-artifact
-shared-artifact-access-policy shared-artifact-content
-shared-artifact-created-at shared-artifact-id shared-artifact-metadata
-shared-artifact-owner shared-artifact-provenance shared-artifact-schema
-shared-artifact-trust-level shared-artifact-updated-at shared-artifact-version
-unknown-blackboard-artifact unknown-message-subscription update-shared-context
-validate-agent-result validate-agent-results
++agent-message-types+ +budget-resources+ accept-handoff acknowledge-agent-message
+agent-group-unavailable agent-group-unavailable-group-id agent-group-unavailable-reason
+agent-handoff agent-message agent-message-causation-id agent-message-content-type
+agent-message-conversation-id agent-message-correlation-id agent-message-created-at
+agent-message-expires-at agent-message-group-id agent-message-id agent-message-message-type
+agent-message-metadata agent-message-payload agent-message-recipient-agent-id
+agent-message-recipient-group-id agent-message-run-id agent-message-sender-agent-id
+agent-message-sequence agent-message-session-id agent-message-task-id agent-message-trust-level
+agent-not-registered agent-not-registered-agent-id agent-not-registered-reason agent-result
+agent-result-agent-id agent-result-artifacts agent-result-completed-p agent-result-confidence
+agent-result-created-at agent-result-from-plist agent-result-id agent-result-metadata
+agent-result-output agent-result-output-schema agent-result-provenance agent-result-run-id
+agent-result-status agent-result-task-id agent-result-to-plist agent-unavailable
+agent-unavailable-agent-id agent-unavailable-reason aggregate-results aggregation-conflict
+aggregation-failed aggregation-failed-reason authorize-tenant-isolation blackboard
+blackboard-access-denied blackboard-artifact blackboard-artifact-history blackboard-artifacts
+blackboard-default-access-policy blackboard-id blackboard-metadata blackboard-publish
+blackboard-snapshot blackboard-update blackboard-version-conflict budget-child budget-children
+budget-data budget-deadline budget-exceeded-p budget-expired-p budget-id budget-limit budget-parent
+budget-remaining budget-used cancel-handoff charge-budget check-budget check-capability-delegation
+complete-handoff coordination-budget coordination-budget-exceeded coordination-budget-max-agent-runs
+coordination-budget-max-child-tasks coordination-budget-max-input-tokens
+coordination-budget-max-model-requests coordination-budget-max-output-tokens
+coordination-budget-max-recursion-depth coordination-budget-max-tool-calls
+coordination-budget-max-wall-clock create-shared-context dead-letter-message delegation-context
+delegation-context-can-delegate-p delegation-context-chain delegation-context-child
+delegation-context-data delegation-context-depth delegation-context-id delegation-context-parent
+delegation-context-root-id delegation-denied delegation-denied-agent-id delegation-denied-reason
+delegation-denied-requested-capabilities delegation-depth-exceeded effective-delegated-capabilities
+handoff-artifacts handoff-budget handoff-capability-grants handoff-context
+handoff-delegation-context handoff-error handoff-failed handoff-failed-reason handoff-from-agent
+handoff-history handoff-id handoff-metadata handoff-request handoff-request-transition
+handoff-result handoff-run-id handoff-status handoff-task handoff-to-agent invalid-agent-result
+invalid-blackboard invalid-delegation-context invalid-handoff invalid-handoff-transition
+invalid-orchestration-message make-agent-message make-agent-result make-blackboard
+make-coordination-budget make-delegation-context make-message-router make-orchestration-budget
+make-orchestration-message message-delivery-failed message-delivery-failed-message-id
+message-delivery-failed-reason message-expired message-expired-expires-at message-expired-message-id
+message-expired-now message-router message-router-dead-letters message-router-history
+message-router-inbox-count message-router-publish message-router-receipt
+message-router-register-agent message-router-register-group message-router-register-task-agent
+message-router-registered-agents message-router-subscribe message-router-subscriptions
+message-router-unsubscribe message-subscription-id orchestration-budget
+orchestration-budget-exceeded orchestration-budget-exceeded-limit
+orchestration-budget-exceeded-requested orchestration-budget-exceeded-resource
+orchestration-budget-exceeded-used orchestration-error orchestration-error-run-id
+orchestration-message orchestration-message-causation-id orchestration-message-content-type
+orchestration-message-conversation-id orchestration-message-correlation-id
+orchestration-message-created-at orchestration-message-data orchestration-message-expires-at
+orchestration-message-from-data orchestration-message-group-id orchestration-message-id
+orchestration-message-kind orchestration-message-message-type orchestration-message-metadata
+orchestration-message-payload orchestration-message-recipient
+orchestration-message-recipient-agent-id orchestration-message-recipient-group-id
+orchestration-message-run-id orchestration-message-sender orchestration-message-sender-agent-id
+orchestration-message-sequence orchestration-message-session-id orchestration-message-task-id
+orchestration-message-timestamp orchestration-message-trust-level project-agent-messages
+project-blackboards project-handoffs publish-task-artifact receive-agent-message
+register-orchestration-persistence-codecs reject-handoff request-handoff resolve-result-conflicts
+restore-blackboard results-conflict-p retrieve-task-artifact retry-agent-message route-agent-message
+send-agent-message share-agent-context shared-artifact shared-artifact-access-policy
+shared-artifact-content shared-artifact-created-at shared-artifact-id shared-artifact-metadata
+shared-artifact-owner shared-artifact-provenance shared-artifact-schema shared-artifact-trust-level
+shared-artifact-updated-at shared-artifact-version subscribe-agent-messages task-assignment-failed
+task-assignment-failed-agent-id task-assignment-failed-reason task-assignment-failed-task-id
+task-cycle-detected task-dependency-error task-dependency-error-dependency-id
+task-dependency-error-reason task-dependency-error-task-id task-result-invalid
+task-result-invalid-reason tenant-isolation-allowed-p unknown-blackboard-artifact
+unknown-message-subscription unsubscribe-agent-messages update-shared-context validate-agent-result
+validate-agent-results
 ```
 
 ### task/registry
 
-Current unique exports: 124
+Current unique exports: 189
 
 ```text
-agent-descriptor agent-descriptor-capabilities agent-descriptor-content-hash
-agent-descriptor-data agent-descriptor-description agent-descriptor-from-data
-agent-descriptor-id agent-descriptor-metadata agent-descriptor-name
-agent-descriptor-registry-ids agent-descriptor-supported-tasks
-agent-descriptor-tool-ids agent-descriptor-valid-p agent-descriptor-version
-background-job cancel-session-goal complete-session-goal continue-session-goal
-discover-agent-descriptors duplicate-agent-descriptor duplicate-job
-duplicate-task enter-plan-mode exit-plan-mode find-agent-descriptor
-goal-continuation-message invalid-agent-descriptor invalid-job
-invalid-planning-state invalid-task invalid-task-transition job-condition
-job-emit-output job-failed-p job-id job-kind job-manager job-manager-find
-job-manager-jobs job-manager-register job-manager-run-due-jobs
-job-manager-run-job job-manager-schedule job-manager-schedules job-output-ring
-job-result job-schedule job-schedule-due-at job-schedule-job-id job-status
-job-tool-definitions job-tool-handlers list-agent-descriptors
-make-agent-descriptor make-agent-descriptor-registry make-job-manager
-make-task-result make-task-store make-todo-item
-plan-mode-p plan-mode-state planning-tool-definitions planning-tool-handlers
-project-tasks project-todos register-agent-descriptor session-goal
-set-session-goal task-assigned-agent-id task-blocked-by task-budget
-task-created-at task-deadline task-dependency-cycle task-description task-error
-task-id task-input task-metadata task-owner task-parent-task-id task-projection
-task-record task-record-from-plist task-record-to-plist task-result
-task-result-artifacts task-result-content task-result-from-plist
-task-result-metadata task-result-of task-result-status task-result-task-id
-task-revision task-revision-conflict task-status task-store
-task-store-assign task-store-block task-store-cancel task-store-complete
-task-store-create task-store-fail task-store-find task-store-pause
-task-store-query task-store-queue task-store-requeue task-store-resume
-task-store-start task-store-tasks task-store-transition task-store-update
-task-store-wait task-terminal-status-p task-title task-tool-definitions
-task-write-scopes unknown-agent-descriptor unknown-job unknown-task
-unregister-agent-descriptor valid-task-transition-p write-todos
+agent-definition-to-descriptor agent-descriptor agent-descriptor-capabilities
+agent-descriptor-content-hash agent-descriptor-data agent-descriptor-description
+agent-descriptor-from-data agent-descriptor-id agent-descriptor-input-schema
+agent-descriptor-metadata agent-descriptor-name agent-descriptor-output-schema
+agent-descriptor-registry-ids agent-descriptor-resource-requirements
+agent-descriptor-supported-tasks agent-descriptor-to-definition agent-descriptor-tool-ids
+agent-descriptor-type agent-descriptor-valid-p agent-descriptor-version assign-task background-job
+cancel-session-goal cancel-task commit-task-plan complete-session-goal continue-session-goal
+coordinator-assignments coordinator-task-service create-task decompose-task
+discover-agent-descriptors discover-agents duplicate-agent-descriptor duplicate-job duplicate-task
+enter-plan-mode execute-task exit-plan-mode find-agent-definition find-agent-descriptor get-task
+get-task-result goal-continuation-message invalid-agent-descriptor invalid-job
+invalid-planning-state invalid-task invalid-task-transition job-condition job-emit-output
+job-failed-p job-id job-kind job-manager job-manager-find job-manager-jobs job-manager-register
+job-manager-run-due-jobs job-manager-run-job job-manager-schedule job-manager-schedules
+job-output-ring job-result job-schedule job-schedule-due-at job-schedule-job-id job-status
+job-tool-definitions job-tool-handlers list-agent-definitions list-agent-descriptors
+make-agent-descriptor make-agent-descriptor-registry make-job-manager make-task-assignment
+make-task-plan make-task-resource-requirements make-task-result make-task-store make-todo-item
+plan-mode-p plan-mode-state planning-tool-definitions planning-tool-handlers project-task-plans
+project-tasks project-todos register-agent-definition register-agent-descriptor
+registry-agent-descriptor retry-task retry-task-assignment session-goal set-session-goal submit-task
+task-assigned-agent-id task-assignment task-assignment-agent-id task-assignment-assigned-at
+task-assignment-budget task-assignment-capability-grants task-assignment-deadline
+task-assignment-from-plist task-assignment-id task-assignment-idempotency-key
+task-assignment-metadata task-assignment-status task-assignment-task-id task-assignment-to-plist
+task-blocked-by task-budget task-created-at task-deadline task-dependency-cycle task-description
+task-error task-id task-input task-metadata task-owner task-parent-task-id task-plan
+task-plan-aggregation-policy task-plan-assignments task-plan-budget task-plan-dependencies
+task-plan-from-plist task-plan-id task-plan-metadata task-plan-root-task-id task-plan-status
+task-plan-tasks task-plan-to-plist task-projection task-record task-record-from-plist
+task-record-to-plist task-resource-requirements task-resource-requirements-data
+task-resource-requirements-execution-profile task-resource-requirements-from-data
+task-resource-requirements-max-model-concurrency task-resource-requirements-max-tool-concurrency
+task-resource-requirements-memory-budget task-resource-requirements-model-class
+task-resource-requirements-network-access task-resource-requirements-timeout task-result
+task-result-artifacts task-result-content task-result-from-plist task-result-metadata task-result-of
+task-result-status task-result-task-id task-revision task-revision-conflict task-status task-store
+task-store-assign task-store-block task-store-cancel task-store-complete task-store-create
+task-store-fail task-store-find task-store-pause task-store-query task-store-queue
+task-store-requeue task-store-resume task-store-start task-store-tasks task-store-transition
+task-store-update task-store-wait task-terminal-status-p task-title task-tool-definitions
+task-write-scopes unknown-agent-descriptor unknown-job unknown-task unregister-agent-definition
+unregister-agent-descriptor valid-task-transition-p validate-task-plan write-todos
 ```
 
 ### coordination
 
-Current unique exports: 138
+Current unique exports: 170
 
 ```text
-
-+orchestration-scheduler-service-contract-version+ add-agent-to-group
-agent-group agent-group-active-p agent-group-coordinator agent-group-disposed-p
++orchestration-scheduler-service-contract-version+ +supervision-policies+ abort-coordination
+add-agent-to-group agent-group agent-group-active-p agent-group-coordinator agent-group-disposed-p
 agent-group-id agent-group-member agent-group-member-allowed-capabilities
-agent-group-member-communication-policy agent-group-member-from-plist
-agent-group-member-ids agent-group-member-metadata agent-group-member-role
-agent-group-member-task-assignment-policy agent-group-member-to-plist
-agent-group-members agent-group-metadata agent-group-name agent-group-policy
-agent-group-registry-groups agent-group-registry-ids agent-group-report
-agent-group-revision agent-group-state agent-group-stopped-p
-agent-group-strategy agent-group-type agent-selection-denied
-agent-selection-denied-agent-id agent-selection-denied-decision
-agent-selection-denied-denied-agent-ids agent-selection-denied-reason
-agent-selection-denied-task-id aggregate-coordination-results
-authorize-agent-selection collect-coordination-results coordinate-agent-group
-coordination-budget-feedback
-coordination-budget-feedback-record-execution-result
-coordination-budget-feedback-snapshot
+agent-group-member-communication-policy agent-group-member-from-plist agent-group-member-ids
+agent-group-member-metadata agent-group-member-role agent-group-member-task-assignment-policy
+agent-group-member-to-plist agent-group-members agent-group-metadata agent-group-name
+agent-group-policy agent-group-registry-groups agent-group-registry-ids agent-group-report
+agent-group-revision agent-group-state agent-group-stopped-p agent-group-strategy agent-group-type
+agent-selection-denied agent-selection-denied-agent-id agent-selection-denied-decision
+agent-selection-denied-denied-agent-ids agent-selection-denied-reason agent-selection-denied-task-id
+aggregate-coordination-results authorize-agent-selection cancel-child-task cancel-coordination
+collect-coordination-results coordinate-agent-group coordination-budget-feedback
+coordination-budget-feedback-record-execution-result coordination-budget-feedback-snapshot
 coordination-budget-feedback-sync-execution-ledger coordination-result-usage
-coordination-run-extension-events coordination-strategy
-coordination-strategy-kind coordination-strategy-name
-coordination-strategy-policy coordinator-cancel coordinator-cancel-task
-coordinator-cancellation-token coordinator-dispatch-task coordinator-handoffs
-coordinator-record-agent-usage coordinator-report coordinator-run-ready-tasks
-coordinator-run-task-graph coordinator-submit-task coordinator-supervisor
-coordinator-sync-execution-ledger coordinator-task-store create-agent-group
-dispatch-coordination dispose-agent-group drain-agent-group
-duplicate-agent-group duplicate-supervisor-child
-evaluate-agent-selection-security finalize-coordination find-agent-group
-find-agent-group-member initialize-coordination invalid-agent-group
-invalid-agent-group-transition invalid-coordination invalid-coordinator
-invalid-orchestration-scheduler invalid-supervisor make-agent-group
-make-agent-group-member make-agent-group-registry
-make-blackboard-coordination-strategy make-coordination-budget-feedback
-make-coordination-strategy make-debate-review-coordination-strategy
-make-dynamic-coordination-strategy make-hierarchical-coordination-strategy
-make-orchestration-coordinator make-orchestration-scheduler
+coordination-run-extension-events coordination-status coordination-strategy
+coordination-strategy-kind coordination-strategy-name coordination-strategy-policy
+coordinator-cancel coordinator-cancel-task coordinator-cancellation-token coordinator-dispatch-task
+coordinator-handoffs coordinator-record-agent-usage coordinator-report coordinator-run-manager
+coordinator-run-ready-tasks coordinator-run-task-graph coordinator-submit-task
+coordinator-supervisor coordinator-sync-execution-ledger coordinator-task-store
+coordinator-tenant-id create-agent-group create-coordination-run create-orchestration-run
+define-agent-group dispatch-coordination dispose-agent-group drain-agent-group duplicate-agent-group
+duplicate-supervisor-child escalate-to-coordinator evaluate-agent-selection-security
+execute-coordination execute-orchestration-run finalize-coordination find-agent-group
+find-agent-group-member initialize-coordination invalid-agent-group invalid-agent-group-transition
+invalid-coordination invalid-coordinator invalid-orchestration-scheduler invalid-supervisor
+make-agent-group make-agent-group-member make-agent-group-registry
+make-blackboard-coordination-strategy make-coordination-budget-feedback make-coordination-strategy
+make-debate-review-coordination-strategy make-dynamic-coordination-strategy
+make-hierarchical-coordination-strategy make-orchestration-coordinator make-orchestration-scheduler
 make-orchestration-scheduler-core-plugin make-parallel-coordination-strategy
-make-sequential-coordination-strategy make-supervisor
-make-supervisor-worker-coordination-strategy orchestration-coordinator
-orchestration-scheduler orchestration-scheduler-core-plugin plan-coordination
-project-agent-group project-agent-groups project-coordination-run
-project-coordination-runs project-supervisor-state project-supervisors
-register-agent-group remove-agent-from-group restore-agent-group
-restore-coordination-run restore-coordination-runs restore-supervisor
-run-coordination-strategy scheduler-history scheduler-plan
-scheduler-run-task-graph scheduler-run-wave start-agent-group stop-agent-group
-supervisor supervisor-cancel supervisor-cancellation-token supervisor-child
-supervisor-child-budget supervisor-child-cancellation-token
-supervisor-child-condition-text supervisor-child-depth supervisor-child-id
-supervisor-child-parent-id supervisor-child-result supervisor-child-status
-supervisor-child-task supervisor-children supervisor-delegate
-supervisor-find-child supervisor-id supervisor-run-child
-unknown-supervisor-child unregister-agent-group valid-agent-group-transition-p
+make-run-manager-agent-executor make-sequential-coordination-strategy make-supervisor
+make-supervisor-worker-coordination-strategy orchestration-coordinator orchestration-scheduler
+orchestration-scheduler-core-plugin plan-coordination project-agent-group project-agent-groups
+project-coordination-run project-coordination-runs project-supervisor-state project-supervisors
+reassign-task reduce-concurrency register-agent-group remove-agent-from-group request-human-approval
+restore-agent-group restore-coordination-run restore-coordination-runs restore-supervisor
+resume-coordination run-coordination-strategy scheduler-history scheduler-max-concurrent
+scheduler-max-concurrent-per-agent scheduler-plan scheduler-policy scheduler-run-task-graph
+scheduler-run-wave skip-optional-task start-agent-group stop-agent-group supervisor
+supervisor-cancel supervisor-cancellation-token supervisor-child supervisor-child-budget
+supervisor-child-cancellation-token supervisor-child-condition-text supervisor-child-depth
+supervisor-child-id supervisor-child-parent-id supervisor-child-restart-count
+supervisor-child-result supervisor-child-settled-at supervisor-child-started-at
+supervisor-child-status supervisor-child-task supervisor-children supervisor-delegate
+supervisor-detect-stuck-children supervisor-find-child supervisor-health supervisor-id
+supervisor-max-restarts supervisor-policy supervisor-restart-backoff supervisor-run-child
+suspend-coordination unknown-supervisor-child unregister-agent-group valid-agent-group-transition-p
+validate-coordination-plan
 ```
 
 ### workflow
@@ -211,51 +244,40 @@ unknown-supervisor-child unregister-agent-group valid-agent-group-transition-p
 Current unique exports: 108
 
 ```text
-+workflow-registry-service-contract-version+
-duplicate-workflow duplicate-workflow-id duplicate-workflow-step
-duplicate-workflow-step-id duplicate-workflow-version invalid-workflow
-invalid-workflow-activity invalid-workflow-execution invalid-workflow-step
-invalid-workflow-template make-workflow make-workflow-activity
-make-workflow-registry make-workflow-registry-core-plugin make-workflow-step
-make-workflow-version make-workflow-version-registry project-workflow-run
-project-workflow-runs project-workflow-version-run
-project-workflow-version-runs render-workflow-prompt resume-workflow
-resume-workflow-version run-workflow run-workflow-version workflow
-workflow-activity workflow-activity-cycle workflow-activity-result-activity-id
-workflow-activity-result-attempts workflow-activity-result-output
-workflow-activity-result-status workflow-approval-denied
-workflow-approval-denied-reason workflow-cancelled workflow-description
-workflow-error workflow-extension-events workflow-find-step workflow-id
-workflow-max-turns workflow-metadata workflow-registry
-workflow-registry-core-plugin workflow-registry-find workflow-registry-ids
-workflow-registry-register workflow-registry-remove workflow-registry-workflows
-workflow-run-result workflow-run-result-condition
-workflow-run-result-final-output workflow-run-result-run-id
-workflow-run-result-step-results workflow-run-result-stop-reason
-workflow-run-result-structured-outputs workflow-run-result-workflow-id
-workflow-step workflow-step-count workflow-step-description workflow-step-id
-workflow-step-max-turns workflow-step-metadata workflow-step-prompt
-workflow-step-result workflow-step-result-agent-run-result
-workflow-step-result-condition workflow-step-result-index
-workflow-step-result-output workflow-step-result-prompt
-workflow-step-result-status workflow-step-result-step-id
-workflow-step-result-structured-output workflow-step-skill-id workflow-steps
-workflow-version workflow-version-activity workflow-version-approval-decision
-workflow-version-content-hash workflow-version-data workflow-version-decide
-workflow-version-extension-events workflow-version-find
-workflow-version-from-data workflow-version-mismatch workflow-version-pin
-workflow-version-register workflow-version-registry
-workflow-version-registry-ids workflow-version-registry-remove
++workflow-registry-service-contract-version+ duplicate-workflow duplicate-workflow-id
+duplicate-workflow-step duplicate-workflow-step-id duplicate-workflow-version invalid-workflow
+invalid-workflow-activity invalid-workflow-execution invalid-workflow-step invalid-workflow-template
+make-workflow make-workflow-activity make-workflow-registry make-workflow-registry-core-plugin
+make-workflow-step make-workflow-version make-workflow-version-registry project-workflow-run
+project-workflow-runs project-workflow-version-run project-workflow-version-runs
+render-workflow-prompt resume-workflow resume-workflow-version run-workflow run-workflow-version
+workflow workflow-activity workflow-activity-cycle workflow-activity-result-activity-id
+workflow-activity-result-attempts workflow-activity-result-output workflow-activity-result-status
+workflow-approval-denied workflow-approval-denied-reason workflow-cancelled workflow-description
+workflow-error workflow-extension-events workflow-find-step workflow-id workflow-max-turns
+workflow-metadata workflow-registry workflow-registry-core-plugin workflow-registry-find
+workflow-registry-ids workflow-registry-register workflow-registry-remove
+workflow-registry-workflows workflow-run-result workflow-run-result-condition
+workflow-run-result-final-output workflow-run-result-run-id workflow-run-result-step-results
+workflow-run-result-stop-reason workflow-run-result-structured-outputs
+workflow-run-result-workflow-id workflow-step workflow-step-count workflow-step-description
+workflow-step-id workflow-step-max-turns workflow-step-metadata workflow-step-prompt
+workflow-step-result workflow-step-result-agent-run-result workflow-step-result-condition
+workflow-step-result-index workflow-step-result-output workflow-step-result-prompt
+workflow-step-result-status workflow-step-result-step-id workflow-step-result-structured-output
+workflow-step-skill-id workflow-steps workflow-version workflow-version-activity
+workflow-version-approval-decision workflow-version-content-hash workflow-version-data
+workflow-version-decide workflow-version-extension-events workflow-version-find
+workflow-version-from-data workflow-version-mismatch workflow-version-pin workflow-version-register
+workflow-version-registry workflow-version-registry-ids workflow-version-registry-remove
 workflow-version-registry-versions workflow-version-run-result-activity-results
-workflow-version-run-result-compensation-results
-workflow-version-run-result-definition-hash
+workflow-version-run-result-compensation-results workflow-version-run-result-definition-hash
 workflow-version-run-result-final-output workflow-version-run-result-outputs
 workflow-version-run-result-resume-at workflow-version-run-result-stop-reason
-workflow-version-run-result-structured-outputs
-workflow-version-run-result-version workflow-version-run-result-waiting-for
-workflow-version-run-result-waiting-kind
-workflow-version-run-result-workflow-id workflow-version-signal
-workflow-version-signal-payload workflow-version-valid-p
+workflow-version-run-result-structured-outputs workflow-version-run-result-version
+workflow-version-run-result-waiting-for workflow-version-run-result-waiting-kind
+workflow-version-run-result-workflow-id workflow-version-signal workflow-version-signal-payload
+workflow-version-valid-p
 ```
 
 ### skills
@@ -263,23 +285,19 @@ workflow-version-signal-payload workflow-version-valid-p
 Current unique exports: 63
 
 ```text
-context-skill-catalog
-context-skill-registry discover-skill-files duplicate-skill duplicate-skill-id
+context-skill-catalog context-skill-registry discover-skill-files duplicate-skill duplicate-skill-id
 inject-skill-catalog install-skill-catalog install-skill-loader install-skill-registry invalid-skill
 invalid-skill-descriptor invalid-skill-layer invalid-skill-selection
-invalidate-skill-catalog-visibility load-skill-file load-skill-registry
-make-skill make-skill-catalog make-skill-layer
-make-skill-registry render-skill-catalog render-skill-prompt resolve-skill
-select-skill select-skills skill skill-catalog skill-catalog-add-layer
+invalidate-skill-catalog-visibility load-skill-file load-skill-registry make-skill
+make-skill-catalog make-skill-layer make-skill-registry render-skill-catalog render-skill-prompt
+resolve-skill select-skill select-skills skill skill-catalog skill-catalog-add-layer
 skill-catalog-find skill-catalog-for-scope skill-catalog-ids skill-catalog-injected-p
-skill-catalog-layer-of skill-catalog-layers skill-catalog-registry
-skill-catalog-reload skill-catalog-remove-layer skill-catalog-revision
-skill-catalog-skills skill-description skill-error skill-id skill-instructions
-skill-keywords skill-layer skill-layer-directory skill-layer-name
-skill-layer-priority skill-load-error skill-loader-tool-definition
-skill-metadata skill-name skill-registry skill-registry-attach-scope
-skill-registry-find skill-registry-ids skill-registry-missing
-skill-registry-register skill-registry-remove skill-registry-scope
+skill-catalog-layer-of skill-catalog-layers skill-catalog-registry skill-catalog-reload
+skill-catalog-remove-layer skill-catalog-revision skill-catalog-skills skill-description skill-error
+skill-id skill-instructions skill-keywords skill-layer skill-layer-directory skill-layer-name
+skill-layer-priority skill-load-error skill-loader-tool-definition skill-metadata skill-name
+skill-registry skill-registry-attach-scope skill-registry-find skill-registry-ids
+skill-registry-missing skill-registry-register skill-registry-remove skill-registry-scope
 skill-registry-skills unknown-skill unknown-skill-id
 ```
 
@@ -288,40 +306,32 @@ skill-registry-skills unknown-skill unknown-skill-id
 Current unique exports: 91
 
 ```text
-+subagent-manager-service-contract-version+
-duplicate-managed-subagent invalid-subagent invalid-subagent-execution
-local-subagent-provider make-isolated-subagent-context make-subagent
-make-subagent-manager make-subagent-manager-core-plugin managed-subagent
-managed-subagent-agent managed-subagent-depth managed-subagent-forked-from
-managed-subagent-forked-p managed-subagent-interrupted-p managed-subagent-name
-managed-subagent-parent-name managed-subagent-provider-id
-managed-subagent-result managed-subagent-scope managed-subagent-session-handle
-managed-subagent-session-id managed-subagent-status managed-subagent-task
-run-subagent run-subagent-tasks subagent subagent-budget-exceeded
-subagent-budget-exceeded-kind subagent-budget-exceeded-limit
-subagent-budget-exceeded-tool-id subagent-budget-exceeded-used subagent-cancel
-subagent-capacity-exceeded subagent-depth-exceeded subagent-error subagent-id
-subagent-interrupt subagent-lineage subagent-manager
-subagent-manager-active-count subagent-manager-backend
-subagent-manager-core-plugin subagent-manager-find subagent-manager-fork
-subagent-manager-list subagent-manager-max-active-subagents
-subagent-manager-max-depth subagent-manager-names subagent-manager-providers
-subagent-manager-session-ids subagent-manager-spawn subagent-max-tokens
-subagent-max-tool-calls subagent-max-turns subagent-model subagent-provider
-subagent-provider-id subagent-provider-ids subagent-provider-open-session
-subagent-provider-registry subagent-provider-run subagent-retry-policy
-subagent-run-result subagent-run-result-agent
++subagent-manager-service-contract-version+ duplicate-managed-subagent invalid-subagent
+invalid-subagent-execution local-subagent-provider make-isolated-subagent-context make-subagent
+make-subagent-manager make-subagent-manager-core-plugin managed-subagent managed-subagent-agent
+managed-subagent-depth managed-subagent-forked-from managed-subagent-forked-p
+managed-subagent-interrupted-p managed-subagent-name managed-subagent-parent-name
+managed-subagent-provider-id managed-subagent-result managed-subagent-scope
+managed-subagent-session-handle managed-subagent-session-id managed-subagent-status
+managed-subagent-task run-subagent run-subagent-tasks subagent subagent-budget-exceeded
+subagent-budget-exceeded-kind subagent-budget-exceeded-limit subagent-budget-exceeded-tool-id
+subagent-budget-exceeded-used subagent-cancel subagent-capacity-exceeded subagent-depth-exceeded
+subagent-error subagent-id subagent-interrupt subagent-lineage subagent-manager
+subagent-manager-active-count subagent-manager-backend subagent-manager-core-plugin
+subagent-manager-find subagent-manager-fork subagent-manager-list
+subagent-manager-max-active-subagents subagent-manager-max-depth subagent-manager-names
+subagent-manager-providers subagent-manager-session-ids subagent-manager-spawn subagent-max-tokens
+subagent-max-tool-calls subagent-max-turns subagent-model subagent-provider subagent-provider-id
+subagent-provider-ids subagent-provider-open-session subagent-provider-registry
+subagent-provider-run subagent-retry-policy subagent-run-result subagent-run-result-agent
 subagent-run-result-agent-run-result subagent-run-result-budget-exceeded-p
-subagent-run-result-condition subagent-run-result-context
-subagent-run-result-depth subagent-run-result-forked-p subagent-run-result-name
-subagent-run-result-output subagent-run-result-session-id
-subagent-run-result-status subagent-run-result-stop-reason
-subagent-run-result-subagent-id subagent-run-result-task
-subagent-run-result-tool-call-count subagent-run-result-turns subagent-scope
-subagent-send-message subagent-status subagent-system-prompt
-subagent-temperature subagent-timeout subagent-tool-executor
-subagent-tool-registry subagent-wait unknown-managed-subagent
-unknown-subagent-provider
+subagent-run-result-condition subagent-run-result-context subagent-run-result-depth
+subagent-run-result-forked-p subagent-run-result-name subagent-run-result-output
+subagent-run-result-session-id subagent-run-result-status subagent-run-result-stop-reason
+subagent-run-result-subagent-id subagent-run-result-task subagent-run-result-tool-call-count
+subagent-run-result-turns subagent-scope subagent-send-message subagent-status
+subagent-system-prompt subagent-temperature subagent-timeout subagent-tool-executor
+subagent-tool-registry subagent-wait unknown-managed-subagent unknown-subagent-provider
 ```
 
 ### product-runtime
@@ -329,24 +339,20 @@ unknown-subagent-provider
 Current unique exports: 37
 
 ```text
-
 +orchestration-runtime-service-contract-version+ context-orchestration-runtime
-install-orchestration-runtime load-workflow-file load-workflow-registry
-make-orchestration-runtime make-orchestration-runtime-core-plugin
-orchestration-cancel-subagent orchestration-inject-skill-catalog
-orchestration-interrupt-subagent orchestration-register-job
-orchestration-register-tools orchestration-register-workflow
-orchestration-reload-skill-catalog orchestration-run-due-jobs
-orchestration-runtime orchestration-runtime-core-plugin
-orchestration-runtime-report orchestration-runtime-skill-catalog
-orchestration-runtime-subagent-list orchestration-runtime-subagent-manager
-orchestration-runtime-tool-executor orchestration-runtime-tool-registry
-orchestration-runtime-workflow-agent-factory
+install-orchestration-runtime load-workflow-file load-workflow-registry make-orchestration-runtime
+make-orchestration-runtime-core-plugin orchestration-cancel-subagent
+orchestration-inject-skill-catalog orchestration-interrupt-subagent orchestration-register-job
+orchestration-register-tools orchestration-register-workflow orchestration-reload-skill-catalog
+orchestration-run-due-jobs orchestration-runtime orchestration-runtime-core-plugin
+orchestration-runtime-report orchestration-runtime-skill-catalog orchestration-runtime-subagent-list
+orchestration-runtime-subagent-manager orchestration-runtime-tool-executor
+orchestration-runtime-tool-registry orchestration-runtime-workflow-agent-factory
 orchestration-runtime-workflow-registry orchestration-session-job-manager
-orchestration-session-state-for orchestration-skill-text
-orchestration-tool-definitions orchestration-tool-id-p orchestration-tool-ids
-orchestration-workflow-result-summary project-jobs project-orchestration-state
-project-subagents resume-orchestration-workflow run-orchestration-workflow
+orchestration-session-state-for orchestration-skill-text orchestration-tool-definitions
+orchestration-tool-id-p orchestration-tool-ids orchestration-workflow-result-summary project-jobs
+project-orchestration-state project-subagents resume-orchestration-workflow
+run-orchestration-workflow
 ```
 
 <!-- r401-mapping:end -->
@@ -389,149 +395,183 @@ the corresponding module):
 
 ### protocol
 
-Target facade budget: 132
+Target facade budget: 244
 
 ```text
-accept-handoff agent-result agent-result-agent-id agent-result-artifacts
-agent-result-completed-p agent-result-confidence agent-result-created-at
-agent-result-from-plist agent-result-id agent-result-metadata
-agent-result-output agent-result-output-schema agent-result-provenance
-agent-result-run-id agent-result-status agent-result-task-id
-agent-result-to-plist aggregate-results aggregation-conflict blackboard
-blackboard-access-denied blackboard-artifact blackboard-artifact-history
-blackboard-artifacts blackboard-default-access-policy blackboard-id
-blackboard-metadata blackboard-publish blackboard-snapshot blackboard-update
-blackboard-version-conflict budget-child budget-children budget-data
-budget-deadline budget-exceeded-p budget-expired-p budget-id budget-limit
-budget-parent budget-remaining budget-used cancel-handoff charge-budget
-check-budget complete-handoff create-shared-context delegation-context
-delegation-context-can-delegate-p delegation-context-chain
-delegation-context-child delegation-context-data delegation-context-depth
-delegation-context-id delegation-context-parent delegation-context-root-id
-delegation-depth-exceeded handoff-artifacts handoff-budget handoff-context
-handoff-delegation-context handoff-error handoff-from-agent handoff-history
-handoff-id handoff-metadata handoff-request handoff-result handoff-status
-handoff-task handoff-to-agent invalid-agent-result invalid-blackboard
-invalid-delegation-context invalid-handoff invalid-handoff-transition
-invalid-orchestration-message make-agent-result make-blackboard
-make-delegation-context make-message-router make-orchestration-budget
-make-orchestration-message message-router message-router-history
-message-router-publish message-router-subscribe message-router-subscriptions
-message-router-unsubscribe message-subscription-id orchestration-budget
-orchestration-budget-exceeded orchestration-budget-exceeded-limit
-orchestration-budget-exceeded-requested orchestration-budget-exceeded-resource
-orchestration-budget-exceeded-used orchestration-error orchestration-message
-orchestration-message-id orchestration-message-kind
-orchestration-message-metadata orchestration-message-payload
-orchestration-message-sequence orchestration-message-timestamp
-project-blackboards project-handoffs publish-task-artifact
-register-orchestration-persistence-codecs reject-handoff request-handoff
-resolve-result-conflicts restore-blackboard results-conflict-p
-retrieve-task-artifact share-agent-context shared-artifact
-shared-artifact-access-policy shared-artifact-content
-shared-artifact-created-at shared-artifact-id shared-artifact-metadata
-shared-artifact-owner shared-artifact-provenance shared-artifact-schema
-shared-artifact-trust-level shared-artifact-updated-at shared-artifact-version
-unknown-blackboard-artifact unknown-message-subscription update-shared-context
-validate-agent-result validate-agent-results
++agent-message-types+ +budget-resources+ accept-handoff acknowledge-agent-message
+agent-group-unavailable agent-group-unavailable-group-id agent-group-unavailable-reason
+agent-handoff agent-message agent-message-causation-id agent-message-content-type
+agent-message-conversation-id agent-message-correlation-id agent-message-created-at
+agent-message-expires-at agent-message-group-id agent-message-id agent-message-message-type
+agent-message-metadata agent-message-payload agent-message-recipient-agent-id
+agent-message-recipient-group-id agent-message-run-id agent-message-sender-agent-id
+agent-message-sequence agent-message-session-id agent-message-task-id agent-message-trust-level
+agent-not-registered agent-not-registered-agent-id agent-not-registered-reason agent-result
+agent-result-agent-id agent-result-artifacts agent-result-completed-p agent-result-confidence
+agent-result-created-at agent-result-from-plist agent-result-id agent-result-metadata
+agent-result-output agent-result-output-schema agent-result-provenance agent-result-run-id
+agent-result-status agent-result-task-id agent-result-to-plist agent-unavailable
+agent-unavailable-agent-id agent-unavailable-reason aggregate-results aggregation-conflict
+aggregation-failed aggregation-failed-reason authorize-tenant-isolation blackboard
+blackboard-access-denied blackboard-artifact blackboard-artifact-history blackboard-artifacts
+blackboard-default-access-policy blackboard-id blackboard-metadata blackboard-publish
+blackboard-snapshot blackboard-update blackboard-version-conflict budget-child budget-children
+budget-data budget-deadline budget-exceeded-p budget-expired-p budget-id budget-limit budget-parent
+budget-remaining budget-used cancel-handoff charge-budget check-budget check-capability-delegation
+complete-handoff coordination-budget coordination-budget-exceeded coordination-budget-max-agent-runs
+coordination-budget-max-child-tasks coordination-budget-max-input-tokens
+coordination-budget-max-model-requests coordination-budget-max-output-tokens
+coordination-budget-max-recursion-depth coordination-budget-max-tool-calls
+coordination-budget-max-wall-clock create-shared-context dead-letter-message delegation-context
+delegation-context-can-delegate-p delegation-context-chain delegation-context-child
+delegation-context-data delegation-context-depth delegation-context-id delegation-context-parent
+delegation-context-root-id delegation-denied delegation-denied-agent-id delegation-denied-reason
+delegation-denied-requested-capabilities delegation-depth-exceeded effective-delegated-capabilities
+handoff-artifacts handoff-budget handoff-capability-grants handoff-context
+handoff-delegation-context handoff-error handoff-failed handoff-failed-reason handoff-from-agent
+handoff-history handoff-id handoff-metadata handoff-request handoff-result handoff-run-id
+handoff-status handoff-task handoff-to-agent invalid-agent-result invalid-blackboard
+invalid-delegation-context invalid-handoff invalid-handoff-transition invalid-orchestration-message
+make-agent-message make-agent-result make-blackboard make-coordination-budget
+make-delegation-context make-message-router make-orchestration-budget make-orchestration-message
+message-delivery-failed message-delivery-failed-message-id message-delivery-failed-reason
+message-expired message-expired-expires-at message-expired-message-id message-expired-now
+message-router message-router-dead-letters message-router-history message-router-inbox-count
+message-router-publish message-router-receipt message-router-register-agent
+message-router-register-group message-router-register-task-agent message-router-registered-agents
+message-router-subscribe message-router-subscriptions message-router-unsubscribe
+message-subscription-id orchestration-budget orchestration-budget-exceeded
+orchestration-budget-exceeded-limit orchestration-budget-exceeded-requested
+orchestration-budget-exceeded-resource orchestration-budget-exceeded-used orchestration-error
+orchestration-error-run-id orchestration-message orchestration-message-causation-id
+orchestration-message-content-type orchestration-message-conversation-id
+orchestration-message-correlation-id orchestration-message-created-at orchestration-message-data
+orchestration-message-expires-at orchestration-message-from-data orchestration-message-group-id
+orchestration-message-id orchestration-message-kind orchestration-message-message-type
+orchestration-message-metadata orchestration-message-payload orchestration-message-recipient
+orchestration-message-recipient-agent-id orchestration-message-recipient-group-id
+orchestration-message-run-id orchestration-message-sender orchestration-message-sender-agent-id
+orchestration-message-sequence orchestration-message-session-id orchestration-message-task-id
+orchestration-message-timestamp orchestration-message-trust-level project-agent-messages
+project-blackboards project-handoffs publish-task-artifact receive-agent-message
+register-orchestration-persistence-codecs reject-handoff request-handoff resolve-result-conflicts
+restore-blackboard results-conflict-p retrieve-task-artifact retry-agent-message route-agent-message
+send-agent-message share-agent-context shared-artifact shared-artifact-access-policy
+shared-artifact-content shared-artifact-created-at shared-artifact-id shared-artifact-metadata
+shared-artifact-owner shared-artifact-provenance shared-artifact-schema shared-artifact-trust-level
+shared-artifact-updated-at shared-artifact-version subscribe-agent-messages task-assignment-failed
+task-assignment-failed-agent-id task-assignment-failed-reason task-assignment-failed-task-id
+task-cycle-detected task-dependency-error task-dependency-error-dependency-id
+task-dependency-error-reason task-dependency-error-task-id task-result-invalid
+task-result-invalid-reason tenant-isolation-allowed-p unknown-blackboard-artifact
+unknown-message-subscription unsubscribe-agent-messages update-shared-context validate-agent-result
+validate-agent-results
 ```
 
 ### task/registry
 
-Target facade budget: 119
+Target facade budget: 184
 
 ```text
-agent-descriptor agent-descriptor-capabilities agent-descriptor-content-hash
-agent-descriptor-data agent-descriptor-description agent-descriptor-from-data
-agent-descriptor-id agent-descriptor-metadata agent-descriptor-name
-agent-descriptor-registry-ids agent-descriptor-supported-tasks
-agent-descriptor-tool-ids agent-descriptor-valid-p agent-descriptor-version
-background-job cancel-session-goal complete-session-goal continue-session-goal
-discover-agent-descriptors duplicate-agent-descriptor duplicate-job
-duplicate-task enter-plan-mode exit-plan-mode find-agent-descriptor
-goal-continuation-message invalid-agent-descriptor invalid-job
-invalid-planning-state invalid-task invalid-task-transition job-condition
-job-emit-output job-failed-p job-id job-kind job-manager job-manager-find
-job-manager-jobs job-manager-register job-manager-run-due-jobs
-job-manager-run-job job-manager-schedule job-manager-schedules job-output-ring
-job-result job-schedule job-schedule-due-at job-schedule-job-id job-status
-list-agent-descriptors make-agent-descriptor make-agent-descriptor-registry
-make-job-manager make-task-result make-task-store make-todo-item plan-mode-p
-plan-mode-state project-tasks project-todos register-agent-descriptor
-session-goal set-session-goal task-assigned-agent-id task-blocked-by
-task-budget task-created-at task-deadline task-dependency-cycle
-task-description task-error task-id task-input task-metadata task-owner
-task-parent-task-id task-projection task-record task-record-from-plist
-task-record-to-plist task-result task-result-artifacts task-result-content
-task-result-from-plist task-result-metadata task-result-of task-result-status
-task-result-task-id task-revision task-revision-conflict task-status
-task-store task-store-assign task-store-block task-store-cancel
-task-store-complete task-store-create task-store-fail task-store-find
-task-store-pause task-store-query task-store-queue task-store-requeue
-task-store-resume task-store-start task-store-tasks task-store-transition
-task-store-update task-store-wait task-terminal-status-p task-title
-task-write-scopes unknown-agent-descriptor unknown-job unknown-task
-unregister-agent-descriptor valid-task-transition-p write-todos
+agent-definition-to-descriptor agent-descriptor agent-descriptor-capabilities
+agent-descriptor-content-hash agent-descriptor-data agent-descriptor-description
+agent-descriptor-from-data agent-descriptor-id agent-descriptor-input-schema
+agent-descriptor-metadata agent-descriptor-name agent-descriptor-output-schema
+agent-descriptor-registry-ids agent-descriptor-resource-requirements
+agent-descriptor-supported-tasks agent-descriptor-to-definition agent-descriptor-tool-ids
+agent-descriptor-type agent-descriptor-valid-p agent-descriptor-version assign-task background-job
+cancel-session-goal cancel-task commit-task-plan complete-session-goal continue-session-goal
+coordinator-assignments coordinator-task-service create-task decompose-task
+discover-agent-descriptors discover-agents duplicate-agent-descriptor duplicate-job duplicate-task
+enter-plan-mode execute-task exit-plan-mode find-agent-definition find-agent-descriptor get-task
+get-task-result goal-continuation-message invalid-agent-descriptor invalid-job
+invalid-planning-state invalid-task invalid-task-transition job-condition job-emit-output
+job-failed-p job-id job-kind job-manager job-manager-find job-manager-jobs job-manager-register
+job-manager-run-due-jobs job-manager-run-job job-manager-schedule job-manager-schedules
+job-output-ring job-result job-schedule job-schedule-due-at job-schedule-job-id job-status
+list-agent-definitions list-agent-descriptors make-agent-descriptor make-agent-descriptor-registry
+make-job-manager make-task-assignment make-task-plan make-task-resource-requirements
+make-task-result make-task-store make-todo-item plan-mode-p plan-mode-state project-task-plans
+project-tasks project-todos register-agent-definition register-agent-descriptor
+registry-agent-descriptor retry-task retry-task-assignment session-goal set-session-goal submit-task
+task-assigned-agent-id task-assignment task-assignment-agent-id task-assignment-assigned-at
+task-assignment-budget task-assignment-capability-grants task-assignment-deadline
+task-assignment-from-plist task-assignment-id task-assignment-idempotency-key
+task-assignment-metadata task-assignment-status task-assignment-task-id task-assignment-to-plist
+task-blocked-by task-budget task-created-at task-deadline task-dependency-cycle task-description
+task-error task-id task-input task-metadata task-owner task-parent-task-id task-plan
+task-plan-aggregation-policy task-plan-assignments task-plan-budget task-plan-dependencies
+task-plan-from-plist task-plan-id task-plan-metadata task-plan-root-task-id task-plan-status
+task-plan-tasks task-plan-to-plist task-projection task-record task-record-from-plist
+task-record-to-plist task-resource-requirements task-resource-requirements-data
+task-resource-requirements-execution-profile task-resource-requirements-from-data
+task-resource-requirements-max-model-concurrency task-resource-requirements-max-tool-concurrency
+task-resource-requirements-memory-budget task-resource-requirements-model-class
+task-resource-requirements-network-access task-resource-requirements-timeout task-result
+task-result-artifacts task-result-content task-result-from-plist task-result-metadata task-result-of
+task-result-status task-result-task-id task-revision task-revision-conflict task-status task-store
+task-store-assign task-store-block task-store-cancel task-store-complete task-store-create
+task-store-fail task-store-find task-store-pause task-store-query task-store-queue
+task-store-requeue task-store-resume task-store-start task-store-tasks task-store-transition
+task-store-update task-store-wait task-terminal-status-p task-title task-write-scopes
+unknown-agent-descriptor unknown-job unknown-task unregister-agent-definition
+unregister-agent-descriptor valid-task-transition-p validate-task-plan write-todos
 ```
 
 ### coordination
 
-Target facade budget: 137
+Target facade budget: 169
 
 ```text
-
-+orchestration-scheduler-service-contract-version+ add-agent-to-group
-agent-group agent-group-active-p agent-group-coordinator agent-group-disposed-p
++orchestration-scheduler-service-contract-version+ +supervision-policies+ abort-coordination
+add-agent-to-group agent-group agent-group-active-p agent-group-coordinator agent-group-disposed-p
 agent-group-id agent-group-member agent-group-member-allowed-capabilities
-agent-group-member-communication-policy agent-group-member-from-plist
-agent-group-member-ids agent-group-member-metadata agent-group-member-role
-agent-group-member-task-assignment-policy agent-group-member-to-plist
-agent-group-members agent-group-metadata agent-group-name agent-group-policy
-agent-group-registry-groups agent-group-registry-ids agent-group-report
-agent-group-revision agent-group-state agent-group-stopped-p
-agent-group-strategy agent-group-type agent-selection-denied
-agent-selection-denied-agent-id agent-selection-denied-decision
-agent-selection-denied-denied-agent-ids agent-selection-denied-reason
-agent-selection-denied-task-id aggregate-coordination-results
-authorize-agent-selection collect-coordination-results coordinate-agent-group
-coordination-budget-feedback
-coordination-budget-feedback-record-execution-result
-coordination-budget-feedback-snapshot
-coordination-budget-feedback-sync-execution-ledger coordination-result-usage
+agent-group-member-communication-policy agent-group-member-from-plist agent-group-member-ids
+agent-group-member-metadata agent-group-member-role agent-group-member-task-assignment-policy
+agent-group-member-to-plist agent-group-members agent-group-metadata agent-group-name
+agent-group-policy agent-group-registry-groups agent-group-registry-ids agent-group-report
+agent-group-revision agent-group-state agent-group-stopped-p agent-group-strategy agent-group-type
+agent-selection-denied agent-selection-denied-agent-id agent-selection-denied-decision
+agent-selection-denied-denied-agent-ids agent-selection-denied-reason agent-selection-denied-task-id
+aggregate-coordination-results authorize-agent-selection cancel-child-task cancel-coordination
+collect-coordination-results coordinate-agent-group coordination-budget-feedback
+coordination-budget-feedback-record-execution-result coordination-budget-feedback-snapshot
+coordination-budget-feedback-sync-execution-ledger coordination-result-usage coordination-status
 coordination-strategy coordination-strategy-kind coordination-strategy-name
 coordination-strategy-policy coordinator-cancel coordinator-cancel-task
 coordinator-cancellation-token coordinator-dispatch-task coordinator-handoffs
-coordinator-record-agent-usage coordinator-report coordinator-run-ready-tasks
-coordinator-run-task-graph coordinator-submit-task coordinator-supervisor
-coordinator-sync-execution-ledger coordinator-task-store create-agent-group
-dispatch-coordination dispose-agent-group drain-agent-group
-duplicate-agent-group duplicate-supervisor-child
-evaluate-agent-selection-security finalize-coordination find-agent-group
-find-agent-group-member initialize-coordination invalid-agent-group
-invalid-agent-group-transition invalid-coordination invalid-coordinator
-invalid-orchestration-scheduler invalid-supervisor make-agent-group
-make-agent-group-member make-agent-group-registry
-make-blackboard-coordination-strategy make-coordination-budget-feedback
-make-coordination-strategy make-debate-review-coordination-strategy
-make-dynamic-coordination-strategy make-hierarchical-coordination-strategy
-make-orchestration-coordinator make-orchestration-scheduler
+coordinator-record-agent-usage coordinator-report coordinator-run-manager
+coordinator-run-ready-tasks coordinator-run-task-graph coordinator-submit-task
+coordinator-supervisor coordinator-sync-execution-ledger coordinator-task-store
+coordinator-tenant-id create-agent-group create-coordination-run create-orchestration-run
+define-agent-group dispatch-coordination dispose-agent-group drain-agent-group duplicate-agent-group
+duplicate-supervisor-child escalate-to-coordinator evaluate-agent-selection-security
+execute-coordination execute-orchestration-run finalize-coordination find-agent-group
+find-agent-group-member initialize-coordination invalid-agent-group invalid-agent-group-transition
+invalid-coordination invalid-coordinator invalid-orchestration-scheduler invalid-supervisor
+make-agent-group make-agent-group-member make-agent-group-registry
+make-blackboard-coordination-strategy make-coordination-budget-feedback make-coordination-strategy
+make-debate-review-coordination-strategy make-dynamic-coordination-strategy
+make-hierarchical-coordination-strategy make-orchestration-coordinator make-orchestration-scheduler
 make-orchestration-scheduler-core-plugin make-parallel-coordination-strategy
-make-sequential-coordination-strategy make-supervisor
-make-supervisor-worker-coordination-strategy orchestration-coordinator
-orchestration-scheduler orchestration-scheduler-core-plugin plan-coordination
-project-agent-group project-agent-groups project-coordination-run
-project-coordination-runs project-supervisor-state project-supervisors
-register-agent-group remove-agent-from-group restore-agent-group
-restore-coordination-run restore-coordination-runs restore-supervisor
-run-coordination-strategy scheduler-history scheduler-plan
-scheduler-run-task-graph scheduler-run-wave start-agent-group stop-agent-group
-supervisor supervisor-cancel supervisor-cancellation-token supervisor-child
-supervisor-child-budget supervisor-child-cancellation-token
-supervisor-child-condition-text supervisor-child-depth supervisor-child-id
-supervisor-child-parent-id supervisor-child-result supervisor-child-status
-supervisor-child-task supervisor-children supervisor-delegate
-supervisor-find-child supervisor-id supervisor-run-child
-unknown-supervisor-child unregister-agent-group valid-agent-group-transition-p
+make-run-manager-agent-executor make-sequential-coordination-strategy make-supervisor
+make-supervisor-worker-coordination-strategy orchestration-coordinator orchestration-scheduler
+orchestration-scheduler-core-plugin plan-coordination project-agent-group project-agent-groups
+project-coordination-run project-coordination-runs project-supervisor-state project-supervisors
+reassign-task reduce-concurrency register-agent-group remove-agent-from-group request-human-approval
+restore-agent-group restore-coordination-run restore-coordination-runs restore-supervisor
+resume-coordination run-coordination-strategy scheduler-history scheduler-max-concurrent
+scheduler-max-concurrent-per-agent scheduler-plan scheduler-policy scheduler-run-task-graph
+scheduler-run-wave skip-optional-task start-agent-group stop-agent-group supervisor
+supervisor-cancel supervisor-cancellation-token supervisor-child supervisor-child-budget
+supervisor-child-cancellation-token supervisor-child-condition-text supervisor-child-depth
+supervisor-child-id supervisor-child-parent-id supervisor-child-restart-count
+supervisor-child-result supervisor-child-settled-at supervisor-child-started-at
+supervisor-child-status supervisor-child-task supervisor-children supervisor-delegate
+supervisor-detect-stuck-children supervisor-find-child supervisor-health supervisor-id
+supervisor-max-restarts supervisor-policy supervisor-restart-backoff supervisor-run-child
+suspend-coordination unknown-supervisor-child unregister-agent-group valid-agent-group-transition-p
+validate-coordination-plan
 ```
 
 ### workflow
@@ -539,50 +579,38 @@ unknown-supervisor-child unregister-agent-group valid-agent-group-transition-p
 Target facade budget: 105
 
 ```text
-+workflow-registry-service-contract-version+
-duplicate-workflow duplicate-workflow-id duplicate-workflow-step
-duplicate-workflow-step-id duplicate-workflow-version invalid-workflow
-invalid-workflow-activity invalid-workflow-execution invalid-workflow-step
-invalid-workflow-template make-workflow make-workflow-activity
-make-workflow-registry make-workflow-registry-core-plugin make-workflow-step
-make-workflow-version make-workflow-version-registry project-workflow-run
-project-workflow-runs project-workflow-version-run
-project-workflow-version-runs render-workflow-prompt resume-workflow
-resume-workflow-version run-workflow run-workflow-version workflow
-workflow-activity workflow-activity-cycle workflow-activity-result-activity-id
-workflow-activity-result-attempts workflow-activity-result-output
-workflow-activity-result-status workflow-approval-denied
-workflow-approval-denied-reason workflow-cancelled workflow-description
-workflow-error workflow-find-step workflow-id workflow-max-turns
-workflow-metadata workflow-registry workflow-registry-core-plugin
-workflow-registry-find workflow-registry-ids workflow-registry-register
-workflow-registry-remove workflow-registry-workflows workflow-run-result
-workflow-run-result-condition workflow-run-result-final-output
-workflow-run-result-run-id workflow-run-result-step-results
-workflow-run-result-stop-reason workflow-run-result-structured-outputs
-workflow-run-result-workflow-id workflow-step workflow-step-count
-workflow-step-description workflow-step-id workflow-step-max-turns
++workflow-registry-service-contract-version+ duplicate-workflow duplicate-workflow-id
+duplicate-workflow-step duplicate-workflow-step-id duplicate-workflow-version invalid-workflow
+invalid-workflow-activity invalid-workflow-execution invalid-workflow-step invalid-workflow-template
+make-workflow make-workflow-activity make-workflow-registry make-workflow-registry-core-plugin
+make-workflow-step make-workflow-version make-workflow-version-registry project-workflow-run
+project-workflow-runs project-workflow-version-run project-workflow-version-runs
+render-workflow-prompt resume-workflow resume-workflow-version run-workflow run-workflow-version
+workflow workflow-activity workflow-activity-cycle workflow-activity-result-activity-id
+workflow-activity-result-attempts workflow-activity-result-output workflow-activity-result-status
+workflow-approval-denied workflow-approval-denied-reason workflow-cancelled workflow-description
+workflow-error workflow-find-step workflow-id workflow-max-turns workflow-metadata workflow-registry
+workflow-registry-core-plugin workflow-registry-find workflow-registry-ids
+workflow-registry-register workflow-registry-remove workflow-registry-workflows workflow-run-result
+workflow-run-result-condition workflow-run-result-final-output workflow-run-result-run-id
+workflow-run-result-step-results workflow-run-result-stop-reason
+workflow-run-result-structured-outputs workflow-run-result-workflow-id workflow-step
+workflow-step-count workflow-step-description workflow-step-id workflow-step-max-turns
 workflow-step-metadata workflow-step-prompt workflow-step-result
-workflow-step-result-agent-run-result workflow-step-result-condition
-workflow-step-result-index workflow-step-result-output
-workflow-step-result-prompt workflow-step-result-status
-workflow-step-result-step-id workflow-step-result-structured-output
-workflow-step-skill-id workflow-steps workflow-version
-workflow-version-activity workflow-version-approval-decision
-workflow-version-content-hash workflow-version-data workflow-version-decide
-workflow-version-find workflow-version-from-data workflow-version-mismatch
-workflow-version-pin workflow-version-register workflow-version-registry
-workflow-version-registry-ids workflow-version-registry-remove
+workflow-step-result-agent-run-result workflow-step-result-condition workflow-step-result-index
+workflow-step-result-output workflow-step-result-prompt workflow-step-result-status
+workflow-step-result-step-id workflow-step-result-structured-output workflow-step-skill-id
+workflow-steps workflow-version workflow-version-activity workflow-version-approval-decision
+workflow-version-content-hash workflow-version-data workflow-version-decide workflow-version-find
+workflow-version-from-data workflow-version-mismatch workflow-version-pin workflow-version-register
+workflow-version-registry workflow-version-registry-ids workflow-version-registry-remove
 workflow-version-registry-versions workflow-version-run-result-activity-results
-workflow-version-run-result-compensation-results
-workflow-version-run-result-definition-hash
+workflow-version-run-result-compensation-results workflow-version-run-result-definition-hash
 workflow-version-run-result-final-output workflow-version-run-result-outputs
 workflow-version-run-result-resume-at workflow-version-run-result-stop-reason
-workflow-version-run-result-structured-outputs
-workflow-version-run-result-version workflow-version-run-result-waiting-for
-workflow-version-run-result-waiting-kind
-workflow-version-run-result-workflow-id workflow-version-signal
-workflow-version-valid-p
+workflow-version-run-result-structured-outputs workflow-version-run-result-version
+workflow-version-run-result-waiting-for workflow-version-run-result-waiting-kind
+workflow-version-run-result-workflow-id workflow-version-signal workflow-version-valid-p
 ```
 
 ### skills
@@ -590,22 +618,18 @@ workflow-version-valid-p
 Target facade budget: 58
 
 ```text
-context-skill-catalog context-skill-registry
-discover-skill-files duplicate-skill duplicate-skill-id inject-skill-catalog
-install-skill-catalog install-skill-loader install-skill-registry invalid-skill
-invalid-skill-descriptor invalid-skill-layer invalid-skill-selection
-load-skill-file load-skill-registry make-skill make-skill-catalog
-make-skill-layer make-skill-registry
-render-skill-catalog render-skill-prompt resolve-skill select-skill
-select-skills skill skill-catalog skill-catalog-find skill-catalog-for-scope
-skill-catalog-ids skill-catalog-layers skill-catalog-registry skill-catalog-reload
-skill-catalog-revision skill-catalog-skills skill-description skill-error
-skill-id skill-instructions skill-keywords skill-layer skill-layer-directory
-skill-layer-name skill-layer-priority skill-load-error
-skill-loader-tool-definition skill-metadata skill-name skill-registry
-skill-registry-attach-scope skill-registry-find skill-registry-ids
-skill-registry-missing skill-registry-register skill-registry-remove
-skill-registry-scope skill-registry-skills unknown-skill unknown-skill-id
+context-skill-catalog context-skill-registry discover-skill-files duplicate-skill duplicate-skill-id
+inject-skill-catalog install-skill-catalog install-skill-loader install-skill-registry invalid-skill
+invalid-skill-descriptor invalid-skill-layer invalid-skill-selection load-skill-file
+load-skill-registry make-skill make-skill-catalog make-skill-layer make-skill-registry
+render-skill-catalog render-skill-prompt resolve-skill select-skill select-skills skill
+skill-catalog skill-catalog-find skill-catalog-for-scope skill-catalog-ids skill-catalog-layers
+skill-catalog-registry skill-catalog-reload skill-catalog-revision skill-catalog-skills
+skill-description skill-error skill-id skill-instructions skill-keywords skill-layer
+skill-layer-directory skill-layer-name skill-layer-priority skill-load-error
+skill-loader-tool-definition skill-metadata skill-name skill-registry skill-registry-attach-scope
+skill-registry-find skill-registry-ids skill-registry-missing skill-registry-register
+skill-registry-remove skill-registry-scope skill-registry-skills unknown-skill unknown-skill-id
 ```
 
 ### subagent
@@ -613,40 +637,32 @@ skill-registry-scope skill-registry-skills unknown-skill unknown-skill-id
 Target facade budget: 91
 
 ```text
-+subagent-manager-service-contract-version+
-duplicate-managed-subagent invalid-subagent invalid-subagent-execution
-local-subagent-provider make-isolated-subagent-context make-subagent
-make-subagent-manager make-subagent-manager-core-plugin managed-subagent
-managed-subagent-agent managed-subagent-depth managed-subagent-forked-from
-managed-subagent-forked-p managed-subagent-interrupted-p managed-subagent-name
-managed-subagent-parent-name managed-subagent-provider-id
-managed-subagent-result managed-subagent-scope managed-subagent-session-handle
-managed-subagent-session-id managed-subagent-status managed-subagent-task
-run-subagent run-subagent-tasks subagent subagent-budget-exceeded
-subagent-budget-exceeded-kind subagent-budget-exceeded-limit
-subagent-budget-exceeded-tool-id subagent-budget-exceeded-used subagent-cancel
-subagent-capacity-exceeded subagent-depth-exceeded subagent-error subagent-id
-subagent-interrupt subagent-lineage subagent-manager
-subagent-manager-active-count subagent-manager-backend
-subagent-manager-core-plugin subagent-manager-find subagent-manager-fork
-subagent-manager-list subagent-manager-max-active-subagents
-subagent-manager-max-depth subagent-manager-names subagent-manager-providers
-subagent-manager-session-ids subagent-manager-spawn subagent-max-tokens
-subagent-max-tool-calls subagent-max-turns subagent-model subagent-provider
-subagent-provider-id subagent-provider-ids subagent-provider-open-session
-subagent-provider-registry subagent-provider-run subagent-retry-policy
-subagent-run-result subagent-run-result-agent
++subagent-manager-service-contract-version+ duplicate-managed-subagent invalid-subagent
+invalid-subagent-execution local-subagent-provider make-isolated-subagent-context make-subagent
+make-subagent-manager make-subagent-manager-core-plugin managed-subagent managed-subagent-agent
+managed-subagent-depth managed-subagent-forked-from managed-subagent-forked-p
+managed-subagent-interrupted-p managed-subagent-name managed-subagent-parent-name
+managed-subagent-provider-id managed-subagent-result managed-subagent-scope
+managed-subagent-session-handle managed-subagent-session-id managed-subagent-status
+managed-subagent-task run-subagent run-subagent-tasks subagent subagent-budget-exceeded
+subagent-budget-exceeded-kind subagent-budget-exceeded-limit subagent-budget-exceeded-tool-id
+subagent-budget-exceeded-used subagent-cancel subagent-capacity-exceeded subagent-depth-exceeded
+subagent-error subagent-id subagent-interrupt subagent-lineage subagent-manager
+subagent-manager-active-count subagent-manager-backend subagent-manager-core-plugin
+subagent-manager-find subagent-manager-fork subagent-manager-list
+subagent-manager-max-active-subagents subagent-manager-max-depth subagent-manager-names
+subagent-manager-providers subagent-manager-session-ids subagent-manager-spawn subagent-max-tokens
+subagent-max-tool-calls subagent-max-turns subagent-model subagent-provider subagent-provider-id
+subagent-provider-ids subagent-provider-open-session subagent-provider-registry
+subagent-provider-run subagent-retry-policy subagent-run-result subagent-run-result-agent
 subagent-run-result-agent-run-result subagent-run-result-budget-exceeded-p
-subagent-run-result-condition subagent-run-result-context
-subagent-run-result-depth subagent-run-result-forked-p subagent-run-result-name
-subagent-run-result-output subagent-run-result-session-id
-subagent-run-result-status subagent-run-result-stop-reason
-subagent-run-result-subagent-id subagent-run-result-task
-subagent-run-result-tool-call-count subagent-run-result-turns subagent-scope
-subagent-send-message subagent-status subagent-system-prompt
-subagent-temperature subagent-timeout subagent-tool-executor
-subagent-tool-registry subagent-wait unknown-managed-subagent
-unknown-subagent-provider
+subagent-run-result-condition subagent-run-result-context subagent-run-result-depth
+subagent-run-result-forked-p subagent-run-result-name subagent-run-result-output
+subagent-run-result-session-id subagent-run-result-status subagent-run-result-stop-reason
+subagent-run-result-subagent-id subagent-run-result-task subagent-run-result-tool-call-count
+subagent-run-result-turns subagent-scope subagent-send-message subagent-status
+subagent-system-prompt subagent-temperature subagent-timeout subagent-tool-executor
+subagent-tool-registry subagent-wait unknown-managed-subagent unknown-subagent-provider
 ```
 
 <!-- r401-facade:end -->
@@ -683,7 +699,7 @@ unknown-subagent-provider
   internal helper groups;
 - `src/orchestration/package.lisp`, `src/workflow/package.lisp`, and
   `src/skills/package.lisp` have no duplicate `:export` entries,
-  orchestration matches its approved 479-symbol facade, workflow matches its
+  orchestration matches its approved 688-symbol facade, workflow matches its
   approved 105-symbol facade, and skills matches its approved 58-symbol
   facade;
 - every approved facade symbol is a member of its group mapping, every group

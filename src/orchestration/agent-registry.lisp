@@ -5,9 +5,16 @@
 (defclass agent-descriptor ()
   ((id :initarg :id :reader agent-descriptor-id)
    (name :initarg :name :initform nil :reader agent-descriptor-name)
+   (agent-type :initarg :agent-type :initform nil :reader agent-descriptor-type)
    (description :initarg :description :initform "" :reader agent-descriptor-description)
    (version :initarg :version :initform "1.0.0" :reader agent-descriptor-version)
    (capabilities :initarg :capabilities :initform nil :reader %agent-descriptor-capabilities)
+   (input-schema :initarg :input-schema :initform nil
+                 :reader %agent-descriptor-input-schema)
+   (output-schema :initarg :output-schema :initform nil
+                  :reader %agent-descriptor-output-schema)
+   (resource-requirements :initarg :resource-requirements :initform nil
+                          :reader %agent-descriptor-resource-requirements)
    (supported-tasks :initarg :supported-tasks :initform nil
                     :reader %agent-descriptor-supported-tasks)
    (provider-id :initarg :provider-id :initform nil :reader agent-descriptor-provider-id)
@@ -45,9 +52,19 @@
 (defun %descriptor-canonical-data (descriptor)
   (list :id (agent-descriptor-id descriptor)
         :name (agent-descriptor-name descriptor)
+        :agent-type (agent-descriptor-type descriptor)
         :description (agent-descriptor-description descriptor)
         :version (agent-descriptor-version descriptor)
         :capabilities (copy-list (%agent-descriptor-capabilities descriptor))
+        :input-schema (%copy-data (%agent-descriptor-input-schema descriptor))
+        :output-schema (%copy-data (%agent-descriptor-output-schema descriptor))
+        :resource-requirements
+        (let ((requirements (%agent-descriptor-resource-requirements descriptor)))
+          (cond
+            ((typep requirements 'task-resource-requirements)
+             (task-resource-requirements-data requirements))
+            ((%safe-data-p requirements) (%copy-data requirements))
+            (t nil)))
         :supported-tasks (copy-list (%agent-descriptor-supported-tasks descriptor))
         :provider-id (agent-descriptor-provider-id descriptor)
         :model (agent-descriptor-model descriptor)
@@ -91,7 +108,23 @@
       (%descriptor-invalid
        (format nil "Agent descriptor max turns must be NIL or a positive integer, got ~S."
                max-turns)))
-    (setf (slot-value descriptor 'capabilities)
+    (unless (or (null (%agent-descriptor-input-schema descriptor))
+                (%safe-data-p (%agent-descriptor-input-schema descriptor)))
+      (%descriptor-invalid "Agent descriptor input-schema must be NIL or safe data."))
+    (unless (or (null (%agent-descriptor-output-schema descriptor))
+                (%safe-data-p (%agent-descriptor-output-schema descriptor)))
+      (%descriptor-invalid "Agent descriptor output-schema must be NIL or safe data."))
+    (let ((requirements (%agent-descriptor-resource-requirements descriptor)))
+      (unless (or (null requirements)
+                  (typep requirements 'task-resource-requirements)
+                  (%safe-data-p requirements))
+        (%descriptor-invalid
+         "Agent descriptor resource-requirements must be NIL, a TASK-RESOURCE-REQUIREMENTS, or safe data.")))
+    (setf (slot-value descriptor 'input-schema)
+          (%copy-data (%agent-descriptor-input-schema descriptor))
+          (slot-value descriptor 'output-schema)
+          (%copy-data (%agent-descriptor-output-schema descriptor))
+          (slot-value descriptor 'capabilities)
           (%descriptor-symbol-list (%agent-descriptor-capabilities descriptor)
                                    "Agent descriptor capabilities")
           (slot-value descriptor 'supported-tasks)
@@ -107,16 +140,27 @@
     (setf (slot-value descriptor 'content-hash)
           (%orchestration-digest (%descriptor-canonical-data descriptor)))))
 
-(defun make-agent-descriptor (&key id name (description "") (version "1.0.0")
-                                   capabilities supported-tasks provider-id model
+(defun make-agent-descriptor (&key id name agent-type (description "") (version "1.0.0")
+                                   capabilities input-schema output-schema
+                                   resource-requirements supported-tasks provider-id model
                                    system-prompt tool-ids max-turns metadata)
   "Create a validated immutable AGENT-DESCRIPTOR."
+  (when agent-type
+    (unless (or (and agent-type (symbolp agent-type))
+                (%orchestration-non-empty-string-p agent-type))
+      (%descriptor-invalid
+       (format nil "Agent descriptor agent-type must be NIL, a non-NIL symbol, or non-empty string, got ~S."
+               agent-type))))
   (make-instance 'agent-descriptor
                  :id id
                  :name (or name (and id (symbolp id) (string-upcase (symbol-name id))))
+                 :agent-type agent-type
                  :description description
                  :version version
                  :capabilities capabilities
+                 :input-schema input-schema
+                 :output-schema output-schema
+                 :resource-requirements resource-requirements
                  :supported-tasks supported-tasks
                  :provider-id provider-id
                  :model model
@@ -134,6 +178,29 @@
   "Return a fresh copy of DESCRIPTOR's supported task list."
   (check-type descriptor agent-descriptor)
   (copy-list (%agent-descriptor-supported-tasks descriptor)))
+
+(defun agent-descriptor-input-schema (descriptor)
+  "Return a fresh copy of DESCRIPTOR's input schema."
+  (check-type descriptor agent-descriptor)
+  (%copy-data (%agent-descriptor-input-schema descriptor)))
+
+(defun agent-descriptor-output-schema (descriptor)
+  "Return a fresh copy of DESCRIPTOR's output schema."
+  (check-type descriptor agent-descriptor)
+  (%copy-data (%agent-descriptor-output-schema descriptor)))
+
+(defun agent-descriptor-resource-requirements (descriptor)
+  "Return DESCRIPTOR's resource requirements."
+  (check-type descriptor agent-descriptor)
+  (let ((requirements (%agent-descriptor-resource-requirements descriptor)))
+    (cond
+      ((typep requirements 'task-resource-requirements)
+       (task-resource-requirements-from-data
+        (task-resource-requirements-data requirements)))
+      ((%plist-p requirements)
+       (task-resource-requirements-from-data requirements))
+      ((%safe-data-p requirements) (%copy-data requirements))
+      (t nil))))
 
 (defun agent-descriptor-tool-ids (descriptor)
   "Return a fresh copy of DESCRIPTOR's tool id list."
@@ -159,9 +226,13 @@
           (make-agent-descriptor
            :id (getf data :id)
            :name (getf data :name nil)
+           :agent-type (getf data :agent-type nil)
            :description (getf data :description "")
            :version (getf data :version "1.0.0")
            :capabilities (getf data :capabilities nil)
+           :input-schema (getf data :input-schema nil)
+           :output-schema (getf data :output-schema nil)
+           :resource-requirements (getf data :resource-requirements nil)
            :supported-tasks (getf data :supported-tasks nil)
            :provider-id (getf data :provider-id nil)
            :model (getf data :model nil)

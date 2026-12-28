@@ -51,13 +51,15 @@
   (:import-from #:ailh-security
                 #:security-manager
                 #:security-principal
+                #:security-principal-attributes
                 #:make-security-request
                 #:evaluate-policy
                 #:policy-decision-allowed-p
                 #:policy-decision-approval-required-p
                 #:policy-decision-reason
                 #:policy-decision-data
-                #:security-manager-name)
+                #:security-manager-name
+                #:make-policy-decision)
   (:import-from #:ailh-execution-core
                 #:execution-usage-ledger
                 #:execution-usage-ledger-records
@@ -303,4 +305,65 @@
    #:orchestration-scheduler-core-plugin
    #:make-orchestration-scheduler-core-plugin
    #:subagent-manager-core-plugin
-   #:make-subagent-manager-core-plugin))
+   #:make-subagent-manager-core-plugin
+
+   ;; RFC-0011 target API, delivery, planning, policies, and conditions
+   #:+agent-message-types+ #:agent-message #:make-agent-message #:orchestration-message-sender
+   #:orchestration-message-recipient #:orchestration-message-sender-agent-id #:orchestration-message-recipient-agent-id #:orchestration-message-message-type
+   #:orchestration-message-session-id #:orchestration-message-group-id #:orchestration-message-conversation-id #:orchestration-message-recipient-group-id
+   #:orchestration-message-correlation-id #:orchestration-message-causation-id #:orchestration-message-task-id #:orchestration-message-run-id
+   #:orchestration-message-content-type #:orchestration-message-trust-level #:orchestration-message-expires-at #:orchestration-message-data
+   #:orchestration-message-from-data #:message-router-register-agent #:message-router-register-group #:message-router-register-task-agent
+   #:message-router-registered-agents #:message-router-dead-letters #:message-router-receipt #:message-router-inbox-count
+   #:send-agent-message #:receive-agent-message #:route-agent-message #:acknowledge-agent-message
+   #:retry-agent-message #:dead-letter-message #:subscribe-agent-messages #:unsubscribe-agent-messages
+   #:project-agent-messages #:register-agent-definition #:unregister-agent-definition #:find-agent-definition
+   #:discover-agents #:list-agent-definitions #:agent-descriptor-to-definition #:agent-definition-to-descriptor
+   #:registry-agent-descriptor #:coordination-budget #:make-coordination-budget
+   #:+budget-resources+ #:task-resource-requirements #:make-task-resource-requirements #:task-resource-requirements-data
+   #:task-resource-requirements-from-data #:task-resource-requirements-model-class #:task-resource-requirements-max-model-concurrency #:task-resource-requirements-max-tool-concurrency
+   #:task-resource-requirements-memory-budget #:task-resource-requirements-execution-profile #:task-resource-requirements-timeout #:task-resource-requirements-network-access
+   #:task-assignment #:make-task-assignment #:task-assignment-id #:task-assignment-task-id
+   #:task-assignment-agent-id #:task-assignment-assigned-at #:task-assignment-deadline #:task-assignment-capability-grants
+   #:task-assignment-budget #:task-assignment-status #:task-assignment-idempotency-key #:task-assignment-metadata
+   #:task-assignment-to-plist #:task-assignment-from-plist #:task-plan #:make-task-plan
+   #:task-plan-id #:task-plan-root-task-id #:task-plan-tasks #:task-plan-dependencies
+   #:task-plan-assignments #:task-plan-aggregation-policy #:task-plan-budget #:task-plan-metadata
+   #:task-plan-status #:task-plan-to-plist #:task-plan-from-plist #:coordinator-assignments
+   #:project-task-plans #:decompose-task #:validate-task-plan #:commit-task-plan
+   #:create-task #:submit-task #:assign-task #:execute-task
+   #:cancel-task #:retry-task #:get-task #:get-task-result
+   #:coordinator-task-service #:coordinator-run-manager #:coordinator-tenant-id #:scheduler-max-concurrent
+   #:scheduler-policy #:scheduler-max-concurrent-per-agent #:supervisor-policy #:supervisor-max-restarts
+   #:supervisor-restart-backoff #:supervisor-child-restart-count #:supervisor-child-started-at #:supervisor-child-settled-at
+   #:supervisor-detect-stuck-children #:supervisor-health #:+supervision-policies+ #:handoff-run-id
+   #:handoff-capability-grants #:agent-handoff #:effective-delegated-capabilities #:check-capability-delegation
+   #:tenant-isolation-allowed-p #:authorize-tenant-isolation #:validate-coordination-plan #:create-coordination-run
+   #:execute-coordination #:suspend-coordination #:resume-coordination #:cancel-coordination
+   #:coordination-status #:create-orchestration-run #:execute-orchestration-run #:make-run-manager-agent-executor
+   #:agent-not-registered #:agent-not-registered-agent-id #:agent-not-registered-reason #:agent-unavailable
+   #:agent-unavailable-agent-id #:agent-unavailable-reason #:task-dependency-error #:task-dependency-error-task-id
+   #:task-dependency-error-dependency-id #:task-dependency-error-reason #:task-cycle-detected #:task-assignment-failed
+   #:task-assignment-failed-task-id #:task-assignment-failed-agent-id #:task-assignment-failed-reason #:message-delivery-failed
+   #:message-delivery-failed-message-id #:message-delivery-failed-reason #:message-expired #:message-expired-message-id
+   #:message-expired-expires-at #:message-expired-now #:coordination-budget-exceeded #:delegation-denied
+   #:delegation-denied-agent-id #:delegation-denied-reason #:delegation-denied-requested-capabilities #:handoff-failed
+   #:handoff-failed-reason #:aggregation-failed #:aggregation-failed-reason #:agent-group-unavailable
+   #:agent-group-unavailable-group-id #:agent-group-unavailable-reason #:task-result-invalid #:task-result-invalid-reason
+   #:retry-task-assignment #:reassign-task #:skip-optional-task #:reduce-concurrency
+   #:cancel-child-task #:escalate-to-coordinator #:request-human-approval #:abort-coordination
+
+   ;; RFC-0011 accessor aliases, descriptor fields, coordination budget, and group DSL
+   #:agent-message-id #:agent-message-session-id #:agent-message-group-id
+   #:agent-message-conversation-id #:agent-message-sender-agent-id #:agent-message-recipient-agent-id
+   #:agent-message-recipient-group-id #:agent-message-message-type #:agent-message-correlation-id
+   #:agent-message-causation-id #:agent-message-task-id #:agent-message-run-id
+   #:agent-message-sequence #:agent-message-created-at #:agent-message-expires-at
+   #:agent-message-content-type #:agent-message-payload #:agent-message-trust-level
+   #:agent-message-metadata #:orchestration-message-created-at #:orchestration-error-run-id
+   #:coordination-budget-max-child-tasks #:coordination-budget-max-agent-runs #:coordination-budget-max-model-requests
+   #:coordination-budget-max-input-tokens #:coordination-budget-max-output-tokens #:coordination-budget-max-tool-calls
+   #:coordination-budget-max-wall-clock #:coordination-budget-max-recursion-depth #:agent-descriptor-type
+   #:agent-descriptor-input-schema #:agent-descriptor-output-schema #:agent-descriptor-resource-requirements
+   #:define-agent-group
+))

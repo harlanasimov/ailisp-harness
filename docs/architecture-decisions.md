@@ -957,3 +957,40 @@ backend/provider plugins continue to use the legacy generics through target
 aliases, request/result legacy accessors project the same data as target
 fields, tool process timeout/cancellation results map back to tool conditions,
 and new service/event/contract entries are additive.
+
+## D61 — Converge in-process orchestration over Run Manager, Task service, and security boundaries (M44A)
+
+`ailh-orchestration` remains the scheduling/coordination policy layer and does
+not create a second Task state machine or Run lifecycle authority. Task
+creation/decomposition/assignment/resource requirements operate over RFC-0010
+Task records with optional `:task-service` mirroring, and execution dispatches
+RFC-0007 Agent Runs through `:run-manager` (`create-orchestration-run`,
+`execute-orchestration-run`, `make-run-manager-agent-executor`) with explicit
+handoff/assignment context. `ailh-task` stays the Task state authority and
+`ailh-workflow` owns durable workflow execution; `ailh-orchestration` never
+depends on `ailh-workflow`.
+
+Coordination strategy plans are validated (schema, dependency cycles,
+assignments, member capability/availability, budget, security policy) before
+commit/execution, and coordination runs persist planned/dispatched/finalized/
+suspended/resumed/cancelled lifecycle events with restore semantics. Message
+routing keeps at-least-once delivery, explicit acknowledgement/retry/dead
+letter, deduplication, expiration, and per-ordering-scope sequence numbers with
+durable `:agent-message` events. Scheduler policies (`:fifo`, `:priority`,
+`:deadline`, `:capability`, `:resource`) filter capability/resource/deadline
+eligibility and enforce per-agent concurrency; supervisors support the RFC-0011
+restart policies with backoff, stuck-child detection, health reports, and
+child restart accounting. Hierarchical budgets cover token/model/tool/agent-run/
+child-task/depth/time/memory/network/concurrency dimensions with coordination
+budget accessors. Capability delegation is the intersection of parent, policy,
+and target capabilities; selection and handoff checks enforce tenant isolation
+and fail closed on mismatched tenants or unavailable agents.
+
+Durable orchestration messages, task plans, agent groups, coordination runs,
+tasks, and supervisor state are serialized through RFC-0015 persistence codecs/
+snapshots; failed/cancelled coordination recovery preserves interrupted/
+recoverable or cancelled status rather than replaying uncertain side effects.
+The M44A baseline is in-process; remote agent workers and distributed message
+transport remain future evolution. Verified by `:ailh-rfc0011`,
+`:ailh-orchestration`, `:ailh-m35`, `:ailh-orchestration-conformance`,
+`:ailh-orchestration-plugins`, and `:ailh-architecture` export/facade budgets.

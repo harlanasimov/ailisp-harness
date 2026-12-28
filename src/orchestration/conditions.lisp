@@ -1,7 +1,8 @@
 (in-package #:ailh-orchestration)
 
 (define-condition orchestration-error (harness-error)
-  ()
+  ((run-id :initarg :run-id :initform nil
+           :reader orchestration-error-run-id))
   (:documentation "Base condition for task, coordination, and subagent orchestration errors."))
 
 ;;; Subagent conditions
@@ -526,3 +527,116 @@
                      (invalid-agent-group-transition-to condition)
                      (invalid-agent-group-transition-reason condition))))
   (:documentation "Signaled when an agent group lifecycle or membership transition is not allowed."))
+
+;;; RFC-0011 target condition surface and recovery restarts
+
+(define-condition agent-not-registered (agent-descriptor-error)
+  ((agent-id :initarg :id :initform nil :reader agent-not-registered-agent-id)
+   (reason :initarg :reason :initform nil :reader agent-not-registered-reason))
+  (:report (lambda (condition stream)
+             (format stream "Agent ~S is not registered~@[ (~A)~]."
+                     (agent-not-registered-agent-id condition)
+                     (agent-not-registered-reason condition))))
+  (:documentation "Signaled when an agent definition is not registered."))
+
+(define-condition agent-unavailable (agent-descriptor-error)
+  ((agent-id :initarg :id :initform nil :reader agent-unavailable-agent-id)
+   (reason :initarg :reason :initform nil :reader agent-unavailable-reason))
+  (:report (lambda (condition stream)
+             (format stream "Agent ~S is unavailable~@[ (~A)~]."
+                     (agent-unavailable-agent-id condition)
+                     (agent-unavailable-reason condition))))
+  (:documentation "Signaled when an agent is registered but cannot accept work."))
+
+(define-condition task-dependency-error (task-error)
+  ((task-id :initarg :task-id :initform nil :reader task-dependency-error-task-id)
+   (dependency-id :initarg :dependency-id :initform nil
+                  :reader task-dependency-error-dependency-id)
+   (reason :initarg :reason :initform nil :reader task-dependency-error-reason))
+  (:report (lambda (condition stream)
+             (format stream "Task ~S dependency error~@[ on ~S~]~@[ (~A)~]."
+                     (task-dependency-error-task-id condition)
+                     (task-dependency-error-dependency-id condition)
+                     (task-dependency-error-reason condition))))
+  (:documentation "Signaled when a task dependency is missing or invalid."))
+
+(define-condition task-cycle-detected (task-dependency-cycle)
+  ()
+  (:documentation "Signaled when task dependencies contain a cycle."))
+
+(define-condition task-assignment-failed (task-error)
+  ((task-id :initarg :task-id :initform nil :reader task-assignment-failed-task-id)
+   (agent-id :initarg :agent-id :initform nil :reader task-assignment-failed-agent-id)
+   (reason :initarg :reason :initform nil :reader task-assignment-failed-reason))
+  (:report (lambda (condition stream)
+             (format stream "Task ~S assignment to ~S failed~@[ (~A)~]."
+                     (task-assignment-failed-task-id condition)
+                     (task-assignment-failed-agent-id condition)
+                     (task-assignment-failed-reason condition))))
+  (:documentation "Signaled when a task cannot be assigned to an agent."))
+
+(define-condition message-delivery-failed (message-router-error)
+  ((message-id :initarg :message-id :initform nil
+               :reader message-delivery-failed-message-id)
+   (reason :initarg :reason :initform nil :reader message-delivery-failed-reason))
+  (:report (lambda (condition stream)
+             (format stream "Message ~S delivery failed~@[ (~A)~]."
+                     (message-delivery-failed-message-id condition)
+                     (message-delivery-failed-reason condition))))
+  (:documentation "Signaled when message delivery or acknowledgement fails."))
+
+(define-condition message-expired (message-router-error)
+  ((message-id :initarg :message-id :initform nil :reader message-expired-message-id)
+   (expires-at :initarg :expires-at :initform nil :reader message-expired-expires-at)
+   (now :initarg :now :initform nil :reader message-expired-now))
+  (:report (lambda (condition stream)
+             (format stream "Message ~S expired at ~S (now ~S)."
+                     (message-expired-message-id condition)
+                     (message-expired-expires-at condition)
+                     (message-expired-now condition))))
+  (:documentation "Signaled when a message has passed its expiration time."))
+
+(define-condition coordination-budget-exceeded (orchestration-budget-exceeded)
+  ()
+  (:documentation "Signaled when a coordination run exceeds its budget."))
+
+(define-condition delegation-denied (delegation-error)
+  ((agent-id :initarg :agent-id :initform nil :reader delegation-denied-agent-id)
+   (reason :initarg :reason :initform nil :reader delegation-denied-reason)
+   (requested-capabilities :initarg :requested-capabilities :initform nil
+                           :reader delegation-denied-requested-capabilities))
+  (:report (lambda (condition stream)
+             (format stream "Delegation to ~S denied~@[ (~A)~]."
+                     (delegation-denied-agent-id condition)
+                     (delegation-denied-reason condition))))
+  (:documentation "Signaled when capability delegation policy denies a handoff or delegation."))
+
+(define-condition handoff-failed (handoff-error)
+  ((reason :initarg :reason :initform nil :reader handoff-failed-reason))
+  (:report (lambda (condition stream)
+             (format stream "Handoff failed: ~A"
+                     (or (handoff-failed-reason condition) "unknown reason"))))
+  (:documentation "Signaled when handoff coordination cannot complete."))
+
+(define-condition aggregation-failed (orchestration-error)
+  ((reason :initarg :reason :initform nil :reader aggregation-failed-reason))
+  (:report (lambda (condition stream)
+             (format stream "Result aggregation failed: ~A"
+                     (or (aggregation-failed-reason condition) "unknown reason"))))
+  (:documentation "Signaled when result aggregation cannot produce a valid result."))
+
+(define-condition agent-group-unavailable (agent-group-error)
+  ((group-id :initarg :group-id :initform nil :reader agent-group-unavailable-group-id)
+   (reason :initarg :reason :initform nil :reader agent-group-unavailable-reason))
+  (:report (lambda (condition stream)
+             (format stream "Agent group ~S is unavailable~@[ (~A)~]."
+                     (agent-group-unavailable-group-id condition)
+                     (agent-group-unavailable-reason condition))))
+  (:documentation "Signaled when an agent group cannot accept coordination work."))
+
+(define-condition task-result-invalid (task-error)
+  ((reason :initarg :reason :initform nil :reader task-result-invalid-reason))
+  (:report (lambda (condition stream)
+             (format stream "Task result is invalid: ~A"
+                     (or (task-result-invalid-reason condition) "unknown reason"))))
+  (:documentation "Signaled when a task result fails validation."))

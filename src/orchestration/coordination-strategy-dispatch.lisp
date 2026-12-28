@@ -160,12 +160,27 @@
 
 (defun %coordination-executor (context)
   (let ((executor (or (getf context :agent-executor)
-                      (getf context :executor))))
-    (or (%normalize-callable
-         executor "Coordination agent executor"
-         (lambda (reason) (%coordination-invalid reason)))
-        (%coordination-invalid
-         "Coordination requires :AGENT-EXECUTOR or :EXECUTOR in context."))))
+                      (getf context :executor)))
+        (run-manager (getf context :run-manager)))
+    (cond
+      (executor
+       (or (%normalize-callable
+            executor "Coordination agent executor"
+            (lambda (reason) (%coordination-invalid reason)))
+           (%coordination-invalid
+            "Coordination requires :AGENT-EXECUTOR or :EXECUTOR in context.")))
+      (run-manager
+       (unless (typep run-manager 'ailh-agent-runtime:run-manager)
+         (%coordination-invalid
+          (format nil "Coordination :RUN-MANAGER must be an AILH-AGENT-RUNTIME:RUN-MANAGER, got ~S."
+                  run-manager)))
+       (make-run-manager-agent-executor
+        run-manager
+        :registry (getf context :agent-registry)
+        :context (getf context :kernel-context)))
+      (t
+       (%coordination-invalid
+        "Coordination requires :AGENT-EXECUTOR, :EXECUTOR, or :RUN-MANAGER in context.")))))
 
 (defun %coordination-run-assignment (assignment context previous-results)
   (let* ((executor (%coordination-executor context))

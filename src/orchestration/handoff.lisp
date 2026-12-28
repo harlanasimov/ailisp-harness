@@ -105,9 +105,12 @@ parent's remaining delegation capacity is exhausted."
    (from-agent :initarg :from-agent :reader handoff-from-agent)
    (to-agent :initarg :to-agent :reader handoff-to-agent)
    (task :initarg :task :reader handoff-task)
+   (run-id :initarg :run-id :initform nil :reader handoff-run-id)
    (context :initarg :context :initform nil :reader %handoff-context)
    (artifacts :initarg :artifacts :initform nil :reader %handoff-artifacts)
    (budget :initarg :budget :initform nil :reader handoff-budget)
+   (capability-grants :initarg :capability-grants :initform nil
+                      :reader %handoff-capability-grants)
    (delegation-context :initarg :delegation-context :initform nil
                        :reader handoff-delegation-context)
    (status :initarg :status :initform :requested :accessor handoff-status)
@@ -122,8 +125,8 @@ parent's remaining delegation capacity is exhausted."
   (error 'invalid-handoff :reason reason))
 
 (defun make-handoff-request (&key id from-agent to-agent task context artifacts
-                                  budget delegation-context metadata created-at
-                                  status reason result history)
+                                  budget capability-grants delegation-context metadata
+                                  created-at status reason result history run-id)
   "Create a validated handoff request in the :REQUESTED state by default."
   (unless (or (null id) (%orchestration-non-empty-string-p id))
     (%handoff-invalid
@@ -136,6 +139,11 @@ parent's remaining delegation capacity is exhausted."
      (format nil "Handoff to-agent must be a non-NIL symbol, got ~S." to-agent)))
   (unless (stringp task)
     (%handoff-invalid (format nil "Handoff task must be a string, got ~S." task)))
+  (unless (or (null run-id)
+              (%orchestration-non-empty-string-p run-id)
+              (and run-id (symbolp run-id)))
+    (%handoff-invalid
+     (format nil "Handoff run-id must be NIL, a symbol, or non-empty string, got ~S." run-id)))
   (unless (%plist-p context)
     (%handoff-invalid (format nil "Handoff context must be a property list, got ~S." context)))
   (unless (%safe-data-p context)
@@ -151,6 +159,13 @@ parent's remaining delegation capacity is exhausted."
     (%handoff-invalid
      (format nil "Handoff delegation context must be NIL or DELEGATION-CONTEXT, got ~S."
              delegation-context)))
+  (unless (or (null capability-grants)
+              (and (%proper-list-p capability-grants)
+                   (every (lambda (value) (and value (symbolp value)))
+                          capability-grants)))
+    (%handoff-invalid
+     (format nil "Handoff capability grants must be a symbol list, got ~S."
+             capability-grants)))
   (let ((effective-status (or status :requested)))
     (unless (member effective-status '(:requested :accepted :completed :failed
                                        :rejected :cancelled)
@@ -161,9 +176,11 @@ parent's remaining delegation capacity is exhausted."
                    :from-agent from-agent
                    :to-agent to-agent
                    :task task
+                   :run-id run-id
                    :context (%copy-data context)
                    :artifacts (%copy-data artifacts)
                    :budget budget
+                   :capability-grants (copy-list capability-grants)
                    :delegation-context delegation-context
                    :status effective-status
                    :reason reason
@@ -184,6 +201,11 @@ parent's remaining delegation capacity is exhausted."
   "Return a fresh copy of HANDOFF's artifacts."
   (check-type handoff handoff-request)
   (%copy-data (%handoff-artifacts handoff)))
+
+(defun handoff-capability-grants (handoff)
+  "Return a fresh copy of HANDOFF's capability grants."
+  (check-type handoff handoff-request)
+  (copy-list (%handoff-capability-grants handoff)))
 
 (defun handoff-metadata (handoff)
   "Return a fresh copy of HANDOFF's metadata plist."
@@ -255,8 +277,10 @@ parent's remaining delegation capacity is exhausted."
         :from-agent (handoff-from-agent handoff)
         :to-agent (handoff-to-agent handoff)
         :task (handoff-task handoff)
+        :run-id (handoff-run-id handoff)
         :context (handoff-context handoff)
         :artifacts (handoff-artifacts handoff)
+        :capability-grants (handoff-capability-grants handoff)
         :budget-id (and (handoff-budget handoff)
                         (budget-id (handoff-budget handoff)))
         :budget (and (handoff-budget handoff)
@@ -274,12 +298,15 @@ parent's remaining delegation capacity is exhausted."
 (defun request-handoff (registry from-agent to-agent-or-descriptor task
                         &key id context artifacts budget delegation-context
                              max-depth metadata required-capabilities
-                             target message-router)
+                             target message-router run-id
+                             capability-grants parent-capabilities delegation-policy)
   "Create and record a handoff request routed to a registered agent descriptor.
 
 TO-AGENT-OR-DESCRIPTOR is a descriptor or registered agent id. When
 DELEGATION-CONTEXT is supplied, a child context is created (enforcing the parent
-depth limit); otherwise a root context with MAX-DEPTH (default 2) is created."
+depth limit); otherwise a root context with MAX-DEPTH (default 2) is created.
+Capability delegation intersects PARENT-CAPABILITIES, DELEGATION-POLICY, and the
+target descriptor capabilities."
   (let* ((descriptor
            (cond
              ((typep to-agent-or-descriptor 'agent-descriptor)
@@ -291,62 +318,120 @@ depth limit); otherwise a root context with MAX-DEPTH (default 2) is created."
               (error 'unknown-agent-descriptor :id to-agent-or-descriptor))
              (t
               (error 'unknown-agent-descriptor :id to-agent-or-descriptor))))
-         (target-id (agent-descriptor-id descriptor)))
+         (target-id (agent-descriptor-id descriptor))
+         (target-capabilities (agent-descriptor-capabilities descriptor)))
     (when required-capabilities
       (unless (and (%proper-list-p required-capabilities)
                    (every (lambda (capability)
-                            (member capability
-                                    (agent-descriptor-capabilities descriptor)
-                                    :test #'eq))
+                            (member capability target-capabilities :test #'eq))
                           required-capabilities))
         (%handoff-invalid
          (format nil "Agent descriptor ~S lacks required capabilities ~S."
                  target-id required-capabilities))))
-    (let* ((effective-delegation
-             (if delegation-context
-                 (delegation-context-child delegation-context
-                                           :id (or id (format nil "delegation-~A"
-                                                               (gensym "D-"))))
-                 (or (and max-depth
-                          (make-delegation-context
-                           :id (or id (format nil "delegation-~A" (gensym "D-")))
-                           :max-depth max-depth))
-                     (make-delegation-context
-                      :id (or id (format nil "delegation-~A" (gensym "D-")))
-                      :max-depth 2))))
-           (effective-metadata
-             (append (copy-list metadata)
-                     (list :to-agent-version (agent-descriptor-version descriptor))))
-           (handoff
-             (make-handoff-request
-              :id id
-              :from-agent from-agent
-              :to-agent target-id
-              :task task
-              :context context
-              :artifacts artifacts
-              :budget budget
-              :delegation-context effective-delegation
-              :metadata effective-metadata)))
-      (when target
-        (%append-extension target :handoff
-                           (list :action :requested
-                                 :handoff-id (handoff-id handoff)
-                                 :status :requested
-                                 :handoff (handoff-request-data handoff))
-                           :source "handoff"
-                           :flush t))
-      (when message-router
-        (message-router-publish
-         message-router
-         (make-orchestration-message
-          :sender from-agent
-          :recipient target-id
-          :kind :handoff
-          :correlation-id (handoff-id handoff)
-          :payload (list :handoff-id (handoff-id handoff)
-                         :task task))))
-      handoff)))
+    (let* ((context-grants (and delegation-context
+                                (getf (delegation-context-metadata delegation-context)
+                                      :capability-grants)))
+           (effective-parent (or parent-capabilities context-grants
+                                 target-capabilities))
+           (effective-grants
+             (if (or capability-grants parent-capabilities
+                     context-grants delegation-policy)
+                 (effective-delegated-capabilities
+                  effective-parent delegation-policy target-capabilities)
+                 (copy-list target-capabilities)))
+           (granted
+             (if capability-grants
+                 (check-capability-delegation capability-grants effective-parent
+                                              delegation-policy target-capabilities
+                                              :agent-id target-id)
+                 effective-grants)))
+      (when (and required-capabilities
+                 (or parent-capabilities delegation-policy context-grants))
+        (check-capability-delegation required-capabilities effective-parent
+                                     delegation-policy target-capabilities
+                                     :agent-id target-id))
+      (when (and (getf metadata :tenant-id)
+                 (getf context :tenant-id))
+        (authorize-tenant-isolation (getf context :tenant-id)
+                                    (getf metadata :tenant-id)))
+      (let* ((effective-delegation
+               (if delegation-context
+                   (delegation-context-child
+                    delegation-context
+                    :id (or id (format nil "delegation-~A" (gensym "D-")))
+                    :metadata (list :capability-grants (copy-list granted)))
+                   (or (and max-depth
+                            (make-delegation-context
+                             :id (or id (format nil "delegation-~A" (gensym "D-")))
+                             :max-depth max-depth
+                             :metadata (list :capability-grants (copy-list granted))))
+                       (make-delegation-context
+                        :id (or id (format nil "delegation-~A" (gensym "D-")))
+                        :max-depth 2
+                        :metadata (list :capability-grants (copy-list granted))))))
+             (effective-metadata
+               (append (copy-list metadata)
+                       (list :to-agent-version (agent-descriptor-version descriptor))))
+             (handoff
+               (make-handoff-request
+                :id id
+                :from-agent from-agent
+                :to-agent target-id
+                :task task
+                :run-id run-id
+                :context context
+                :artifacts artifacts
+                :budget budget
+                :capability-grants granted
+                :delegation-context effective-delegation
+                :metadata effective-metadata)))
+        (when target
+          (%append-extension target :handoff
+                             (list :action :requested
+                                   :handoff-id (handoff-id handoff)
+                                   :status :requested
+                                   :handoff (handoff-request-data handoff))
+                             :source "handoff"
+                             :flush t))
+        (when message-router
+          (message-router-publish
+           message-router
+           (make-orchestration-message
+            :sender from-agent
+            :recipient target-id
+            :kind :handoff
+            :correlation-id (handoff-id handoff)
+            :payload (list :handoff-id (handoff-id handoff)
+                           :task task))))
+        handoff))))
+
+(defun agent-handoff (source-agent target-agent &key task context policy
+                                                   registry artifacts budget
+                                                   delegation-context max-depth
+                                                   metadata required-capabilities
+                                                   target message-router id run-id
+                                                   capability-grants parent-capabilities
+                                                   delegation-policy)
+  "RFC-0011 handoff API around REQUEST-HANDOFF.
+
+TASK defaults to the handoff task description string; POLICY is accepted as an
+alias for DELEGATION-POLICY."
+  (request-handoff registry source-agent target-agent
+                   (or task "handoff")
+                   :id id
+                   :run-id run-id
+                   :context (or context '())
+                   :artifacts artifacts
+                   :budget budget
+                   :delegation-context delegation-context
+                   :max-depth max-depth
+                   :metadata metadata
+                   :required-capabilities required-capabilities
+                   :target target
+                   :message-router message-router
+                   :capability-grants capability-grants
+                   :parent-capabilities parent-capabilities
+                   :delegation-policy (or delegation-policy policy)))
 
 (defun project-handoffs (target)
   "Project durable handoff snapshots from TARGET in first-seen order."

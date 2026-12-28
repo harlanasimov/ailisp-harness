@@ -23,8 +23,31 @@
                    :definition-kind :agent
                    :description "Orchestration agent descriptor normalized data")
    :replace t)
+  (register-persistence-snapshot-codec
+   registry
+   :source-reference "orchestration-agent-group"
+   :version 1
+   :encoder #'agent-group-to-plist
+   :decoder #'agent-group-from-plist
+   :owner :orchestration
+   :metadata (list :category :definition-snapshot
+                   :definition-kind :agent-group
+                   :description "Orchestration agent group normalized data")
+   :replace t)
+  (register-persistence-snapshot-codec
+   registry
+   :source-reference "orchestration-task-plan"
+   :version 1
+   :encoder #'task-plan-to-plist
+   :decoder #'task-plan-from-plist
+   :owner :orchestration
+   :metadata (list :category :definition-snapshot
+                   :definition-kind :task-plan
+                   :description "Orchestration task plan normalized data")
+   :replace t)
   (dolist (event-type '(:task :job :subagent :supervisor
                         :blackboard :handoff :agent-group :coordination-run
+                        :agent-message :message :task-plan
                         :todo-write :plan-mode :goal))
     (register-persistence-event-codec
      registry

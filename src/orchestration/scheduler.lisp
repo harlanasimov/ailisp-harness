@@ -5,27 +5,102 @@
 (defclass orchestration-scheduler ()
   ((max-concurrent :initarg :max-concurrent :initform 1
                    :reader scheduler-max-concurrent)
+   (max-concurrent-per-agent :initarg :max-concurrent-per-agent
+                             :initform nil
+                             :reader scheduler-max-concurrent-per-agent)
    (policy :initarg :policy :initform :fifo :reader scheduler-policy)
+   (agent-capabilities :initarg :agent-capabilities :initform nil
+                       :reader %scheduler-agent-capabilities)
+   (available-capabilities :initarg :available-capabilities :initform nil
+                           :reader %scheduler-available-capabilities)
+   (resource-limits :initarg :resource-limits :initform nil
+                    :reader %scheduler-resource-limits)
    (history :initform '() :accessor %scheduler-history)
    (lock :initform (make-lock :name "orchestration-scheduler")
          :reader %scheduler-lock))
-  (:documentation "Deterministic task-graph scheduler with bounded concurrency and priority policy."))
+  (:documentation "Deterministic task-graph scheduler with bounded concurrency and policy."))
 
 (defun %scheduler-invalid (reason)
   (error 'invalid-orchestration-scheduler :reason reason))
 
-(defun make-orchestration-scheduler (&key (max-concurrent 1) (policy :fifo))
-  "Create an ORCHESTRATION-SCHEDULER with bounded concurrency and policy."
+(defun %scheduler-normalize-policy (policy)
+  (case policy
+    (:fifo :fifo)
+    (:priority :priority)
+    (:priority-based :priority)
+    (:deadline :deadline)
+    (:deadline-aware :deadline)
+    (:capability :capability)
+    (:capability-based :capability)
+    (:resource :resource)
+    (:resource-aware :resource)
+    (otherwise nil)))
+
+(defun %scheduler-validate-capabilities-plist (value description)
+  (unless (or (null value) (%plist-p value))
+    (%scheduler-invalid
+     (format nil "~A must be NIL or a plist of agent id to capability list, got ~S."
+             description value)))
+  (when value
+    (loop for (agent-id capabilities) on value by #'cddr
+          do (unless (and agent-id (symbolp agent-id))
+               (%scheduler-invalid
+                (format nil "~A agent id ~S must be a non-NIL symbol." description agent-id)))
+             (unless (and (%proper-list-p capabilities)
+                          (every (lambda (capability)
+                                   (and capability (symbolp capability)))
+                                 capabilities))
+               (%scheduler-invalid
+                (format nil "~A capabilities for ~S must be a symbol list, got ~S."
+                        description agent-id capabilities))))))
+
+(defun make-orchestration-scheduler (&key (max-concurrent 1)
+                                          (max-concurrent-per-agent nil)
+                                          (policy :fifo)
+                                          agent-capabilities
+                                          available-capabilities
+                                          resource-limits)
+  "Create an ORCHESTRATION-SCHEDULER with bounded concurrency and policy.
+
+POLICY is :FIFO, :PRIORITY, :DEADLINE, :CAPABILITY, or :RESOURCE (and their
+-BASED/-AWARE RFC aliases)."
   (unless (and (integerp max-concurrent) (plusp max-concurrent))
     (%scheduler-invalid
      (format nil "Scheduler max-concurrent must be a positive integer, got ~S."
              max-concurrent)))
-  (unless (member policy '(:fifo :priority) :test #'eq)
-    (%scheduler-invalid (format nil "Scheduler policy must be :FIFO or :PRIORITY, got ~S."
-                                policy)))
-  (make-instance 'orchestration-scheduler
-                 :max-concurrent max-concurrent
-                 :policy policy))
+  (when (and max-concurrent-per-agent
+             (not (and (integerp max-concurrent-per-agent)
+                       (plusp max-concurrent-per-agent))))
+    (%scheduler-invalid
+     (format nil "Scheduler max-concurrent-per-agent must be NIL or a positive integer, got ~S."
+             max-concurrent-per-agent)))
+  (let ((normalized-policy (%scheduler-normalize-policy policy)))
+    (unless normalized-policy
+      (%scheduler-invalid
+       (format nil "Scheduler policy must be one of :FIFO, :PRIORITY, :DEADLINE, :CAPABILITY, or :RESOURCE, got ~S."
+               policy)))
+    (%scheduler-validate-capabilities-plist agent-capabilities
+                                            "Scheduler agent-capabilities")
+    (unless (or (null available-capabilities)
+                (and (%proper-list-p available-capabilities)
+                     (every (lambda (capability)
+                              (and capability (symbolp capability)))
+                            available-capabilities)))
+      (%scheduler-invalid
+       (format nil "Scheduler available-capabilities must be a symbol list, got ~S."
+               available-capabilities)))
+    (when resource-limits
+      (%validate-metadata resource-limits
+                          (lambda (reason) (%scheduler-invalid reason)))
+      (%require-safe-data resource-limits "Scheduler resource-limits"
+                          (lambda (reason) (%scheduler-invalid reason))))
+    (make-instance 'orchestration-scheduler
+                   :max-concurrent max-concurrent
+                   :max-concurrent-per-agent max-concurrent-per-agent
+                   :policy normalized-policy
+                   :agent-capabilities (%copy-data agent-capabilities)
+                   :available-capabilities (copy-list available-capabilities)
+                   :resource-limits (%copy-data resource-limits))))
 
 (defun scheduler-history (scheduler)
   "Return a copy of SCHEDULER's completed wave history."
@@ -36,6 +111,151 @@
 (defun %scheduler-task-priority (task)
   (let ((priority (getf (task-metadata task) :priority 0)))
     (if (realp priority) priority 0)))
+
+(defun %scheduler-task-required-capabilities (task)
+  (let ((metadata (task-metadata task)))
+    (let ((value (or (getf metadata :required-capabilities)
+                     (getf metadata :capabilities))))
+      (cond
+        ((null value) nil)
+        ((and (symbolp value) value) (list value))
+        ((and (%proper-list-p value)
+              (every (lambda (item) (and item (symbolp item))) value))
+         value)
+        (t nil)))))
+
+(defun %scheduler-task-resource-requirements (task)
+  (let ((value (or (getf (task-metadata task) :resource-requirements)
+                   (getf (task-metadata task) :resources))))
+    (cond
+      ((null value) nil)
+      ((typep value 'task-resource-requirements) value)
+      ((%plist-p value) (%copy-data value))
+      (t nil))))
+
+(defun %scheduler-task-capability-eligible-p (scheduler task)
+  (let ((required (%scheduler-task-required-capabilities task))
+        (agent-id (task-assigned-agent-id task))
+        (agent-capabilities (%scheduler-agent-capabilities scheduler))
+        (available (%scheduler-available-capabilities scheduler)))
+    (if (null required)
+        t
+        (cond
+          ((and agent-capabilities agent-id
+                (%plist-has-key-p agent-capabilities agent-id))
+           (let ((capabilities (getf agent-capabilities agent-id)))
+             (every (lambda (capability)
+                      (member capability capabilities :test #'eq))
+                    required)))
+          (available
+           (every (lambda (capability)
+                    (member capability available :test #'eq))
+                  required))
+          (t t)))))
+
+(defun %scheduler-resource-value (requirements key)
+  (if (typep requirements 'task-resource-requirements)
+      (funcall (ecase key
+                 (:model-class #'task-resource-requirements-model-class)
+                 (:max-model-concurrency
+                  #'task-resource-requirements-max-model-concurrency)
+                 (:max-tool-concurrency
+                  #'task-resource-requirements-max-tool-concurrency)
+                 (:memory-budget #'task-resource-requirements-memory-budget)
+                 (:execution-profile
+                  #'task-resource-requirements-execution-profile)
+                 (:timeout #'task-resource-requirements-timeout)
+                 (:network-access #'task-resource-requirements-network-access))
+               requirements)
+      (getf requirements key)))
+
+(defun %scheduler-task-resource-eligible-p (scheduler task)
+  (let ((limits (%scheduler-resource-limits scheduler))
+        (requirements (%scheduler-task-resource-requirements task)))
+    (if (or (null limits) (null requirements))
+        t
+        (let ((model-class (%scheduler-resource-value requirements :model-class))
+              (allowed-models (or (getf limits :model-classes)
+                                  (getf limits :allowed-model-classes)))
+              (allowed-profiles (or (getf limits :execution-profiles)
+                                    (getf limits :allowed-execution-profiles)))
+              (network (getf limits :network-access)))
+          (and
+           (or (null model-class) (null allowed-models)
+               (member model-class allowed-models :test #'eq))
+           (or (null (%scheduler-resource-value requirements :execution-profile))
+               (null allowed-profiles)
+               (member (%scheduler-resource-value requirements :execution-profile)
+                       allowed-profiles :test #'eq))
+           (let ((required (%scheduler-resource-value
+                            requirements :max-model-concurrency))
+                 (limit (getf limits :max-model-concurrency)))
+             (or (null required) (null limit) (<= required limit)))
+           (let ((required (%scheduler-resource-value
+                            requirements :max-tool-concurrency))
+                 (limit (getf limits :max-tool-concurrency)))
+             (or (null required) (null limit) (<= required limit)))
+           (let ((required (%scheduler-resource-value requirements :memory-budget))
+                 (limit (getf limits :memory-budget)))
+             (or (null required) (null limit) (<= required limit)))
+           (let ((required (%scheduler-resource-value requirements :timeout))
+                 (limit (getf limits :timeout)))
+             (or (null required) (null limit) (<= required limit)))
+           (let ((required (%scheduler-resource-value requirements :network-access)))
+             (or (null network)
+                 (and (eq network :deny)
+                      (member required '(nil :deny) :test #'eq))
+                 (and (eq network :restricted)
+                      (member required '(nil :deny :restricted) :test #'eq))
+                 (not (member network '(:deny :restricted) :test #'eq)))))))))
+
+(defun %scheduler-eligible-tasks (scheduler tasks)
+  (remove-if-not (lambda (task)
+                   (and (%scheduler-task-capability-eligible-p scheduler task)
+                        (%scheduler-task-resource-eligible-p scheduler task)))
+                 tasks))
+
+(defun %scheduler-sort-tasks (scheduler tasks)
+  (case (scheduler-policy scheduler)
+    (:priority
+     (stable-sort (copy-list tasks) #'> :key #'%scheduler-task-priority))
+    (:deadline
+     (stable-sort (copy-list tasks)
+                  (lambda (left right)
+                    (let ((left-deadline (or (task-deadline left)
+                                             most-positive-double-float))
+                          (right-deadline (or (task-deadline right)
+                                              most-positive-double-float)))
+                      (cond
+                        ((< left-deadline right-deadline) t)
+                        ((> left-deadline right-deadline) nil)
+                        (t (> (%scheduler-task-priority left)
+                              (%scheduler-task-priority right))))))))
+    ((:capability :resource)
+     (stable-sort (copy-list tasks)
+                  (lambda (left right)
+                    (let ((left-caps (length (%scheduler-task-required-capabilities left)))
+                          (right-caps (length (%scheduler-task-required-capabilities right))))
+                      (cond
+                        ((> left-caps right-caps) t)
+                        ((< left-caps right-caps) nil)
+                        (t (> (%scheduler-task-priority left)
+                              (%scheduler-task-priority right))))))))
+    (otherwise (copy-list tasks))))
+
+(defun %scheduler-apply-per-agent-limit (scheduler tasks)
+  (let ((limit (scheduler-max-concurrent-per-agent scheduler)))
+    (if (null limit)
+        tasks
+        (let ((counts (make-hash-table :test #'equal))
+              (accepted '()))
+          (dolist (task tasks)
+            (let* ((agent-id (or (task-assigned-agent-id task) :unassigned))
+                   (count (gethash agent-id counts 0)))
+              (when (< count limit)
+                (setf (gethash agent-id counts) (1+ count))
+                (setf accepted (append accepted (list task))))))
+          accepted))))
 
 (defun scheduler-plan (scheduler store &key limit)
   "Return ready tasks ordered according to SCHEDULER's policy.
@@ -48,11 +268,10 @@ LIMIT optionally caps the number of returned tasks."
      (format nil "Scheduler plan limit must be NIL or a non-negative integer, got ~S."
              limit)))
   (let* ((ready (task-store-query store :ready-only t))
-         (sorted (if (eq (scheduler-policy scheduler) :priority)
-                     (stable-sort (copy-list ready)
-                                  #'> :key #'%scheduler-task-priority)
-                     (copy-list ready))))
-    (if limit (subseq sorted 0 (min limit (length sorted))) sorted)))
+         (eligible (%scheduler-eligible-tasks scheduler ready))
+         (sorted (%scheduler-sort-tasks scheduler eligible))
+         (bounded (%scheduler-apply-per-agent-limit scheduler sorted)))
+    (if limit (subseq bounded 0 (min limit (length bounded))) bounded)))
 
 (defun %scheduler-context (scheduler store task wave budget cancellation-token)
   (list :scheduler scheduler
@@ -61,7 +280,10 @@ LIMIT optionally caps the number of returned tasks."
         :task-id (task-id task)
         :wave wave
         :budget budget
-        :cancellation-token cancellation-token))
+        :cancellation-token cancellation-token
+        :deadline (task-deadline task)
+        :resource-requirements (%scheduler-task-resource-requirements task)
+        :required-capabilities (%scheduler-task-required-capabilities task)))
 
 (defun %scheduler-timeout-call (function)
   (handler-case
@@ -188,12 +410,14 @@ RFC lifecycle tasks are advanced through :CREATED -> :QUEUED -> :ASSIGNED ->
                            :reason "scheduler-failed"))))
 
 (defun scheduler-run-wave (scheduler store function
-                           &key budget cancellation-token (update-tasks t) (wave 0))
+                           &key budget cancellation-token (update-tasks t) (wave 0)
+                                (now nil now-supplied-p))
   "Execute at most SCHEDULER-MAX-CONCURRENT ready tasks and update task state.
 
 FUNCTION is called as (funcall function task context). Context contains
-:SCHEDULER, :STORE, :TASK, :TASK-ID, :WAVE, :BUDGET, and
-:CANCELLATION-TOKEN. Returns a wave summary plist."
+:SCHEDULER, :STORE, :TASK, :TASK-ID, :WAVE, :BUDGET, :DEADLINE,
+:RESOURCE-REQUIREMENTS, :REQUIRED-CAPABILITIES, and :CANCELLATION-TOKEN.
+Returns a wave summary plist."
   (check-type scheduler orchestration-scheduler)
   (check-type store task-store)
   (unless (functionp function)
@@ -206,16 +430,39 @@ FUNCTION is called as (funcall function task context). Context contains
     (%scheduler-invalid
      (format nil "Scheduler cancellation token must be NIL or CANCELLATION-TOKEN, got ~S."
              cancellation-token)))
-  (let* ((cancelled-p (%scheduler-cancelled-token-p cancellation-token))
-         (budget-expired-p (and budget (budget-expired-p budget)))
-         (ready (scheduler-plan scheduler store
-                                :limit (if (or cancelled-p budget-expired-p)
-                                           nil
-                                           (scheduler-max-concurrent scheduler))))
+  (when (and now-supplied-p now (not (realp now)))
+    (%scheduler-invalid (format nil "Scheduler now must be a real, got ~S." now)))
+  (let* ((current-now (if now-supplied-p now (platform-monotonic-seconds)))
+         (cancelled-p (%scheduler-cancelled-token-p cancellation-token))
+         (budget-expired-p (and budget (budget-expired-p budget :now current-now)))
+         (all-ready (scheduler-plan scheduler store))
+         (expired (remove-if-not (lambda (task)
+                                   (let ((deadline (task-deadline task)))
+                                     (and deadline (<= deadline current-now))))
+                                 all-ready))
+         (live-ready (remove-if (lambda (task)
+                                  (member task expired :test #'eq))
+                                all-ready))
+         (ready (if (or cancelled-p budget-expired-p)
+                    live-ready
+                    (subseq live-ready 0
+                            (min (scheduler-max-concurrent scheduler)
+                                 (length live-ready)))))
          (results '()))
+    (dolist (task expired)
+      (when update-tasks
+        (handler-case
+            (%scheduler-fail-task store task "Task deadline expired." nil)
+          (error () nil)))
+      (push (list :task-id (task-id task)
+                  :status :failed
+                  :result nil
+                  :condition-text "Task deadline expired.")
+            results))
     (cond
       ((null ready)
-       (list :wave wave :scheduled 0 :results nil
+       (list :wave wave :scheduled 0
+             :results (nreverse results)
              :cancelled-p cancelled-p :budget-exceeded-p budget-expired-p))
       ((or cancelled-p budget-expired-p)
        (let ((status (if cancelled-p :cancelled :blocked))

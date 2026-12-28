@@ -84,7 +84,7 @@ target module map and status definition are recorded in
 | RFC-0008 | Plugin packaging and Plugin Manager | Refactored | R2 manifest v2 (Kernel compatibility, dependencies, lifecycle entry points, provided/consumed services, published/subscribed events, configuration, capabilities, permissions, metadata), `define-plugin` declarative DSL, Plugin Manager Discover/Register/Resolve/Initialize/Activate/Deactivate/Stop/Unload/Restart/Replace/Recover, lifecycle health/migrate entry points, health-changed/replaced lifecycle events, deterministic dependency ordering/cycle detection, shutdown timeouts, failure isolation, controlled recovery, transactional replace/upgrade, and plugin store/management |
 | RFC-0009 | Agent Runtime and context management | Refactored | Immutable Agent Definition registry API (`get-agent-definition`, `validate-agent-definition`, `register-agent-definition-version`), deterministic immutable Context Snapshot/segments/sources/provenance/untrusted marking/window checks in `ailh-context`, run-level context controller contracts, handoff transfer model/state machine/orchestration over `:run-manager`, `define-agent`/`define-agent-policy` DSL, and RFC runtime event contracts; default Agent Loop implements the RFC-0007 loop contract |
 | RFC-0010 | Session/Workspace/Task/Artifact domain | Refactored | `ailh-session` Session aggregate lifecycle/relationships, new `ailh-workspace` Workspace domain, new `ailh-task` Task domain with dependency DAG/completion criteria/retry, and `ailh-content` Artifact lifecycle/version/provenance/retention with replaceable stores and `:workspace-service`/`:task-service`/`:artifact-service` contracts; `ailh-orchestration` and `ailh-workflow` consume `ailh-task`; RFC-0010 domain events and authorization/ownership/retention checks |
-| RFC-0011 | Multi-agent orchestration | Partial | K11 scheduler, coordination/debate callbacks, and managed subagents use managed Kernel Fibers with explicit Context/Scope ownership; existing `ailh-orchestration` baseline covers task DAGs, planning/jobs, groups, budgets, message router, handoffs, supervisors, blackboard, and coordination strategies; target alignment to `:run-manager`, `:task-service`, persistence/recovery, and security-aware selection remains pending (M44A) |
+| RFC-0011 | Multi-agent orchestration | Refactored | M44A extends `ailh-orchestration` over `:run-manager`, `:task-service`/RFC-0010 tasks, security/tenant decisions, and persistence: task plans/resource requirements/assignment API, message routing/delivery/ack/retry/dead-letter/order/dedup with durable events, coordination plan/run API and restarts, Run Manager executor, scheduler deadline/capability/resource policies and per-agent limits, supervisor restart/backoff/stuck/health policies, hierarchical budget dimensions, capability delegation and tenant-isolated fail-closed selection, descriptor/registry APIs, declarative group DSL, and orchestration export/facade budgets; verified by `:ailh-rfc0011`, `:ailh-orchestration*`, and architecture suites; distributed remote worker transport remains future evolution |
 | RFC-0012 | Execution backend and security isolation | Refactored | M45A converges the Execution Service and separate execution-backend-registry, target request/result/session/state-machine models, profiles/quotas/idempotency, `:execution/submit` Effect handler, fail-closed backend selection, execution/isolation event descriptors, and adapter migration to isolation sessions and execution-context boundaries without `ailh-tools` dependency or adapter authorization; concrete container/remote transports and production OS isolation providers remain M45B/RFC-0030 |
 | RFC-0013 | Memory and knowledge | Planned | Session-level persistence only; no `ailh-memory` subsystem |
 | RFC-0014 | Lisp-native DSL and definition versioning | Baseline | `ailh-definition-registry` descriptors/versions and `ailh-config` schema validation exist; `ailh-dsl` macros, expansion introspection, activation/audit helpers remain |
@@ -552,27 +552,36 @@ release: 0.9.0.
   and recovery-plan tests passing.
 - Owner/interface/dependency boundaries: [Future RFC Module Map](future-module-map.md).
 
-### M44A — Multi-agent orchestration convergence (RFC-0011) (partial)
+### M44A — Multi-agent orchestration convergence (RFC-0011) (refactored)
 
 Dependencies: M38A, M38 (identity), M44 (recovery), M37A (Run Manager). Target
 release: 0.9.0/0.10.0.
 
-- [ ] Refactor `ailh-orchestration` baseline modules to the target contracts:
-  every execution uses `:run-manager`, `:task-service`, and explicit
-  Context/Scope/cancellation; complete task DAG/planning/assignment, agent
-  registry/descriptor selection, groups, message router/delivery/ordering,
-  delegation/handoff coordination, coordination strategies (sequential/parallel/
-  hierarchical/supervisor-worker/debate/blackboard/dynamic), budgets,
-  supervisors, result aggregation/conflict handling, and security-aware
-  selection.
-- [ ] Persist coordination/message/task/supervisor state through RFC-0015
-  protocols and integrate RFC-0028 recovery for long-running groups; preserve
-  authorization/tenant constraints and fail-closed selection.
-- [ ] Document how `ailh-orchestration` schedules Tasks while `ailh-workflow`
-  owns durable workflow execution and `ailh-task` owns Task state.
-- [ ] **Exit gate:** RFC-0011 becomes Refactored with orchestration export/
-  boundary budgets and offline coordination, message, budget, recovery, and
-  authorization tests passing.
+- [x] Refactor `ailh-orchestration` baseline modules to the target contracts:
+  execution adapters over `:run-manager`, `:task-service` mirroring, explicit
+  Context/Scope/cancellation; complete task DAG/planning/assignment and
+  resource requirements, descriptor/registry APIs, groups and declarative
+  group DSL, message router/delivery/ack/retry/ordering/deduplication/dead
+  letters, delegation/handoff capability grants, coordination plan/run API and
+  strategies, extended hierarchical budgets, supervisor restart/stuck/health
+  policies, recovery restarts, result aggregation/conflict handling, and
+  security/tenant-aware fail-closed selection.
+- [x] Persist messages, task plans, agent groups, coordination run lifecycle
+  (including suspend/resume/cancel/restore), task/supervisor/coordination
+  records through RFC-0015 protocols and durable projections; preserve
+  authorization and tenant constraints.
+- [x] Document that `ailh-orchestration` schedules RFC-0010 Tasks through
+  `:task-service` and dispatches Agent Runs through `:run-manager`, while
+  `ailh-workflow` owns durable workflow execution and `ailh-task` owns Task
+  state (see [Architecture](architecture.md) and ADR D61 in
+  [Architecture decisions](architecture-decisions.md)).
+- [x] **Exit gate:** RFC-0011 is Refactored with orchestration export/facade
+  budgets (688 `ailh-orchestration` exports) and offline coordination, message,
+  budget, recovery, delegation/tenant, Run Manager, and authorization tests
+  passing in `t/orchestration/rfc0011-tests.lisp` (`:ailh-rfc0011`) plus the
+  existing orchestration/architecture suites.
+- Limitation: distributed remote agent workers and remote message transport
+  remain future evolution; the converged baseline is in-process.
 - Owner/interface/dependency boundaries: [Future RFC Module Map](future-module-map.md).
 
 ### M45 — Production runtime isolation and security boundaries (baseline)

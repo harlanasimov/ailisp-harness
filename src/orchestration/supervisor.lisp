@@ -15,6 +15,10 @@
    (result :initarg :result :initform nil :accessor supervisor-child-result)
    (condition-text :initarg :condition-text :initform nil
                    :accessor supervisor-child-condition-text)
+   (restart-count :initarg :restart-count :initform 0
+                  :accessor supervisor-child-restart-count)
+   (started-at :initarg :started-at :initform nil :accessor supervisor-child-started-at)
+   (settled-at :initarg :settled-at :initform nil :accessor supervisor-child-settled-at)
    (metadata :initarg :metadata :initform nil :reader %supervisor-child-metadata)
    (created-at :initarg :created-at :initform nil :reader supervisor-child-created-at))
   (:documentation "One delegated child tracked by a supervisor."))
@@ -27,6 +31,12 @@
    (cancellation-token :initarg :cancellation-token
                        :reader supervisor-cancellation-token)
    (max-depth :initarg :max-depth :initform 2 :reader supervisor-max-depth)
+   (supervision-policy :initarg :supervision-policy :initform :never-restart
+                       :reader supervisor-policy)
+   (max-restarts :initarg :max-restarts :initform 0
+                 :reader supervisor-max-restarts)
+   (restart-backoff :initarg :restart-backoff :initform 0
+                    :reader supervisor-restart-backoff)
    (message-router :initarg :message-router :initform nil
                    :reader supervisor-message-router)
    (children :initform (make-hash-table :test #'equal))
@@ -41,8 +51,30 @@
   (or (and value (symbolp value))
       (%orchestration-non-empty-string-p value)))
 
+(defparameter +supervision-policies+ '(:never-restart :on-failure :limited-retry
+                                 :restart-with-backoff :manual-recovery)
+  "Recognized RFC-0011 supervision policies.")
+
+(defun %supervisor-normalize-policy (policy)
+  (case policy
+    (:never-restart :never-restart)
+    (:on-failure :on-failure)
+    (:limited-retry :limited-retry)
+    (:restart-with-backoff :restart-with-backoff)
+    (:manual-recovery :manual-recovery)
+    (otherwise nil)))
+
+(defun %supervisor-default-max-restarts (policy supplied-p value)
+  (cond
+    (supplied-p value)
+    ((member policy '(:on-failure :limited-retry :restart-with-backoff) :test #'eq) 1)
+    (t 0)))
+
 (defun make-supervisor (&key id target log handle registry budget
-                             (max-depth 2) cancellation-token message-router)
+                             (max-depth 2) cancellation-token message-router
+                             (policy :never-restart)
+                             (max-restarts nil max-restarts-supplied-p)
+                             (restart-backoff 0))
   "Create a supervisor with optional durable LOG/HANDLE target."
   (when (and target (or log handle))
     (%supervisor-invalid "Specify at most one of :TARGET, :LOG, or :HANDLE."))
@@ -71,18 +103,39 @@
       (%supervisor-invalid
        (format nil "Supervisor cancellation token must be NIL or CANCELLATION-TOKEN, got ~S."
                cancellation-token)))
-    (let ((effective-id (or id (format nil "supervisor-~A" (gensym "S-")))))
-      (unless (%supervisor-id-valid-p effective-id)
+    (let ((normalized-policy (%supervisor-normalize-policy policy)))
+      (unless normalized-policy
         (%supervisor-invalid
-         (format nil "Supervisor id must be a symbol or non-empty string, got ~S." id)))
-      (make-instance 'supervisor
-                     :id effective-id
-                     :target effective-target
-                     :registry registry
-                     :budget budget
-                     :cancellation-token (or cancellation-token (make-cancellation-token))
-                     :max-depth max-depth
-                     :message-router message-router))))
+         (format nil "Supervisor policy must be one of ~S, got ~S."
+                 +supervision-policies+ policy)))
+      (let ((effective-max-restarts
+              (%supervisor-default-max-restarts normalized-policy
+                                                max-restarts-supplied-p
+                                                max-restarts)))
+        (unless (and (integerp effective-max-restarts)
+                     (>= effective-max-restarts 0))
+          (%supervisor-invalid
+           (format nil "Supervisor max-restarts must be a non-negative integer, got ~S."
+                   effective-max-restarts)))
+        (unless (and (realp restart-backoff) (>= restart-backoff 0))
+          (%supervisor-invalid
+           (format nil "Supervisor restart-backoff must be a non-negative real, got ~S."
+                   restart-backoff)))
+        (let ((effective-id (or id (format nil "supervisor-~A" (gensym "S-")))))
+          (unless (%supervisor-id-valid-p effective-id)
+            (%supervisor-invalid
+             (format nil "Supervisor id must be a symbol or non-empty string, got ~S." id)))
+          (make-instance 'supervisor
+                         :id effective-id
+                         :target effective-target
+                         :registry registry
+                         :budget budget
+                         :cancellation-token (or cancellation-token (make-cancellation-token))
+                         :max-depth max-depth
+                         :supervision-policy normalized-policy
+                         :max-restarts effective-max-restarts
+                         :restart-backoff restart-backoff
+                         :message-router message-router))))))
 
 (defun supervisor-child-metadata (child)
   "Return a fresh copy of CHILD's metadata plist."
@@ -117,6 +170,9 @@
                      (budget-data (supervisor-child-budget child)))
         :result (%copy-data (supervisor-child-result child))
         :condition-text (supervisor-child-condition-text child)
+        :restart-count (supervisor-child-restart-count child)
+        :started-at (supervisor-child-started-at child)
+        :settled-at (supervisor-child-settled-at child)
         :metadata (supervisor-child-metadata child)
         :created-at (supervisor-child-created-at child)))
 
@@ -283,11 +339,57 @@ If BUDGET is NIL, the child receives a hierarchy child of its parent's budget
                            :reason effective-reason))))
         supervisor)))
 
+(defun %supervisor-restart-allowed-p (supervisor child status)
+  (when (eq status :failed)
+    (let ((policy (supervisor-policy supervisor)))
+      (case policy
+        ((:never-restart :manual-recovery) nil)
+        (:on-failure
+         (< (supervisor-child-restart-count child)
+            (max 1 (supervisor-max-restarts supervisor))))
+        ((:limited-retry :restart-with-backoff)
+         (< (supervisor-child-restart-count child)
+            (supervisor-max-restarts supervisor)))
+        (otherwise nil)))))
+
+(defun %supervisor-attempt (supervisor child context metadata)
+  (declare (ignore supervisor metadata))
+  (let ((status :completed)
+        (result nil)
+        (condition-text nil)
+        (budget-exceeded-p nil))
+    (handler-case
+        (setf result (funcall (%normalize-callable
+                               (getf context :callable)
+                               "Supervisor child function"
+                               (lambda (reason) (error 'invalid-supervisor :reason reason)))
+                              (getf context :context)))
+      (agent-cancelled (condition)
+        (setf status :cancelled
+              condition-text (princ-to-string condition)))
+      (tool-execution-cancelled (condition)
+        (setf status :cancelled
+              condition-text (princ-to-string condition)))
+      (orchestration-budget-exceeded (condition)
+        (setf status :failed
+              budget-exceeded-p t
+              condition-text (princ-to-string condition)))
+      (error (condition)
+        (if (cancellation-token-cancelled-p
+             (supervisor-child-cancellation-token child))
+            (setf status :cancelled
+                  condition-text (princ-to-string condition))
+            (setf status :failed
+                  condition-text (princ-to-string condition)))))
+    (values status result condition-text budget-exceeded-p)))
+
 (defun supervisor-run-child (supervisor child-id function &key metadata)
   "Run FUNCTION for CHILD-ID, tracking status, budget context, and cancellation.
 
 FUNCTION receives a context plist containing the child, budget, cancellation
-token, supervisor, and task. Returns CHILD after settlement."
+token, supervisor, and task. Supervision policies may retry a failed attempt
+according to SUPERVISOR-POLICY, SUPERVISOR-MAX-RESTARTS, and
+SUPERVISOR-RESTART-BACKOFF. Returns CHILD after settlement."
   (check-type supervisor supervisor)
   (let ((child (supervisor-find-child supervisor child-id)))
     (unless child
@@ -310,69 +412,161 @@ token, supervisor, and task. Returns CHILD after settlement."
         (t
          (setf (supervisor-child-status child) :running
                (supervisor-child-result child) nil
-               (supervisor-child-condition-text child) nil)
+               (supervisor-child-condition-text child) nil
+               (supervisor-child-started-at child) (platform-monotonic-seconds)
+               (supervisor-child-settled-at child) nil)
          (%supervisor-append-event
           supervisor
           (list :action :child-started
                 :child-id child-id
                 :child (supervisor-child-data child)))
-         (let* ((context
-                  (list :supervisor supervisor
-                        :supervisor-id (supervisor-id supervisor)
-                        :child child
-                        :child-id child-id
-                        :parent-id (supervisor-child-parent-id child)
-                        :agent-id (supervisor-child-agent-id child)
-                        :task (supervisor-child-task child)
-                        :depth (supervisor-child-depth child)
-                        :budget (supervisor-child-budget child)
-                        :cancellation-token (supervisor-child-cancellation-token child)
-                        :metadata (or metadata (supervisor-child-metadata child))))
-                (status :completed)
-                (result nil)
-                (condition-text nil))
-           (handler-case
-               (setf result (funcall callable context))
-             (agent-cancelled (condition)
-               (setf status :cancelled
-                     condition-text (princ-to-string condition)))
-             (tool-execution-cancelled (condition)
-               (setf status :cancelled
-                     condition-text (princ-to-string condition)))
-             (error (condition)
-               (if (cancellation-token-cancelled-p
-                    (supervisor-child-cancellation-token child))
+         (loop
+           (let* ((context
+                    (list :supervisor supervisor
+                          :supervisor-id (supervisor-id supervisor)
+                          :child child
+                          :child-id child-id
+                          :parent-id (supervisor-child-parent-id child)
+                          :agent-id (supervisor-child-agent-id child)
+                          :task (supervisor-child-task child)
+                          :depth (supervisor-child-depth child)
+                          :budget (supervisor-child-budget child)
+                          :cancellation-token
+                          (supervisor-child-cancellation-token child)
+                          :attempt (supervisor-child-restart-count child)
+                          :metadata (or metadata
+                                        (supervisor-child-metadata child))))
+                  (call-context (list :callable callable :context context)))
+             (multiple-value-bind (status result condition-text budget-exceeded-p)
+                 (%supervisor-attempt supervisor child call-context metadata)
+               (when (cancellation-token-cancelled-p
+                      (supervisor-child-cancellation-token child))
+                 (unless (eq status :cancelled)
                    (setf status :cancelled
-                         condition-text (princ-to-string condition))
-                   (setf status :failed
-                         condition-text (princ-to-string condition)))))
-           (when (cancellation-token-cancelled-p
-                  (supervisor-child-cancellation-token child))
-             (unless (eq status :cancelled)
-               (setf status :cancelled
-                     condition-text (or condition-text "Supervisor child cancelled."))))
-           (setf (supervisor-child-status child) status
-                 (supervisor-child-result child) result
-                 (supervisor-child-condition-text child) condition-text)
-           (%supervisor-append-event
-            supervisor
-            (list :action :child-settled
-                  :child-id child-id
-                  :status status
-                  :result-summary (%supervisor-result-summary result)
-                  :condition-text condition-text
-                  :child (supervisor-child-data child)))
-           (when (supervisor-message-router supervisor)
-             (message-router-publish
-              (supervisor-message-router supervisor)
-              (make-orchestration-message
-               :sender child-id
-               :recipient (supervisor-id supervisor)
-               :kind :supervisor
-               :payload (list :action :child-settled
-                              :child-id child-id
-                              :status status))))
-           child))))))
+                         condition-text (or condition-text
+                                            "Supervisor child cancelled."))))
+               (cond
+                 ((eq status :completed)
+                  (setf (supervisor-child-status child) status
+                        (supervisor-child-result child) result
+                        (supervisor-child-condition-text child) condition-text
+                        (supervisor-child-settled-at child)
+                        (platform-monotonic-seconds))
+                  (%supervisor-append-event
+                   supervisor
+                   (list :action :child-settled
+                         :child-id child-id
+                         :status status
+                         :result-summary (%supervisor-result-summary result)
+                         :condition-text condition-text
+                         :child (supervisor-child-data child)))
+                  (when (supervisor-message-router supervisor)
+                    (message-router-publish
+                     (supervisor-message-router supervisor)
+                     (make-orchestration-message
+                      :sender child-id
+                      :recipient (supervisor-id supervisor)
+                      :kind :supervisor
+                      :payload (list :action :child-settled
+                                     :child-id child-id
+                                     :status status))))
+                  (return-from supervisor-run-child child))
+                 ((and (not budget-exceeded-p)
+                       (%supervisor-restart-allowed-p supervisor child status))
+                  (incf (supervisor-child-restart-count child))
+                  (when (and (eq (supervisor-policy supervisor) :restart-with-backoff)
+                             (plusp (supervisor-restart-backoff supervisor)))
+                    (platform-sleep (supervisor-restart-backoff supervisor)))
+                  (%supervisor-append-event
+                   supervisor
+                   (list :action :child-retrying
+                         :child-id child-id
+                         :restart-count (supervisor-child-restart-count child)
+                         :reason condition-text
+                         :child (supervisor-child-data child)))
+                  (when (supervisor-message-router supervisor)
+                    (message-router-publish
+                     (supervisor-message-router supervisor)
+                     (make-orchestration-message
+                      :sender (supervisor-id supervisor)
+                      :recipient child-id
+                      :kind :supervisor
+                      :payload (list :action :child-retrying
+                                     :child-id child-id
+                                     :restart-count
+                                     (supervisor-child-restart-count child)))))
+                  (setf (supervisor-child-status child) :running
+                        (supervisor-child-condition-text child) nil))
+                 (t
+                  (setf (supervisor-child-status child) status
+                        (supervisor-child-result child) result
+                        (supervisor-child-condition-text child) condition-text
+                        (supervisor-child-settled-at child)
+                        (platform-monotonic-seconds))
+                  (when (and (eq status :failed)
+                             (member (supervisor-policy supervisor)
+                                     '(:limited-retry :restart-with-backoff :manual-recovery)
+                                     :test #'eq))
+                    (%supervisor-append-event
+                     supervisor
+                     (list :action :child-escalated
+                           :child-id child-id
+                           :restart-count (supervisor-child-restart-count child)
+                           :reason condition-text
+                           :child (supervisor-child-data child))))
+                  (%supervisor-append-event
+                   supervisor
+                   (list :action :child-settled
+                         :child-id child-id
+                         :status status
+                         :result-summary (%supervisor-result-summary result)
+                         :condition-text condition-text
+                         :child (supervisor-child-data child)))
+                  (when (supervisor-message-router supervisor)
+                    (message-router-publish
+                     (supervisor-message-router supervisor)
+                     (make-orchestration-message
+                      :sender child-id
+                      :recipient (supervisor-id supervisor)
+                      :kind :supervisor
+                      :payload (list :action :child-settled
+                                     :child-id child-id
+                                     :status status))))
+                  (return-from supervisor-run-child child)))))))))))
+
+(defun supervisor-detect-stuck-children (supervisor &key now (timeout 30))
+  "Return running children whose start time exceeds TIMEOUT seconds."
+  (check-type supervisor supervisor)
+  (unless (and (realp timeout) (>= timeout 0))
+    (%supervisor-invalid
+     (format nil "Stuck child timeout must be a non-negative real, got ~S." timeout)))
+  (let ((current-now (or now (platform-monotonic-seconds))))
+    (remove-if-not
+     (lambda (child)
+       (and (eq (supervisor-child-status child) :running)
+            (let ((started (supervisor-child-started-at child)))
+              (and started (>= (- current-now started) timeout)))))
+     (supervisor-children supervisor))))
+
+(defun supervisor-health (supervisor)
+  "Return a deterministic health report for SUPERVISOR."
+  (check-type supervisor supervisor)
+  (let* ((children (supervisor-children supervisor))
+         (counts (list :pending 0 :running 0 :completed 0 :failed 0 :cancelled 0)))
+    (dolist (child children)
+      (let ((status (supervisor-child-status child)))
+        (when (member status '(:pending :running :completed :failed :cancelled) :test #'eq)
+          (incf (getf counts status)))))
+    (list :id (supervisor-id supervisor)
+          :status (if (cancellation-token-cancelled-p
+                       (supervisor-cancellation-token supervisor))
+                      :cancelled
+                      (if (plusp (getf counts :failed)) :degraded :healthy))
+          :policy (supervisor-policy supervisor)
+          :max-restarts (supervisor-max-restarts supervisor)
+          :restart-backoff (supervisor-restart-backoff supervisor)
+          :children (length children)
+          :counts counts)))
 
 (defun supervisor-report (supervisor)
   "Return a deterministic status report for SUPERVISOR."
@@ -382,6 +576,9 @@ token, supervisor, and task. Returns CHILD after settlement."
                      (supervisor-cancellation-token supervisor))
                     :cancelled :active)
         :max-depth (supervisor-max-depth supervisor)
+        :policy (supervisor-policy supervisor)
+        :max-restarts (supervisor-max-restarts supervisor)
+        :restart-backoff (supervisor-restart-backoff supervisor)
         :root-budget (and (supervisor-budget supervisor)
                           (budget-data (supervisor-budget supervisor)))
         :children (mapcar #'supervisor-child-data
@@ -445,20 +642,27 @@ token, supervisor, and task. Returns CHILD after settlement."
         :test #'equal))
 
 (defun restore-supervisor (target supervisor-id &key registry budget max-depth
-                                                   message-router)
+                                                   message-router
+                                                   (policy :never-restart)
+                                                   (max-restarts nil max-restarts-supplied-p)
+                                                   (restart-backoff 0))
   "Reconstruct a supervisor and its children from TARGET's durable events.
 
 Children that were still running at projection time are restored as cancelled
 because no live worker owns them in the new supervisor."
   (let* ((state (project-supervisor-state target supervisor-id))
          (supervisor
-           (make-supervisor
-            :id supervisor-id
-            :target target
-            :registry registry
-            :budget budget
-            :max-depth (or max-depth 2)
-            :message-router message-router)))
+           (apply #'make-supervisor
+                  :id supervisor-id
+                  :target target
+                  :registry registry
+                  :budget budget
+                  :max-depth (or max-depth 2)
+                  :message-router message-router
+                  :policy policy
+                  :restart-backoff restart-backoff
+                  (when max-restarts-supplied-p
+                    (list :max-restarts max-restarts)))))
     (unless state
       (error 'invalid-supervisor
              :reason (format nil "No projected supervisor ~S in target." supervisor-id)))
@@ -486,6 +690,9 @@ because no live worker owns them in the new supervisor."
                               :cancellation-token token
                               :result (%copy-data (getf child-data :result))
                               :condition-text condition-text
+                              :restart-count (getf child-data :restart-count 0)
+                              :started-at (getf child-data :started-at nil)
+                              :settled-at (getf child-data :settled-at nil)
                               :metadata (getf child-data :metadata)
                               :created-at (getf child-data :created-at))))
         (when (member restored-status '(:cancelled :failed))
