@@ -1252,7 +1252,9 @@ RFC-0006 model gateway/Effect/event/accounting boundary by M37A (Refactored in
 0.5.0; non-blocking multimodal conversion/media-limit hardening is tracked in
 the RFC-0006 gap matrix), the RFC-0015 persistence substrate by M38A
 (Refactored), and RFC-0023 identity/trust by M38 (Refactored for the 0.6.0
-identity/trust scope; RFC-0024 governance remains); execution/isolation,
+identity/trust scope; RFC-0024 governance remains). Release `0.6.0`
+synchronizes `VERSION`, release notes, README, architecture, and contract
+inventories with these implementations; execution/isolation,
 RFC-0028 recovery/undo, and workflow/tool/skill adaptation remain pending as
 tracked in the roadmap and
 [RFC refactor status](roadmap.md#rfc-refactor-status). Each contract work

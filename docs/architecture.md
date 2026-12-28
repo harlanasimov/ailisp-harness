@@ -5,7 +5,9 @@ document describes the All-Plugin runtime model, package ownership, dependency
 boundaries, service contracts, and subsystem responsibilities. Design
 proposals and protocol specifications live in the [RFC index](rfcs/README.md)
 and [RFC glossary](rfcs/glossary.md); usage and profile syntax live in the
-[User guide](user-guide.md) and [Configuration](configuration.md).
+[User guide](user-guide.md) and [Configuration](configuration.md). This
+architecture reference is synchronized with release `0.6.0` (M38A persistence
+substrate and M38 identity/trust scope).
 
 Related references:
 

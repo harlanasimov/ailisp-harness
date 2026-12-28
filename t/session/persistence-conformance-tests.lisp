@@ -398,7 +398,7 @@
   (let* ((runtime-id "pconf-runtime")
          (lease1 (acquire-runtime-lease store runtime-id
                                         :owner "owner-a"
-                                        :lease-seconds 10
+                                        :ttl 10
                                         :now 100)))
     (is (= 1 (runtime-lease-epoch lease1)))
     (is (eq :active (runtime-lease-status lease1)))
@@ -409,14 +409,19 @@
     (signals runtime-lease-conflict
       (acquire-runtime-lease store runtime-id :owner "owner-b" :now 109))
     (let ((renewed (renew-runtime-lease store runtime-id 1
-                                        :lease-seconds 20 :now 105)))
+                                        :ttl 20 :now 105)))
       (is (= 125 (runtime-lease-expires-at renewed)))
       (is (= 105 (runtime-lease-heartbeat-at renewed))))
     (signals runtime-lease-lost
       (renew-runtime-lease store runtime-id 2 :now 106))
+    (signals invalid-persistence-config
+      (acquire-runtime-lease store runtime-id :lease-seconds 10 :now 110))
+    (signals error
+      (apply #'renew-runtime-lease store runtime-id 1
+             '(:lease-seconds 10 :now 106)))
     (let ((lease2 (acquire-runtime-lease store runtime-id
                                          :owner "owner-b"
-                                         :lease-seconds 10
+                                         :ttl 10
                                          :now 125)))
       (is (= 2 (runtime-lease-epoch lease2)))
       (is (not (runtime-lease-valid-p store runtime-id 1 :now 126)))

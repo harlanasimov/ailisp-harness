@@ -110,9 +110,9 @@ module (RFC-0028):
   selection, validation, and restoration (`create-checkpoint`,
   `latest-checkpoint`, `restore-checkpoint`) belong to `ailh-recovery`.
 - **Runtime epoch/lease fencing:** `acquire-runtime-lease` derives the next
-  epoch (or validates an explicit `:epoch`), accepts `:ttl`/`:lease-seconds`,
-  rejects unexpired leases and mismatched epochs, and `renew-runtime-lease`
-  fences heartbeats by epoch.
+  epoch (or validates an explicit `:epoch`), accepts `:ttl`, rejects
+  unexpired leases and mismatched epochs, and `renew-runtime-lease` fences
+  heartbeats by epoch.
 - **Recovery support queries:** `find-incomplete-executions` filters stored
   repository records by unfinished status/owner/kind without deciding recovery
   actions; `record-reconciliation-required` stores an indeterminate marker;

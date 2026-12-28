@@ -7,7 +7,7 @@ wrapper around an LLM API.
 
 ## Current status
 
-Version `0.5.0` (see [CHANGELOG.md](CHANGELOG.md) and
+Version `0.6.0` (see [CHANGELOG.md](CHANGELOG.md) and
 [Release notes](docs/release-notes.md)). The runtime uses the All-Plugin
 architecture: a capability-free bootstrap host composes layered profiles into a
 service-driven plugin tree, and built-in core plugins and extension plugins
@@ -53,8 +53,14 @@ with baseline or planned later RFCs tracked by completion status in the
   attachments, terminal/`run_code`, browser/computer-use adapter protocols,
   and git worktrees.
 - **Durable sessions and interfaces:** file-backed event sessions with
-  projection/recovery/fork/export/replay, CLI/TUI, Emacs interface, control
-  protocol, ACP/SDK adapters, diagnostics, and OTLP export.
+  projection/recovery/fork/export/replay, replaceable memory/file/PostgreSQL/
+  SQLite persistence providers with owning-domain codecs and durable outbox
+  delivery, CLI/TUI, Emacs interface, control protocol, ACP/SDK adapters,
+  diagnostics, and OTLP export.
+- **Identity and trust substrate:** `ailh-identity` principals, agent/workload
+  identities, credential references, tenant isolation, delegation/trust/
+  federation, and fail-closed `ailh-security` policy integration with
+  append-only security audit logs.
 
 ## Requirements
 
@@ -88,7 +94,7 @@ Run the CLI wrapper:
 
 `version` prints the product version from `VERSION` and the Git commit ID
 injected by the wrapper/build scripts (`git describe --tags --always --dirty`),
-for example `ailisp-harness 0.5.0 (commit 65af6fd)`.
+for example `ailisp-harness 0.6.0 (commit 65af6fd)`.
 
 Create `profile-deepseek.sexp` (never put API keys in a profile):
 

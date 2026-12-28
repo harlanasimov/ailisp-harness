@@ -283,7 +283,7 @@
                   (acquire-runtime-lease store
                                          (recovery-manager-runtime-id manager)
                                          :owner (%recovery-manager-owner manager)
-                                         :lease-seconds seconds
+                                         :ttl seconds
                                          :now now))))
     (with-lock ((%recovery-lock manager))
       (setf (%recovery-lease manager) lease

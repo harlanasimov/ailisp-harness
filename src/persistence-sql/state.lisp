@@ -258,25 +258,16 @@
              (runtime-lease-expires-at lease)
              (%sql-encode-value (runtime-lease-status lease))))))
 
-(defun %sql-lease-seconds (lease-seconds ttl)
-  (let ((seconds (cond
-                   ((and lease-seconds ttl)
-                    (unless (= lease-seconds ttl)
-                      (error 'invalid-persistence-config
-                             :reason "LEASE-SECONDS and TTL must agree when both are supplied."))
-                    ttl)
-                   (ttl ttl)
-                   (lease-seconds lease-seconds)
-                   (t 30))))
+(defun %sql-lease-ttl (ttl)
+  (let ((seconds (or ttl 30)))
     (unless (and (realp seconds) (plusp seconds))
       (error 'invalid-persistence-config
-             :reason (format nil "Lease seconds must be a positive real, got ~S." seconds)))
+             :reason (format nil "Lease ttl must be a positive real, got ~S." seconds)))
     seconds))
 
 (defun %sql-parse-acquire-options (runtime-id options)
   (let ((epoch nil)
         (owner runtime-id)
-        (lease-seconds nil)
         (ttl nil)
         (now (persistence-now))
         (remaining options))
@@ -294,13 +285,12 @@
                (case key
                  (:owner (setf owner value))
                  (:epoch (setf epoch value))
-                 (:lease-seconds (setf lease-seconds value))
                  (:ttl (setf ttl value))
                  (:now (setf now value))
                  (otherwise
                   (error 'invalid-persistence-config
                          :reason (format nil "Unknown runtime lease option ~S." key))))))
-    (values owner epoch lease-seconds ttl now)))
+    (values owner epoch ttl now)))
 
 (defmethod current-runtime-lease ((store sql-runtime-lease-store) runtime-id)
   (let ((backend (sql-store-backend store)))
@@ -313,7 +303,7 @@
     (call-with-sql-transaction
      backend
      (lambda ()
-       (multiple-value-bind (owner epoch lease-seconds ttl now)
+       (multiple-value-bind (owner epoch ttl now)
            (%sql-parse-acquire-options runtime-id options)
            (unless (%non-empty-string-p runtime-id)
              (error 'invalid-persistence-config
@@ -321,7 +311,7 @@
            (unless (%non-empty-string-p owner)
              (error 'invalid-persistence-config
                     :reason "Runtime lease owner must be a non-empty id."))
-           (let* ((seconds (%sql-lease-seconds lease-seconds ttl))
+           (let* ((seconds (%sql-lease-ttl ttl))
                   (existing-row (%sql-query-lease-row backend runtime-id))
                   (existing (and existing-row (%lease-row->lease existing-row)))
                   (expired-p (and existing
@@ -354,12 +344,12 @@
                  lease))))))))
 
 (defmethod renew-runtime-lease ((store sql-runtime-lease-store) runtime-id epoch
-                                &key lease-seconds ttl (now (persistence-now)))
+                                &key ttl (now (persistence-now)))
   (let ((backend (sql-store-backend store)))
     (call-with-sql-transaction
      backend
      (lambda ()
-       (let ((seconds (%sql-lease-seconds lease-seconds ttl))
+       (let ((seconds (%sql-lease-ttl ttl))
              (lease (let ((row (%sql-query-lease-row backend runtime-id)))
                       (when row (%lease-row->lease row)))))
          (unless (and lease

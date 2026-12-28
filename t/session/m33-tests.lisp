@@ -141,7 +141,7 @@
   (let* ((store (make-memory-runtime-lease-store))
          (lease1 (acquire-runtime-lease store "runtime-1"
                                         :owner "owner-a"
-                                        :lease-seconds 10
+                                        :ttl 10
                                         :now 100)))
     (is (= 1 (runtime-lease-epoch lease1)))
     (is (eq :active (runtime-lease-status lease1)))
@@ -152,7 +152,7 @@
     (signals runtime-lease-conflict
       (acquire-runtime-lease store "runtime-1" :owner "owner-b" :now 109))
     (let ((renewed (renew-runtime-lease store "runtime-1" 1
-                                        :lease-seconds 20 :now 105)))
+                                        :ttl 20 :now 105)))
       (is (= 125 (runtime-lease-expires-at renewed)))
       (is (= 105 (runtime-lease-heartbeat-at renewed))))
     (signals runtime-lease-lost
@@ -160,7 +160,7 @@
     ;; Expired lease can be superseded by a new epoch.
     (let ((lease2 (acquire-runtime-lease store "runtime-1"
                                          :owner "owner-b"
-                                         :lease-seconds 10
+                                         :ttl 10
                                          :now 125)))
       (is (= 2 (runtime-lease-epoch lease2)))
       (is (eq :expired (runtime-lease-status lease1)))

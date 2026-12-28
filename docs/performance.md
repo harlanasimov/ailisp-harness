@@ -1,6 +1,6 @@
 # Performance and Stability Baseline
 
-This document describes the deterministic synthetic benchmark, its structural invariants and digests, the coverage gate used alongside it, and how to interpret timing values. It is aligned with the current implementation (Harness `0.5.0`).
+This document describes the deterministic synthetic benchmark, its structural invariants and digests, the coverage gate used alongside it, and how to interpret timing values. It is aligned with the current implementation (Harness `0.6.0`).
 
 The benchmark primarily gates structural invariants and deterministic output; wall-clock timing is not an SLA. Compare results on the same machine, with the same commands and similar load, and distinguish behavioral changes from environmental noise.
 
@@ -25,7 +25,7 @@ The benchmark prints one Lisp plist (readable with `read`/`with-standard-io-synt
 
 | Key | Meaning |
 | --- | --- |
-| `:benchmark`, `:version` | Fixed tag `:ailh` and Harness version (`0.5.0`). |
+| `:benchmark`, `:version` | Fixed tag `:ailh` and Harness version (`0.6.0`). |
 | `:turns` | Synthetic `TURNS` value. |
 | `:events` | Event count in the generated synthetic session log (`turns * 13`). |
 | `:iterations` | Requested `ITERATIONS` value. |
@@ -97,7 +97,7 @@ The digest algorithm is FNV-1a-64 over canonical `prin1` output using `*print-re
 
 ## 6. Example reference baseline
 
-Reference run in the development environment used for this revision (macOS arm64, SBCL `2.6.11`, Harness `0.5.0`, default `TURNS=40`, `ITERATIONS=2`):
+Reference run in the development environment used for this revision (macOS arm64, SBCL `2.6.11`, Harness `0.6.0`, default `TURNS=40`, `ITERATIONS=2`):
 
 | Field | Value |
 | --- | --- |
@@ -107,22 +107,22 @@ Reference run in the development environment used for this revision (macOS arm64
 | `:fixture-encoded-bytes` | `110400` |
 | `:digest` | `"0DB73A04F5C2BD82"` |
 | `:plugin-tree-cycles` / `:plugin-tree-rows` / `:plugin-tree-active-rows` / `:plugin-tree-lookups` | `10` / `36` / `36` / `360` |
-| `:plugin-tree-digest` | `"67DE63A1EAD367E1"` |
-| `:startup-cycles` / `:startup-plugins` / `:startup-services` | `10` / `36` / `45` |
-| `:startup-digest` | `"2680447F978B9F26"` |
+| `:plugin-tree-digest` | `"AF126A13F3166ABB"` |
+| `:startup-cycles` / `:startup-plugins` / `:startup-services` | `10` / `36` / `49` |
+| `:startup-digest` | `"D6449460F4D85506"` |
 | `:service-lookup-cycles` / `:service-lookup-count` / `:service-lookup-digest` | `10` / `3200` / `"50CB624417EC1B25"` |
 | `:prompt-assembly-iterations` / `:prompt-assembly-text-bytes` / `:prompt-assembly-digest` | `200` / `674` / `"FD368D6039BEA6B4"` |
 | `:agent-loop-cycles` / `:agent-loop-turns` / `:agent-loop-messages` | `10` / `2` / `5` |
 | `:agent-loop-digest` | `"A515C1E4444D7444"` |
 | `:runtime-assembly-cycles` / `:runtime-tool-count` | `10` / `25` |
 | `:persistence-cycles` / `:persistence-messages` / `:persistence-digest` | `10` / `20` / `"1443A6B0261F2B9D"` |
-| `:telemetry-trace-bytes` / `:telemetry-metric-bytes` / `:telemetry-digest` | `78437` / `2976` / `"AB5C5A35F4AD5C7F"` |
+| `:telemetry-trace-bytes` / `:telemetry-metric-bytes` / `:telemetry-digest` | `78437` / `2976` / `"33995E77EBB713D7"` |
 
-Example informational timings from the reference run (milliseconds; values vary with load, CPU, SBCL version, GC, and filesystem): projection `5.14`, tool-usage `0.12`, token-usage `0.12`, search `5.65`, fixture `3.79`, plugin-tree `47.18`, startup `293.56`, service-lookup `1.86`, prompt-assembly `21.54`, agent-loop `116.13` (agent-create `19.93`, agent-run `96.21`), runtime-assembly `314.60`, persistence `21.82`, telemetry `27.15`. The committed sample plist is [performance-baseline.sexp](./performance-baseline.sexp).
+Example informational timings from the reference run (milliseconds; values vary with load, CPU, SBCL version, GC, and filesystem): projection `6.51`, tool-usage `0.16`, token-usage `0.14`, search `7.19`, fixture `5.06`, plugin-tree `159.28`, startup `466.42`, service-lookup `2.39`, prompt-assembly `26.12`, agent-loop `200.84` (agent-create `29.02`, agent-run `171.82`), runtime-assembly `564.56`, persistence `39.99`, telemetry `43.67`. The committed sample plist is [performance-baseline.sexp](./performance-baseline.sexp).
 
 ## 7. Coverage and release gates
 
-- `./scripts/check-coverage.sh` runs the FiveAM suite under SBCL `sb-cover`, writes `coverage/lcov.info` and `coverage/summary.txt`, and enforces a configurable minimum (`AILISP_HARNESS_COVERAGE_MIN`, default `40%`). It counts only project source files under the instrumented `src/` subsystems, excluding dependencies and tests. The latest full gate recorded `66.2%` line coverage (threshold floor `40%`); treat coverage as a regression floor rather than a target.
+- `./scripts/check-coverage.sh` runs the FiveAM suite under SBCL `sb-cover`, writes `coverage/lcov.info` and `coverage/summary.txt`, and enforces a configurable minimum (`AILISP_HARNESS_COVERAGE_MIN`, default `40%`). It counts only project source files under the instrumented `src/` subsystems, excluding dependencies and tests. The latest full gate recorded `66.7%` line coverage (threshold floor `40%`); treat coverage as a regression floor rather than a target.
 - `./scripts/check-release.sh` builds the reproducible source archive twice, compares its digest, and runs packaged/executable smoke checks; it is separate from performance timing and does not assert wall-clock limits.
 - `./scripts/check.sh` runs clean compilation, the FiveAM suite, Emacs checks, CLI smoke checks, documentation consistency, the benchmark, coverage, and release checks in sequence.
 

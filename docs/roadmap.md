@@ -44,10 +44,15 @@ than a separate persistent business model. The runtime composes capabilities
 from built-in core plugins and extension plugins through layered profiles,
 versioned service contracts, and the capability-free bootstrap host.
 
-Version `0.5.0` delivers milestone M37A: RFC-0006 Model Gateway/provider
-protocol, RFC-0007/0009 Agent Runtime convergence, and the Model Effect,
-model-event/usage-persistence, and provider-adapter exit gates are Refactored.
-The pre-refactor `0.4.0` baseline (milestones M0–M35) contained the plugin
+Version `0.6.0` delivers milestones M38A and M38 (identity/trust scope):
+RFC-0015 persistence substrate convergence (memory/file/PostgreSQL/SQLite
+providers, owning-domain codecs, durable outbox, and storage-only recovery
+primitives) and the RFC-0023 identity/authorization/trust substrate
+(`ailh-identity`, fail-closed security integration, tenant isolation,
+delegation/trust/federation, and append-only security audit) are Refactored.
+The 0.5.0/M37A release delivered RFC-0006 Model Gateway/provider protocol and
+RFC-0007/0009 Agent Runtime convergence. The pre-refactor `0.4.0` baseline
+(milestones M0–M35) contained the plugin
 kernel, provider-independent model gateway, guarded tools/integrations,
 bounded agent/context runtime, durable sessions, skills, workflows,
 orchestration, observability, and CLI/control/Emacs interfaces; it is recorded
@@ -144,7 +149,7 @@ policy above.
 | Target | Work package | RFCs | Main outcomes | Prerequisites |
 | --- | --- | --- | --- | --- |
 | 0.5.0 | M37A (delivered) | RFC-0006, RFC-0007/0009 follow-up | Remove legacy agent compatibility surface; align model gateway, middleware, routing, circuit breaker, retry/idempotency, access policy, redaction, and accounting; register `:model/complete`/`:model/stream-open` Effect handlers; model events/usage/cost persistence; Anthropic/Gemini adapters and offline provider contract tests; 0.5.0 exit gate | M37 |
-| 0.6.0 | M38A (delivered), M38 (identity part delivered) | RFC-0015, RFC-0023 | Persistence service protocol convergence with PostgreSQL/SQLite providers (RFC-0015 Refactored); `ailh-identity` identity/principal/agent/workload/credential-reference/tenant/delegation/trust/federation substrate with protected services, validated security inputs/policy callbacks, tenant-scoped durable record store/codecs, config schema/event descriptors, fail-closed tenant/revocation/kill-switch/handoff security checks, append-only security audit logs/traces, acceptance tests, and RFC-0023 Refactored (0.6.0 identity/trust scope) | M37A |
+| 0.6.0 | M38A (delivered), M38 (identity part delivered), C release gate (delivered) | RFC-0015, RFC-0023 | Persistence service protocol convergence with PostgreSQL/SQLite providers (RFC-0015 Refactored); `ailh-identity` identity/principal/agent/workload/credential-reference/tenant/delegation/trust/federation substrate with protected services, validated security inputs/policy callbacks, tenant-scoped durable record store/codecs, config schema/event descriptors, fail-closed tenant/revocation/kill-switch/handoff security checks, append-only security audit logs/traces, acceptance tests, RFC-0023 Refactored (0.6.0 identity/trust scope), and 0.6.0 release convergence (VERSION/release notes/docs/contracts synchronized; superseded APIs removed) | M37A |
 | 0.7.0 | M45A, M41 | RFC-0012, RFC-0014 | Execution service/backend registry split + `:execution/submit` Effect; isolation session contract; `ailh-dsl` authoring/expansion/validation | RFC-0006, RFC-0015, RFC-0023 |
 | 0.8.0 | M38 (governance part), M39, M42A | RFC-0024, RFC-0029, RFC-0025 | `ailh-governance` policy lifecycle/oversight/emergency control; `ailh-capability` discovery/resolution; `ailh-image` image lifecycle/live redefinition | RFC-0014, RFC-0012, RFC-0023 |
 | 0.9.0 | M44, M43, M42B, M42C, M45B, M44A | RFC-0028, RFC-0027, RFC-0026, RFC-0016, RFC-0030, RFC-0011 | Recovery/undo/journal; recursive inference; change management; development/REPL governance; isolation levels 0–4 providers; orchestration convergence | RFC-0012, RFC-0015, RFC-0023, RFC-0024, RFC-0025 |
@@ -152,9 +157,10 @@ policy above.
 | 1.0.0 | M46C, final convergence | RFC-0019, RFC-0001 | `ailh-devtools` workbench read models/consoles; all RFCs Refactored; security/performance/release verification | All previous |
 
 The 0.5.0/M37A work package, the 0.6.0/M38A persistence substrate exit gate,
-and the 0.6.0/M38 RFC-0023 identity/trust substrate including B3 security
-checks and the B4 exit gate are delivered (RFC-0023 Refactored for the 0.6.0
-identity/trust scope); M38 governance work targets 0.8.0.
+the 0.6.0/M38 RFC-0023 identity/trust substrate including B3 security checks
+and the B4 exit gate, and the 0.6.0 version/release exit gate (C) are delivered
+(RFC-0015 Refactored; RFC-0023 Refactored for the 0.6.0 identity/trust scope;
+M38 governance work targets 0.8.0).
 Each task must add or update the owning package boundary, service contract
 catalog, event descriptors, configuration schema, tests, and documentation.
 Breaking changes do not keep legacy compatibility shims before 1.0; replace
@@ -397,6 +403,12 @@ governance part.
   pass; RFC-0023 is Refactored for the 0.6.0 identity/trust scope with
   synchronized service contract catalog, event descriptors, config schema, and
   documentation; `./scripts/check.sh` passes.
+- [x] **0.6.0 version and release exit gate (C):** `VERSION` is `0.6.0`;
+  `docs/release-notes.md`, `CHANGELOG.md`, README, architecture,
+  service/event/contract inventories, configuration, performance, and
+  acceptance documentation are synchronized; superseded RFC-0015 recovery APIs
+  and the legacy runtime-lease `:lease-seconds` option are removed;
+  `./scripts/check.sh` passes with zero compiler warnings.
 - [ ] **RFC-0024 governance (0.8.0):** add `ailh-governance` at L2 with risk
   classification, behavior boundaries/autonomy profiles, policy
   lifecycle/versioning/simulation/rollback, dual approval and separation of

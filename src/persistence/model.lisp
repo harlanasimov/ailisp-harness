@@ -427,12 +427,11 @@ status (and optionally OWNER/KIND) without making any recovery decision."))
 
 EPOCH may be supplied as the first positional argument after RUNTIME-ID or as
 the :EPOCH keyword. The next epoch is derived from the stored lease; when EPOCH
-is provided it must equal that next epoch. Other options are :OWNER,
-:LEASE-SECONDS, :TTL (alias for :LEASE-SECONDS), and :NOW. Signals
-RUNTIME-LEASE-CONFLICT when an unexpired active lease exists or the requested
-epoch does not match."))
+is provided it must equal that next epoch. Other options are :OWNER, :TTL, and
+:NOW. Signals RUNTIME-LEASE-CONFLICT when an unexpired active lease exists or
+the requested epoch does not match."))
 
-(defgeneric renew-runtime-lease (store runtime-id epoch &key lease-seconds ttl now)
+(defgeneric renew-runtime-lease (store runtime-id epoch &key ttl now)
   (:documentation "Heartbeat an active lease epoch; signal RUNTIME-LEASE-LOST on expiry/epoch mismatch."))
 
 (defgeneric release-runtime-lease (store runtime-id epoch &key now)
@@ -465,7 +464,6 @@ epoch does not match."))
 (defun %parse-lease-acquire-options (runtime-id options)
   (let ((epoch nil)
         (owner runtime-id)
-        (lease-seconds nil)
         (ttl nil)
         (now (persistence-now))
         (remaining options))
@@ -481,28 +479,17 @@ epoch does not match."))
                (case key
                  (:owner (setf owner value))
                  (:epoch (setf epoch value))
-                 (:lease-seconds (setf lease-seconds value))
                  (:ttl (setf ttl value))
                  (:now (setf now value))
                  (otherwise
                   (%invalid-config (format nil "Unknown runtime lease option ~S." key))))))
-    (values owner epoch lease-seconds ttl now)))
+    (values owner epoch ttl now)))
 
-(defun %validate-lease-seconds (value)
-  (unless (and (realp value) (plusp value))
-    (%invalid-config (format nil "Lease seconds must be a positive real, got ~S." value)))
-  value)
-
-(defun %normalized-lease-seconds (lease-seconds ttl)
-  (let ((seconds (cond
-                   ((and lease-seconds ttl)
-                    (unless (= lease-seconds ttl)
-                      (%invalid-config "LEASE-SECONDS and TTL must agree when both are supplied."))
-                    ttl)
-                   (ttl ttl)
-                   (lease-seconds lease-seconds)
-                   (t 30))))
-    (%validate-lease-seconds seconds)))
+(defun %normalized-lease-ttl (ttl)
+  (let ((seconds (or ttl 30)))
+    (unless (and (realp seconds) (plusp seconds))
+      (%invalid-config (format nil "Lease ttl must be a positive real, got ~S." seconds)))
+    seconds))
 
 (defun %check-requested-runtime-epoch (runtime-id requested next)
   (when (and requested (not (eql requested next)))
@@ -516,11 +503,11 @@ epoch does not match."))
                                  &rest options)
   (unless (%valid-id-p runtime-id)
     (%invalid-config "Runtime id must be a non-empty id."))
-  (multiple-value-bind (owner epoch lease-seconds ttl now)
+  (multiple-value-bind (owner epoch ttl now)
       (%parse-lease-acquire-options runtime-id options)
     (unless (%valid-id-p owner)
       (%invalid-config "Runtime lease owner must be a non-empty id."))
-    (let ((seconds (%normalized-lease-seconds lease-seconds ttl)))
+    (let ((seconds (%normalized-lease-ttl ttl)))
     (with-lock ((%runtime-lease-lock store))
       (let* ((existing (gethash runtime-id (%runtime-lease-table store)))
              (expired-p (and existing
@@ -549,8 +536,8 @@ epoch does not match."))
           lease))))))
 
 (defmethod renew-runtime-lease ((store memory-runtime-lease-store) runtime-id epoch
-                                &key lease-seconds ttl (now (persistence-now)))
-  (let ((seconds (%normalized-lease-seconds lease-seconds ttl)))
+                                &key ttl (now (persistence-now)))
+  (let ((seconds (%normalized-lease-ttl ttl)))
     (with-lock ((%runtime-lease-lock store))
       (let ((lease (gethash runtime-id (%runtime-lease-table store))))
         (unless (and lease
@@ -659,11 +646,11 @@ epoch does not match."))
                                  &rest options)
   (unless (%valid-id-p runtime-id)
     (%invalid-config "Runtime id must be a non-empty id."))
-  (multiple-value-bind (owner epoch lease-seconds ttl now)
+  (multiple-value-bind (owner epoch ttl now)
       (%parse-lease-acquire-options runtime-id options)
     (unless (%valid-id-p owner)
       (%invalid-config "Runtime lease owner must be a non-empty id."))
-    (let ((seconds (%normalized-lease-seconds lease-seconds ttl)))
+    (let ((seconds (%normalized-lease-ttl ttl)))
     (with-lock ((%file-runtime-lease-lock store))
       (let* ((existing (%file-runtime-lease-load store runtime-id))
              (expired-p (and existing
@@ -691,8 +678,8 @@ epoch does not match."))
           (%file-runtime-lease-save store lease)))))))
 
 (defmethod renew-runtime-lease ((store file-runtime-lease-store) runtime-id epoch
-                                &key lease-seconds ttl (now (persistence-now)))
-  (let ((seconds (%normalized-lease-seconds lease-seconds ttl)))
+                                &key ttl (now (persistence-now)))
+  (let ((seconds (%normalized-lease-ttl ttl)))
     (with-lock ((%file-runtime-lease-lock store))
       (let ((lease (%file-runtime-lease-load store runtime-id)))
         (unless (and lease

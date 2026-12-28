@@ -6,7 +6,8 @@ request/result models, security and approval decisions, configuration schemas,
 and persistence codecs/snapshots. It documents the current owners, producers,
 consumers, and public interfaces; ownership follows
 [Architecture](architecture.md#3-module-ownership-and-dependency-boundaries) and
-[Package Dependency Graph](package-dependencies.md).
+[Package Dependency Graph](package-dependencies.md). This inventory is
+synchronized with release `0.6.0`.
 
 Related documents:
 

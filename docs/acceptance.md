@@ -56,6 +56,22 @@ end-to-end acceptance suite:
   and Gemini adapters, provider plugin install/replace/uninstall, credential
   reference validation, retry-after/redaction, usage statistics,
   cancellation/timeouts, and idempotent gateway retry/deduplication.
+- `:ailh-persistence-conformance`, `:ailh-persistence-relational`,
+  `:ailh-persistence-domain-wiring`, and `:ailh-recovery` — RFC-0015 provider
+  protocol conformance, schema migrations, optimistic concurrency, event
+  upcasting, transactional outbox/inbox and durable dispatch, idempotency,
+  lease epoch fencing, domain codec/snapshot wiring, and RFC-0028 recovery
+  storage boundaries.
+- `:ailh-identity`, `:ailh-security`, and `:ailh-agent-protocol` — RFC-0023
+  identity/principal/tenant/delegation/trust/federation contracts, credential
+  references, policy callback composition without a second authorization path,
+  fail-closed tenant/revocation/kill-switch/handoff checks, append-only
+  security audit logs/traces, and identity acceptance tests.
+- Release gate (`./scripts/check.sh`) — zero-warning compilation, full FiveAM
+  suite, Emacs checks, CLI smoke checks, documentation consistency, contract
+  matrix/service catalog checks, all-plugin boundaries, benchmark invariants,
+  coverage floor, and reproducible release archive/executable checks for
+  `VERSION` 0.6.0.
 
 The secondary-development example matrix (`examples/mini-app`, `mini-agent`,
 `mini-harness`, `mini-harness-profile`, `plugins/hello`, and `profiles/`) is

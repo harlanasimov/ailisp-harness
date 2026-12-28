@@ -4,6 +4,36 @@ All notable changes to AILisp Harness are documented in this file. The project
 uses Semantic Versioning and is licensed under AGPL-3.0-only. Detailed release
 notes live in [docs/release-notes.md](docs/release-notes.md).
 
+## [0.6.0]
+
+### Highlights
+
+- **RFC-0015 persistence substrate:** converged repository/event-log/outbox/
+  inbox/idempotency/optimistic-concurrency/checkpoint/definition-snapshot/
+  lease-fencing/recovery-candidate/reconciliation/migration protocols and moved
+  semantic recovery into the separate `ailh-recovery` module (RFC-0028).
+- **Replaceable providers:** shared `ailh-persistence-sql` substrate plus
+  PostgreSQL (`:provider/persistence-postgres`) and optional SQLite
+  (`:provider/persistence-sqlite`) provider plugins; memory/file providers and
+  `pconf-check-*` conformance checkers pass; capability modules import no
+  database drivers.
+- **Domain wiring and durable delivery:** owning-domain event/snapshot codecs
+  (session, agent runtime, workspace, task, artifact/content, security,
+  orchestration, workflow, identity) and durable outbox dispatch with inbox
+  deduplication, retries, dead-letter handling, and reconciliation markers.
+- **RFC-0023 identity/authorization/trust (0.6.0 scope):** added L2
+  `ailh-identity` (`:core/identity` protected services), credential-reference
+  authentication providers, trusted tenant boundaries, delegation chains and
+  narrowing, trust evidence/policy/evaluation, federation adapters, security
+  policy-callback composition without a second authorization path, fail-closed
+  tenant/isolation/revocation/kill-switch/handoff checks, trace data, and an
+  append-only hash-chained security audit log.
+- **Breaking cleanup and release convergence:** removed superseded semantic
+  recovery APIs from `ailh-persistence` and the legacy runtime-lease
+  `:lease-seconds` option (`:ttl` is canonical); synchronized `VERSION` 0.6.0,
+  release notes, README, architecture, contract/service/event inventories, and
+  documentation; full quality gate passes with zero compiler warnings.
+
 ## [0.5.0]
 
 ### Highlights
