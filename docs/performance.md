@@ -106,23 +106,23 @@ Reference run in the development environment used for this revision (macOS arm64
 | `:projection-iterations` / `:search-matches` | `240` / `480` |
 | `:fixture-encoded-bytes` | `110400` |
 | `:digest` | `"0DB73A04F5C2BD82"` |
-| `:plugin-tree-cycles` / `:plugin-tree-rows` / `:plugin-tree-active-rows` / `:plugin-tree-lookups` | `10` / `29` / `29` / `290` |
-| `:plugin-tree-digest` | `"2B64CA33237941E3"` |
-| `:startup-cycles` / `:startup-plugins` / `:startup-services` | `10` / `29` / `41` |
-| `:startup-digest` | `"C1D0A846D0E17F1F"` |
+| `:plugin-tree-cycles` / `:plugin-tree-rows` / `:plugin-tree-active-rows` / `:plugin-tree-lookups` | `10` / `36` / `36` / `360` |
+| `:plugin-tree-digest` | `"67DE63A1EAD367E1"` |
+| `:startup-cycles` / `:startup-plugins` / `:startup-services` | `10` / `36` / `45` |
+| `:startup-digest` | `"2680447F978B9F26"` |
 | `:service-lookup-cycles` / `:service-lookup-count` / `:service-lookup-digest` | `10` / `3200` / `"50CB624417EC1B25"` |
 | `:prompt-assembly-iterations` / `:prompt-assembly-text-bytes` / `:prompt-assembly-digest` | `200` / `674` / `"FD368D6039BEA6B4"` |
 | `:agent-loop-cycles` / `:agent-loop-turns` / `:agent-loop-messages` | `10` / `2` / `5` |
 | `:agent-loop-digest` | `"A515C1E4444D7444"` |
 | `:runtime-assembly-cycles` / `:runtime-tool-count` | `10` / `25` |
 | `:persistence-cycles` / `:persistence-messages` / `:persistence-digest` | `10` / `20` / `"1443A6B0261F2B9D"` |
-| `:telemetry-trace-bytes` / `:telemetry-metric-bytes` / `:telemetry-digest` | `78437` / `2976` / `"ED9CFC4C384B6FB7"` |
+| `:telemetry-trace-bytes` / `:telemetry-metric-bytes` / `:telemetry-digest` | `78437` / `2976` / `"AB5C5A35F4AD5C7F"` |
 
-Example informational timings from the reference run (milliseconds; values vary with load, CPU, SBCL version, GC, and filesystem): projection `4.57`, tool-usage `0.12`, token-usage `0.12`, search `5.36`, fixture `3.50`, plugin-tree `47.91`, startup `118.66`, service-lookup `1.18`, prompt-assembly `20.62`, agent-loop `80.44` (agent-create `16.51`, agent-run `63.93`), runtime-assembly `131.83`, persistence `22.55`, telemetry `23.32`. The committed sample plist is [performance-baseline.sexp](./performance-baseline.sexp).
+Example informational timings from the reference run (milliseconds; values vary with load, CPU, SBCL version, GC, and filesystem): projection `5.14`, tool-usage `0.12`, token-usage `0.12`, search `5.65`, fixture `3.79`, plugin-tree `47.18`, startup `293.56`, service-lookup `1.86`, prompt-assembly `21.54`, agent-loop `116.13` (agent-create `19.93`, agent-run `96.21`), runtime-assembly `314.60`, persistence `21.82`, telemetry `27.15`. The committed sample plist is [performance-baseline.sexp](./performance-baseline.sexp).
 
 ## 7. Coverage and release gates
 
-- `./scripts/check-coverage.sh` runs the FiveAM suite under SBCL `sb-cover`, writes `coverage/lcov.info` and `coverage/summary.txt`, and enforces a configurable minimum (`AILISP_HARNESS_COVERAGE_MIN`, default `40%`). It counts only project source files under the instrumented `src/` subsystems, excluding dependencies and tests. The latest full gate recorded `67.6%` line coverage (threshold floor `40%`); treat coverage as a regression floor rather than a target.
+- `./scripts/check-coverage.sh` runs the FiveAM suite under SBCL `sb-cover`, writes `coverage/lcov.info` and `coverage/summary.txt`, and enforces a configurable minimum (`AILISP_HARNESS_COVERAGE_MIN`, default `40%`). It counts only project source files under the instrumented `src/` subsystems, excluding dependencies and tests. The latest full gate recorded `66.2%` line coverage (threshold floor `40%`); treat coverage as a regression floor rather than a target.
 - `./scripts/check-release.sh` builds the reproducible source archive twice, compares its digest, and runs packaged/executable smoke checks; it is separate from performance timing and does not assert wall-clock limits.
 - `./scripts/check.sh` runs clean compilation, the FiveAM suite, Emacs checks, CLI smoke checks, documentation consistency, the benchmark, coverage, and release checks in sequence.
 

@@ -106,10 +106,10 @@ Run the focused suites and quality gates applicable to the change:
 ./scripts/check-acceptance.sh
 ```
 
-`./scripts/check.sh` remains the full gate. The pre-existing `RFC-0024` unused
-variable style warning in `t/architecture/r0-baseline-tests.lisp` is tracked as
-baseline noise and is not introduced by K10–K12; K10–K12 add no compiler
-warnings.
+`./scripts/check.sh` remains the full gate and must complete with zero compiler
+warnings. The earlier unused-variable style warning in
+`t/architecture/r0-baseline-tests.lisp` was fixed; keep the compilation gate
+clean.
 
 ## Known limitations
 
@@ -120,6 +120,8 @@ warnings.
   standalone executors without an Effect pipeline remain supported for
   embedding and compatibility tests.
 - K11 migrates the main model/tool/orchestration/workflow/control execution
-  seams; remaining RFC-0006/0007/0009/0011 scope (full run-manager states,
-  complete orchestration domain, concrete provider features, etc.) remains
-  tracked in the roadmap.
+  seams. RFC-0007/0009 Run Manager, Agent Runtime/Context and RFC-0010
+  domain modules are implemented separately in M37; remaining RFC-0006 model
+  gateway/Effect boundary and RFC-0011 orchestration domain scope (concrete
+  provider features, complete orchestration domain, etc.) remain tracked in
+  the roadmap.

@@ -6,7 +6,7 @@
 | Status | Accepted design contract |
 | Scope | RFC-0006, RFC-0007, RFC-0009, RFC-0010, RFC-0012, RFC-0015, RFC-0021, RFC-0022, RFC-0028, RFC-0030 |
 | Normative kernel/runtime contracts | RFC-0002, RFC-0003, RFC-0004, RFC-0005, RFC-0008 |
-| Implementation status | Design only; Phase 2 implementation is tracked by roadmap milestones M37–M48 |
+| Implementation status | Design frozen; M37 implements RFC-0007/0009/0010 (Run Manager, Agent Runtime/Context, Session/Workspace/Task/Artifact); remaining Phase 2 implementation is tracked by roadmap milestones M37–M48 |
 
 ## 1. Purpose and Contract Rules
 
@@ -1217,7 +1217,10 @@ Phase 2 implementation should follow the contract dependencies:
 
 1. Kernel-facing Run Manager protocol/value objects/state machine/events and
    domain base modules (`ailh-workspace`, `ailh-task`, artifact service in
-   `ailh-content`).
+   `ailh-content`). **Implemented in M37** (`ailh-agent-protocol` Run
+   contracts, `ailh-agent-runtime` Run Manager, `ailh-workspace`/`ailh-task`
+   domains, and `:artifact-service` in `ailh-content`; legacy
+   `:agent-manager` remains composed while consumers migrate).
 2. Model gateway/context controller contracts and Effect handlers; replace
    baseline Run state in `ailh-agent-runtime` and context bridge integration.
 3. Isolation provider protocol and execution backend registry/service split;
@@ -1227,7 +1230,11 @@ Phase 2 implementation should follow the contract dependencies:
 5. Workflow durable engine/activity dispatch and tool provider/executor/skills
    integration; migrate built-ins/integrations to provider contracts.
 
-Each contract work package must add offline contract tests for:
+Status note: step 1 is implemented by M37 (RFC-0007/0009/0010; RFC-0006's
+model gateway/Effect boundary, execution/isolation, persistence/recovery, and
+workflow/tool/skill adaptation remain pending as tracked in the roadmap and
+[RFC refactor status](roadmap.md#rfc-refactor-status)). Each contract work
+package must add offline contract tests for:
 
 - service lifecycle/resolution/replacement neutrality and missing-service
   fail-closed behavior;

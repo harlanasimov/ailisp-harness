@@ -168,9 +168,11 @@ contracts, not direct package wiring.
 | L2 Capability domain | `ailh-tools` | `src/tools/`, `ailh-tools.asd` | Tool validation, scope-aware registry, permissions/approval hooks, guarded execution pipeline, sandbox policy, optional interaction provider plugins; `:core/tool-registry`, `:core/tool-executor` |
 | L2 Capability domain | `ailh-builtins` | `src/builtins/`, `ailh-builtins.asd` | Built-in filesystem/search/shell/web tools and web configuration; `:core/builtin-tools` |
 | L2 Capability domain | `ailh-persistence` | `src/persistence/`, `ailh-persistence.asd` | Persistence protocols, codecs, migrations, snapshots, and backend contracts; `:core/persistence` |
-| L2 Capability domain | `ailh-session` | `src/session/`, `ailh-session.asd` | Session model/log/projection/replay/fork/export, composition metadata, durable/memory backends; `:core/session` |
-| L2 Capability domain | `ailh-content` | `src/content/`, `ailh-content.asd` | Content/artifact identity, stores, spill policy, and attachment contracts; `:core/content-store`, `:core/attachment-store` |
-| L2 Capability domain | `ailh-agent-protocol` | `src/agent/protocol/`, `ailh-agent-protocol.asd` | Stable agent service/protocol contracts and delegation interfaces |
+| L2 Capability domain | `ailh-session` | `src/session/`, `ailh-session.asd` | RFC-0010 Session aggregate lifecycle/relationships, model/log/projection/replay/fork/export, composition metadata, durable/memory backends; `:core/session` |
+| L2 Capability domain | `ailh-workspace` | `src/workspace/`, `ailh-workspace.asd` | RFC-0010 Workspace identity, lifecycle, ownership/tenant metadata, resource references, retention, access policy; `:core/workspace` |
+| L2 Capability domain | `ailh-task` | `src/task/`, `ailh-task.asd` | RFC-0010 Task identity, dependency DAG, lifecycle, completion criteria, Run/Artifact references; `:core/task` |
+| L2 Capability domain | `ailh-content` | `src/content/`, `ailh-content.asd` | Content/artifact identity, lifecycle/version/provenance/retention, stores, spill policy, and attachment contracts; `:artifact-service`, `:core/content-store`, `:core/attachment-store` |
+| L2 Capability domain | `ailh-agent-protocol` | `src/agent/protocol/`, `ailh-agent-protocol.asd` | Stable Run/Agent Loop/Context Controller/Agent Definition protocol contracts, conditions, and delegation interfaces |
 | L2 Capability domain | `ailh-agent` | `src/agent/`, `ailh-agent.asd` | Conversation/trace events, hooks/controls, bounded model/tool loop, turn/step state, protocol implementation; `:core/agent-loop` |
 | L2 Capability domain | `ailh-agent-codec` | `src/agent/codec/`, `ailh-agent-codec.asd` | Agent event/session codec contracts |
 | L2 Capability domain | `ailh-context` | `src/agent/context/`, `ailh-context.asd` | Prompt sections, scope-aware registry, workspace instructions, token budgets, compaction/spill policy, artifact event bridging |
@@ -242,11 +244,14 @@ systems live in top-level `ailh-*.asd` files. Major source areas are:
 - `src/llm/` — provider-neutral gateway and provider plugin implementations.
 - `src/security/`, `src/execution/`, `src/tools/`, `src/builtins/` —
   authorization, execution protocol/service, guarded tools, and built-ins.
-- `src/content/`, `src/persistence/`, `src/session/` — content/artifacts,
-  persistence contracts, and durable session model/replay.
+- `src/content/`, `src/persistence/`, `src/session/`, `src/workspace/`,
+  `src/task/` — content/artifacts, persistence contracts, durable session
+  model/replay, and RFC-0010 Workspace/Task domain modules.
 - `src/agent/`, `src/agent/protocol/`, `src/agent/codec/`,
-  `src/agent/context/`, `src/agent/context-bridge/`, `src/agent/lifecycle/` —
-  agent protocol, loop, context governance, and lifecycle services.
+  `src/agent/context/`, `src/agent/context-bridge/`, `src/agent/lifecycle/`,
+  `src/agent/runtime/` — agent protocol, loop, context governance, legacy
+  lifecycle compatibility, and RFC-0007/0009 Run Manager/Agent Runtime services.
+- `src/example/` — minimal worked core plugin module (`ailh-example`).
 - `src/orchestration/`, `src/orchestration-runtime-protocol/`,
   `src/orchestration-runtime/`, `src/workflow/`, `src/skills/` — orchestration
   primitives, stable runtime protocol, core orchestration runtime plugin,
@@ -528,9 +533,9 @@ security boundaries.
 | RFC-0008 | Plugin packaging, manifest v2, Plugin Manager APIs/implementation, and lifecycle entry points consuming RFC-0003 semantics | `ailh-kernel` manifest/plugin-manager/loader, `ailh-boot` core catalog and plugin tree, `ailh-management` plugin store; R2 manifest v2 plus Plugin Manager discover/register/resolve/initialize/activate/deactivate/stop/unload/restart/recover implementation over RFC-0003 lifecycle |
 | RFC-0004 | Service registry lifecycle/replacement and typed event dispatch/delivery semantics | `ailh-kernel` registry/event bus, `ailh-event-catalog`; R3 implements explicit service states/dependency constraints/consumer-impact replacement, event metadata/filters/async dispatch/failure isolation/authorization, lifecycle-event dispatch with registered contracts, owner-lifecycle service/event gating, handler-fiber cancellation during deactivation, and explicit in-memory delivery semantics |
 | RFC-0005 | Plugin composition, profiles, bundles, configuration precedence, lock manifests, profile switching | `ailh-boot` (composition/lock/profile switching), `ailh-config`, narrow `ailh-management`; R4 implements Bundle/Profile/Composition/Plan/Lock models, deterministic recursive bundle resolution, fixed five-tier precedence, governed resolution, life-cycle activation/deactivation, diff-based profile switching with active-execution protection and rollback, and schema-version 1 lock manifests; `ailh-services` is the runtime-config consumer and canonical profile-file facade |
-| RFC-0007 | Agent Run/Step lifecycle, Run Manager, replaceable Agent Loop boundary, limits, run events | `ailh-agent-protocol`; baseline `ailh-agent`/`ailh-agent-lifecycle`, target `ailh-agent-runtime` |
-| RFC-0009 | Immutable Agent Definition/Registry, Context management/default Agent Loop, Handoff transfer; consumes RFC-0007 Run lifecycle; no mutable Agent Instance/Agent State | `ailh-agent-protocol`, `ailh-context`, `ailh-context-bridge`, target `ailh-agent-runtime` |
-| RFC-0010 | Session, workspace, task, and artifact domain model; Task lifecycle/state authority | `ailh-session`, `ailh-content`, `ailh-persistence`; target `ailh-workspace` and `ailh-task`; `ailh-orchestration` consumes `ailh-task` |
+| RFC-0007 | Agent Run/Step lifecycle, Run Manager, replaceable Agent Loop boundary, limits, run events | `ailh-agent-protocol` Run/Agent Loop/Run Manager contracts; `ailh-agent-runtime` Run Manager and `:core/run-manager`; legacy `ailh-agent`/`ailh-agent-lifecycle` retained for compatibility while consumers migrate |
+| RFC-0009 | Immutable Agent Definition/Registry, Context management/default Agent Loop, Handoff transfer; consumes RFC-0007 Run lifecycle; no mutable Agent Instance/Agent State | `ailh-agent-protocol` registry API, `ailh-agent-runtime` `define-agent`/`define-agent-policy` and handoff orchestration, `ailh-context` immutable Context Snapshot, `ailh-context-bridge` run-level context controller |
+| RFC-0010 | Session, workspace, task, and artifact domain model; Task lifecycle/state authority | `ailh-session` Session aggregate, `ailh-workspace` Workspace, `ailh-task` Task, `ailh-content` Artifact/`:artifact-service`, `ailh-persistence` stores; `ailh-orchestration` and `ailh-workflow` consume `ailh-task` |
 | RFC-0012 | Execution backends, execution requests/sessions/profiles, sandbox/resource/network/secret constraints; consumes RFC-0023 authorization and RFC-0024 governance; no duplicate capability/authorization/policy engine | `ailh-execution-core`, `ailh-execution-adapters`, target `ailh-isolation` |
 | RFC-0015 | Persistence substrate only (repositories, event log, outbox/inbox, idempotency, leases, checkpoint storage, snapshots); execution recovery semantics belong to RFC-0028 | `ailh-persistence` |
 | RFC-0023 | Sole identity, Principal, authentication, authorization, `auth-capability` issuance/validation/delegation/revocation, Trust, Tenant, security policy decisions, Security Manager coordination | `ailh-security` authorization/policy/capability/audit pipeline plus `ailh-identity` identity/authentication/tenant/trust records; Runtime/domain consumers use `:security-manager` |
@@ -538,7 +543,7 @@ security boundaries.
 | RFC-0025 | Lisp image lifecycle, live programming, definition management, runtime introspection | `ailh-kernel` introspection; future `ailh-image` and `ailh-devtools` |
 | RFC-0026 | Governed self-modification of plugins/Definitions/data, validation pipeline, deployment, change rollback/recovery; Kernel code/Definitions remain immutable (offline Image rebuild/switch); execution recovery belongs to RFC-0028 | future `ailh-change` over `ailh-image`, `ailh-security`, `ailh-governance`, and `ailh-persistence` |
 | RFC-0027 | RLM / recursive inference runtime, programmable context environment, inference budgets/traces | future `ailh-inference` |
-| RFC-0028 | Execution checkpoint, undo/compensation, recovery plans, execution journal | `ailh-persistence`, `ailh-session`, target `ailh-agent-runtime`; future `ailh-recovery` |
+| RFC-0028 | Execution checkpoint, undo/compensation, recovery plans, execution journal | `ailh-persistence`, `ailh-session`, `ailh-agent-runtime` Run Manager; future `ailh-recovery` |
 | RFC-0029 | Generic capability contracts, plugin-layer capability catalog/query/resolution; results feed RFC-0005 composition plans/locks; no composition lifecycle | RFC-0004 Service Registry/RFC-0008 metadata plus future `ailh-capability` |
 | RFC-0030 | Production isolation levels 0–4, provider trust boundaries, isolation-provider contracts, incident containment; consumes RFC-0023 `auth-capability` and RFC-0012 execution isolation; no authorization/capability issuance APIs | `ailh-execution-core`/`ailh-execution-adapters`; future `ailh-isolation` |
 
@@ -832,6 +837,15 @@ The Phase 2 service, event, effect, domain, and module contracts are frozen in
   through service/effect contracts with Scope ownership and explicit
   idempotency/reconciliation semantics.
 
+Implementation status: M37 implements RFC-0007/0009/0010 (`ailh-agent-runtime`,
+`:core/run-manager`, RFC-0009 Agent Definition registry API/DSL and Context
+Snapshot, `ailh-workspace`, `ailh-task`, and `:artifact-service` plus RFC
+runtime/domain event contracts). RFC-0006 model gateway/context contracts are
+only partially refactored (the `:model/complete`/`:model/stream-open` Effect
+boundary remains pending), and the remaining Phase 2 contracts
+(execution/isolation, persistence/recovery, workflow/tool/skill adaptation) are
+tracked in [Roadmap](roadmap.md) M37–M48.
+
 ### Kernel execution model (R1)
 
 `ailh-kernel` exposes the stable execution model and `ailh-platform` provides
@@ -1055,12 +1069,20 @@ limits until migration).
 
 ### Sessions, persistence, and recovery
 
-`ailh-session` owns session model/log, projections, search, replay, fork,
-export, composition recording, snapshot/checkpoint integration, and durable
-memory/file backends. `ailh-persistence` owns persistence protocols, codecs,
-schema/migration support, and backend contracts. `:core/session` and
-`:core/persistence` publish protected session-persistence/persistence
-services and resolve backend provider plugins through profile rows.
+`ailh-session` owns the RFC-0010 Session aggregate lifecycle/relationships,
+session model/log, projections, search, replay, fork, export, composition
+recording, snapshot/checkpoint integration, and durable memory/file backends.
+`ailh-workspace` owns Workspace identity/lifecycle/ownership/resource
+references/retention/access policy through `:core/workspace`; `ailh-task` owns
+Task identity/dependency DAG/lifecycle/completion criteria/retry and Run/Artifact
+references through `:core/task`; `ailh-content` owns Artifact
+identity/version/provenance/retention and `:artifact-service` over the content
+store. `ailh-persistence` owns persistence protocols, codecs, schema/migration
+support, and backend contracts. `:core/session` and `:core/persistence` publish
+protected session-persistence/persistence services and resolve backend provider
+plugins through profile rows. RFC-0010 domain events (`:session/*`,
+`:workspace/*`, `:task/*`, `:artifact/*`) are registered in the bootstrap event
+catalog.
 
 PostgreSQL is the initial default backend provider for the persistence
 service and is replaceable through profile-selected provider plugins; it is
@@ -1184,17 +1206,15 @@ typed event handling, health reporting, and reversible cleanup.
   persistence backends are optional deployments, not requirements for core
   operation.
 - Cross-session memory/knowledge (RFC-0013), DSL authoring (RFC-0014),
-  identity/governance extensions (RFC-0023/RFC-0024), image lifecycle and
-  operations/HA (RFC-0025/RFC-0018), development environment/REPL integration
-  (RFC-0016), evaluation/workbench/simulation
-  extensions (RFC-0017/RFC-0019/RFC-0020), and runtime architecture
-  refinements for the minimal kernel, plugin lifecycle, and service/event
-  contracts (RFC-0002–RFC-0004), profiles/bundles and capability discovery
-  (RFC-0005/RFC-0029), agent runs, domain entities, recursive inference, and
-  checkpoint/undo/recovery (RFC-0007/RFC-0010/RFC-0027/RFC-0028), and live
-  programming, self-modification, and runtime isolation
-  (RFC-0025/RFC-0026/RFC-0030) remain future modules mapped in the
-  [Future RFC Module Map](future-module-map.md).
+  identity/governance extensions (RFC-0023/RFC-0024), capability discovery
+  (RFC-0029), recursive inference (RFC-0027), checkpoint/undo/recovery
+  (RFC-0028), image lifecycle, development environment, evaluation/workbench/
+  simulation, operations/HA, and self-modification/runtime isolation
+  (RFC-0016/RFC-0017/RFC-0018/RFC-0019/RFC-0020/RFC-0025/RFC-0026/RFC-0030)
+  remain future modules mapped in the [Future RFC Module Map](future-module-map.md).
+  The RFC-0002–0005/0008 baseline and M37 RFC-0007/0009/0010 agent/domain
+  modules are implemented; the RFC-0006 gateway refactor and remaining Phase 2
+  contracts remain partial per [Roadmap](roadmap.md).
 
 ## 7. Development entry points
 

@@ -26,6 +26,32 @@ Common entry points:
 
 Complete steps, exit codes, output fields, and known limitations are documented by the scripts and their acceptance suites.
 
+## RFC runtime and domain contract coverage
+
+The full FiveAM suite (`./scripts/run-tests.sh`) runs the focused offline
+contract suites for the implemented runtime/domain RFCs in addition to the
+end-to-end acceptance suite:
+
+- `:ailh-agent-protocol` (`t/agent/runtime-contracts-tests.lisp`) — RFC-0007
+  Run state machine, Run Manager lifecycle/limits/timeout/cancellation/
+  persistence, Run events, and RFC-0009 immutable Agent Definition registry,
+  Context Snapshot, handoff, and `define-agent`/`define-agent-policy` DSL.
+- `:ailh-workspace`, `:ailh-task`, and `:ailh-content`
+  (`t/workspace/domain-tests.lisp`, `t/task/domain-tests.lisp`,
+  `t/content/artifact-domain-tests.lisp`) — RFC-0010 Session/Workspace/Task/
+  Artifact lifecycles, dependencies, completion criteria, retention,
+  authorization checks, replaceable stores, and domain events.
+- `:ailh-core-plugins`, `:ailh-composition`, `:ailh-boot`, and `:ailh-plugin-*`
+  suites — RFC-0005/0008 profile/bundle composition, plugin lifecycle, and
+  core plugin activation for the composed `:core/run-manager`,
+  `:core/workspace`, `:core/task`, and `:core/content-store` plugins.
+- `:ailh-example-core-plugin` (`t/plugins/example-core-plugin-tests.lisp`) —
+  the worked core plugin module example (`ailh-example`, `:core-example`).
+
+The secondary-development example matrix (`examples/mini-app`, `mini-agent`,
+`mini-harness`, `mini-harness-profile`, `plugins/hello`, and `profiles/`) is
+covered by the architecture/boot/compliance tests and documented in
+[examples/README.md](../examples/README.md).
 
 ## Kernel conformance validation
 

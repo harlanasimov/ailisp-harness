@@ -82,7 +82,10 @@ Phase 2 service/event/effect and domain contracts are frozen in
 [Phase 2 contracts](phase-2-contracts.md) and ADR D40–D45 in
 [Architecture decisions](architecture-decisions.md); use them for Run Manager,
 domain, gateway/runtime/context, execution/isolation, persistence/recovery, and
-workflow/tool/skill work.
+workflow/tool/skill work. M37 implements RFC-0007/0009/0010
+(`ailh-agent-runtime`, `ailh-workspace`, `ailh-task`, `:artifact-service`);
+RFC-0006's gateway/effect refactor and the remaining Phase 2 contracts stay
+tracked in [Roadmap](roadmap.md).
 
 Before modifying code, identify the public entry or package, ASDF dependency
 and component order, existing implementation and adjacent modules, covering
@@ -126,10 +129,11 @@ ailh-platform
           -> protocol libraries (ailh-agent-protocol, protocol modules)
           -> capability modules (ailh-llm, ailh-content, ailh-security,
              ailh-execution-core, ailh-tools, ailh-agent, ailh-context,
-             ailh-persistence, ailh-session, ailh-agent-lifecycle,
-             ailh-agent-runtime, ailh-orchestration, ailh-orchestration-runtime-protocol,
-             ailh-orchestration-runtime, ailh-skills, ailh-workflow,
-             ailh-integrations, ailh-observability, ailh-example, ...)
+             ailh-persistence, ailh-session, ailh-workspace, ailh-task,
+             ailh-agent-lifecycle, ailh-agent-runtime, ailh-orchestration,
+             ailh-orchestration-runtime-protocol, ailh-orchestration-runtime,
+             ailh-skills, ailh-workflow, ailh-integrations,
+             ailh-observability, ailh-example, ...)
               -> provider/integration plugins (ailh-llm-providers, :provider/*,
                  :core/mcp, :core/lsp, ailh-plugin-hello)
                   -> host/application layers (ailh-boot, ailh-application,
@@ -383,10 +387,13 @@ Existing shared contracts are the attachment points for future modules:
   context/service/event/scope/effect/plugin-lifecycle contracts,
   `ailh-event-catalog` descriptors, `ailh-boot` composition,
   `ailh-agent-protocol` run contracts, `ailh-persistence` snapshots, and
-  `ailh-security` hooks; RFC-0010 domain owners `ailh-session`, `ailh-workspace`,
-  `ailh-task`, and `ailh-content` are implemented with replaceable stores;
-  future owners are `ailh-capability`, `ailh-inference`, `ailh-recovery`,
-  `ailh-change`, and `ailh-isolation` as mapped in the
+  `ailh-security` hooks; RFC-0007/0009 `ailh-agent-runtime` Run Manager and
+  registry API/DSL are implemented, and RFC-0010 domain owners `ailh-session`,
+  `ailh-workspace`, `ailh-task`, and `ailh-content` are implemented with
+  replaceable stores; future owners are `ailh-identity`, `ailh-governance`,
+  `ailh-capability`, `ailh-memory`, `ailh-inference`, `ailh-recovery`,
+  `ailh-isolation`, `ailh-dsl`, `ailh-image`, `ailh-change`, `ailh-operations`,
+  `ailh-evaluation`, `ailh-devtools`, and `ailh-testing` as mapped in the
   [Future RFC Module Map](future-module-map.md).
 - Future RFC modules and owner modules are mapped in the
   [Future RFC Module Map](future-module-map.md).
@@ -586,7 +593,8 @@ Determine the owning layer before editing:
   `ailh-execution-core`, `ailh-execution-adapters`, `ailh-security`.
 - Agent/context/session behavior: `ailh-agent`,
   `ailh-agent-lifecycle`, `ailh-agent-runtime`, `ailh-context`,
-  `ailh-context-bridge`, `ailh-session`, `ailh-persistence`, `ailh-content`.
+  `ailh-context-bridge`, `ailh-session`, `ailh-workspace`, `ailh-task`,
+  `ailh-persistence`, `ailh-content`.
 - Orchestration/workflow/skills: `ailh-orchestration`,
   `ailh-orchestration-runtime-protocol`, `ailh-orchestration-runtime`,
   `ailh-workflow`, `ailh-skills`.

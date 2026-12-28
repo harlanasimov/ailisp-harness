@@ -144,14 +144,16 @@ when `XDG_DATA_HOME` is set); only active `:plugins` rows are loaded.
 - `:bundles` selects built-in core or registered bundles and defaults to
   `:core-base`; bundle rows seed default plugin rows and service bindings
   before profile/patch rows are applied. Governance trust uses
-  `:governance (:trusted-plugins (...))`. Built-in bundles are `:core-base` (default thirty-three core rows,
-  including prompt/workspace/context-budget/context-compaction/context-controller
-  rows, content/attachment/session/persistence core and memory-provider rows,
+  `:governance (:trusted-plugins (...))`. Built-in bundles are `:core-base`
+  (default thirty-six core rows, including
+  prompt/workspace/context-budget/context-compaction/context-controller rows,
+  content/attachment/session/persistence core and memory-provider rows,
   protected security, execution usage-ledger, execution-service, execution
   backend provider, and optional browser/computer-use adapter provider rows,
   advanced execution, tool registry/executor, tool approval/question provider
-  rows, credential provider, model gateway, and agent registry/loop/manager
-  rows), `:core-context` (nine
+  rows, credential provider, model gateway, agent registry/loop/manager and
+  `:core/run-manager` rows, and `:core/workspace`/`:core/task` domain rows),
+  `:core-context` (nine
   prompt/context/content/attachment rows), `:core-storage`
   (`:core/content-store`, `:core/attachment-store`, `:core/session`,
   `:core/persistence` plus memory providers), `:core-tools` (security, ledger,
@@ -184,7 +186,10 @@ when `XDG_DATA_HOME` is set); only active `:plugins` rows are loaded.
   `:core/run-manager` `:config (:runtime-id "..." :persist-p t|nil
   :max-concurrent-runs N|nil)` (requires `:agent-registry` and `:agent-loop`
   services, optionally resolves `:persistence-service`); disabling it removes
-  the `:run-manager` service. Orchestration plugin rows accept
+  the `:run-manager` service. `:core/content-store` also publishes
+  `:artifact-service`; `:core/workspace` and `:core/task` publish the
+  `:workspace-service` and `:task-service` domain services and have no row
+  config keys. Orchestration plugin rows accept
   `:core/workflow` `:config (:workflow-directories (...))`,
   `:core/orchestration-scheduler` `:config (:max-concurrent N :policy
   :fifo|:priority)`, `:core/subagent-manager` `:config
@@ -279,7 +284,9 @@ when `XDG_DATA_HOME` is set); only active `:plugins` rows are loaded.
   service registry, the runtime resolves required core components
   (prompt/context/context-controller/content/attachment/security/execution/
   tools/model/agent manager) from active plugin services and fails closed if a
-  required service is missing. The runtime calls `context-controller-for-run`
+  required service is missing; the core tree also publishes `:run-manager`,
+  `:workspace-service`, `:task-service`, and `:artifact-service` for agent Run
+  and RFC-0010 domain operations. The runtime calls `context-controller-for-run`
   for each agent model and effective context budget, resolves the required
   `:agent-loop` service to build agents, and does not fall back to a context
   binding or direct `make-agent` construction. Per-agent prompt, provider,

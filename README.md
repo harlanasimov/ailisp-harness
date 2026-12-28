@@ -23,9 +23,11 @@ projections, fork/export/replay, and fixtures. Cross-session memory, long-term
 project management, and personal knowledge bases are intentionally deferred to
 later RFCs (for example RFC-0013).
 
-RFC-0001 through RFC-0012 form the implemented baseline with documented partial
-and deferred areas; later RFCs are tracked by completion status in the
-[Roadmap](docs/roadmap.md).
+The frozen kernel/plugin/service/event/composition baseline (RFC-0002–RFC-0005
+and RFC-0008) and the RFC-0007/0009/0010 Run Manager, Agent Runtime/Context,
+and Session/Workspace/Task/Artifact domains are implemented. RFC-0006 and
+RFC-0011/0021/0022 remain partial, with baseline or planned later RFCs tracked
+by completion status in the [Roadmap](docs/roadmap.md).
 
 ## Highlights
 
@@ -37,9 +39,11 @@ and deferred areas; later RFCs are tracked by completion status in the
 - **Provider-independent model gateway:** DeepSeek and OpenAI-compatible
   providers, native block streaming, retries/timeouts/cancellation, capability
   catalogs, routing/fallback, and token/cost telemetry.
-- **Agent runtime and orchestration:** event-sourced conversations, bounded
-  loops, context governance/compaction, tools, skills, tasks/plans, background
-  jobs, workflows, subagents, and collaboration.
+- **Agent runtime and orchestration:** RFC-0007 Run Manager lifecycle,
+  RFC-0009 immutable Agent Definition/Context Snapshot runtime, RFC-0010
+  Session/Workspace/Task/Artifact domains, event-sourced conversations, bounded
+  loops, context governance/compaction, tools, skills, plans, background jobs,
+  workflows, subagents, and collaboration.
 - **Guarded execution and integrations:** built-in filesystem/search/shell/web
   tools, permissions/approvals, fail-closed sandbox policy, MCP/LSP, multimodal
   attachments, terminal/`run_code`, browser/computer-use adapter protocols,
@@ -384,6 +388,10 @@ ailisp-harness/
 │   └── rfcs/            # RFC-0001–RFC-0030 + glossary
 ├── examples/            # Usage examples grouped by kind
 │   ├── market-data-mcp/ # Local credential wrapper example
+│   ├── mini-app/        # Standalone minimal-kernel application example
+│   ├── mini-agent/      # Custom agent example on kernel/foundation/LLM
+│   ├── mini-harness/    # Programmatic bootstrap-host example
+│   ├── mini-harness-profile/ # Profile-driven harness variant example
 │   ├── plugins/hello/   # Reference plugin (`ailh-plugin-hello`)
 │   ├── profiles/        # Safe profile templates (plugin-tree, equity research, MCP, live)
 │   └── skills/          # Copyable skill directories (equity-research)

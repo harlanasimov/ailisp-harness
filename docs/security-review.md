@@ -26,7 +26,7 @@ Related documents: [Architecture](architecture.md),
 - Protected capability contracts: security manager/policy/approval/capability/
   audit, execution service/usage ledger/backend providers, optional
   browser/computer-use adapter providers, and session persistence/backend
-  providers (25 protected contracts out of 61 service contracts).
+  providers (21 protected contracts out of 61 service contracts).
 - Durable sessions, audit/security decisions, capability tokens, usage ledger,
   and plugin composition metadata.
 - Tool execution boundaries: permissions, approvals, sandbox policy, process
@@ -100,7 +100,7 @@ Treat these as untrusted data and validate at the boundary:
 
 **Mitigations**
 
-- `src/boot/service-protection.lisp` defines 25 protected contracts across
+- `src/boot/service-protection.lisp` defines 21 protected contracts across
   security, execution, approval, policy, and session-persistence categories and
   the required plugin permission set.
 - `src/kernel/protected-services.lisp` enforces trusted plugin identity,

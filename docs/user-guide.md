@@ -22,10 +22,14 @@ automation built on the All-Plugin architecture:
 - **Context is a core plugin service:** prompt assembly, workspace
   instructions, budgets, compaction, artifacts, and attachments consume session
   history without introducing another persistence model.
-- **Scope:** session management, recovery, and history are complete. Future RFC
-  domains (memory, DSL, deployment, evaluation, identity/governance, and the
-  runtime/domain architecture RFCs) are tracked in the
-  [Roadmap](roadmap.md) and [Future RFC Module Map](future-module-map.md).
+- **Scope:** session management, recovery, and history are complete; the
+  All-Plugin kernel/composition baseline (RFC-0002–RFC-0005/0008) and
+  RFC-0007/0009/0010 Run Manager, Agent Runtime/Context, Session, Workspace,
+  Task, and Artifact domains are implemented. Future RFC domains (memory, DSL,
+  identity/governance, capability discovery, isolation, recovery, inference,
+  deployment/HA, evaluation/workbench, and self-modification) are tracked in
+  the [Roadmap](roadmap.md) and
+  [Future RFC Module Map](future-module-map.md).
 
 ## 1. Quick start
 
@@ -405,8 +409,18 @@ sandbox policy, audit, and output bounds. See
 
 ### 4.3 Sessions, orchestration, and integrations
 
-- `ailh-session` provides event-sourced persistence, projections, search,
-  export, fork, replay, and recovery over memory/file backends.
+- `ailh-session` provides the RFC-0010 Session aggregate, event-sourced
+  persistence, projections, search, export, fork, replay, and recovery over
+  memory/file backends.
+- `ailh-workspace` and `ailh-task` provide the Workspace and Task domain
+  services (`:workspace-service`, `:task-service` with lifecycle, resource
+  references, dependency DAG, completion criteria, and retention), and
+  `ailh-content` provides `:artifact-service` over the content store.
+- `ailh-agent-runtime` provides the RFC-0007 Run Manager (`:run-manager`
+  service), RFC-0009 Agent Definition registry API (`define-agent`,
+  `define-agent-policy`, `get-agent-definition`,
+  `register-agent-definition-version`), and handoff orchestration;
+  `ailh-context` provides immutable Context Snapshots.
 - `ailh-orchestration`, `ailh-workflow`, and `ailh-skills` provide tasks,
   plans/goals, workflows, managed subagents, skills, and collaboration.
 - MCP/LSP, external protocol adapters (ACP/SDK), multimodal attachments, and

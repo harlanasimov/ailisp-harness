@@ -99,7 +99,7 @@ MCP allow/deny filtering and LSP edit approval/workspace guards, and close
 managers on stop/rollback to remove tools, handlers, permissions, and
 instructions.
 
-### 1.4 Agent registry, loop, and lifecycle plugins
+### 1.4 Agent runtime, registry, loop, and lifecycle plugins
 
 `ailh-agent` owns `:core/agent-loop` (`:agent-loop` service): the plugin reuses
 a supplied/context `agent-loop` or creates a `default-agent-loop`, publishes
@@ -111,16 +111,30 @@ and delegates run entry to the unchanged `ailh-agent-protocol` generic
 protocol-only runtimes, and participate in the manager lifecycle without
 changing protocol consumers.
 
-`ailh-agent-lifecycle` owns the agent registry and legacy manager plugins; `ailh-agent-runtime` owns the RFC-0007 Run Manager plugin:
+`ailh-agent-lifecycle` owns the agent registry and legacy manager plugins; `ailh-agent-runtime` owns the RFC-0007/0009 Run Manager and registry API/DSL:
 
 `:core/agent-registry` publishes the shared `:agent-registry` service;
 `:core/agent-manager` requires `:agent-registry`, `:agent-loop`, and
 `:model-gateway`, optionally resolves `:persistence-service`, constructs or
 reuses `agent-manager` with injected registry/loop, and publishes
-`:agent-manager`. Definitions/instances/runs, pause/resume, checkpoint
+`:agent-manager` (legacy compatibility surface retained while consumers migrate
+to `:run-manager`). Definitions/instances/runs, pause/resume, checkpoint
 creation, and recovery use the lifecycle services; the lifecycle build and run
 paths always use the manager's injected `AGENT-LOOP` and fail closed when it
 is missing instead of calling `make-agent`/`run-agent` directly.
+`:core/run-manager` requires `:agent-registry` and `:agent-loop`, optionally
+resolves `:persistence-service`, constructs or reuses a canonical RFC-0007
+`run-manager`, and publishes `:run-manager` with validated `:runtime-id`,
+`:persist-p`, and `:max-concurrent-runs` config. It owns Run lifecycle
+transitions (`created → queued → starting → running ↔ waiting → finalizing` plus
+`completed`/`failed`/`cancelled`/`timed-out`), limits/timeout/cancellation/
+finalization cleanup, Run events/persistence, and `run-manager-health`.
+`ailh-agent-runtime` also provides the RFC-0009 immutable Agent Definition
+registry API (`define-agent`, `define-agent-policy`, `get-agent-definition`,
+`validate-agent-definition`, `register-agent-definition-version`) and handoff
+orchestration over `:run-manager`; `ailh-context` owns immutable Context
+Snapshot models and `ailh-context-bridge` provides the run-level
+`:context-controller` methods.
 `runtime-create-agent` resolves the required `:agent-loop` service and invokes
 `agent-loop-build-runtime`, failing closed when the service is absent.
 Service publication is the only resolution path: the service registry
@@ -133,7 +147,29 @@ context-key operations (`context-get`/`context-has-p`/`context-set`/
 `context-diagnostics-sink` instead; hooks and adapters inject through plugin
 construction/config or services.
 
-### 1.5 Workflow, orchestration, scheduler, and subagent plugins
+### 1.5 Session, workspace, task, and artifact domain plugins
+
+`ailh-session` owns `:core/session`, which publishes the protected
+`:session-persistence` and `:session-backend` services, resolves
+`:session-backend-provider`, and owns the RFC-0010 Session aggregate
+lifecycle/relationships plus projections, replay, fork, and export.
+`ailh-workspace` owns `:core/workspace` (`:workspace-service`): the plugin
+constructs or reuses a workspace service over a replaceable `workspace-store`
+and event sink, publishes `:workspace-service`, and supports Workspace
+identity, ownership/tenant metadata, resource references, retention, access
+policy, and `:workspace/*` events. `ailh-task` owns `:core/task`
+(`:task-service`): the plugin constructs or reuses a task service over a
+replaceable `task-store` and event sink, publishes `:task-service`, and
+supports Task identity, dependency DAG/cycle validation, completion criteria,
+retry, Run/Artifact references, and `:task/*` events. `ailh-content` owns
+`:core/content-store`, which publishes both `:content-store` and
+`:artifact-service` (artifact metadata/version/provenance/retention over the
+content store, emitting `:artifact/*` events) and resolves the
+`:content-store-backend` provider. These domain modules link to each other,
+Session, and Run through opaque stable identifiers and never construct agents,
+Runs, or other domain internals.
+
+### 1.6 Workflow, orchestration, scheduler, and subagent plugins
 
 `ailh-workflow` owns `:core/workflow`: the plugin reuses or creates a
 `workflow-registry`, safely loads configured `workflow.sexp` descriptor
@@ -158,7 +194,7 @@ manager, and orchestration runtime through their service contracts; disabling
 `:core/orchestration` makes orchestration unavailable in a profile-composed
 runtime.
 
-### 1.6 Scoped component construction
+### 1.7 Scoped component construction
 
 Agent creation requires isolated prompt, provider, skill, tool, and model
 gateway instances for each child scope. Each owning capability exposes a

@@ -149,10 +149,11 @@ Built-in core plugins are registered in `ailh-boot`'s core catalog and
 documented in [Core Plugin Template](core-plugin-template.md). They publish
 observability hooks, skills, workflow, orchestration scheduler/subagent
 manager/runtime, context services, model gateway/providers, content/attachment
-stores, session/persistence services, protected security/execution services and
-backend providers, tool registry/executor, built-in tools, MCP/LSP managers,
-and agent registry/loop/manager services. The plugins preserve scoped
-contributions, plugin-tree bundle gating, and plugin lifecycle cleanup.
+stores and `:artifact-service`, session/persistence services, protected
+security/execution services and backend providers, tool registry/executor,
+built-in tools, MCP/LSP managers, agent registry/loop/manager/run-manager
+services, and RFC-0010 workspace/task domain services. The plugins preserve
+scoped contributions, plugin-tree bundle gating, and plugin lifecycle cleanup.
 
 | Core plugin | Built-in bundle | Services | Config spec keys |
 | --- | --- | --- | --- |
@@ -170,7 +171,7 @@ contributions, plugin-tree bundle gating, and plugin lifecycle cleanup.
 | `:core/model-gateway` (`ailh-llm`) | `:core-base`, `:core-model`, `:core-providers` | `:model-gateway`, `:provider-registry` | `:name`, `:max-prompt-tokens`, `:max-total-tokens`, `:default-timeout`, `:request-validation`, `:budget-middleware`, `:telemetry-middleware` |
 | `:core/credential-provider` (`ailh-llm-providers`) | `:core-base`, `:core-providers` | `:credential-provider` | — (environment credential provider by default) |
 | `:provider/deepseek`, `:provider/openai-compatible` (`ailh-llm-providers`) | `:core-providers` | register into `:provider-registry` (required service injection); optional `:credential-provider` service injection | provider id/base URL/endpoint/model/timeouts/credential env/default max tokens/replace-provider and API-specific keys |
-| `:core/content-store` (`ailh-content`) | `:core-base`, `:core-context`, `:core-storage` | `:content-store` | — (resolves `:content-store-backend`) |
+| `:core/content-store` (`ailh-content`) | `:core-base`, `:core-context`, `:core-storage` | `:content-store`, `:artifact-service` (artifact metadata/version/provenance over content store) | — (resolves `:content-store-backend`) |
 | `:provider/content-memory`, `:provider/content-file` (`ailh-content`) | `:core-base`, `:core-context`, `:core-storage` | `:content-store-backend` | `:directory` (file provider only) |
 | `:core/attachment-store` (`ailh-content`) | `:core-base`, `:core-context`, `:core-storage` | `:attachment-store` | — (resolves `:attachment-store-backend`) |
 | `:provider/attachment-memory`, `:provider/attachment-file` (`ailh-content`) | `:core-base`, `:core-context`, `:core-storage` | `:attachment-store-backend` | `:directory` (file provider only) |
@@ -192,11 +193,15 @@ contributions, plugin-tree bundle gating, and plugin lifecycle cleanup.
 | `:core/lsp` (`ailh-integrations`) | `:core-integrations` | `:lsp-manager`; root-scoped LSP tool contributions | `:servers`, `:start-p` |
 | `:core/agent-registry` (`ailh-agent-lifecycle`) | `:core-base` | `:agent-registry` | — |
 | `:core/agent-loop` (`ailh-agent`) | `:core-base` | `:agent-loop`, `agent-loop`/`default-agent-loop` protocol service | `:default-max-turns` |
-| `:core/agent-manager` (`ailh-agent-lifecycle`) | `:core-base` | `:agent-manager`; lifecycle/pause/resume/checkpoint/recovery operations | `:runtime-id`, `:persist-p` (requires `:agent-registry`, `:agent-loop`, `:model-gateway`, `:tool-registry`, `:tool-executor` services) |
+| `:core/agent-manager` (`ailh-agent-lifecycle`) | `:core-base` | `:agent-manager`; lifecycle/pause/resume/checkpoint/recovery operations (legacy compatibility surface) | `:runtime-id`, `:persist-p` (requires `:agent-registry`, `:agent-loop`, `:model-gateway`, `:tool-registry`, `:tool-executor` services) |
+| `:core/run-manager` (`ailh-agent-runtime`) | `:core-base` | `:run-manager` (RFC-0007 Run Manager; requires `:agent-registry` and `:agent-loop`, optional `:persistence-service`) | `:runtime-id`, `:persist-p`, `:max-concurrent-runs` |
+| `:core/workspace` (`ailh-workspace`) | `:core-base` | `:workspace-service` (RFC-0010 Workspace domain) | — |
+| `:core/task` (`ailh-task`) | `:core-base` | `:task-service` (RFC-0010 Task domain) | — |
 
 Built-in core plugins are activated through the bootstrap host core catalog and
 profile bundles. `:core-base` composes the default storage, session,
-persistence, security, execution, context, tool, credential provider, agent,
+persistence, security, execution, context, tool, credential provider, agent
+registry/loop/manager and `:core/run-manager`, `:core/workspace`, `:core/task`,
 and model gateway plugins; `:core-tools`, `:core-execution`, `:core-context`, `:core-storage`,
 `:core-integrations`, `:core-observability`, `:core-skills`,
 `:core-orchestration`, and `:core-providers` provide additive bundles that can
@@ -222,7 +227,9 @@ Profile-composed runtime assembly resolves `:model-gateway`, `:content-store`,
 `:tool-executor`, `:agent-manager`, `:agent-loop`, context
 budget/compaction/spill, MCP/LSP managers, and skill catalog/workflow
 registry/subagent manager/orchestration runtime through these kernel service
-contracts without reverse dependencies. Runtime agent creation resolves
+contracts without reverse dependencies. The composed core tree additionally
+publishes `:run-manager`, `:workspace-service`, `:task-service`, and
+`:artifact-service` for RFC-0007/0009/0010 operations. Runtime agent creation resolves
 `:agent-loop` through the service contract and invokes
 `agent-loop-build-runtime`; a missing service fails closed instead of calling
 `make-agent` directly. The agent lifecycle manager's

@@ -462,6 +462,12 @@ cancellation, timeout, and finalization cleanup, and legacy
 `ailh-agent-lifecycle` remains available for compatibility while consumers
 migrate. Contract details are frozen in [Phase 2 contracts](phase-2-contracts.md).
 
+Implementation note (M37): `ailh-agent-runtime` and `:core/run-manager`
+implement the RFC-0007 Run Manager contract with deterministic lifecycle/
+limits/timeout/cancellation/handoff tests; legacy `:core/agent-manager`
+remains composed for compatibility while services/control/CLI consumers
+migrate.
+
 ## D41 — Keep Session, Workspace, Task, and Artifact as independent L2 domains
 
 RFC-0010 freezes four independent domain modules with stable-ID links and

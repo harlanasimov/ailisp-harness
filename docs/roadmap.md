@@ -112,7 +112,9 @@ Session/Workspace/Task/Artifact ownership including independent
 RFC-0012/0030 execution backend vs isolation provider boundaries; RFC-0015/0028
 persistence vs recovery boundaries; and RFC-0021/0022 workflow/tool/skill
 adaptation. See [Phase 2 contracts](phase-2-contracts.md) and ADRs D40–D45.
-Implementation tasks remain tracked in M37–M48.
+M37 implements RFC-0007/0009/0010 (`ailh-agent-runtime`, `ailh-workspace`,
+`ailh-task`, and `:artifact-service`); remaining Phase 2 implementation tasks
+are tracked in M37–M48.
 
 ## Remaining milestones
 
@@ -177,19 +179,25 @@ Implementation tasks remain tracked in M37–M48.
   `ailh-operations`/existing `ailh-persistence` plugin capabilities.
 - Owner/interface/dependency boundaries: [Future RFC Module Map](future-module-map.md).
 
-### M37 — Agent run lifecycle and domain model convergence (baseline)
+### M37 — Agent run lifecycle and domain model convergence (refactored)
 
 - [x] Agent definitions/instances/runs, manager, scheduler, middleware,
-  pause/resume/checkpoint/recovery.
+  pause/resume/checkpoint/recovery (legacy compatibility surface retained in
+  `ailh-agent-lifecycle` while consumers migrate to Run Manager).
 - [x] Session log/projections/replay/fork/export, content/artifact stores, task
   records.
-- [ ] Align Run lifecycle states/events with RFC-0007
+- [x] Align Run lifecycle states/events with RFC-0007
   (created/queued/starting/running/waiting/finalizing/terminal including
-  timed-out) and independent Run Manager API.
+  timed-out) and independent Run Manager API: `ailh-agent-protocol` Run value
+  objects/conditions/contracts, `ailh-agent-runtime` Run Manager and
+  `:core/run-manager` service plugin, Run lifecycle persistence/events,
+  deterministic limits/timeout/cancellation/handoff tests, and RFC-0009 Agent
+  Definition registry API/DSL/context snapshots.
 - [x] Add first-class `ailh-workspace` and `ailh-task` domain entities,
   ownership/access rules, lifecycles, dependency DAG/completion criteria,
   cross-entity stable references/retention policies, and Session/Artifact
-  lifecycle/provenance/versioning for RFC-0010.
+  lifecycle/provenance/versioning for RFC-0010 (`:core/workspace`,
+  `:core/task`, `:artifact-service` and RFC-0010 domain events).
 - Owner/interface/dependency boundaries: [Future RFC Module Map](future-module-map.md).
 
 ### M38 — Identity, authorization, trust, and governance (baseline)
