@@ -80,7 +80,8 @@
     :pathname "security"
     :serial t
     :components ((:file "security-tests")
-                 (:file "decision-pipeline-tests")))
+                 (:file "decision-pipeline-tests")
+                 (:file "audit-log-tests")))
    (:module "execution"
     :pathname "execution"
     :serial t
@@ -134,7 +135,8 @@
     :pathname "identity"
     :serial t
     :components ((:file "identity-tests")
-                 (:file "identity-security-persistence-tests")))
+                 (:file "identity-security-persistence-tests")
+                 (:file "identity-b3-security-tests")))
    (:module "task"
     :pathname "task"
     :serial t

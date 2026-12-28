@@ -308,6 +308,7 @@ keyword arguments :constraints, :max-depth, :expires-at, :id, :tenant-id,
               (setf (gethash parent-delegation-id
                              (%identity-service-delegation-children service))
                     children))))
+        (%identity-service-bump-revocation-epoch service)
         (%emit-domain-event service :delegation/created
                             (delegation-data delegation))
         delegation))))
@@ -371,6 +372,8 @@ returned idempotently."
           (when (and reference (find-capability manager reference))
             (revoke-capability manager reference
                                :reason (or reason "delegation-revoked"))))))
+    (when (> (length revoked) 0)
+      (%identity-service-bump-revocation-epoch service))
     delegation))
 
 (defmethod revoke-delegations-for-principal (service principal &key reason)
@@ -479,8 +482,11 @@ tenant delegations fail closed."
     (dolist (principal-id principal-ids)
       (let ((principal (find-principal service principal-id)))
         (when principal
-          (setf (principal-status principal) :revoked))))
+          (setf (principal-status principal) :revoked)))
+      (%revoke-principal-capabilities service principal-id
+                                      :reason (or reason "tenant-revoked")))
     (revoke-delegations-for-tenant service id :reason (or reason "tenant-revoked"))
+    (%identity-service-bump-revocation-epoch service)
     (%emit-domain-event service :tenant/revoked
                         (list :tenant-id id :status :revoked :reason reason))
     tenant))

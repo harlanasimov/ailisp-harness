@@ -162,8 +162,8 @@ contracts, not direct package wiring.
 | L1 Shared contracts | `ailh-transport` | `src/foundation/transport/`, `ailh-foundation.asd` | Bounded HTTP/SSE/transport, redaction, and external-I/O primitives |
 | L2 Capability domain | `ailh-llm` | `src/llm/`, `ailh-llm.asd` | Provider-neutral Model Gateway, message IR, streaming, routing, middleware, token/cost accounting; `:core/model-gateway` |
 | L2 Capability domain | `ailh-llm-providers` | `src/llm/providers/`, `ailh-llm-providers.asd` | Credential provider core plugin and concrete DeepSeek/OpenAI-compatible/Anthropic/Gemini provider plugins (`:core/credential-provider`, `:provider/deepseek`, `:provider/openai-compatible`, `:provider/anthropic`, `:provider/gemini`) |
-| L2 Capability domain | `ailh-security` | `src/security/`, `ailh-security.asd` | Security principal/request, policies, capability lifecycle, approval/governance hooks, audit, and redacted persistence codecs; `:core/security-manager` |
-| L2 Capability domain | `ailh-identity` | `src/identity/`, `ailh-identity.asd` | RFC-0023 identity/principal registry, agent/workload identity, credential-reference-only authentication providers, trusted tenant contexts/scopes, delegation chains with capability narrowing/ancestor revocation, trust records/policies, federation/mapping adapters, validated security inputs, identity-security policy callback composition, durable identity/credential/tenant/delegation/trust record store and persistence codecs; `:core/identity` providing `:identity-service`, `:tenant-service`, `:delegation-service`, `:trust-service`, `:federation-service` |
+| L2 Capability domain | `ailh-security` | `src/security/`, `ailh-security.asd` | Security principal/request, policies, capability lifecycle, approval/governance hooks, decision trace data, append-only hash-chained security audit log over persistence protocols, and redacted persistence codecs; `:core/security-manager` |
+| L2 Capability domain | `ailh-identity` | `src/identity/`, `ailh-identity.asd` | RFC-0023 identity/principal registry, agent/workload identity, credential-reference-only authentication providers, trusted tenant contexts/scopes, delegation chains with capability narrowing/ancestor revocation, trust records/policies, federation/mapping adapters, validated security inputs, identity-security policy callback composition, revocation epoch/cache-key/trace helpers, kill-switch capability/delegation cascade, durable identity/credential/tenant/delegation/trust record store and persistence codecs; `:core/identity` providing `:identity-service`, `:tenant-service`, `:delegation-service`, `:trust-service`, `:federation-service` |
 | L2 Capability domain | `ailh-execution-core` | `src/execution/core/`, `ailh-execution-core.asd` | Execution service/backend protocols, request/result models, quotas, and security boundary contracts |
 | L2 Capability domain | `ailh-execution-adapters` | `src/execution/adapters/`, `ailh-execution-adapters.asd` | Advanced execution facade, local/terminal/browser/computer/worktree backend provider plugins, optional browser/computer-use adapter provider plugins; `:core/execution` |
 | L2 Capability domain | `ailh-tools` | `src/tools/`, `ailh-tools.asd` | Tool validation, scope-aware registry, permissions/approval hooks, guarded execution pipeline, sandbox policy, optional interaction provider plugins; `:core/tool-registry`, `:core/tool-executor` |
@@ -177,7 +177,7 @@ contracts, not direct package wiring.
 | L2 Capability domain | `ailh-task` | `src/task/`, `ailh-task.asd` | RFC-0010 Task identity, dependency DAG, lifecycle, completion criteria, Run/Artifact references; `:core/task` |
 | L2 Capability domain | `ailh-content` | `src/content/`, `ailh-content.asd` | Content/artifact identity, lifecycle/version/provenance/retention, stores, spill policy, and attachment contracts; `:artifact-service`, `:core/content-store`, `:core/attachment-store` |
 | L2 Capability domain | `ailh-agent-protocol` | `src/agent/protocol/`, `ailh-agent-protocol.asd` | Stable Run/Agent Loop/Context Controller/Agent Definition protocol contracts, conditions, and delegation interfaces |
-| L2 Capability domain | `ailh-agent-runtime` | `src/agent/`, `ailh-agent-runtime.asd` | Conversation/trace events, hooks/controls, bounded model/tool loop, RFC-0009 immutable Agent Definition registry/DSL, RFC-0007 canonical Run Manager, Run lifecycle/limits events, handoff orchestration; `:core/agent-registry`, `:core/agent-loop`, `:core/run-manager` |
+| L2 Capability domain | `ailh-agent-runtime` | `src/agent/`, `ailh-agent-runtime.asd` | Conversation/trace events, hooks/controls, bounded model/tool loop, RFC-0009 immutable Agent Definition registry/DSL, RFC-0007 canonical Run Manager, Run lifecycle/limits events, handoff orchestration with optional AILH-SECURITY handoff authorization/re-authorization and trace capture; `:core/agent-registry`, `:core/agent-loop`, `:core/run-manager` |
 | L2 Capability domain | `ailh-agent-codec` | `src/agent/codec/`, `ailh-agent-codec.asd` | Agent event/session codec contracts |
 | L2 Capability domain | `ailh-context` | `src/agent/context/`, `ailh-context.asd` | Prompt sections, scope-aware registry, workspace instructions, token budgets, compaction/spill policy, artifact event bridging |
 | L2 Capability domain | `ailh-context-bridge` | `src/agent/context-bridge/`, `ailh-context-bridge.asd` | Session-log/event specializations and context governor controller; `:core/context` |
@@ -525,11 +525,22 @@ manager; authorization remains `authorize-security-request` in `ailh-security`
 and `ailh-security` never depends on `ailh-identity`. Durable identity,
 credential, principal, tenant, delegation, trust, and federation records use
 the `identity-store` / persistence-service wiring and registered codecs over
-AILH-PERSISTENCE protocols; RFC-0024 governance/oversight remains a future
-module attaching through `security-governance-hook`, `security-approval-hook`,
-and audit sinks. Execution adapters never evaluate
-identity or policy; authorization and governance remain separate and only
-narrow or deny; credentials are references only and never enter prompts/logs.
+AILH-PERSISTENCE protocols; authorization cache keys include the identity
+service revocation epoch so revocation/suspension/rotation cannot be bypassed
+by cached decisions, and the identity authorization trace helpers expose
+principal/tenant/delegation/trust/decision data. `ailh-security` provides
+append-only hash-chained `security-audit-log` records over
+AILH-PERSISTENCE state repositories with verification and redacted
+`security-audit-record-trace-data`/`security-decision-result-trace-data`.
+Agent handoff validation/acceptance/start can authorize `:agent-handoff`
+requests through the injected or context-resolved security pipeline, requires
+explicit cross-tenant boundary authorization, re-authorizes before child start,
+and retains the authorization trace on the handoff event payload. RFC-0024
+governance/oversight remains a future module attaching through
+`security-governance-hook`, `security-approval-hook`, and audit sinks.
+Execution adapters never evaluate identity or policy; authorization and
+governance remain separate and only narrow or deny; credentials are references
+only and never enter prompts/logs.
 
 ### Runtime architecture contracts and seams (RFC-0002–RFC-0005, RFC-0007–RFC-0010, RFC-0025–RFC-0030)
 
@@ -1082,7 +1093,10 @@ instruction contributions, health, bounded I/O, and cleanup.
 controls, bounded model/tool loops, the default `:core/agent-loop` plugin,
 RFC-0009 immutable Agent Definition registry/DSL and `:core/agent-registry`
 plugin, RFC-0007 canonical Run model/Run Manager and `:core/run-manager`
-plugin, and handoff transfer orchestration. There is no mutable Agent
+plugin, and handoff transfer orchestration with optional `:agent-handoff`
+security authorization through `ailh-security` (`handoff-validate`,
+`handoff-accept`, and `handoff-start` re-authorize when a security pipeline is
+available, and deny cross-tenant handoffs without explicit authorization). There is no mutable Agent
 Instance/Agent State: every Run owns a Context, Scope, cancellation token, and
 effective limits, and lifecycle events are published through registered event
 contracts. Conversations are always backed by a session log (standalone
@@ -1203,7 +1217,14 @@ direct-constructor compliance allowlist.
 fail closed with `security-manager-missing` when no manager or pipeline service
 is installed or injected. Default manager construction is limited to the
 explicit `default-security-manager` / `install-default-security-manager`
-standalone helpers and test fixtures.
+standalone helpers and test fixtures. Security audit data is redacted at
+record construction and persisted audit facts can be appended to the
+hash-chained `security-audit-log` (`make-security-audit-log`,
+`security-audit-log-append`, `security-audit-log-sink`,
+`security-audit-log-verify`), which exposes no update/delete/clear API;
+`security-audit-record-trace-data` and
+`security-decision-result-trace-data` project normalized trace fields without
+secrets.
 
 `:core/observability` publishes observability hooks and event/span/metric
 integration through `ailh-observability` and `ailh-telemetry`. OTLP exporters,

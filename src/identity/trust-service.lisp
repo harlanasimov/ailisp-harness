@@ -346,6 +346,7 @@ never a permission grant and cannot bypass AUTHORIZE-SECURITY-REQUEST."
     (unless records
       (error 'trust-evaluation-failed
              :reason (format nil "No trust record found for subject ~S." subject)))
+    (%identity-service-bump-revocation-epoch service)
     (%emit-domain-event service :trust/revoked
                         (list :subject-id subject
                               :trust-domain domain

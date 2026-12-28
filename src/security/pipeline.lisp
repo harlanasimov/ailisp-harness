@@ -38,18 +38,69 @@
              ((not (getf approval :resolved-p)) :pending)
              ((getf approval :timed-out-p) :timed-out)
              (t :denied))))
-    (list :correlation-id (security-audit-record-correlation-id record)
-          :timestamp (security-audit-record-timestamp record)
-          :request (copy-tree (security-audit-record-request-data record))
-          :authorization
-          (copy-tree (security-audit-record-authorization-data record))
-          :decision (copy-tree (security-audit-record-decision-data record))
-          :governance-results
-          (copy-tree (security-audit-record-governance-results record))
-          :approval (append approval (list :status status))
-          :constraints (copy-tree (security-audit-record-constraints record))
-          :outcome (security-audit-record-outcome record)
-          :reason (security-audit-record-reason record))))
+    (%security-redact-value
+     (list :correlation-id (security-audit-record-correlation-id record)
+           :timestamp (security-audit-record-timestamp record)
+           :request (copy-tree (security-audit-record-request-data record))
+           :authorization
+           (copy-tree (security-audit-record-authorization-data record))
+           :decision (copy-tree (security-audit-record-decision-data record))
+           :governance-results
+           (copy-tree (security-audit-record-governance-results record))
+           :approval (append approval (list :status status))
+           :constraints (copy-tree (security-audit-record-constraints record))
+           :outcome (security-audit-record-outcome record)
+           :reason (security-audit-record-reason record)))))
+
+(defun security-audit-record-trace-data (record)
+  "Return the security trace plist derived from RECORD.
+
+Includes RFC-0023 audit trace fields from the request/decision/metadata surface
+without exposing secrets; absent optional fields are NIL."
+  (check-type record security-audit-record)
+  (let* ((data (security-audit-record-data record))
+         (request (getf data :request))
+         (principal (getf request :principal))
+         (attributes (and (listp principal) (getf principal :attributes)))
+         (metadata (getf request :metadata))
+         (decision (getf data :decision))
+         (matched (getf decision :matched-rules))
+         (reason (getf decision :reason))
+         (tenant-policy-version (getf metadata :tenant-policy-version)))
+    (list :event-id (format nil "security-audit-~A"
+                            (or (getf data :correlation-id) "unknown"))
+          :timestamp (getf data :timestamp)
+          :tenant-id (or (getf metadata :tenant-id)
+                         (and (listp attributes) (getf attributes :tenant-id)))
+          :actor-principal-id (and (listp principal) (getf principal :id))
+          :subject-principal-id
+          (or (getf metadata :subject-principal-id)
+              (getf metadata :identity-id)
+              (and (listp principal) (getf principal :id)))
+          :resource-id (getf request :resource)
+          :action (getf request :action)
+          :decision (getf decision :decision)
+          :reason-codes (remove-duplicates
+                         (append (if (listp matched) (copy-list matched) nil)
+                                 (when reason (list reason)))
+                         :test #'equal)
+          :policy-versions (or (getf metadata :policy-versions)
+                               (when tenant-policy-version
+                                 (list (list :tenant-policy tenant-policy-version))))
+          :capability-id (getf metadata :capability-id)
+          :delegation-id (getf metadata :delegation-id)
+          :correlation-id (getf data :correlation-id)
+          :causation-id (or (getf metadata :causation-id)
+                            (getf metadata :parent-run-id)
+                            (getf metadata :handoff-id))
+          :trace-id (or (getf metadata :trace-id)
+                        (getf metadata :identity-trace-id)
+                        (getf data :correlation-id))
+          :revocation-epoch (or (getf metadata :revocation-epoch)
+                                (getf metadata :identity-revocation-epoch))
+          :source-runtime-id (or (getf metadata :source-runtime-id)
+                                 (getf metadata :runtime-id))
+          :outcome (getf data :outcome))))
 
 (defclass security-decision-result ()
   ((request :initarg :request
@@ -127,6 +178,23 @@
         :constraints (copy-tree (security-decision-result-constraints result))
         :audit (security-audit-record-data
                 (security-decision-result-audit-record result))))
+
+(defun security-decision-result-trace-data (result)
+  "Return a safe authorization-decision trace plist for RESULT."
+  (check-type result security-decision-result)
+  (let ((audit (security-decision-result-audit-record result)))
+    (list :correlation-id (security-decision-result-correlation-id result)
+          :trace-id (getf (security-audit-record-trace-data audit) :trace-id)
+          :decision (policy-decision-data
+                     (security-decision-result-decision result))
+          :allowed-p (and (security-decision-result-allowed-p result) t)
+          :denied-p (and (security-decision-result-denied-p result) t)
+          :approval-required-p
+          (and (security-decision-result-approval-required-p result) t)
+          :approval-approved-p
+          (and (security-decision-result-approval-approved-p result) t)
+          :constraints (copy-tree (security-decision-result-constraints result))
+          :audit (security-audit-record-trace-data audit))))
 
 (defclass security-decision-pipeline ()
   ((security-manager :initarg :security-manager

@@ -18,6 +18,8 @@
    (store :initarg :store
           :initform nil
           :reader identity-service-store)
+   (revocation-epoch :initform 0
+                     :accessor %identity-service-revocation-epoch-slot)
    (identities :initform (make-hash-table :test #'equal)
                :reader %identity-service-identities)
    (identity-order :initform '()
@@ -124,6 +126,29 @@ identity record persistence through AILH-PERSISTENCE protocols."
     (setf (gethash id table) value)
     (if present-p order (append order (list id)))))
 
+(defun %identity-service-bump-revocation-epoch (service)
+  "Advance SERVICE's revocation epoch after a security-relevant mutation."
+  (with-lock ((%identity-service-lock service))
+    (incf (slot-value service 'revocation-epoch))))
+
+(defun identity-service-revocation-epoch (service)
+  "Return SERVICE's monotonic revocation epoch.
+
+Authorization caches must include this epoch so revocation/suspension/rotation
+invalidates cached decisions fail closed."
+  (check-type service identity-service)
+  (with-lock ((%identity-service-lock service))
+    (slot-value service 'revocation-epoch)))
+
+(defun %revoke-principal-capabilities (service principal-id &key reason)
+  (let ((manager (identity-service-security-manager service)))
+    (when manager
+      (dolist (capability (list-capabilities manager :subject principal-id
+                                                       :active-only t))
+        (revoke-capability manager capability
+                           :reason (or reason "identity-revoked")
+                           :cascade t)))))
+
 (defun %ordered-values (table order predicate)
   (let ((values '()))
     (dolist (id order)
@@ -226,6 +251,7 @@ identity record persistence through AILH-PERSISTENCE protocols."
              :identity-id id
              :reason "Identity is not registered."))
     (setf (identity-status identity) :suspended)
+    (%identity-service-bump-revocation-epoch service)
     (%emit-domain-event service :identity/suspended
                         (list :identity-id id :status :suspended
                               :reason reason))
@@ -272,10 +298,13 @@ the registry check."
                :identity-id id :status :revoked :reason reason)))
       (%emit-domain-event service :identity/revoked
                           (list :identity-id id :status :revoked :reason reason))
-      (dolist (principal-id (remove-duplicates
-                             (cons id (mapcar #'principal-id principals))
-                             :test #'equal))
-        (revoke-delegations-for-principal service principal-id :reason reason))
+      (let ((principal-ids (remove-duplicates
+                            (cons id (mapcar #'principal-id principals))
+                            :test #'equal)))
+        (dolist (principal-id principal-ids)
+          (revoke-delegations-for-principal service principal-id :reason reason)
+          (%revoke-principal-capabilities service principal-id :reason reason)))
+      (%identity-service-bump-revocation-epoch service)
       identity)))
 
 ;;; Agent and workload identities
@@ -515,6 +544,9 @@ principal."
   (check-type service identity-service)
   (let ((principal (%require-principal service id)))
     (setf (principal-status principal) :disabled)
+    (revoke-delegations-for-principal service id :reason reason)
+    (%revoke-principal-capabilities service id :reason reason)
+    (%identity-service-bump-revocation-epoch service)
     (%emit-domain-event service :principal/disabled
                         (list :principal-id id :status :disabled
                               :reason reason))
@@ -779,6 +811,7 @@ record referencing the new provider secret. The old record becomes :rotated."
       (setf (credential-status credential) :rotated
             (credential-rotated-at credential) now)
       (register-credential service new-credential)
+      (%identity-service-bump-revocation-epoch service)
       (%emit-domain-event service :identity/credential-rotated
                           (list :identity-id (identity-id identity)
                                 :credential-id effective-id
@@ -796,6 +829,7 @@ record referencing the new provider secret. The old record becomes :rotated."
           (credential-revocation-reason credential) reason)
     (when provider
       (provider-revoke-credential provider credential reason))
+    (%identity-service-bump-revocation-epoch service)
     (%emit-domain-event service :identity/credential-revoked
                         (list :identity-id (credential-identity-id credential)
                               :credential-id (credential-id credential)
@@ -857,6 +891,7 @@ record referencing the new provider secret. The old record becomes :rotated."
   (check-type service identity-service)
   (let ((tenant (%require-tenant service id)))
     (setf (tenant-status tenant) :suspended)
+    (%identity-service-bump-revocation-epoch service)
     (%emit-domain-event service :tenant/suspended
                         (list :tenant-id id :status :suspended
                               :reason reason))

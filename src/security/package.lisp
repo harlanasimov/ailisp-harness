@@ -38,7 +38,18 @@
   (:import-from #:ailh-persistence
                 #:current-persistence-codec-registry
                 #:register-persistence-event-codec
-                #:register-persistence-snapshot-codec)
+                #:register-persistence-snapshot-codec
+                #:persistence-digest
+                #:make-memory-state-repository
+                #:state-repository
+                #:repository-save
+                #:repository-list
+                #:repository-exists-p
+                #:make-persistent-record
+                #:persistent-record-payload
+                #:persistent-record-kind
+                #:persistence-service
+                #:persistence-service-state-repository)
   (:import-from #:ailh-definition-registry
                 #:+definition-default-version+
                 #:definition-descriptor-of
@@ -198,6 +209,8 @@ decision and constraints, never policy or identity logic.")
    #:security-audit-record-correlation-id
    #:security-audit-record-outcome
    #:security-audit-record-data
+   #:security-audit-record-trace-data
+   #:security-decision-result-trace-data
    #:security-decision-result
    #:security-decision-result-request
    #:security-decision-result-initial-decision
@@ -258,6 +271,18 @@ decision and constraints, never policy or identity logic.")
    #:security-audit-service-count
    #:security-audit-service-clear
    #:security-audit-service-report
+   ;; Append-only security audit log over persistence protocols
+   #:+security-audit-log-genesis-hash+
+   #:security-audit-log
+   #:make-security-audit-log
+   #:security-audit-log-repository
+   #:security-audit-log-append
+   #:security-audit-log-entries
+   #:security-audit-log-records
+   #:security-audit-log-length
+   #:security-audit-log-head-hash
+   #:security-audit-log-verify
+   #:security-audit-log-sink
    #:security-core-plugin
    #:make-security-core-plugin
    ;; Persistence codecs

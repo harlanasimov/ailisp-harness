@@ -67,12 +67,14 @@ and optional TENANT-ID binding before constructing the security principal."
       (%identity-validated-principal service principal-or-id tenant-id now)
     (%security-principal-for-context principal context)))
 
-(defun %identity-derived-request-metadata (principal context delegation-id
-                                                             capability-id)
+(defun %identity-derived-request-metadata (service principal context delegation-id
+                                                                  capability-id)
   (let ((identity (principal-identity principal)))
     (%merge-plists
      (list :identity-principal-id (principal-id principal)
            :identity-id (and identity (identity-id identity))
+           :identity-trace-id (%new-id "identity-trace")
+           :revocation-epoch (identity-service-revocation-epoch service)
            :tenant-id (and context (tenant-context-tenant-id context))
            :tenant-epoch (and context (tenant-context-tenant-epoch context))
            :isolation-mode (and context (tenant-context-isolation-mode context))
@@ -120,7 +122,7 @@ AUTHORIZE-SECURITY-REQUEST remains the sole authorization entry point."
        :metadata (%merge-plists
                   (%redact-plist metadata)
                   (%identity-derived-request-metadata
-                   principal tenant-context delegation-id
+                   service principal tenant-context delegation-id
                    effective-capability-id))))))
 
 (defun %identity-capability-token-id (value)
@@ -507,6 +509,8 @@ policy callbacks with checked inputs; it never makes an authorization decision."
             :tenant-context (and tenant-context
                                  (tenant-context-data tenant-context))
             :tenant-id tenant-id
+            :trace-id (getf metadata :identity-trace-id)
+            :revocation-epoch (identity-service-revocation-epoch service)
             :tenant-epoch (and tenant-context
                                (tenant-context-tenant-epoch tenant-context))
             :isolation-mode (and tenant-context
@@ -520,3 +524,65 @@ policy callbacks with checked inputs; it never makes an authorization decision."
             :delegation-chain (and chain (delegation-chain-data chain))
             :trust-evaluation
             (and trust-result (trust-evaluation-result-data trust-result))))))
+
+
+(defun identity-authorization-cache-key (service request &key delegation-id
+                                                       capability-id)
+  "Return a cache key plist for SERVICE authorization of REQUEST.
+
+The key includes SERVICE's current revocation epoch and tenant/policy/capability
+identity so a cached decision built before revocation, credential rotation,
+tenant suspension, or policy-version change cannot authorize a later request.
+Callers must recompute the key for every authorization attempt."
+  (check-type service identity-service)
+  (unless (typep request 'security-request)
+    (error 'identity-invalid
+           :reason "Authorization cache key requires a SECURITY-REQUEST."))
+  (let* ((principal (security-request-principal request))
+         (metadata (security-request-metadata request))
+         (effective-delegation (or delegation-id (getf metadata :delegation-id)))
+         (effective-capability
+           (%identity-capability-token-id
+            (or capability-id (getf metadata :capability-id)))))
+    (list :service (identity-service-name service)
+          :principal-id (and principal (security-principal-id principal))
+          :tenant-id (getf metadata :tenant-id)
+          :tenant-epoch (getf metadata :tenant-epoch)
+          :tenant-policy-version (getf metadata :tenant-policy-version)
+          :revocation-epoch (identity-service-revocation-epoch service)
+          :action (security-request-action request)
+          :resource (security-request-resource request)
+          :delegation-id effective-delegation
+          :capability-id effective-capability)))
+
+(defun identity-authorization-trace-data (service request
+                                                    &key decision-result)
+  "Return a safe authorization-decision trace plist for REQUEST.
+
+Trace data includes identity/tenant/delegation/trust validation stages,
+revocation epoch, and the AILH-SECURITY decision trace when DECISION-RESULT is
+supplied."
+  (check-type service identity-service)
+  (unless (typep request 'security-request)
+    (error 'identity-invalid
+           :reason "Authorization trace requires a SECURITY-REQUEST."))
+  (let* ((input (validated-security-policy-input service request))
+         (metadata (security-request-metadata request))
+         (security-trace
+           (when (typep decision-result 'security-decision-result)
+             (security-decision-result-trace-data decision-result))))
+    (list :trace-id (or (and security-trace (getf security-trace :trace-id))
+                        (getf input :trace-id)
+                        (getf metadata :identity-trace-id))
+          :identity-trace-id (getf metadata :identity-trace-id)
+          :revocation-epoch (getf input :revocation-epoch)
+          :principal-id (getf input :principal-id)
+          :tenant-id (getf input :tenant-id)
+          :tenant-epoch (getf input :tenant-epoch)
+          :delegation-id (getf input :delegation-id)
+          :delegation-chain (getf input :delegation-chain)
+          :trust-evaluation (getf input :trust-evaluation)
+          :stages '(:identity-resolution :tenant-validation
+                    :delegation-validation :trust-evaluation
+                    :authorization)
+          :security security-trace)))

@@ -2,7 +2,7 @@
   :description "AILisp Harness RFC-0007/0009 Agent Runtime: bounded agent loop, Agent Definition registry/DSL, Run Manager, handoff orchestration, and core agent plugins."
   :version (:read-file-line "VERSION")
   :license "AGPL-3.0-only"
-  :depends-on ("ailh-agent-protocol" "ailh-foundation" "ailh-kernel" "ailh-llm" "ailh-persistence" "ailh-platform" "ailh-tools")
+  :depends-on ("ailh-agent-protocol" "ailh-foundation" "ailh-kernel" "ailh-llm" "ailh-persistence" "ailh-platform" "ailh-tools" "ailh-security")
   :in-order-to ((test-op (test-op "ailh-tests")))
   :pathname "src/agent"
   :serial t

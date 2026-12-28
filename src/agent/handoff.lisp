@@ -68,11 +68,182 @@
          (policy (and (listp snapshot) (getf snapshot :handoff-policy))))
     (or (and (listp policy) (getf policy key)) default)))
 
-(defun handoff-validate (manager transfer &key context)
-  "Validate TRANSFER policy, target, depth, cycle, budget, and capability bounds.
+
+;;; Handoff security authorization through AILH-SECURITY
+
+(defun %handoff-merged-metadata (manager transfer)
+  (append (copy-list (handoff-transfer-metadata transfer))
+          (let ((parent-run (%handoff-parent-run manager transfer)))
+            (copy-list (and parent-run (run-metadata parent-run))))))
+
+(defun %handoff-metadata-value (manager transfer key)
+  (let* ((transfer-metadata (handoff-transfer-metadata transfer))
+         (parent-run (%handoff-parent-run manager transfer))
+         (parent-metadata (and parent-run (run-metadata parent-run))))
+    (case key
+      (:tenant-id
+       (or (getf parent-metadata :tenant-id)
+           (getf parent-metadata :identity-tenant-id)
+           (getf transfer-metadata :tenant-id)
+           (getf transfer-metadata :parent-tenant-id)))
+      (:resource-tenant-id
+       (or (getf transfer-metadata :resource-tenant-id)
+           (getf transfer-metadata :target-tenant-id)
+           (getf parent-metadata :resource-tenant-id)
+           (getf parent-metadata :target-tenant-id)))
+      (otherwise
+       (or (getf transfer-metadata key)
+           (getf parent-metadata key))))))
+
+(defun %handoff-security-pipeline (manager context security-pipeline
+                                   security-manager)
+  (cond
+    (security-pipeline
+     (unless (typep security-pipeline 'security-decision-pipeline)
+       (error 'handoff-error
+              :reason "Handoff security-pipeline must be a SECURITY-DECISION-PIPELINE."))
+     security-pipeline)
+    (security-manager
+     (unless (typep security-manager 'security-manager)
+       (error 'handoff-error
+              :reason "Handoff security-manager must be a SECURITY-MANAGER."))
+     (security-decision-pipeline-for-context context
+                                             :security-manager security-manager))
+    (t
+     (let ((effective-context (or context (run-manager-context manager))))
+       (when effective-context
+         (handler-case
+             (security-decision-pipeline-for-context effective-context)
+           (security-manager-missing () nil)))))))
+
+(defun %handoff-security-principal (manager transfer principal tenant-id)
+  (cond
+    ((typep principal 'security-principal) principal)
+    ((and (stringp principal) (plusp (length principal)))
+     (make-security-principal
+      :id principal :kind :agent
+      :attributes (append (when tenant-id (list :tenant-id tenant-id))
+                          (list :handoff-id (handoff-transfer-id transfer)))))
+    (principal
+     (error 'handoff-error
+            :reason "Handoff principal must be a SECURITY-PRINCIPAL or principal id string."))
+    (t
+     (let* ((parent-run (%handoff-parent-run manager transfer))
+            (parent-agent (and parent-run (run-agent-id parent-run))))
+       (make-security-principal
+        :id (if parent-agent
+                (string-downcase (princ-to-string parent-agent))
+                "agent-handoff")
+        :kind :agent
+        :attributes
+        (append (when tenant-id (list :tenant-id tenant-id))
+                (when parent-run
+                  (list :parent-run-id (run-id parent-run)
+                        :definition-id (run-definition-id parent-run)))
+                (list :handoff-id (handoff-transfer-id transfer)
+                      :target-definition-id
+                      (handoff-transfer-definition-id transfer))))))))
+
+(defun %handoff-security-request (manager transfer context security-principal
+                                 parent-tenant target-tenant)
+  (let* ((metadata (%handoff-merged-metadata manager transfer))
+         (handoff-id (handoff-transfer-id transfer))
+         (parent-run-id (handoff-transfer-parent-run-id transfer))
+         (allowed-capabilities (handoff-transfer-allowed-capabilities transfer))
+         (trust-boundary (handoff-transfer-trust-boundary transfer))
+         (correlation-id (or parent-run-id handoff-id))
+         (request-metadata
+           (append
+            (list :handoff-id handoff-id
+                  :parent-run-id parent-run-id
+                  :handoff-type (handoff-transfer-type transfer)
+                  :definition-id (handoff-transfer-definition-id transfer)
+                  :target-definition-id
+                  (handoff-transfer-definition-id transfer)
+                  :allowed-capabilities (copy-list allowed-capabilities)
+                  :trust-boundary trust-boundary
+                  :tenant-id parent-tenant
+                  :resource-tenant-id target-tenant
+                  :source-runtime-id (run-manager-runtime-id manager)
+                  :correlation-id correlation-id
+                  :causation-id (or (getf metadata :causation-id)
+                                    handoff-id))
+            (list :policy-versions (getf metadata :policy-versions))
+            (when (getf metadata :tenant-policy-version)
+              (list :tenant-policy-version
+                    (getf metadata :tenant-policy-version)))
+            (when (getf metadata :tenant-epoch)
+              (list :tenant-epoch (getf metadata :tenant-epoch)))
+            (when (getf metadata :trace-id)
+              (list :trace-id (getf metadata :trace-id)))
+            (when (getf metadata :causation-id)
+              (list :causation-id (getf metadata :causation-id))))))
+    (make-security-request
+     :principal security-principal
+     :action :agent-handoff
+     :resource (handoff-transfer-definition-id transfer)
+     :context context
+     :risk-level (or (getf metadata :risk-level) :medium)
+     :metadata request-metadata)))
+
+(defun %handoff-authorize (manager transfer phase context
+                           security-pipeline security-manager principal)
+  (let ((pipeline (%handoff-security-pipeline
+                   manager context security-pipeline security-manager)))
+    (unless pipeline
+      (return-from %handoff-authorize (values nil nil)))
+    (let* ((metadata (%handoff-merged-metadata manager transfer))
+           (parent-tenant (%handoff-metadata-value manager transfer :tenant-id))
+           (allow-cross-tenant-p
+             (or (getf metadata :allow-cross-tenant-p)
+                 (%handoff-policy-value manager transfer :allow-cross-tenant nil)))
+           (security-principal
+             (%handoff-security-principal manager transfer principal
+                                          parent-tenant))
+           (effective-parent-tenant
+             (or parent-tenant
+                 (getf (security-principal-attributes security-principal)
+                       :tenant-id)))
+           (target-tenant
+             (or (%handoff-metadata-value manager transfer :resource-tenant-id)
+                 effective-parent-tenant)))
+      (when (and effective-parent-tenant target-tenant
+                 (not (equal effective-parent-tenant target-tenant))
+                 (not allow-cross-tenant-p))
+        (error 'handoff-acceptance-denied
+               :handoff-id (handoff-transfer-id transfer)
+               :parent-run-id (handoff-transfer-parent-run-id transfer)
+               :reason "Cross-tenant handoff requires explicit tenant boundary authorization."))
+      (let ((request (%handoff-security-request
+                      manager transfer context security-principal
+                      effective-parent-tenant target-tenant)))
+        (handler-case
+            (let* ((result (authorize-security-request pipeline request))
+                   (trace (security-decision-result-trace-data result)))
+              (unless (security-decision-result-allowed-p result)
+                (error 'handoff-acceptance-denied
+                       :handoff-id (handoff-transfer-id transfer)
+                       :parent-run-id (handoff-transfer-parent-run-id transfer)
+                       :reason (format nil "Handoff authorization denied during ~A: ~A"
+                                       phase
+                                       (or (getf (getf trace :decision) :reason)
+                                           "policy denial"))))
+              (values trace request))
+          (security-error (condition)
+            (error 'handoff-acceptance-denied
+                   :handoff-id (handoff-transfer-id transfer)
+                   :parent-run-id (handoff-transfer-parent-run-id transfer)
+                   :reason (format nil "Handoff authorization failed during ~A: ~A"
+                                   phase condition))))))))
+
+(defun handoff-validate (manager transfer &key context security-pipeline
+                                                   security-manager principal)
+  "Validate TRANSFER policy, target, depth, cycle, budget, capability, and
+security authorization bounds.
 
 Transitions TRANSFER from :CREATED to :VALIDATED and emits
-:AGENT/HANDOFF-REQUESTED. Signals typed handoff conditions on rejection."
+:AGENT/HANDOFF-REQUESTED. Returns TRANSFER and an optional authorization trace
+as a second value. Signals typed handoff conditions on rejection."
   (check-type manager run-manager)
   (unless (typep transfer 'ailh-agent-protocol:handoff-transfer)
     (error 'invalid-handoff
@@ -156,26 +327,36 @@ Transitions TRANSFER from :CREATED to :VALIDATED and emits
              :handoff-id (handoff-transfer-id transfer)
              :parent-run-id (handoff-transfer-parent-run-id transfer)
              :reason "Target agent definition is not registered."))
-    (transition-handoff-state transfer :validated :reason "validated")
-    (%handoff-emit manager transfer :agent/handoff-requested
-                   (list :state (handoff-transfer-state transfer)
-                         :depth depth)
-                   context)
-    transfer))
+    (multiple-value-bind (authorization-trace security-request)
+        (%handoff-authorize manager transfer :validate context
+                            security-pipeline security-manager principal)
+      (declare (ignore security-request))
+      (transition-handoff-state transfer :validated :reason "validated")
+      (%handoff-emit manager transfer :agent/handoff-requested
+                    (append (list :state (handoff-transfer-state transfer)
+                                  :depth depth)
+                            (when authorization-trace
+                              (list :security-trace authorization-trace)))
+                    context)
+      (values transfer authorization-trace))))
 
-(defun handoff-accept (manager transfer &key context)
+(defun handoff-accept (manager transfer &key context security-pipeline
+                                               security-manager principal)
   "Accept TRANSFER, create its child Run through MANAGER, and return TRANSFER.
 
-Child Runs receive independent Context/Scope/capability/budget/deadline
-boundaries and retain parent/task/correlation identities."
+Re-authorizes handoff security at acceptance so revocation between validation
+and acceptance fails closed. Returns TRANSFER and the authorization trace as a
+second value."
   (check-type manager run-manager)
-  (when (eq (handoff-transfer-state transfer) :created)
-    (handoff-validate manager transfer :context context))
   (unless (eq (handoff-transfer-state transfer) :validated)
     (error 'invalid-handoff
            :handoff-id (handoff-transfer-id transfer)
            :reason "Only a :VALIDATED handoff transfer can be accepted."))
-  (let* ((parent-run (%handoff-parent-run manager transfer))
+  (multiple-value-bind (authorization-trace security-request)
+      (%handoff-authorize manager transfer :accept context
+                          security-pipeline security-manager principal)
+    (declare (ignore security-request))
+    (let* ((parent-run (%handoff-parent-run manager transfer))
          (request (list :agent-id (handoff-transfer-definition-id transfer)
                         :version (handoff-transfer-definition-version transfer)
                         :parent-run-id (handoff-transfer-parent-run-id transfer)
@@ -192,23 +373,36 @@ boundaries and retain parent/task/correlation identities."
                         :messages (handoff-transfer-messages transfer)
                         :task-description (handoff-transfer-task-description transfer)))
          (child (run-manager-create-run manager request context)))
-    (setf (handoff-transfer-child-run-id transfer) (run-id child))
-    (transition-handoff-state transfer :accepted :reason "accepted")
-    (%handoff-emit manager transfer :agent/handoff-accepted
-                   (list :state (handoff-transfer-state transfer)
-                         :child-run-id (run-id child))
-                   context)
-    transfer))
+      (setf (handoff-transfer-child-run-id transfer) (run-id child))
+      (transition-handoff-state transfer :accepted :reason "accepted")
+      (%handoff-emit manager transfer :agent/handoff-accepted
+                    (append (list :state (handoff-transfer-state transfer)
+                                  :child-run-id (run-id child))
+                            (when authorization-trace
+                              (list :security-trace authorization-trace)))
+                    context)
+      (values transfer authorization-trace))))
 
-(defun handoff-start (manager transfer &key context)
-  "Start the child Run for an accepted TRANSFER and update handoff state."
+(defun handoff-start (manager transfer &key context security-pipeline
+                                               security-manager principal)
+  "Start the child Run for an accepted TRANSFER and update handoff state.
+
+Re-authorizes handoff security before starting the child so revocation after
+acceptance cannot start a new child run."
   (check-type manager run-manager)
   (when (eq (handoff-transfer-state transfer) :validated)
-    (setf transfer (handoff-accept manager transfer :context context)))
+    (setf transfer (handoff-accept manager transfer :context context
+                                   :security-pipeline security-pipeline
+                                   :security-manager security-manager
+                                   :principal principal)))
   (unless (eq (handoff-transfer-state transfer) :accepted)
     (error 'invalid-handoff
            :handoff-id (handoff-transfer-id transfer)
            :reason "Only an :ACCEPTED handoff transfer can be started."))
+  (multiple-value-bind (authorization-trace security-request)
+      (%handoff-authorize manager transfer :start context
+                          security-pipeline security-manager principal)
+    (declare (ignore security-request))
   (let* ((child-id (handoff-transfer-child-run-id transfer))
          (parent-run (%handoff-parent-run manager transfer)))
     (transition-handoff-state transfer :running :reason "running")
@@ -277,7 +471,7 @@ boundaries and retain parent/task/correlation identities."
                        (list :state :failed :child-run-id child-id
                              :reason (princ-to-string condition))
                        context)
-        transfer))))
+        (values transfer authorization-trace))))))
 
 (defun handoff-fail (manager transfer reason &key context)
   (check-type manager run-manager)

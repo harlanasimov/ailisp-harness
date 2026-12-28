@@ -120,6 +120,25 @@
                 #:provider-rate-limit-error #:provider-rate-limit-error-retry-after
                 #:make-message #:redact-sensitive-data #:model-lifecycle-event-types
                 #:model-event-payload)
+  (:import-from #:ailh-security
+                #:security-principal
+                #:make-security-principal
+                #:security-principal-attributes
+                #:security-request
+                #:make-security-request
+                #:security-request-principal
+                #:security-request-action
+                #:security-request-resource
+                #:security-request-metadata
+                #:security-decision-pipeline
+                #:security-decision-pipeline-for-context
+                #:security-decision-result
+                #:security-decision-result-allowed-p
+                #:security-decision-result-trace-data
+                #:authorize-security-request
+                #:security-manager
+                #:security-manager-missing
+                #:security-error)
   (:import-from #:ailh-persistence
                 #:persistence-now #:persistence-digest #:make-memory-checkpoint-store
                 #:make-memory-definition-snapshot-store #:make-memory-state-repository

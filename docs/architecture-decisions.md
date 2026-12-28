@@ -876,3 +876,39 @@ Compatibility/migration: existing in-memory service creation remains valid
 (store is optional), existing identity codecs remain additive with `:replace t`,
 and security policies remain opt-in composition rather than a default policy
 attached to every manager.
+
+
+## D58 — Append-only security audit log, authorization trace data, revocation epochs, and handoff re-authorization
+
+Security audit facts are redacted once at audit-record construction and can be
+appended to `security-audit-log`, a hash-chained append-only log over
+AILH-PERSISTENCE `state-repository` protocols. Entries receive monotonic
+zero-padded sequence ids, the previous entry hash, and a digest over the
+sequence/previous-hash/redacted-record content; `security-audit-log-verify`
+checks sequence continuity and hash links. The log exposes no update, delete,
+or clear API, and every read returns a detached copy. `ailh-security` remains
+storage-provider-neutral and never imports a database driver.
+`security-audit-record-trace-data` and
+`security-decision-result-trace-data` expose normalized RFC-0023 trace fields
+without secret material.
+
+`ailh-identity` advances a per-service revocation epoch on revocation,
+suspension, credential rotation/revocation, delegation creation/revocation,
+trust revocation, and tenant revocation. Authorization cache keys include that
+epoch together with principal/tenant/policy/delegation/capability identity, so
+a cached decision cannot bypass revocation; requests also carry
+`identity-trace-id` and revocation-epoch metadata. Identity/principal/tenant
+kill switches cascade to directly held security capabilities as well as
+delegations and narrowed capabilities.
+
+`ailh-agent-runtime` composes handoff authorization through the existing
+`ailh-security` pipeline (`authorize-security-request`, action
+`:agent-handoff`) when a security pipeline is explicitly supplied or resolvable
+from context; existing standalone handoff behavior without a security
+configuration remains compatible. `handoff-validate`, `handoff-accept`, and
+`handoff-start` re-authorize so revocation between stages fails closed;
+cross-tenant handoff requires explicit tenant boundary authorization. The
+resulting authorization trace is attached to handoff event payloads and the
+handoff APIs return the trace as a second value without changing existing
+single-value callers. `ailh-security` still never depends on `ailh-identity`,
+and no second authorization path is added.

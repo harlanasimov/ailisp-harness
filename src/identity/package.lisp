@@ -91,7 +91,10 @@
                 #:register-capability
                 #:delegate-capability
                 #:revoke-capability
+                #:list-capabilities
                 #:find-capability
+                #:security-decision-result-trace-data
+                #:security-audit-record-trace-data
                 #:security-manager
                 #:security-decision-pipeline
                 #:authorize-security-request
@@ -465,6 +468,9 @@ narrowed capability inputs through the security public protocol.")
    #:identity-service
    #:make-identity-service
    #:identity-service-name
+   #:identity-service-revocation-epoch
+   #:identity-authorization-cache-key
+   #:identity-authorization-trace-data
    #:identity-service-security-manager
    #:identity-service-security-pipeline
    #:identity-service-event-sink

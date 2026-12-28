@@ -835,6 +835,19 @@
                 #:security-decision-result-constraints
                 #:security-decision-result-constraint
                 #:security-decision-result-allowed-p
+                #:security-audit-record-trace-data
+                #:security-decision-result-trace-data
+                #:+security-audit-log-genesis-hash+
+                #:security-audit-log
+                #:make-security-audit-log
+                #:security-audit-log-repository
+                #:security-audit-log-append
+                #:security-audit-log-entries
+                #:security-audit-log-records
+                #:security-audit-log-length
+                #:security-audit-log-head-hash
+                #:security-audit-log-verify
+                #:security-audit-log-sink
                 #:security-decision-result-denied-p
                 #:security-decision-result-data
                 #:security-audit-record #:security-audit-record-correlation-id

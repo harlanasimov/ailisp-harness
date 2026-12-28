@@ -169,7 +169,11 @@ functions for tests and replacement registries):
 
 Security event and audit snapshot codecs normalize embedded security objects to
 safe plists and redact sensitive keys such as tokens, API keys, passwords, and
-authorization credentials before persistence. Identity codecs preserve safe
+authorization credentials before persistence. Append-only security audit entries
+can also be stored through `security-audit-log` over persistence state
+repositories (memory/file/SQL providers) as hash-chained `:security-audit-record`
+entries with sequence continuity verification and no update/delete/clear API.
+Identity codecs preserve safe
 credential provider references (never secret material) in credential snapshot
 records while redacting credential locators from event payloads and diagnostic
 data; `ailh-identity` exposes `identity-store` record operations and
@@ -186,7 +190,8 @@ snapshot codec registration, snapshot round-trips, security redaction, and
 fail-closed malformed input handling. Identity record codecs, credential
 reference persistence, memory/file state repositories, optimistic concurrency,
 and service restore are covered by
-`t/identity/identity-security-persistence-tests.lisp`.
+`t/identity/identity-security-persistence-tests.lisp`; append-only audit log
+reopen/tamper detection is covered by `t/security/audit-log-tests.lisp`.
 
 ## Durable outbox dispatcher
 

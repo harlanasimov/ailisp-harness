@@ -408,8 +408,10 @@ Existing shared contracts are the attachment points for future modules:
   tenant contexts/scopes, delegation chains/narrowing/ancestor revocation,
   trust evidence/policy, and federation/mapping adapters with `:core/identity`
   services, validated security inputs/policy callbacks composed into the
-  AILH-SECURITY policy manager, and durable identity/credential/tenant/trust/
-  delegation record stores and persistence codecs; future owners are
+  AILH-SECURITY policy manager, revocation-epoch/cache-key and kill-switch
+  cascades, handoff security authorization, trace data, append-only security
+  audit logs, and durable identity/credential/tenant/trust/delegation record
+  stores and persistence codecs; future owners are
   `ailh-governance`,
   `ailh-capability`, `ailh-memory`, `ailh-inference`,
   `ailh-isolation`, `ailh-dsl`, `ailh-image`, `ailh-change`, `ailh-operations`,
@@ -617,9 +619,13 @@ Determine the owning layer before editing:
   policy inputs and registers its authorization engine as an `ailh-security`
   `security-policy` callback; its durable record store and codecs depend only
   on `ailh-persistence` protocols. `ailh-security` never imports
-  `ailh-identity`. Identity regression coverage lives in
-  `t/identity/identity-tests.lisp` and
-  `t/identity/identity-security-persistence-tests.lisp`.
+  `ailh-identity`. Agent handoff authorization re-authorizes through the
+  injected/context-resolved security pipeline and fails closed on cross-tenant
+  handoff without explicit authorization. Security audit trace and append-only
+  log regression coverage includes `t/security/audit-log-tests.lisp`; identity
+  regression coverage lives in `t/identity/identity-tests.lisp`,
+  `t/identity/identity-security-persistence-tests.lisp`, and
+  `t/identity/identity-b3-security-tests.lisp`.
 - Agent/context/session behavior: `ailh-agent-protocol`,
   `ailh-agent-runtime`, `ailh-context`,
   `ailh-context-bridge`, `ailh-session`, `ailh-workspace`, `ailh-task`,
