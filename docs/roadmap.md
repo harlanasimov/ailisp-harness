@@ -72,7 +72,7 @@ definition are recorded in [Architecture decisions](architecture-decisions.md).
 | RFC-0004 | Service registry and event system | Refactored | R3 implements closed service lifecycle states (Registered/Initialized/Available/Unavailable/Failed/Unregistered, only Available resolvable), full service definition fields, required/optional dependency constraints and cycle detection, controlled replacement with compatibility/consumer-impact checks and fail-safe behavior, governance authorizers, immutable runtime-event metadata, event contract validation, subscription filters/priorities/cleanup, synchronous and asynchronous dispatch, handler failure isolation/reporting, and explicit in-memory delivery semantics |
 | RFC-0005 | Plugin composition, profiles, bundles | Refactored | R4 implements Bundle/Profile/Composition/Plan/Lock Manifest models, recursive versioned bundle resolution, fixed five-tier configuration precedence (Plugin Defaults → Bundle → Profile → Environment → Explicit Runtime Overrides), deterministic dependency/conflict resolution, governed activation with approval hooks, lifecycle activation/deactivation, diff-based profile switching with active-execution protection and rollback, and safe lock-manifest round-trip generation; R5 converges canonical profile-file loading, runtime config assembly, and host composition into `ailh-services`/`ailh-boot`; accepted by `:ailh-composition`, `:ailh-management-m24`, and host composition tests |
 | RFC-0006 | Model Gateway and provider protocol | Partial | K11 bridges model request contexts to Kernel Context/Scope/cancellation and runs gateway requests in managed Fibers (`t/llm/llm-retry-tests.lisp`); baseline `ailh-llm`/`ailh-llm-providers` implements message IR, block streaming, DeepSeek/OpenAI-compatible providers, credentials, routing/middleware, retries/fallback, capability catalogs, token/cost, and multimodal blocks; `:model/complete`/`:model/stream-open` Effect handlers, model event/usage persistence wiring, and the full RFC-0006 contract refactor remain pending (M37A) |
-| RFC-0007 | Agent run lifecycle | Refactored | `ailh-agent-protocol` defines canonical Run states/transitions, Run limits/counters/results, Agent Loop contract, Run Manager contract, and Run conditions; `ailh-agent-runtime` implements the RFC-0007 Run Manager, lifecycle/limits/timeout/cancellation/finalization cleanup, Run events/persistence, and `:core/run-manager` service plugin; legacy agent definitions/instances/runs remain in `ailh-agent-lifecycle` and are removed directly in M37A per the pre-1.0 policy |
+| RFC-0007 | Agent run lifecycle | Refactored | `ailh-agent-protocol` defines canonical Run states/transitions, Run limits/counters/results, Agent Loop contract, Run Manager contract, and Run conditions; `ailh-agent-runtime` implements the RFC-0007 Run Manager, lifecycle/limits/timeout/cancellation/finalization cleanup, Run events/persistence, and `:core/run-manager` service plugin; the merged `ailh-agent-runtime` owns the default Agent Loop and `:core/agent-registry`/`:core/agent-loop`/`:core/run-manager` plugins; legacy `ailh-agent`/`ailh-agent-lifecycle` systems and `:agent-manager` were removed in M37A |
 | RFC-0008 | Plugin packaging and Plugin Manager | Refactored | R2 manifest v2 (Kernel compatibility, dependencies, lifecycle entry points, provided/consumed services, published/subscribed events, configuration, capabilities, permissions, metadata), `define-plugin` declarative DSL, Plugin Manager Discover/Register/Resolve/Initialize/Activate/Deactivate/Stop/Unload/Restart/Replace/Recover, lifecycle health/migrate entry points, health-changed/replaced lifecycle events, deterministic dependency ordering/cycle detection, shutdown timeouts, failure isolation, controlled recovery, transactional replace/upgrade, and plugin store/management |
 | RFC-0009 | Agent Runtime and context management | Refactored | Immutable Agent Definition registry API (`get-agent-definition`, `validate-agent-definition`, `register-agent-definition-version`), deterministic immutable Context Snapshot/segments/sources/provenance/untrusted marking/window checks in `ailh-context`, run-level context controller contracts, handoff transfer model/state machine/orchestration over `:run-manager`, `define-agent`/`define-agent-policy` DSL, and RFC runtime event contracts; default Agent Loop implements the RFC-0007 loop contract |
 | RFC-0010 | Session/Workspace/Task/Artifact domain | Refactored | `ailh-session` Session aggregate lifecycle/relationships, new `ailh-workspace` Workspace domain, new `ailh-task` Task domain with dependency DAG/completion criteria/retry, and `ailh-content` Artifact lifecycle/version/provenance/retention with replaceable stores and `:workspace-service`/`:task-service`/`:artifact-service` contracts; `ailh-orchestration` and `ailh-workflow` consume `ailh-task`; RFC-0010 domain events and authorization/ownership/retention checks |
@@ -219,9 +219,9 @@ delete superseded APIs/services/events in the same change.
 ### M37 — Agent run lifecycle and domain model convergence (refactored)
 
 - [x] Agent definitions/instances/runs, manager, scheduler, middleware,
-  pause/resume/checkpoint/recovery (legacy surface remains in
-  `ailh-agent-lifecycle` and is removed directly in M37A per the pre-1.0
-  policy).
+  pause/resume/checkpoint/recovery legacy surface removed in M37A; the
+  merged `ailh-agent-runtime` owns RFC-0007/0009 definitions, loop, run
+  manager, and handoff APIs.
 - [x] Session log/projections/replay/fork/export, content/artifact stores, task
   records.
 - [x] Align Run lifecycle states/events with RFC-0007
@@ -243,12 +243,12 @@ delete superseded APIs/services/events in the same change.
 Dependencies: M37. Target release: 0.5.0. Breaking changes are direct (no
 compatibility layer/migration plan before 1.0).
 
-- [ ] **Agent surface consolidation:** merge `ailh-agent` and
-  `ailh-agent-lifecycle` into `ailh-agent-runtime`; remove
+- [x] **Agent surface consolidation:** merged `ailh-agent` and
+  `ailh-agent-lifecycle` into `ailh-agent-runtime`; removed
   `:core/agent-manager`/`:agent-manager` and legacy agent instance/run APIs;
-  move `ailh-services`, `ailh-control`, `ailh-cli`, `ailh-orchestration`,
-  `ailh-workflow`, and examples/tests to `:run-manager`, `:agent-registry`,
-  `:agent-loop`, and `ailh-agent-runtime` public APIs; update dependency
+  moved `ailh-services`, `ailh-control`, `ailh-cli`, `ailh-orchestration`,
+  `ailh-workflow`, examples, and tests to `:run-manager`, `:agent-registry`,
+  `:agent-loop`, and `ailh-agent-runtime` public APIs; updated dependency
   graphs, service catalog, compatibility/boundary guards, and docs.
 - [ ] **RFC-0006 gateway contract alignment:** reconcile `ailh-llm` message IR,
   model request/response/stream events, typed errors, capability negotiation,

@@ -83,7 +83,7 @@
                 #:model-gateway-missing
                 #:model-gateway-for-context
                 #:install-model-gateway)
-  (:import-from #:ailh-agent
+  (:import-from #:ailh-agent-runtime
                 #:agent
                 #:agent-loop
                 #:default-agent-loop

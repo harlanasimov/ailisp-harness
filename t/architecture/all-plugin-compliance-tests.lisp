@@ -124,13 +124,13 @@
         (%run-all-plugin-boundary-check nil)
       (is (= 0 code))
       (is (string= "" error-output))
-      (is (search "Roles: protocol=11 host/application=7 core=23 protocol/provider=2 plugin=1"
+      (is (search "Roles: protocol=11 host/application=7 core=21 protocol/provider=2 plugin=1"
                   output))
       (is (search "Host allowlist: 7 reviewed packages" output))
       (is (search "Host core plugin exceptions: none" output))
       (is (search "Package cycles: none" output))
       (is (search "Plugin manifest cycles: none" output))
-      (is (search "Service contracts: 61 (active=61, reserved=0, planned=0)"
+      (is (search "Service contracts: 60 (active=60, reserved=0, planned=0)"
                   output))
       (is (search "Service contract dependency cycles: none" output))
       (is (search "Violations: none" output)))
@@ -171,7 +171,6 @@
   '("DEFAULT-SECURITY-MANAGER"
     "MAKE-ADVANCED-EXECUTION"
     "MAKE-AGENT"
-    "MAKE-AGENT-MANAGER"
     "MAKE-AGENT-REGISTRY"
     "MAKE-ATTACHMENT-STORE"
     "MAKE-COMPACTION-POLICY"
@@ -210,18 +209,13 @@
       "src/security/model.lisp")
     ("MAKE-ADVANCED-EXECUTION"
       "src/execution/adapters/plugin.lisp")
-    ("MAKE-AGENT-MANAGER"
-      "src/agent/lifecycle/plugin.lisp")
     ("MAKE-AGENT-REGISTRY"
-      "src/agent/lifecycle/manager.lisp"
-      "src/agent/lifecycle/plugin.lisp")
+      "src/agent/agent-registry-plugin.lisp")
     ("MAKE-COMPACTION-POLICY"
       "src/agent/context/compaction.lisp"
       "src/agent/context/plugin.lisp")
     ("MAKE-CONTEXT"
-      "src/agent/lifecycle/registry.lisp"
-      "src/agent/runtime/run-manager.lisp"
-      "src/agent/lifecycle/run.lisp"
+      "src/agent/run-manager.lisp"
       "src/boot/bootstrap.lisp"
       "src/kernel/fiber.lisp"
       "src/kernel/effect-pipeline.lisp"
@@ -357,7 +351,7 @@
     (is (equal allowed actual)
         "direct constructor sites must match the reviewed allowlist; unexpected=~S stale=~S"
         unexpected stale)
-    (is (= 69 (length actual)))
+    (is (= 65 (length actual)))
     ;; Seeded scan sanity: a new direct constructor call is detected, while
     ;; definitions, quoted symbols, function designators, strings, and nested
     ;; bindings are handled without false positives/negatives.
@@ -446,9 +440,7 @@ overrides instead of mutating shared executor hooks.")
           (find-symbol symbol-name package))))))
 
 (defparameter *all-plugin-compliance-core-plugin-contract-test-matrix*
-  '(("ailh-agent" . "t/plugins/agent-core-plugin-tests.lisp")
-    ("ailh-agent-lifecycle" . "t/plugins/agent-core-plugin-tests.lisp")
-    ("ailh-agent-runtime" . "t/agent/runtime-contracts-tests.lisp")
+  '(("ailh-agent-runtime" . "t/plugins/agent-core-plugin-tests.lisp")
     ("ailh-builtins" . "t/plugins/tools-integration-plugin-tests.lisp")
     ("ailh-content" . "t/plugins/storage-core-plugin-tests.lisp")
     ("ailh-context" . "t/plugins/context-core-plugin-tests.lisp")

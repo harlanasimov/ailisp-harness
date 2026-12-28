@@ -171,7 +171,7 @@
          (descriptors (ailh-boot:core-plugin-catalog-descriptors catalog))
          (report (ailh-boot:core-plugin-catalog-report catalog))
          (assembly (ailh-boot:core-plugin-bundle-assembly catalog)))
-    (is (= 52 (length descriptors)))
+    (is (= 51 (length descriptors)))
     (is (every (lambda (descriptor)
                  (eq :built-in
                      (ailh-kernel:plugin-descriptor-source-type descriptor)))
@@ -214,7 +214,6 @@
                  :core/model-gateway
                  :core/agent-registry
                  :core/agent-loop
-                 :core/agent-manager
                  :core/run-manager
                  :core/workspace
                  :core/task
@@ -243,7 +242,7 @@
     (is (getf report :ok))
     (is (null (getf report :issues)))
     (is (eq :built-in (getf report :source-type)))
-    (is (= 52 (length (getf report :plugins))))
+    (is (= 51 (length (getf report :plugins))))
     (is (equal '(:core-base :core-model :core-providers)
                (ailh-boot:core-plugin-descriptor-bundle-ids
                 catalog :core/model-gateway)))
@@ -280,12 +279,11 @@
                  :core/model-gateway
                  :core/agent-registry
                  :core/agent-loop
-                 :core/agent-manager
                  :core/run-manager
                  :core/workspace
                  :core/task)
                (getf assembly :plugin-ids)))
-    (is (<= (length (getf assembly :descriptors)) 52))
+    (is (<= (length (getf assembly :descriptors)) 51))
     (signals ailh-boot:core-plugin-bundle-error
       (ailh-boot:assemble-core-plugin-bundles catalog :bundles '(:missing-bundle)))))
 
@@ -399,7 +397,7 @@
                       'ailh-boot:core-plugin-catalog))
            (let ((loaded (ailh-boot:bootstrap-load-core-plugin-bundles
                           host :bundles '(:core-base))))
-             (is (= 36 (length loaded)))
+             (is (= 35 (length loaded)))
              (is (equal '(:core/prompt-registry
                           :core/workspace-instructions
                           :core/context-budgets
@@ -432,8 +430,7 @@
                           :core/model-gateway
                           :core/agent-registry
                           :core/agent-loop
-                          :core/agent-manager
-                          :core/run-manager
+                                   :core/run-manager
                           :core/workspace
                           :core/task)
                         (mapcar #'ailh-kernel:plugin-descriptor-id loaded)))
@@ -453,8 +450,8 @@
                              :model-gateway))))
              (let* ((tree (ailh-boot:bootstrap-plugin-tree host))
                     (order (getf tree :start-order)))
-               (is (< (position :core/model-gateway order)
-                      (position :core/agent-manager order)))
+               (is (< (position :core/agent-loop order)
+                      (position :core/run-manager order)))
                (is (< (position :core/tool-registry order)
                       (position :core/tool-executor order))))
              (ailh-boot:bootstrap-shutdown host)
@@ -597,8 +594,8 @@
                (is (equal forward-order reverse-order))
                (is (< (position :core/security-manager forward-order)
                       (position :core/tool-executor forward-order)))
-               (is (< (position :core/model-gateway forward-order)
-                      (position :core/agent-manager forward-order))))))
+               (is (< (position :core/agent-loop forward-order)
+                      (position :core/run-manager forward-order))))))
       (when host
         (ignore-errors (ailh-boot:bootstrap-shutdown host)))
       (when (probe-file profile)

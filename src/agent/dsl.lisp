@@ -1,4 +1,4 @@
-(in-package #:ailh-agent-lifecycle)
+(in-package #:ailh-agent-runtime)
 
 ;;; RFC-0009 declarative agent definition and policy DSL
 

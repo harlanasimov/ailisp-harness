@@ -43,7 +43,7 @@
                 #:make-user-message
                 #:message-content
                 #:provider-registry-register)
-  (:import-from #:ailh-agent
+  (:import-from #:ailh-agent-runtime
                 #:agent-loop-build-runtime
                 #:agent-loop-run
                 #:agent-run-result-final-message

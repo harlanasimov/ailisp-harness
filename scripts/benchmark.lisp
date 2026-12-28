@@ -11,7 +11,7 @@
 
 (defpackage #:ailh-benchmark
   (:use #:cl)
-  (:import-from #:ailh-agent
+  (:import-from #:ailh-agent-runtime
                 #:session-event-sequence #:make-message-event #:make-turn-start-event #:make-turn-end-event #:make-step-start-event
                 #:make-step-end-event #:make-assistant-attempt-start-event #:make-assistant-attempt-end-event #:make-tool-call-event #:make-tool-intent-event
                 #:make-tool-result-event #:make-session-log #:session-log-length #:session-log-events #:session-log-append

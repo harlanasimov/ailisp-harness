@@ -173,12 +173,10 @@ contracts, not direct package wiring.
 | L2 Capability domain | `ailh-task` | `src/task/`, `ailh-task.asd` | RFC-0010 Task identity, dependency DAG, lifecycle, completion criteria, Run/Artifact references; `:core/task` |
 | L2 Capability domain | `ailh-content` | `src/content/`, `ailh-content.asd` | Content/artifact identity, lifecycle/version/provenance/retention, stores, spill policy, and attachment contracts; `:artifact-service`, `:core/content-store`, `:core/attachment-store` |
 | L2 Capability domain | `ailh-agent-protocol` | `src/agent/protocol/`, `ailh-agent-protocol.asd` | Stable Run/Agent Loop/Context Controller/Agent Definition protocol contracts, conditions, and delegation interfaces |
-| L2 Capability domain | `ailh-agent` | `src/agent/`, `ailh-agent.asd` | Conversation/trace events, hooks/controls, bounded model/tool loop, turn/step state, protocol implementation; `:core/agent-loop` |
+| L2 Capability domain | `ailh-agent-runtime` | `src/agent/`, `ailh-agent-runtime.asd` | Conversation/trace events, hooks/controls, bounded model/tool loop, RFC-0009 immutable Agent Definition registry/DSL, RFC-0007 canonical Run Manager, Run lifecycle/limits events, handoff orchestration; `:core/agent-registry`, `:core/agent-loop`, `:core/run-manager` |
 | L2 Capability domain | `ailh-agent-codec` | `src/agent/codec/`, `ailh-agent-codec.asd` | Agent event/session codec contracts |
 | L2 Capability domain | `ailh-context` | `src/agent/context/`, `ailh-context.asd` | Prompt sections, scope-aware registry, workspace instructions, token budgets, compaction/spill policy, artifact event bridging |
 | L2 Capability domain | `ailh-context-bridge` | `src/agent/context-bridge/`, `ailh-context-bridge.asd` | Session-log/event specializations and context governor controller; `:core/context` |
-| L2 Capability domain | `ailh-agent-lifecycle` | `src/agent/lifecycle/`, `ailh-agent-lifecycle.asd` | Agent definitions/instances/runs, registry, manager, scheduling, pause/resume, checkpoints, recovery, per-instance scopes; `:core/agent-registry`, `:core/agent-manager` |
-| L2 Capability domain | `ailh-agent-runtime` | `src/agent/runtime/`, `ailh-agent-runtime.asd` | RFC-0007 canonical Run Manager, Run lifecycle/limits events, RFC-0009 Agent Definition registry API/DSL, handoff orchestration; `:core/run-manager` |
 | L2 Capability domain | `ailh-orchestration` | `src/orchestration/`, `ailh-orchestration.asd` | Task DAG/planning/jobs, coordination strategies, managed/fork subagents, orchestration records; `:core/orchestration-scheduler`, `:core/subagent-manager` |
 | L2 Capability domain | `ailh-orchestration-runtime-protocol` | `src/orchestration-runtime-protocol/`, `ailh-orchestration-runtime-protocol.asd` | Stable `:orchestration-runtime` service protocol and generic-function interface consumed by host/application layers |
 | L2 Capability domain | `ailh-orchestration-runtime` | `src/orchestration-runtime/`, `ailh-orchestration-runtime.asd` | Core orchestration runtime implementation, product tools, workflow/subagent actions, and `:core/orchestration` plugin |
@@ -248,9 +246,9 @@ systems live in top-level `ailh-*.asd` files. Major source areas are:
   `src/task/` — content/artifacts, persistence contracts, durable session
   model/replay, and RFC-0010 Workspace/Task domain modules.
 - `src/agent/`, `src/agent/protocol/`, `src/agent/codec/`,
-  `src/agent/context/`, `src/agent/context-bridge/`, `src/agent/lifecycle/`,
-  `src/agent/runtime/` — agent protocol, loop, context governance, legacy
-  lifecycle compatibility, and RFC-0007/0009 Run Manager/Agent Runtime services.
+  `src/agent/context/`, `src/agent/context-bridge/` — agent protocol, bounded
+  loop, context governance, and RFC-0007/0009 Run Manager/Agent Runtime
+  services (all `ailh-agent-runtime` sources live under `src/agent/`).
 - `src/example/` — minimal worked core plugin module (`ailh-example`).
 - `src/orchestration/`, `src/orchestration-runtime-protocol/`,
   `src/orchestration-runtime/`, `src/workflow/`, `src/skills/` — orchestration
@@ -533,7 +531,7 @@ security boundaries.
 | RFC-0008 | Plugin packaging, manifest v2, Plugin Manager APIs/implementation, and lifecycle entry points consuming RFC-0003 semantics | `ailh-kernel` manifest/plugin-manager/loader, `ailh-boot` core catalog and plugin tree, `ailh-management` plugin store; R2 manifest v2 plus Plugin Manager discover/register/resolve/initialize/activate/deactivate/stop/unload/restart/recover implementation over RFC-0003 lifecycle |
 | RFC-0004 | Service registry lifecycle/replacement and typed event dispatch/delivery semantics | `ailh-kernel` registry/event bus, `ailh-event-catalog`; R3 implements explicit service states/dependency constraints/consumer-impact replacement, event metadata/filters/async dispatch/failure isolation/authorization, lifecycle-event dispatch with registered contracts, owner-lifecycle service/event gating, handler-fiber cancellation during deactivation, and explicit in-memory delivery semantics |
 | RFC-0005 | Plugin composition, profiles, bundles, configuration precedence, lock manifests, profile switching | `ailh-boot` (composition/lock/profile switching), `ailh-config`, narrow `ailh-management`; R4 implements Bundle/Profile/Composition/Plan/Lock models, deterministic recursive bundle resolution, fixed five-tier precedence, governed resolution, life-cycle activation/deactivation, diff-based profile switching with active-execution protection and rollback, and schema-version 1 lock manifests; `ailh-services` is the runtime-config consumer and canonical profile-file facade |
-| RFC-0007 | Agent Run/Step lifecycle, Run Manager, replaceable Agent Loop boundary, limits, run events | `ailh-agent-protocol` Run/Agent Loop/Run Manager contracts; `ailh-agent-runtime` Run Manager and `:core/run-manager`; legacy `ailh-agent`/`ailh-agent-lifecycle` retained for compatibility while consumers migrate |
+| RFC-0007 | Agent Run/Step lifecycle, Run Manager, replaceable Agent Loop boundary, limits, run events | `ailh-agent-protocol` Run/Agent Loop/Run Manager contracts; `ailh-agent-runtime` Run Manager, default Agent Loop, and `:core/run-manager`/`:core/agent-registry`/`:core/agent-loop` plugins; legacy agent systems and `:agent-manager` service removed in M37A |
 | RFC-0009 | Immutable Agent Definition/Registry, Context management/default Agent Loop, Handoff transfer; consumes RFC-0007 Run lifecycle; no mutable Agent Instance/Agent State | `ailh-agent-protocol` registry API, `ailh-agent-runtime` `define-agent`/`define-agent-policy` and handoff orchestration, `ailh-context` immutable Context Snapshot, `ailh-context-bridge` run-level context controller |
 | RFC-0010 | Session, workspace, task, and artifact domain model; Task lifecycle/state authority | `ailh-session` Session aggregate, `ailh-workspace` Workspace, `ailh-task` Task, `ailh-content` Artifact/`:artifact-service`, `ailh-persistence` stores; `ailh-orchestration` and `ailh-workflow` consume `ailh-task` |
 | RFC-0012 | Execution backends, execution requests/sessions/profiles, sandbox/resource/network/secret constraints; consumes RFC-0023 authorization and RFC-0024 governance; no duplicate capability/authorization/policy engine | `ailh-execution-core`, `ailh-execution-adapters`, target `ailh-isolation` |
@@ -1037,25 +1035,21 @@ instruction contributions, health, bounded I/O, and cleanup.
 
 ### Agent runtime and context
 
-`ailh-agent` implements event-sourced conversations/traces, hooks, controls,
-step state, bounded model/tool loops, and `:core/agent-loop` (the baseline
-implementation retains legacy turn/agent-lifecycle names until Phase 2
-migration; the target contracts are RFC-0007 Run/Step + RFC-0009 immutable
-Agent Definition/Context with no mutable Agent Instance/Agent State).
-Conversations are always backed by a session log (standalone conversations
-create an internal log) and derive model-visible messages from message events.
-`ailh-agent-lifecycle` provides definitions, instances, runs, registry,
-middleware, scheduling, manager, pause/resume, checkpoints, recovery,
-`:core/agent-registry`, and `:core/agent-manager`, including per-instance
-owned scopes/contexts and disposal. Lifecycle build and run paths require the
-manager's injected `AGENT-LOOP` and fail closed without it; there is no direct
-`make-agent`/`run-agent` fallback. `ailh-agent-protocol` defines the stable
-consumer-facing protocol surface. `ailh-agent-runtime` implements the RFC-0007
-canonical Run model/Run Manager contract, `:core/run-manager` service plugin,
-RFC-0009 Agent Definition registry API/DSL, and handoff transfer orchestration
-over `:run-manager`; every Run owns a Context, Scope, cancellation token, and
+`ailh-agent-runtime` implements event-sourced conversations/traces, hooks,
+controls, bounded model/tool loops, the default `:core/agent-loop` plugin,
+RFC-0009 immutable Agent Definition registry/DSL and `:core/agent-registry`
+plugin, RFC-0007 canonical Run model/Run Manager and `:core/run-manager`
+plugin, and handoff transfer orchestration. There is no mutable Agent
+Instance/Agent State: every Run owns a Context, Scope, cancellation token, and
 effective limits, and lifecycle events are published through registered event
-contracts.
+contracts. Conversations are always backed by a session log (standalone
+conversations create an internal log) and derive model-visible messages from
+message events. `ailh-agent-protocol` defines the stable consumer-facing
+protocol surface. Legacy `ailh-agent`/`ailh-agent-lifecycle` systems and the
+`:agent-manager` service contract were removed in M37A; runtime consumers use
+`:agent-registry`, `:agent-loop`, `:run-manager`, and `ailh-agent-runtime`
+public APIs. Runtime agent creation resolves `:agent-loop` through the service
+contract and fails closed when it is absent.
 
 `ailh-context` and `ailh-context-bridge` provide prompt sections, workspace
 instructions, token budgets, context compaction/spill, artifact event bridging,

@@ -37,7 +37,6 @@
                        :core/model-gateway
                        :core/agent-registry
                        :core/agent-loop
-                       :core/agent-manager
                        :core/run-manager
                        :core/workspace
                        :core/task)

@@ -2,7 +2,7 @@
   :description "AILisp Harness skill definitions, catalogs, selection, and lazy loading."
   :version (:read-file-line "VERSION")
   :license "AGPL-3.0-only"
-  :depends-on ("ailh-agent" "ailh-foundation" "ailh-kernel" "ailh-llm" "ailh-session" "ailh-tools")
+  :depends-on ("ailh-agent-runtime" "ailh-foundation" "ailh-kernel" "ailh-llm" "ailh-session" "ailh-tools")
   :in-order-to ((test-op (test-op "ailh-tests")))
   :pathname "src/skills"
   :serial t

@@ -99,29 +99,24 @@ MCP allow/deny filtering and LSP edit approval/workspace guards, and close
 managers on stop/rollback to remove tools, handlers, permissions, and
 instructions.
 
-### 1.4 Agent runtime, registry, loop, and lifecycle plugins
+### 1.4 Agent runtime, registry, loop, and run-manager plugins
 
-`ailh-agent` owns `:core/agent-loop` (`:agent-loop` service): the plugin reuses
-a supplied/context `agent-loop` or creates a `default-agent-loop`, publishes
-the service with scope-owned cleanup, and validates
-`:default-max-turns`. `agent-loop-build-runtime` and `agent-loop-run` are
-stable CLOS generics; the default implementation builds through `make-agent`
-and delegates run entry to the unchanged `ailh-agent-protocol` generic
-`agent-runtime-run`. Alternate loop plugins can subclass `agent-loop`, return
-protocol-only runtimes, and participate in the manager lifecycle without
-changing protocol consumers.
+`ailh-agent-runtime` owns the merged agent runtime, including the
+`:core/agent-registry`, `:core/agent-loop`, and `:core/run-manager` core
+plugins. `:core/agent-registry` publishes the shared `:agent-registry` service
+backed by the RFC-0009 immutable Agent Definition registry API (`define-agent`,
+`define-agent-policy`, `get-agent-definition`, `validate-agent-definition`,
+`register-agent-definition-version`).
 
-`ailh-agent-lifecycle` owns the agent registry and legacy manager plugins; `ailh-agent-runtime` owns the RFC-0007/0009 Run Manager and registry API/DSL:
+`:core/agent-loop` reuses a supplied/context `agent-loop` or creates a
+`default-agent-loop`, publishes the `:agent-loop` service with scope-owned
+cleanup, and validates `:default-max-turns`. `agent-loop-build-runtime` and
+`agent-loop-run` are stable CLOS generics; the default implementation builds
+through `make-agent` and delegates run entry to the unchanged
+`ailh-agent-protocol` generic `agent-runtime-run`. Alternate loop plugins can
+subclass `agent-loop`, return protocol-only runtimes, and participate in the
+run lifecycle without changing protocol consumers.
 
-`:core/agent-registry` publishes the shared `:agent-registry` service;
-`:core/agent-manager` requires `:agent-registry`, `:agent-loop`, and
-`:model-gateway`, optionally resolves `:persistence-service`, constructs or
-reuses `agent-manager` with injected registry/loop, and publishes
-`:agent-manager` (legacy compatibility surface retained while consumers migrate
-to `:run-manager`). Definitions/instances/runs, pause/resume, checkpoint
-creation, and recovery use the lifecycle services; the lifecycle build and run
-paths always use the manager's injected `AGENT-LOOP` and fail closed when it
-is missing instead of calling `make-agent`/`run-agent` directly.
 `:core/run-manager` requires `:agent-registry` and `:agent-loop`, optionally
 resolves `:persistence-service`, constructs or reuses a canonical RFC-0007
 `run-manager`, and publishes `:run-manager` with validated `:runtime-id`,
@@ -129,12 +124,9 @@ resolves `:persistence-service`, constructs or reuses a canonical RFC-0007
 transitions (`created → queued → starting → running ↔ waiting → finalizing` plus
 `completed`/`failed`/`cancelled`/`timed-out`), limits/timeout/cancellation/
 finalization cleanup, Run events/persistence, and `run-manager-health`.
-`ailh-agent-runtime` also provides the RFC-0009 immutable Agent Definition
-registry API (`define-agent`, `define-agent-policy`, `get-agent-definition`,
-`validate-agent-definition`, `register-agent-definition-version`) and handoff
-orchestration over `:run-manager`; `ailh-context` owns immutable Context
-Snapshot models and `ailh-context-bridge` provides the run-level
-`:context-controller` methods.
+`ailh-agent-runtime` also provides handoff orchestration over `:run-manager`;
+`ailh-context` owns immutable Context Snapshot models and `ailh-context-bridge`
+provides the run-level `:context-controller` methods.
 `runtime-create-agent` resolves the required `:agent-loop` service and invokes
 `agent-loop-build-runtime`, failing closed when the service is absent.
 Service publication is the only resolution path: the service registry

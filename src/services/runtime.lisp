@@ -39,8 +39,8 @@
                           :reader runtime-orchestration)
    (model-gateway :initarg :model-gateway :initform nil
                   :reader runtime-model-gateway)
-   (agent-manager :initarg :agent-manager :initform nil
-                  :reader runtime-agent-manager)
+   (run-manager :initarg :run-manager :initform nil
+                :reader runtime-run-manager)
    (agent-loop :initarg :agent-loop :reader runtime-agent-loop)
    (agent-preset :initarg :agent-preset :initform nil
                  :reader runtime-agent-preset)
@@ -471,9 +471,9 @@ construction and capability bundles are not supported."
          (model-gateway
            (%runtime-service-component
             service-registry context :model-gateway 'model-gateway))
-         (agent-manager
+         (run-manager
            (%runtime-service-component
-            service-registry context :agent-manager 'agent-manager))
+            service-registry context :run-manager 'run-manager))
          (agent-loop
            (%runtime-service-component
             service-registry context :agent-loop 'agent-loop))
@@ -528,7 +528,7 @@ construction and capability bundles are not supported."
                                :skill-catalog skill-catalog
                                :orchestration-runtime orchestration-runtime
                                :model-gateway model-gateway
-                               :agent-manager agent-manager
+                               :run-manager run-manager
                                :agent-loop agent-loop
                                :agent-preset agent-preset
                                :scope scope))

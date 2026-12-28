@@ -75,12 +75,12 @@
          (orchestration
            (ailh-boot:core-plugin-catalog-find-descriptor
             catalog :core/orchestration)))
-    (is (= 52 (length descriptor-ids)))
+    (is (= 51 (length descriptor-ids)))
     (dolist (id '(:core/workflow :core/orchestration-scheduler
                   :core/subagent-manager :core/orchestration))
       (is (member id descriptor-ids :test #'eq)))
     (is (member :core-orchestration bundle-ids :test #'eq))
-    (is (= 36 (length (getf base :plugin-ids))))
+    (is (= 35 (length (getf base :plugin-ids))))
     (is (getf assembly :ok))
     (dolist (id '(:core/workflow :core/orchestration-scheduler
                   :core/subagent-manager :core/orchestration))
@@ -553,18 +553,18 @@
   (declare (ignore runtime max-turns hooks cancellation-token initial-turn))
   :mock-protocol-result)
 
-(defclass orchestration-plugin-test-mock-agent-loop (ailh-agent:agent-loop)
+(defclass orchestration-plugin-test-mock-agent-loop (ailh-agent-runtime:agent-loop)
   ((build-calls :initform '()
                 :accessor orchestration-plugin-test-build-calls)
    (run-calls :initform '()
               :accessor orchestration-plugin-test-run-calls)))
 
-(defmethod ailh-agent:agent-loop-build-runtime
+(defmethod ailh-agent-runtime:agent-loop-build-runtime
     ((loop orchestration-plugin-test-mock-agent-loop) &rest arguments)
   (push (copy-list arguments) (orchestration-plugin-test-build-calls loop))
   (make-instance 'orchestration-plugin-test-mock-runtime))
 
-(defmethod ailh-agent:agent-loop-run
+(defmethod ailh-agent-runtime:agent-loop-run
     ((loop orchestration-plugin-test-mock-agent-loop) runtime
      &key max-turns hooks cancellation-token (initial-turn 1))
   (declare (ignore runtime hooks cancellation-token initial-turn))
@@ -615,7 +615,7 @@
          (kernel (make-kernel :context context))
          (mock-loop (make-instance 'orchestration-plugin-test-mock-agent-loop))
          (loop-plugin
-           (ailh-agent:make-agent-loop-core-plugin :loop mock-loop))
+           (ailh-agent-runtime:make-agent-loop-core-plugin :loop mock-loop))
          (subagent-plugin
            (ailh-orchestration:make-subagent-manager-core-plugin)))
     (setf (context-diagnostics-sink context) sink)

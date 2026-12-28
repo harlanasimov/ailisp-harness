@@ -23,7 +23,7 @@
                 #:agent-runtime-event-message
                 #:agent-runtime-tool-definition #:agent-runtime-tool-definitions #:agent-runtime-dispatch-tool
                 #:agent-runtime-observe-lifecycle #:agent-runtime-run)
-  (:import-from #:ailh-agent
+  (:import-from #:ailh-agent-runtime
                 #:conversation #:make-conversation #:conversation-append-message #:conversation-append-messages
                 #:conversation-messages #:conversation-length #:conversation-last-message #:agent-step
                 #:agent-step-index #:agent-step-turn #:agent-step-kind #:agent-step-status #:agent-step-condition
@@ -73,17 +73,18 @@
                 #:agent-cancelled #:invalid-session-event #:invalid-session-log #:session-log-frozen
                 #:session-replayed-condition #:session-replayed-condition-message
                 #:session-replayed-condition-metadata #:session-replayed-condition-type-name)
-  (:import-from #:ailh-agent-lifecycle
-                #:invalid-agent-definition #:agent-definition-conflict #:invalid-agent-state-transition #:invalid-agent-middleware #:make-agent-middleware #:agent-middleware-order
-                #:sort-agent-middleware #:run-agent-middleware-chain #:agent-scheduler #:make-synchronous-agent-scheduler #:schedule-agent-task #:await-agent-task
-                #:cancel-agent-task #:run-with-agent-scheduler #:make-agent-definition #:agent-definition-id #:agent-definition-name #:agent-definition-version
-                #:agent-definition-instructions #:agent-definition-model-policy #:agent-definition-capabilities #:agent-definition-supported-tasks #:agent-definition-content-hash #:agent-definition-data
-                #:agent-definition-from-data #:agent-definition-valid-p #:make-agent-registry #:register-agent-definition #:unregister-agent-definition #:find-agent-definition
-                #:list-agent-definitions #:discover-agents #:agent-instance-state #:transition-agent #:list-agent-instances #:agent-run-status
-                #:agent-run-next-turn #:agent-run-remaining-turns #:agent-run-checkpoint-id #:agent-run-last-stop-reason #:agent-run-last-result #:find-agent-run
-                #:make-agent-manager #:agent-manager-registry #:register-managed-agent-definition #:find-managed-agent-definition #:agent-definition-snapshot-for #:restore-agent-definition
-                #:create-agent-instance #:initialize-agent-instance #:create-agent-run #:run-agent-run #:pause-agent-run #:resume-agent-run
-                #:recover-managed-agent-run #:agent-manager-report #:register-agent-lifecycle-persistence-codecs)
+  (:import-from #:ailh-agent-runtime
+                #:agent-definition-invalid #:agent-definition-version-conflict
+                #:agent-definition-not-found #:make-agent-definition #:agent-definition-id
+                #:agent-definition-name #:agent-definition-version #:agent-definition-instructions
+                #:agent-definition-model-policy #:agent-definition-capabilities
+                #:agent-definition-supported-tasks #:agent-definition-content-hash
+                #:agent-definition-data #:agent-definition-from-data #:agent-definition-valid-p
+                #:make-agent-registry #:register-agent-definition #:unregister-agent-definition
+                #:find-agent-definition #:list-agent-definitions #:discover-agents
+                #:register-agent-runtime-persistence-codecs #:agent-registry
+                #:agent-loop #:make-default-agent-loop #:agent-loop-build-runtime #:agent-loop-run
+                #:run-manager #:make-run-manager #:run-manager-health #:run-manager-create-run)
   (:import-from #:ailh-content
                 #:invalid-attachment #:attachment-limit-exceeded #:attachment-not-found #:attachment-corrupt #:attachment-corrupt-locator
                 #:invalid-content-store #:invalid-artifact #:artifact-corrupt #:artifact-corrupt-locator #:invalid-spill-policy
@@ -921,7 +922,7 @@
                                #:management-health-error #:management-health-report
                                #:profile-config-schema #:profile-configuration-dump
                                #:profile-configuration-names #:read-safe-profile-file
-                               #:resolve-profile #:runtime #:runtime-agent-manager
+                               #:resolve-profile #:runtime #:runtime-run-manager
                                #:runtime-attachment-store #:runtime-budget-registry
                                #:runtime-close #:runtime-closed-p
                                #:runtime-compaction-policy #:runtime-config

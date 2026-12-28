@@ -237,7 +237,7 @@
    :category nil :owner-system "ailh-tools" :interface-system "ailh-tools"
    :implementation-systems nil :provider-plugin :core/tool-registry :required-services
    nil :optional-services nil :consumer-systems
-   ("ailh-agent" "ailh-builtins" "ailh-control" "ailh-execution-adapters"
+   ("ailh-agent-runtime" "ailh-builtins" "ailh-control" "ailh-execution-adapters"
     "ailh-integrations" "ailh-orchestration" "ailh-orchestration-runtime" "ailh-services"
     "ailh-skills")
    :composition-systems nil :events
@@ -249,8 +249,8 @@
    :implementation-systems nil :provider-plugin :core/tool-executor :required-services
    (:tool-registry :security-manager :security-pipeline :execution-service)
    :optional-services (:tool-approval-provider :question-provider) :consumer-systems
-   ("ailh-agent" "ailh-builtins" "ailh-control" "ailh-integrations" "ailh-orchestration"
-    "ailh-orchestration-runtime" "ailh-services" "ailh-skills")
+   ("ailh-agent-runtime" "ailh-builtins" "ailh-control" "ailh-integrations"
+    "ailh-orchestration" "ailh-orchestration-runtime" "ailh-services" "ailh-skills")
    :composition-systems nil :events
    (:kernel/service-available :kernel/service-unavailable :kernel/service-rebound)
    :protected nil :permissions nil :notes
@@ -299,7 +299,7 @@
    :category nil :owner-system "ailh-llm" :interface-system "ailh-llm"
    :implementation-systems ("ailh-llm-providers") :provider-plugin :core/model-gateway
    :required-services nil :optional-services (:provider-registry) :consumer-systems
-   ("ailh-agent" "ailh-agent-codec" "ailh-agent-lifecycle" "ailh-content" "ailh-context"
+   ("ailh-agent-codec" "ailh-agent-runtime" "ailh-content" "ailh-context"
     "ailh-context-bridge" "ailh-control" "ailh-orchestration" "ailh-services"
     "ailh-session" "ailh-skills" "ailh-workflow")
    :composition-systems ("ailh-services") :events
@@ -324,37 +324,27 @@
    :protected nil :permissions nil :notes
    "Optional credential provider service served by the built-in :core/credential-provider plugin; provider plugins and provider config resolve it through the service registry and fall back to an environment credential provider when absent.")
   (:id :agent-registry :contract-version "1.0" :status :active :kind :core-service
-   :category nil :owner-system "ailh-agent-lifecycle" :interface-system
-   "ailh-agent-lifecycle" :implementation-systems nil :provider-plugin
-   :core/agent-registry :required-services nil :optional-services nil :consumer-systems
-   ("ailh-services") :composition-systems nil :events
+   :category nil :owner-system "ailh-agent-runtime" :interface-system
+   "ailh-agent-runtime" :implementation-systems nil :provider-plugin :core/agent-registry
+   :required-services nil :optional-services nil :consumer-systems
+   ("ailh-agent-runtime" "ailh-services") :composition-systems nil :events
    (:kernel/service-available :kernel/service-unavailable :kernel/service-rebound)
    :protected nil :permissions nil :notes
-   "Agent definition/instance/run registry core plugin contract; shared by the :core/agent-manager lifecycle plugin.")
+   "RFC-0009 immutable Agent Definition registry core plugin contract.")
   (:id :agent-loop :contract-version "1.0" :status :active :kind :core-service :category
-   nil :owner-system "ailh-agent" :interface-system "ailh-agent" :implementation-systems
-   nil :provider-plugin :core/agent-loop :required-services nil :optional-services nil
-   :consumer-systems ("ailh-agent-lifecycle" "ailh-orchestration" "ailh-services")
-   :composition-systems nil :events
+   nil :owner-system "ailh-agent-runtime" :interface-system "ailh-agent-runtime"
+   :implementation-systems nil :provider-plugin :core/agent-loop :required-services nil
+   :optional-services nil :consumer-systems
+   ("ailh-agent-runtime" "ailh-orchestration" "ailh-services") :composition-systems nil
+   :events
    (:kernel/service-available :kernel/service-unavailable :kernel/service-rebound)
    :protected nil :permissions nil :notes
-   "Replaceable agent loop service; Run Manager and runtime consumers resolve it through the service registry and invoke the RFC-0007 agent-loop-initialize/step/continue-p/cancel/finalize contract (legacy agent-loop-build-runtime/agent-loop-run remains compatible); context keys are not used. Default implementation delegates runtime execution to the stable AILH-AGENT-PROTOCOL AGENT-RUNTIME-RUN generic.")
-  (:id :agent-manager :contract-version "1.0" :status :active :kind :core-service
-   :category nil :owner-system "ailh-agent-lifecycle" :interface-system
-   "ailh-agent-lifecycle" :implementation-systems nil :provider-plugin
-   :core/agent-manager :required-services
-   (:agent-registry :agent-loop :model-gateway :tool-registry :tool-executor)
-   :optional-services (:persistence-service) :consumer-systems ("ailh-services")
-   :composition-systems nil :events
-   (:kernel/service-available :kernel/service-unavailable :kernel/service-rebound)
-   :protected nil :permissions nil :notes
-   "Agent lifecycle service core plugin covering definitions/instances/runs, pause/resume, checkpoints, and recovery; consumes :agent-registry, :agent-loop, :tool-registry, :tool-executor, and optional persistence. Lifecycle build/run requires the manager's injected AGENT-LOOP and fails closed without it.")
+   "Replaceable RFC-0007/RFC-0009 agent loop service; Run Manager and runtime consumers resolve it through the service registry and invoke the agent-loop-initialize/step/continue-p/cancel/finalize contract; context keys are not used. Default implementation delegates bounded runtime execution to the stable AILH-AGENT-PROTOCOL AGENT-RUNTIME-RUN generic.")
   (:id :run-manager :contract-version "1.0" :status :active :kind :core-service :category
    nil :owner-system "ailh-agent-protocol" :interface-system "ailh-agent-protocol"
-   :implementation-systems ("ailh-agent-runtime") :provider-plugin :core/run-manager
-   :required-services (:agent-registry :agent-loop) :optional-services
-   (:persistence-service) :consumer-systems ("ailh-services") :composition-systems nil
-   :events
+   :implementation-systems nil :provider-plugin :core/run-manager :required-services
+   (:agent-registry :agent-loop) :optional-services (:persistence-service)
+   :consumer-systems ("ailh-services") :composition-systems nil :events
    (:kernel/service-available :kernel/service-unavailable :kernel/service-rebound
     :run/created :run/queued :run/started :run/step-started :run/step-completed
     :run/waiting :run/resumed :run/finalizing :run/cancelled :run/completed :run/failed
@@ -394,7 +384,7 @@
    "ailh-agent-protocol" :implementation-systems ("ailh-context-bridge") :provider-plugin
    :core/context :required-services
    (:context-budgets :context-compaction :context-spill :content-store)
-   :optional-services nil :consumer-systems ("ailh-agent" "ailh-services")
+   :optional-services nil :consumer-systems ("ailh-agent-runtime" "ailh-services")
    :composition-systems nil :events
    (:kernel/service-available :kernel/service-unavailable :kernel/service-rebound)
    :protected nil :permissions nil :notes
@@ -435,7 +425,7 @@
    "ailh-persistence" :implementation-systems nil :provider-plugin :core/persistence
    :required-services (:persistence-backend-provider) :optional-services nil
    :consumer-systems
-   ("ailh-agent-lifecycle" "ailh-application" "ailh-orchestration" "ailh-session"
+   ("ailh-agent-runtime" "ailh-application" "ailh-orchestration" "ailh-session"
     "ailh-workflow")
    :composition-systems nil :events
    (:kernel/service-available :kernel/service-unavailable :kernel/service-rebound)

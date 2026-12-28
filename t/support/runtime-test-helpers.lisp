@@ -175,7 +175,7 @@ contexts."
        context-budget compaction-policy spill-policy
        approval-hook question-hook
        security-manager execution-service execution
-       attachment-store agent-manager persistence-service
+       attachment-store run-manager persistence-service
        prompt-registry tool-registry model-gateway skill-catalog
        browser-adapter computer-use-adapter
        mcp-http-transport mcp-sampling-handler
@@ -293,9 +293,9 @@ LSP-SERVERS are supplied."
            (if agent-loop-supplied-p
                agent-loop
                (let ((existing (context-resolve-service context :agent-loop)))
-                 (if (typep existing 'ailh-agent:agent-loop)
+                 (if (typep existing 'ailh-agent-runtime:agent-loop)
                      existing
-                     (ailh-agent:make-default-agent-loop)))))
+                     (ailh-agent-runtime:make-default-agent-loop)))))
          (tool-registry (or tool-registry (make-tool-registry)))
          (tool-executor
            (make-tool-executor
@@ -322,20 +322,18 @@ LSP-SERVERS are supplied."
                (ailh-llm::model-gateway-provider-registry model-gateway)
                (make-provider-registry)))
          (skill-registry (and skill-catalog (skill-catalog-registry skill-catalog)))
-         (agent-manager
-           (or agent-manager
-               (let ((existing (context-resolve-service context :agent-manager)))
-                 (and (typep existing 'ailh-agent-lifecycle:agent-manager)
+         (run-manager
+           (or run-manager
+               (let ((existing (context-resolve-service context :run-manager)))
+                 (and (typep existing 'ailh-agent-runtime:run-manager)
                       existing))
                (let ((registry (context-resolve-service context :agent-registry)))
-                 (make-agent-manager
-                  :registry (and (typep registry 'ailh-agent-lifecycle:agent-registry)
+                 (make-run-manager
+                  :registry (and (typep registry 'ailh-agent-runtime:agent-registry)
                                  registry)
-                  :agent-loop (if (typep effective-agent-loop 'ailh-agent:agent-loop)
-                                  effective-agent-loop
-                                  (ailh-agent:make-default-agent-loop))
-                  :tool-registry tool-registry
-                  :tool-executor tool-executor
+                  :agent-loop (and (typep effective-agent-loop
+                                          'ailh-agent-runtime:agent-loop)
+                                   effective-agent-loop)
                   :runtime-id (runtime-config-id config)
                   :persistence-service persistence-service))))
          (skill-layers
@@ -502,7 +500,7 @@ LSP-SERVERS are supplied."
         (register :skill-registry skill-registry))
       (when skill-catalog
         (register :skill-catalog skill-catalog))
-      (register :agent-manager agent-manager)
+      (register :run-manager run-manager)
       (when effective-agent-loop
         (register :agent-loop effective-agent-loop)))
     registry))

@@ -1,4 +1,4 @@
-(in-package #:ailh-agent)
+(in-package #:ailh-agent-runtime)
 
 ;;; Context governance events
 

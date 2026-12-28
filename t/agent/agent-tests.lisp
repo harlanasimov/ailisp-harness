@@ -59,7 +59,7 @@
 (test standalone-conversation-is-event-backed
   (let* ((conversation (make-conversation
                         :messages (list (make-user-message "hello"))))
-         (log (ailh-agent::%conversation-event-log conversation)))
+         (log (ailh-agent-runtime::%conversation-event-log conversation)))
     (conversation-append-message conversation (make-assistant-message "hi"))
     (is (= 2 (session-log-length log)))
     (is (every (lambda (event)

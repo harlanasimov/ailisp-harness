@@ -79,7 +79,7 @@
                 #:deadline-expired-p
                 #:make-platform-deadline
                 #:platform-sleep)
-  (:import-from #:ailh-agent
+  (:import-from #:ailh-agent-runtime
                 #:agent-event-log
                 #:agent-model
                 #:agent-provider-id

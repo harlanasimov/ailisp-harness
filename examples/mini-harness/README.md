@@ -157,8 +157,8 @@ host state after shutdown: :SHUTDOWN
   handlers/permissions in the resolved `:tool-registry` and `:tool-executor`, or
   contribute them through plugins.
 - **Replace agent logic.** The `:agent-loop` service is replaceable through
-  composition; alternatively resolve `:agent-manager` / `:run-manager` services
-  and build your own control loop around them.
+  composition; alternatively resolve the `:agent-registry` and `:run-manager`
+  services and build your own control loop around them.
 - **Profile/control protocols.** This example intentionally bypasses
   `ailh-services`/`ailh-control`; for profile-driven composition on the same
   bootstrap host, see [`../mini-harness-profile/`](../mini-harness-profile/README.md).

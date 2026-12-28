@@ -347,19 +347,19 @@
                  (is (member :tool-b (e2e-request-tool-ids request-b)))
                  (is (not (member :tool-a (e2e-request-tool-ids request-b)))))
              (is (= 2 (length (ailh-services:runtime-agents runtime))))
-             (is (not (ailh-agent:agent-disposed-p agent-a)))
-             (is (not (ailh-agent:agent-disposed-p agent-b)))
+             (is (not (ailh-agent-runtime:agent-disposed-p agent-a)))
+             (is (not (ailh-agent-runtime:agent-disposed-p agent-b)))
              ;; Disposing one agent releases its owned scope/context only.
-             (is (eq agent-a (ailh-agent:dispose-agent agent-a)))
-             (is (ailh-agent:agent-disposed-p agent-a))
+             (is (eq agent-a (ailh-agent-runtime:dispose-agent agent-a)))
+             (is (ailh-agent-runtime:agent-disposed-p agent-a))
              (is (scope-disposed-p (agent-scope agent-a)))
              (is (context-disposed-p (agent-context agent-a)))
              (is (not (scope-disposed-p root-scope)))
              (is (not (scope-disposed-p (agent-scope agent-b))))
              (is (not (context-disposed-p (agent-context agent-b))))
-             (is (not (ailh-agent:agent-disposed-p agent-b)))
-             (is (eq agent-a (ailh-agent:dispose-agent agent-a)))
-             (signals ailh-agent:agent-disposed
+             (is (not (ailh-agent-runtime:agent-disposed-p agent-b)))
+             (is (eq agent-a (ailh-agent-runtime:dispose-agent agent-a)))
+             (signals ailh-agent-runtime:agent-disposed
                (run-agent agent-a :max-turns 1))
              ;; Event history survives disposal.
              (is (plusp (session-log-length (agent-event-log agent-a))))
@@ -375,15 +375,15 @@
                              (getf call-b2 :request))))))
              ;; Runtime close disposes remaining tracked agents.
              (runtime-close runtime)
-             (is (ailh-agent:agent-disposed-p agent-b))
+             (is (ailh-agent-runtime:agent-disposed-p agent-b))
              (is (scope-disposed-p (agent-scope agent-b)))
              (is (context-disposed-p (agent-context agent-b)))
              (is (null (ailh-services:runtime-agents runtime)))
              (setf runtime nil))
         (when agent-a
-          (ignore-errors (ailh-agent:dispose-agent agent-a)))
+          (ignore-errors (ailh-agent-runtime:dispose-agent agent-a)))
         (when agent-b
-          (ignore-errors (ailh-agent:dispose-agent agent-b)))
+          (ignore-errors (ailh-agent-runtime:dispose-agent agent-b)))
         (when runtime (ignore-errors (runtime-close runtime)))
         (ignore-errors (scope-dispose root-scope)))))))
 
@@ -501,88 +501,6 @@
                                      :request))))))
                (is (= 3 (length (ailh-services:runtime-agents runtime))))
                (dolist (agent (ailh-services:runtime-agents runtime))
-                 (ailh-agent:dispose-agent agent))))
+                 (ailh-agent-runtime:dispose-agent agent))))
         (when runtime
           (ignore-errors (runtime-close runtime)))))))
-
-(test lifecycle-instance-scope-isolation-and-disposal
-  (let* ((context (make-context))
-         (provider
-           (make-fake-provider :id :fake
-                               :responses (list "instance-a-answer"
-                                                "instance-b-answer")))
-         (manager
-           (make-standalone-agent-manager :runtime-id "isolation-lifecycle"))
-         (definition
-           (make-agent-definition
-            :id :isolation-worker
-            :name "Scoped Worker"
-            :version "1.0.0"
-            :instructions "Run lifecycle work."
-            :model-policy (list :provider-id :fake :model "fake-model"
-                                :max-turns 2)))
-         (instance-a nil)
-         (instance-b nil))
-    (install-provider-registry
-     context (make-provider-registry :providers (list provider)))
-    (install-default-model-gateway context)
-    (register-managed-agent-definition manager definition)
-    (setf instance-a
-          (initialize-agent-instance
-           manager
-           (create-agent-instance manager :isolation-worker
-                                  :id "isolation-instance-a"
-                                  :runtime-context context))
-          instance-b
-          (initialize-agent-instance
-           manager
-           (create-agent-instance manager :isolation-worker
-                                  :id "isolation-instance-b"
-                                  :runtime-context context)))
-    (let ((scope-a (ailh-agent-lifecycle:agent-instance-scope instance-a))
-          (scope-b (ailh-agent-lifecycle:agent-instance-scope instance-b))
-          (ctx-a (ailh-agent-lifecycle:agent-instance-runtime-context instance-a))
-          (ctx-b (ailh-agent-lifecycle:agent-instance-runtime-context instance-b)))
-      (is (not (null scope-a)))
-      (is (not (null scope-b)))
-      (is (not (eq scope-a scope-b)))
-      (is (not (eq ctx-a ctx-b)))
-      (is (not (eq context ctx-a)))
-      (is (eq context (context-parent ctx-a)))
-      (is (eq context (context-parent ctx-b)))
-      (is (eq scope-a (ailh-agent-lifecycle:ensure-agent-instance-scope instance-a))))
-    (let* ((run-a (create-agent-run manager instance-a :run-id "isolation-run-a"))
-           (run-b (create-agent-run manager instance-b :run-id "isolation-run-b")))
-      (run-agent-run manager run-a :prompt "hello a")
-      (run-agent-run manager run-b :prompt "hello b")
-      (is (eq :completed (agent-run-status run-a)))
-      (is (eq :completed (agent-run-status run-b)))
-      (is (string= "instance-a-answer"
-                   (message-content
-                    (agent-run-result-final-message
-                     (agent-run-last-result run-a)))))
-      (is (string= "instance-b-answer"
-                   (message-content
-                    (agent-run-result-final-message
-                     (agent-run-last-result run-b)))))
-      (let ((scope-a (ailh-agent-lifecycle:agent-instance-scope instance-a))
-            (scope-b (ailh-agent-lifecycle:agent-instance-scope instance-b))
-            (ctx-a (ailh-agent-lifecycle:agent-instance-runtime-context instance-a))
-            (ctx-b (ailh-agent-lifecycle:agent-instance-runtime-context instance-b)))
-        (is (eq instance-a
-                (ailh-agent-lifecycle:dispose-agent-instance manager instance-a)))
-        (is (eq :disposed (agent-instance-state instance-a)))
-        (is (scope-disposed-p scope-a))
-        (is (context-disposed-p ctx-a))
-        (is (not (scope-disposed-p scope-b)))
-        (is (not (context-disposed-p ctx-b)))
-        (is (eq :completed (agent-run-status run-a)))
-        (is (eq run-a (find-agent-run (agent-manager-registry manager)
-                                      "isolation-run-a")))
-        (is (eq instance-a
-                (ailh-agent-lifecycle:dispose-agent-instance manager instance-a)))
-        (is (eq instance-b
-                (ailh-agent-lifecycle:dispose-agent-instance manager instance-b)))
-        (is (eq :disposed (agent-instance-state instance-b)))
-        (is (scope-disposed-p scope-b))
-        (is (context-disposed-p ctx-b))))))

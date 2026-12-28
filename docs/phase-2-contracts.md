@@ -66,7 +66,7 @@ Every Phase 2 capability follows these rules:
 
 | Domain | Service ID | Version | Owner protocol system | Provider plugin | Notes |
 | --- | --- | --- | --- | --- | --- |
-| Run lifecycle | `:run-manager` | `1.0` | `ailh-agent-protocol` | `:core/run-manager` | Replaces `:agent-manager` Run state ownership |
+| Run lifecycle | `:run-manager` | `1.0` | `ailh-agent-protocol` | `:core/run-manager` | Replaces the retired `:agent-manager` Run state ownership |
 | Agent definitions | `:agent-registry` | `1.0` | `ailh-agent-protocol` | `:core/agent-registry` | Agent definitions and lookup only |
 | Agent loop | `:agent-loop` | `1.0` | `ailh-agent-protocol` | `:core/agent-loop` | Replaceable execution strategy |
 | Context control | `:context-controller` | `1.0` | `ailh-agent-protocol` | `:core/context` | Context assembly/recovery bridge |
@@ -84,7 +84,7 @@ Every Phase 2 capability follows these rules:
 | Tools | `:tool-registry`, `:tool-provider-registry`, `:tool-executor` | `1.0` | `ailh-tools` | `:core/tool-registry`, `:core/tool-executor` | Definitions, provider bindings, guarded execution |
 | Skills | `:skill-registry`, `:skill-catalog` | `1.0` | `ailh-skills` | `:core/skills` | Skill definitions, catalogs, selection |
 
-The existing `:agent-manager` contract is retired by Phase 2; Run lifecycle
+The legacy `:agent-manager` contract was removed in M37A; Run lifecycle
 belongs exclusively to `:run-manager`, while definition registration belongs to
 `:agent-registry` and execution strategy belongs to `:agent-loop`.
 
@@ -112,10 +112,10 @@ and a contract-specific payload; unknown types fail closed.
 - `ailh-agent-protocol` (L2 protocol) owns Run value objects, state predicates,
   transition validation, Run Manager/Agent Loop/Context Controller generic
   protocols, conditions, and event descriptor registration.
-- `ailh-agent-runtime` (L2 capability, produced by merging baseline
-  `ailh-agent` and `ailh-agent-lifecycle`) owns the default Run Manager,
-  default Agent Loop, Run/Step execution, limits, and core plugins
-  `:core/run-manager`, `:core/agent-registry`, `:core/agent-loop`.
+- `ailh-agent-runtime` (L2 capability; merged from baseline `ailh-agent` and
+  `ailh-agent-lifecycle` in M37A) owns the default Run Manager, default Agent
+  Loop, Run/Step execution, limits, and core plugins `:core/run-manager`,
+  `:core/agent-registry`, `:core/agent-loop`.
 - `ailh-agent-runtime` consumes `:model-gateway`, `:context-controller`,
   `:tool-executor`, `:security-manager`, `:persistence-service`, and
   `:event-store` through service handles. It must not depend on concrete
@@ -125,9 +125,10 @@ and a contract-specific payload; unknown types fail closed.
   implementations; the Run Manager stores only the Context reference and
   execution metadata, never arbitrary context-key state.
 
-The current `agent-run-state` struct and Run state held by
-`src/agent/lifecycle/registry.lisp` are replaced, not adapted. Phase 2 Run
-identity, state, limits, events, and results are defined by the contracts below.
+The baseline `agent-run-state` struct and legacy Run state were replaced,
+not adapted, and their registry/manager implementations were removed in
+M37A. Phase 2 Run identity, state, limits, events, and results are defined by
+the contracts below.
 
 ### 2.2 Run object model
 
@@ -380,9 +381,9 @@ foundation/security/persistence protocol dependencies only:
 
 | Entity | Owner module | Owns | Must not own/import |
 | --- | --- | --- | --- |
-| Session | existing `ailh-session` (`src/session/`) | Session aggregate, participants, message history references, Run/Task references, session lifecycle and projections | Run lifecycle state, workspace filesystem access, task scheduler, artifact content; no imports of `ailh-agent`, `ailh-llm`, `ailh-tools`, `ailh-orchestration`, `ailh-workflow` |
-| Workspace | new `ailh-workspace` (`src/workspace/`) | Workspace identity, ownership/tenant metadata, lifecycle, resource references, access-policy metadata, retention/archive rules | Actual filesystem/process/network implementation, Task state, Run state; no imports of `ailh-agent`, `ailh-llm`, `ailh-tools`, `ailh-execution-adapters`, `ailh-orchestration`, `ailh-workflow` |
-| Task | new `ailh-task` (`src/task/`) | Task identity, objective/requirements, dependency graph, lifecycle, completion criteria, Run/Artifact references | Run execution, scheduling loop, workflow engine, agent lifecycle; no imports of `ailh-agent`, `ailh-agent-runtime`, `ailh-llm`, `ailh-tools`, `ailh-orchestration`, `ailh-workflow` |
+| Session | existing `ailh-session` (`src/session/`) | Session aggregate, participants, message history references, Run/Task references, session lifecycle and projections | Run lifecycle state, workspace filesystem access, task scheduler, artifact content; no imports of `ailh-agent-runtime`, `ailh-llm`, `ailh-tools`, `ailh-orchestration`, `ailh-workflow` |
+| Workspace | new `ailh-workspace` (`src/workspace/`) | Workspace identity, ownership/tenant metadata, lifecycle, resource references, access-policy metadata, retention/archive rules | Actual filesystem/process/network implementation, Task state, Run state; no imports of `ailh-agent-runtime`, `ailh-llm`, `ailh-tools`, `ailh-execution-adapters`, `ailh-orchestration`, `ailh-workflow` |
+| Task | new `ailh-task` (`src/task/`) | Task identity, objective/requirements, dependency graph, lifecycle, completion criteria, Run/Artifact references | Run execution, scheduling loop, workflow engine, agent lifecycle; no imports of `ailh-agent-protocol`, `ailh-agent-runtime`, `ailh-llm`, `ailh-tools`, `ailh-orchestration`, `ailh-workflow` |
 | Artifact | existing `ailh-content` (`src/content/`) | Artifact identity, type, metadata, content reference/hash, versioning, provenance, lifecycle | Domain workflows, Session/Task/Workspace aggregates, storage engine internals; no new `ailh-artifact` package |
 
 **Split decisions:**
@@ -1220,7 +1221,7 @@ Phase 2 implementation should follow the contract dependencies:
    `ailh-content`). **Implemented in M37** (`ailh-agent-protocol` Run
    contracts, `ailh-agent-runtime` Run Manager, `ailh-workspace`/`ailh-task`
    domains, and `:artifact-service` in `ailh-content`; legacy
-   `:agent-manager` remains composed while consumers migrate).
+   `:agent-manager` and the old agent systems were removed in M37A).
 2. Model gateway/context controller contracts and Effect handlers; replace
    baseline Run state in `ailh-agent-runtime` and context bridge integration.
 3. Isolation provider protocol and execution backend registry/service split;

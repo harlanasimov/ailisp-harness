@@ -737,7 +737,7 @@
   (declare (ignore runtime max-turns hooks cancellation-token initial-turn))
   :mock-protocol-result)
 
-(defclass m15-test-mock-agent-loop (ailh-agent:agent-loop)
+(defclass m15-test-mock-agent-loop (ailh-agent-runtime:agent-loop)
   ((build-calls :initform '()
                 :accessor m15-test-mock-agent-loop-build-calls)
    (run-calls :initform '()
@@ -745,7 +745,7 @@
    (last-scope-tool :initform nil
                     :accessor m15-test-mock-agent-loop-last-scope-tool)))
 
-(defmethod ailh-agent:agent-loop-build-runtime
+(defmethod ailh-agent-runtime:agent-loop-build-runtime
     ((loop m15-test-mock-agent-loop) &rest arguments)
   (push (copy-list arguments)
         (m15-test-mock-agent-loop-build-calls loop))
@@ -753,7 +753,7 @@
         (tool-registry-find (getf arguments :tool-registry) :scope-tool))
   (make-instance 'm15-test-mock-runtime))
 
-(defmethod ailh-agent:agent-loop-run
+(defmethod ailh-agent-runtime:agent-loop-run
     ((loop m15-test-mock-agent-loop) runtime
      &key max-turns hooks cancellation-token (initial-turn 1))
   (declare (ignore runtime hooks cancellation-token initial-turn))

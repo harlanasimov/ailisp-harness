@@ -144,7 +144,7 @@
                 #:encode-event-payload
                 #:decode-event-payload
                 #:unknown-event-type)
-  (:import-from #:ailh-agent
+  (:import-from #:ailh-agent-runtime
                 #:session-event
                 #:session-event-type
                 #:session-event-sequence

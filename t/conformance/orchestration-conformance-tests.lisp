@@ -472,7 +472,7 @@
   (let ((orchestration-deps (%r406-system-dependencies "ailh-orchestration"))
         (workflow-deps (%r406-system-dependencies "ailh-workflow"))
         (skills-deps (%r406-system-dependencies "ailh-skills")))
-    (dolist (required '("ailh-agent" "ailh-session" "ailh-security"
+    (dolist (required '("ailh-agent-runtime" "ailh-session" "ailh-security"
                         "ailh-persistence"))
       (is (member required orchestration-deps :test #'string=)))
     (dolist (forbidden '("ailh-workflow" "ailh-skills" "ailh-control"
@@ -484,7 +484,7 @@
     (dolist (forbidden '("ailh-control" "ailh-services" "ailh-services"
                          "ailh-cli"))
       (is (not (member forbidden workflow-deps :test #'string=))))
-    (dolist (required '("ailh-kernel" "ailh-tools" "ailh-agent" "ailh-session"))
+    (dolist (required '("ailh-kernel" "ailh-tools" "ailh-agent-runtime" "ailh-session"))
       (is (member required skills-deps :test #'string=)))
     (dolist (forbidden '("ailh-orchestration" "ailh-workflow" "ailh-control"
                          "ailh-services" "ailh-services" "ailh-cli"))

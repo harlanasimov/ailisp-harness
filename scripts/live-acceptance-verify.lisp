@@ -37,7 +37,7 @@
                 #:session-log-events
                 #:session-handle-export-markdown
                 #:project-session-handle)
-  (:import-from #:ailh-agent
+  (:import-from #:ailh-agent-runtime
                 #:tool-call-event
                 #:tool-call-event-tool-call
                 #:tool-result-event

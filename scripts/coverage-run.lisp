@@ -25,7 +25,7 @@
                       "ailh-llm-providers"
                       "ailh-content"
                       "ailh-agent-protocol"
-                      "ailh-agent"
+                      "ailh-agent-runtime"
                       "ailh-agent-codec"
                       "ailh-context"
                       "ailh-context-bridge"

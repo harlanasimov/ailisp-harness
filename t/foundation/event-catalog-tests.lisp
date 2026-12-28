@@ -407,7 +407,7 @@
                        (asdf:component-name dependency))
                       (t (princ-to-string dependency))))
                   (asdf:system-depends-on (asdf:find-system "ailh-foundation")))))
-    (dolist (forbidden '("ailh-agent" "ailh-session" "ailh-llm"
+    (dolist (forbidden '("ailh-agent-runtime" "ailh-session" "ailh-llm"
                          "ailh-tools" "ailh-orchestration"
                          "ailh-control" "ailh-cli"))
       (is (not (member forbidden dependencies :test #'string=))

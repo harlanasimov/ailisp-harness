@@ -1,4 +1,4 @@
-(in-package #:ailh-agent-lifecycle)
+(in-package #:ailh-agent-runtime)
 
 (defun %valid-id-p (value)
   (or (and (stringp value) (plusp (length value)))
@@ -60,9 +60,7 @@
              :reader agent-definition-metadata)
    (content-hash :initarg :content-hash :initform nil
                  :reader agent-definition-content-hash))
-  (:documentation "Immutable, versioned definition of an agent.
-
-Instances are configured by definitions but retain separate runtime state."))
+  (:documentation "Immutable, versioned definition of an agent executed by Runs."))
 
 (defun agent-definition-data (definition)
   "Return a portable plist representation of DEFINITION."
@@ -80,10 +78,7 @@ Instances are configured by definitions but retain separate runtime state."))
         :context-policy (%copy-data (agent-definition-context-policy definition))
         :execution-policy (%copy-data (agent-definition-execution-policy definition))
         :handoff-policy (%copy-data (agent-definition-handoff-policy definition))
-        :middleware (mapcar (lambda (middleware)
-                              (list :name (agent-middleware-name middleware)
-                                    :order (agent-middleware-order middleware)))
-                            (agent-definition-middleware definition))
+        :middleware (%copy-data (agent-definition-middleware definition))
         :metadata (%copy-data (agent-definition-metadata definition))))
 
 (defun %definition-canonical-data (definition)
@@ -108,20 +103,20 @@ Instances are configured by definitions but retain separate runtime state."))
         (middleware (agent-definition-middleware definition))
         (metadata (agent-definition-metadata definition)))
     (unless (%valid-id-p id)
-      (error 'invalid-agent-definition
+      (error 'agent-definition-invalid
              :reason (format nil "Definition id must be a non-empty string or symbol, got ~S." id)))
     (unless (and (stringp name) (plusp (length name)))
-      (error 'invalid-agent-definition
+      (error 'agent-definition-invalid
              :reason (format nil "Definition name must be a non-empty string, got ~S." name)))
     (unless (%valid-version-p version)
-      (error 'invalid-agent-definition
+      (error 'agent-definition-invalid
              :reason (format nil "Definition version must be a dotted numeric string, got ~S."
                              version)))
     (unless (or (null description) (stringp description))
-      (error 'invalid-agent-definition
+      (error 'agent-definition-invalid
              :reason "Definition description must be NIL or a string."))
     (unless (or (null instructions) (stringp instructions))
-      (error 'invalid-agent-definition
+      (error 'agent-definition-invalid
              :reason "Definition instructions must be NIL or a string."))
     (dolist (entry (list (cons model-policy "model policy")
                          (cons context-policy "context policy")
@@ -129,19 +124,18 @@ Instances are configured by definitions but retain separate runtime state."))
                          (cons handoff-policy "handoff policy")
                          (cons metadata "metadata")))
       (unless (or (null (car entry)) (%proper-plist-p (car entry)))
-        (error 'invalid-agent-definition
+        (error 'agent-definition-invalid
                :reason (format nil "Definition ~A must be NIL or a property list."
                                (cdr entry)))))
     (dolist (entry (list (cons tools "tools") (cons skills "skills")
                          (cons capabilities "capabilities")
                          (cons supported-tasks "supported tasks")))
       (unless (or (null (car entry)) (listp (car entry)))
-        (error 'invalid-agent-definition
+        (error 'agent-definition-invalid
                :reason (format nil "Definition ~A must be NIL or a list." (cdr entry)))))
-    (unless (or (null middleware)
-                (every (lambda (item) (typep item 'agent-middleware)) middleware))
-      (error 'invalid-agent-definition
-             :reason "Definition middleware must be NIL or a list of AGENT-MIDDLEWARE."))
+    (unless (or (null middleware) (listp middleware))
+      (error 'agent-definition-invalid
+             :reason "Definition middleware must be NIL or a list of declarations."))
     (setf (slot-value definition 'model-policy) (%copy-data model-policy)
           (slot-value definition 'tools) (%copy-data tools)
           (slot-value definition 'skills) (%copy-data skills)
@@ -150,7 +144,7 @@ Instances are configured by definitions but retain separate runtime state."))
           (slot-value definition 'context-policy) (%copy-data context-policy)
           (slot-value definition 'execution-policy) (%copy-data execution-policy)
           (slot-value definition 'handoff-policy) (%copy-data handoff-policy)
-          (slot-value definition 'middleware) (copy-list middleware)
+          (slot-value definition 'middleware) (%copy-data middleware)
           (slot-value definition 'metadata) (%copy-data metadata))
     (unless (agent-definition-content-hash definition)
       (setf (slot-value definition 'content-hash)
@@ -187,7 +181,7 @@ Instances are configured by definitions but retain separate runtime state."))
 (defun agent-definition-from-data (data)
   "Reconstruct an AGENT-DEFINITION from portable plist DATA."
   (unless (%proper-plist-p data)
-    (error 'invalid-agent-definition
+    (error 'agent-definition-invalid
            :reason "Agent definition data must be a property list."))
   (make-agent-definition
    :id (getf data :id)
@@ -214,7 +208,7 @@ Instances are configured by definitions but retain separate runtime state."))
      :version (agent-definition-version definition)
      :schema :agent-definition-v1
      :source (or (getf metadata :source) :builtin)
-     :owner :agent-lifecycle
+     :owner :agent-runtime
      :status :active
      :metadata metadata
      :content (agent-definition-data definition))))

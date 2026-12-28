@@ -128,9 +128,9 @@ ailh-platform
       -> ailh-foundation (ailh-config, registries, IR, JSON, telemetry, transport)
           -> protocol libraries (ailh-agent-protocol, protocol modules)
           -> capability modules (ailh-llm, ailh-content, ailh-security,
-             ailh-execution-core, ailh-tools, ailh-agent, ailh-context,
+             ailh-execution-core, ailh-tools, ailh-agent-runtime, ailh-context,
              ailh-persistence, ailh-session, ailh-workspace, ailh-task,
-             ailh-agent-lifecycle, ailh-agent-runtime, ailh-orchestration,
+             ailh-orchestration,
              ailh-orchestration-runtime-protocol, ailh-orchestration-runtime,
              ailh-skills, ailh-workflow, ailh-integrations,
              ailh-observability, ailh-example, ...)
@@ -216,9 +216,9 @@ Every production package is owned by an ASDF system and assigned to a layer:
   `ailh-security`, `ailh-execution-core`, `ailh-execution-adapters`,
   `ailh-tools`, `ailh-builtins`, `ailh-persistence`, `ailh-session`,
   `ailh-workspace`, `ailh-task`, `ailh-content`, `ailh-agent-protocol`,
-  `ailh-agent`, `ailh-agent-codec`,
-  `ailh-context`, `ailh-context-bridge`, `ailh-agent-lifecycle`,
-  `ailh-agent-runtime`, `ailh-orchestration`, `ailh-orchestration-runtime-protocol`,
+  `ailh-agent-runtime`, `ailh-agent-codec`,
+  `ailh-context`, `ailh-context-bridge`,
+  `ailh-orchestration`, `ailh-orchestration-runtime-protocol`,
   `ailh-orchestration-runtime`, `ailh-workflow`, `ailh-skills`,
   `ailh-integrations`, `ailh-observability`, `ailh-example`.
 - L3 Host/application/control: `ailh-boot` (`src/boot/`),
@@ -591,8 +591,8 @@ Determine the owning layer before editing:
   `ailh-llm-providers` or external provider plugins.
 - Tool/execution/security behavior: `ailh-tools`, `ailh-builtins`,
   `ailh-execution-core`, `ailh-execution-adapters`, `ailh-security`.
-- Agent/context/session behavior: `ailh-agent`,
-  `ailh-agent-lifecycle`, `ailh-agent-runtime`, `ailh-context`,
+- Agent/context/session behavior: `ailh-agent-protocol`,
+  `ailh-agent-runtime`, `ailh-context`,
   `ailh-context-bridge`, `ailh-session`, `ailh-workspace`, `ailh-task`,
   `ailh-persistence`, `ailh-content`.
 - Orchestration/workflow/skills: `ailh-orchestration`,

@@ -7,7 +7,7 @@
   "ailh-agent-protocol" :implementation-systems ("ailh-context-bridge") :provider-plugin
   :core/context :required-services
   (:context-budgets :context-compaction :context-spill :content-store) :optional-services
-  nil :consumer-systems ("ailh-agent" "ailh-services") :composition-systems nil :events
+  nil :consumer-systems ("ailh-agent-runtime" "ailh-services") :composition-systems nil :events
   (:kernel/service-available :kernel/service-unavailable :kernel/service-rebound)
   :protected nil :permissions nil :notes
   "Active context controller core plugin service in ailh-context-bridge over the governor protocol; requires context budget/policy and content services; runtime resolves the service contract and calls context-controller-for-run for each agent/model.")
@@ -46,7 +46,7 @@
   "ailh-persistence" :implementation-systems nil :provider-plugin :core/persistence
   :required-services (:persistence-backend-provider) :optional-services nil
   :consumer-systems
-  ("ailh-agent-lifecycle" "ailh-application" "ailh-orchestration" "ailh-session"
+  ("ailh-agent-runtime" "ailh-application" "ailh-orchestration" "ailh-session"
    "ailh-workflow")
   :composition-systems nil :events
   (:kernel/service-available :kernel/service-unavailable :kernel/service-rebound)

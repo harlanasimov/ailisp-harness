@@ -39,7 +39,7 @@
                 #:tool-registry-register)
   (:import-from #:ailh-llm
                 #:make-system-message)
-  (:import-from #:ailh-agent
+  (:import-from #:ailh-agent-runtime
                 #:make-instruction-event
                 #:instruction-event
                 #:instruction-event-source

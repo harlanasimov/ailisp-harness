@@ -933,7 +933,7 @@
       (is (typep attached 'scope))
       (is (not (null (scope-service-registry attached))))
       (is (eq attached (agent-scope scope-less-agent)))
-      (is (ailh-agent:agent-owns-scope-p scope-less-agent))
+      (is (ailh-agent-runtime:agent-owns-scope-p scope-less-agent))
       (is (eq attached (control-host-ensure-agent-scope scope-less-agent)))
       (control-host-register-agent host "scope-less-helper-agent" scope-less-agent)
       (is (typep (context-resolve-service (scope-context attached)

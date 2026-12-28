@@ -221,7 +221,7 @@
     (is (string= "1.2.0" (definition-descriptor-version agent-descriptor)))
     (is (eq :agent-definition-v1 (definition-descriptor-schema agent-descriptor)))
     (is (eq :profile (definition-descriptor-source agent-descriptor)))
-    (is (eq :agent-lifecycle (definition-descriptor-owner agent-descriptor)))
+    (is (eq :agent-runtime (definition-descriptor-owner agent-descriptor)))
     (is (eq :active (definition-descriptor-status agent-descriptor)))
     (is (definition-descriptor-valid-p agent-descriptor)))
   (let ((dispatch-descriptor

@@ -1,4 +1,4 @@
-(in-package #:ailh-agent)
+(in-package #:ailh-agent-runtime)
 
 (define-condition agent-error (harness-error)
   ()
@@ -96,3 +96,44 @@
 
 Serialized conditions retain their original condition type name and report text;
 the original condition object cannot be reconstructed portably."))
+
+
+(define-condition agent-lifecycle-error (harness-error)
+  ()
+  (:documentation "Base condition for agent definition registry and runtime errors."))
+
+(define-condition agent-definition-invalid (agent-lifecycle-error)
+  ((definition-id :initarg :definition-id
+                  :initform nil
+                  :reader agent-definition-invalid-definition-id)
+   (reason :initarg :reason
+           :initform nil
+           :reader agent-definition-invalid-reason))
+  (:report (lambda (condition stream)
+             (format stream "Invalid agent definition~@[ ~S~]: ~A"
+                     (agent-definition-invalid-definition-id condition)
+                     (or (agent-definition-invalid-reason condition)
+                         "unspecified validation failure"))))
+  (:documentation "RFC-0009 condition: agent definition data or configuration is invalid."))
+
+(define-condition agent-definition-version-conflict (agent-lifecycle-error)
+  ((id :initarg :id :initform nil
+      :reader agent-definition-version-conflict-id)
+   (version :initarg :version :initform nil
+            :reader agent-definition-version-conflict-version))
+  (:report (lambda (condition stream)
+             (format stream "Agent definition ~S version ~A conflicts with an existing definition."
+                     (agent-definition-version-conflict-id condition)
+                     (agent-definition-version-conflict-version condition))))
+  (:documentation "RFC-0009 condition: agent definition id/version conflicts with existing content."))
+
+(define-condition agent-definition-not-found (agent-lifecycle-error)
+  ((id :initarg :id :initform nil
+      :reader agent-definition-not-found-id)
+   (version :initarg :version :initform nil
+            :reader agent-definition-not-found-version))
+  (:report (lambda (condition stream)
+             (format stream "No agent definition registered for id ~S~@[ version ~A~]."
+                     (agent-definition-not-found-id condition)
+                     (agent-definition-not-found-version condition))))
+  (:documentation "RFC-0009 condition: referenced agent definition is not registered."))

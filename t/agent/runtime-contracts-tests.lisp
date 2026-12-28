@@ -2,7 +2,7 @@
 
 (in-suite :ailh-agent-protocol)
 
-(defclass rfc-test-loop (ailh-agent:agent-loop)
+(defclass rfc-test-loop (ailh-agent-runtime:agent-loop)
   ((steps-left :initarg :steps-left :initform 1 :accessor rfc-test-loop-steps-left)
    (wait-on-first :initarg :wait-on-first :initform nil
                   :accessor rfc-test-loop-wait-on-first)
@@ -50,13 +50,13 @@
 
 (defun rfc-test-registry-with-agent (id &key (capabilities nil)
                                              (execution-policy nil))
-  (let* ((registry (ailh-agent-lifecycle:make-agent-registry))
-         (definition (ailh-agent-lifecycle:make-agent-definition
+  (let* ((registry (ailh-agent-runtime:make-agent-registry))
+         (definition (ailh-agent-runtime:make-agent-definition
                       :id id
                       :name (string-downcase (symbol-name id))
                       :capabilities capabilities
                       :execution-policy execution-policy)))
-    (ailh-agent-lifecycle:register-agent-definition registry definition)
+    (ailh-agent-runtime:register-agent-definition registry definition)
     (values registry definition)))
 
 (test rfc-0007-canonical-run-state-machine
@@ -224,22 +224,22 @@
       (rfc-test-registry-with-agent :versioned-agent)
     (is (eq definition
             (ailh-agent-runtime:get-agent-definition registry :versioned-agent)))
-    (signals ailh-agent-lifecycle:agent-definition-not-found
+    (signals ailh-agent-runtime:agent-definition-not-found
           (ailh-agent-runtime:get-agent-definition registry :missing-agent))
     (is (eq definition
             (ailh-agent-runtime:validate-agent-definition registry definition)))
     (is (eq definition
             (ailh-agent-runtime:register-agent-definition-version
              registry definition)))
-    (let ((v2 (ailh-agent-lifecycle:make-agent-definition
+    (let ((v2 (ailh-agent-runtime:make-agent-definition
                :id :versioned-agent :name "versioned-agent"
                :version "2.0.0" :description "v2")))
       (is (eq v2
               (ailh-agent-runtime:register-agent-definition-version registry v2)))
-      (let ((conflict (ailh-agent-lifecycle:make-agent-definition
+      (let ((conflict (ailh-agent-runtime:make-agent-definition
                        :id :versioned-agent :name "versioned-agent"
                        :version "2.0.0" :description "different")))
-        (signals ailh-agent-lifecycle:agent-definition-version-conflict
+        (signals ailh-agent-runtime:agent-definition-version-conflict
               (ailh-agent-runtime:register-agent-definition-version
                registry conflict))))))
 
@@ -317,17 +317,17 @@
                    (:context (:history-window 20))
                    (:execution :max-steps 30 :max-tool-calls 20 :timeout 600)
                    (:delegation :max-depth 2 :max-children 3)))))
-    (is (typep definition 'ailh-agent-lifecycle:agent-definition))
-    (is (eq 'research-agent (ailh-agent-lifecycle:agent-definition-id definition)))
+    (is (typep definition 'ailh-agent-runtime:agent-definition))
+    (is (eq 'research-agent (ailh-agent-runtime:agent-definition-id definition)))
     (is (string= "Research agent"
-                 (ailh-agent-lifecycle:agent-definition-description definition)))
+                 (ailh-agent-runtime:agent-definition-description definition)))
     (is (equal '(:policy :balanced)
-               (ailh-agent-lifecycle:agent-definition-model-policy definition)))
+               (ailh-agent-runtime:agent-definition-model-policy definition)))
     (is (equal '(search-web read-document)
-               (ailh-agent-lifecycle:agent-definition-tools definition)))
-    (is (= 30 (getf (ailh-agent-lifecycle:agent-definition-execution-policy definition)
+               (ailh-agent-runtime:agent-definition-tools definition)))
+    (is (= 30 (getf (ailh-agent-runtime:agent-definition-execution-policy definition)
                     :max-steps)))
-    (is (= 2 (getf (ailh-agent-lifecycle:agent-definition-handoff-policy definition)
+    (is (= 2 (getf (ailh-agent-runtime:agent-definition-handoff-policy definition)
                    :max-depth))))
   (let ((policy (eval '(ailh-agent-runtime:define-agent-policy paid-policy
                         (:max-steps 30)
@@ -339,7 +339,7 @@
     (is (= 1.0 (getf policy :max-cost)))
     (is (equal '(execute-shell write-file)
                (getf policy :require-tool-approval))))
-  (signals ailh-agent-lifecycle:agent-definition-invalid
+  (signals ailh-agent-runtime:agent-definition-invalid
         (macroexpand-1 '(ailh-agent-runtime:define-agent bad-agent
                          (:unknown-clause 1)))))
 
@@ -348,10 +348,10 @@
       (rfc-test-registry-with-agent :parent-agent
                                     :capabilities '(:read :delegate))
     (declare (ignore parent-def))
-    (let ((child (ailh-agent-lifecycle:make-agent-definition
+    (let ((child (ailh-agent-runtime:make-agent-definition
                   :id :child-agent :name "child-agent"
                   :capabilities '(:read))))
-      (ailh-agent-lifecycle:register-agent-definition registry child)
+      (ailh-agent-runtime:register-agent-definition registry child)
       (let* ((loop (make-instance 'rfc-test-loop :steps-left 1))
              (manager (ailh-agent-runtime:make-run-manager
                        :registry registry :agent-loop loop))
@@ -392,10 +392,10 @@
           (signals ailh-agent-protocol:handoff-depth-exceeded
                 (ailh-agent-runtime:handoff-validate manager deep)))
         ;; Unauthorized capability rejected.
-        (let ((powerful (ailh-agent-lifecycle:make-agent-definition
+        (let ((powerful (ailh-agent-runtime:make-agent-definition
                          :id :powerful-agent :name "powerful-agent"
                          :capabilities '(:admin))))
-          (ailh-agent-lifecycle:register-agent-definition registry powerful)
+          (ailh-agent-runtime:register-agent-definition registry powerful)
           (let ((bad (ailh-agent-protocol:make-handoff-transfer
                       :id "handoff-bad" :type :delegate
                       :parent-run-id parent-id
@@ -440,7 +440,7 @@
   (multiple-value-bind (registry definition)
       (rfc-test-registry-with-agent :default-loop-agent)
     (declare (ignore definition))
-    (let* ((loop (ailh-agent:make-default-agent-loop :default-max-turns 2))
+    (let* ((loop (ailh-agent-runtime:make-default-agent-loop :default-max-turns 2))
            (manager (ailh-agent-runtime:make-run-manager
                      :registry registry :agent-loop loop))
            (run (ailh-agent-runtime:run-manager-create-run

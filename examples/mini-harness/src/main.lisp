@@ -3,7 +3,6 @@
 (defun core-service-ids ()
   "Core service contracts exercised by the mini-harness example."
   '(:agent-loop
-    :agent-manager
     :run-manager
     :model-gateway
     :provider-registry

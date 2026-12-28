@@ -154,7 +154,7 @@
                 #:completion-response-finish-reason
                 #:completion-response-model
                 #:completion-response-usage)
-  (:import-from #:ailh-agent
+  (:import-from #:ailh-agent-runtime
                 #:agent
                 #:agent-context
                 #:agent-scope

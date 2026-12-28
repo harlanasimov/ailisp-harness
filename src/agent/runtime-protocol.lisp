@@ -1,4 +1,4 @@
-(in-package #:ailh-agent)
+(in-package #:ailh-agent-runtime)
 
 ;;; Agent implementation of the agent runtime protocol
 

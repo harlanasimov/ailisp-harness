@@ -73,7 +73,7 @@
   '((:kernel "ailh-kernel" "ailh-platform")
     (:foundation "ailh-config" "ailh-definition-registry" "ailh-event-catalog"
                  "ailh-ir" "ailh-json" "ailh-telemetry" "ailh-transport")
-    (:capability "ailh-agent" "ailh-agent-codec" "ailh-agent-protocol" "ailh-agent-lifecycle" "ailh-agent-runtime"
+    (:capability "ailh-agent-codec" "ailh-agent-protocol" "ailh-agent-runtime"
                  "ailh-builtins" "ailh-content" "ailh-context" "ailh-context-bridge" "ailh-execution-adapters"
                  "ailh-example" "ailh-execution-core" "ailh-integrations" "ailh-llm"
                  "ailh-llm-providers" "ailh-observability"
@@ -291,7 +291,7 @@
     (dolist (dependency dependencies)
       (is (member dependency allowed :test #'string=)
           "agent runtime protocol must not depend on ~A" dependency))
-    (dolist (forbidden '("ailh-agent" "ailh-llm-providers" "ailh-session"
+    (dolist (forbidden '("ailh-agent-runtime" "ailh-llm-providers" "ailh-session"
                          "ailh-persistence" "ailh-control" "ailh-services"
                          "ailh-cli" "ailh-orchestration"))
       (is (not (member forbidden dependencies :test #'string=))
@@ -308,7 +308,7 @@
     (dolist (dependency dependencies)
       (is (member dependency allowed :test #'string=)
           "definition registry must not depend on ~A" dependency))
-    (dolist (forbidden '("ailh-agent" "ailh-tools" "ailh-orchestration"
+    (dolist (forbidden '("ailh-agent-runtime" "ailh-tools" "ailh-orchestration"
                          "ailh-security" "ailh-session" "ailh-control"))
       (is (not (member forbidden dependencies :test #'string=))
           "definition registry imports concrete domain package ~A"
@@ -344,7 +344,7 @@
     (dolist (dependency dependencies)
       (is (member dependency allowed :test #'string=)
           "content must depend only on shared layers, found ~A" dependency))
-    (dolist (forbidden '("ailh-agent" "ailh-agent-protocol" "ailh-session"
+    (dolist (forbidden '("ailh-agent-runtime" "ailh-agent-protocol" "ailh-session"
                          "ailh-persistence" "ailh-tools" "ailh-context"
                          "ailh-control" "ailh-services" "ailh-orchestration"
                          "ailh-cli" "ailh-product"))
@@ -387,7 +387,7 @@
       (is (member dependency allowed :test #'string=)
           "persistence must depend only on kernel/foundation layers, found ~A"
           dependency))
-    (dolist (forbidden '("ailh-agent" "ailh-session" "ailh-tools" "ailh-llm"
+    (dolist (forbidden '("ailh-agent-runtime" "ailh-session" "ailh-tools" "ailh-llm"
                          "ailh-control" "ailh-orchestration" "ailh-cli"))
       (is (not (member forbidden dependencies :test #'string=))
           "persistence imports concrete domain/application package ~A"
@@ -406,7 +406,7 @@
           "security must depend only on kernel/foundation layers, found ~A"
           dependency))
     (dolist (forbidden '("ailh-execution-core"
-                         "ailh-execution-adapters" "ailh-tools" "ailh-agent"
+                         "ailh-execution-adapters" "ailh-tools" "ailh-agent-runtime"
                          "ailh-session" "ailh-persistence" "ailh-orchestration"
                          "ailh-control" "ailh-services" "ailh-cli" "ailh-product"))
       (is (not (member forbidden dependencies :test #'string=))

@@ -2,7 +2,7 @@
   :description "AILisp Harness core orchestration runtime plugin and product tools."
   :version (:read-file-line "VERSION")
   :license "AGPL-3.0-only"
-  :depends-on ("ailh-agent" "ailh-foundation" "ailh-kernel" "ailh-orchestration" "ailh-orchestration-runtime-protocol" "ailh-platform" "ailh-session" "ailh-skills" "ailh-tools" "ailh-workflow")
+  :depends-on ("ailh-agent-runtime" "ailh-foundation" "ailh-kernel" "ailh-orchestration" "ailh-orchestration-runtime-protocol" "ailh-platform" "ailh-session" "ailh-skills" "ailh-tools" "ailh-workflow")
   :in-order-to ((test-op (test-op "ailh-tests")))
   :pathname "src/orchestration-runtime"
   :serial t

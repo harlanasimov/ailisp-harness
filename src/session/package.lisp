@@ -51,7 +51,7 @@
                 #:completion-response-usage
                 #:content-block-kind
                 #:make-replay-provider)
-  (:import-from #:ailh-agent
+  (:import-from #:ailh-agent-runtime
                 #:conversation
                 #:make-conversation
                 #:conversation-messages

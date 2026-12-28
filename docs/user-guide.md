@@ -356,7 +356,7 @@ secrets and literal header/environment values. See
 
 ## 4. Lisp API
 
-Load a system through ASDF (for example `(asdf:load-system "ailh-agent")`).
+Load a system through ASDF (for example `(asdf:load-system "ailh-agent-runtime")`).
 
 ### 4.1 Bootstrap host runtime
 

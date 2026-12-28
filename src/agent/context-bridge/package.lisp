@@ -112,7 +112,7 @@
                 #:make-completion-request
                 #:completion-request-max-tokens
                 #:completion-response-usage)
-  (:import-from #:ailh-agent
+  (:import-from #:ailh-agent-runtime
                 #:message-event
                 #:message-event-message
                 #:instruction-event

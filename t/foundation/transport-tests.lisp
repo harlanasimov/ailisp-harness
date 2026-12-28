@@ -81,7 +81,7 @@
     (is (not (member "ailh-tools" foundation-deps :test #'string=)))
     (is (member "ailh-foundation" llm-deps :test #'string=))
     (is (not (member "ailh-tools" llm-deps :test #'string=)))
-    (is (member "ailh-agent" control-deps :test #'string=))
+    (is (member "ailh-agent-runtime" control-deps :test #'string=))
     (is (member "ailh-services" cli-deps :test #'string=))
     (is (member "ailh-protocols" cli-deps :test #'string=))
     (is (not (member "ailh-control" cli-deps :test #'string=)))))

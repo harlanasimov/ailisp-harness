@@ -1213,13 +1213,13 @@
                                 "orchestration-workflow-version"))
       (is (not (null (find-persistence-snapshot-codec registry source-reference)))
           "missing snapshot codec for ~A" source-reference))
-    (is (eq :agent-lifecycle (persistence-codec-owner
+    (is (eq :agent-runtime (persistence-codec-owner
                               (find-persistence-snapshot-codec registry "agent-definition"))))
     (is (eq :orchestration (persistence-codec-owner
                             (find-persistence-snapshot-codec registry "orchestration-agent-descriptor"))))
     (is (eq :workflow (persistence-codec-owner
                        (find-persistence-snapshot-codec registry "orchestration-workflow-version"))))
-    (dolist (event-type '(:run-started :run-completed :agent-instance-disposed
+    (dolist (event-type '(:run/started :run/completed :agent/definition-registered
                           :recovery.action :task :workflow-version))
       (is (not (null (find-persistence-event-codec registry event-type :version 1)))
           "missing event codec for ~A" event-type))

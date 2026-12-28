@@ -1,4 +1,4 @@
-(in-package #:ailh-agent)
+(in-package #:ailh-agent-runtime)
 
 (defun %invalid-log (reason)
   (error 'invalid-session-log :reason reason))

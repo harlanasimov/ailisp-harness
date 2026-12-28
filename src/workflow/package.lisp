@@ -52,7 +52,7 @@
   (:import-from #:ailh-llm
                 #:make-user-message
                 #:message-content)
-  (:import-from #:ailh-agent
+  (:import-from #:ailh-agent-runtime
                 #:agent
                 #:run-agent
                 #:agent-run-result

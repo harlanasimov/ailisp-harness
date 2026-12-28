@@ -1046,7 +1046,7 @@
         (orchestration-test-mock-runtime-run-calls runtime))
   :mock-protocol-result)
 
-(defclass orchestration-test-mock-agent-loop (ailh-agent:agent-loop)
+(defclass orchestration-test-mock-agent-loop (ailh-agent-runtime:agent-loop)
   ((build-calls :initform '()
                 :accessor orchestration-test-mock-agent-loop-build-calls)
    (run-calls :initform '()
@@ -1056,7 +1056,7 @@
    (last-scope-tool :initform nil
                     :accessor orchestration-test-mock-agent-loop-last-scope-tool)))
 
-(defmethod ailh-agent:agent-loop-build-runtime
+(defmethod ailh-agent-runtime:agent-loop-build-runtime
     ((loop orchestration-test-mock-agent-loop) &rest arguments)
   (push (copy-list arguments)
         (orchestration-test-mock-agent-loop-build-calls loop))
@@ -1066,7 +1066,7 @@
     (setf (orchestration-test-mock-agent-loop-last-runtime loop) runtime)
     runtime))
 
-(defmethod ailh-agent:agent-loop-run
+(defmethod ailh-agent-runtime:agent-loop-run
     ((loop orchestration-test-mock-agent-loop) runtime
      &key max-turns hooks cancellation-token (initial-turn 1))
   (declare (ignore runtime hooks cancellation-token initial-turn))

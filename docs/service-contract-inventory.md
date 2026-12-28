@@ -106,28 +106,27 @@ Dependencies are service IDs.
 | `:execution-backend-worktree` | `1.0` active | `ailh-execution-core` / `ailh-execution-core` | `:provider/execution-worktree` / `ailh-execution-adapters` | `:execution-service` / — | Yes (`:execution`) | provider-only replacement contract |
 | `:browser-adapter` | `1.0` active | `ailh-execution-adapters` / `ailh-execution-adapters` | `:provider/browser-adapter` / — | — / — | Yes (`:execution`) | provider-only replacement contract |
 | `:computer-use-adapter` | `1.0` active | `ailh-execution-adapters` / `ailh-execution-adapters` | `:provider/computer-use-adapter` / — | — / — | Yes (`:execution`) | provider-only replacement contract |
-| `:tool-registry` | `1.0` active | `ailh-tools` / `ailh-tools` | `:core/tool-registry` / — | — / — | No | `ailh-agent`, `ailh-builtins`, `ailh-control`, `ailh-execution-adapters`, `ailh-integrations`, `ailh-orchestration`, `ailh-orchestration-runtime`, `ailh-services`, `ailh-skills` (`C`) |
-| `:tool-executor` | `1.0` active | `ailh-tools` / `ailh-tools` | `:core/tool-executor` / — | `:tool-registry`, `:security-manager`, `:security-pipeline`, `:execution-service` / `:tool-approval-provider`, `:question-provider` | No | `ailh-agent`, `ailh-builtins`, `ailh-control`, `ailh-integrations`, `ailh-orchestration`, `ailh-orchestration-runtime`, `ailh-services`, `ailh-skills` (`C`) |
+| `:tool-registry` | `1.0` active | `ailh-tools` / `ailh-tools` | `:core/tool-registry` / — | — / — | No | `ailh-agent-runtime`, `ailh-builtins`, `ailh-control`, `ailh-execution-adapters`, `ailh-integrations`, `ailh-orchestration`, `ailh-orchestration-runtime`, `ailh-services`, `ailh-skills` (`C`) |
+| `:tool-executor` | `1.0` active | `ailh-tools` / `ailh-tools` | `:core/tool-executor` / — | `:tool-registry`, `:security-manager`, `:security-pipeline`, `:execution-service` / `:tool-approval-provider`, `:question-provider` | No | `ailh-agent-runtime`, `ailh-builtins`, `ailh-control`, `ailh-integrations`, `ailh-orchestration`, `ailh-orchestration-runtime`, `ailh-services`, `ailh-skills` (`C`) |
 | `:tool-approval-provider` | `1.0` active | `ailh-tools` / `ailh-tools` | `:provider/tool-approval-provider` / — | — / — | No | provider-only replacement contract |
 | `:question-provider` | `1.0` active | `ailh-tools` / `ailh-tools` | `:provider/question-provider` / — | — / — | No | provider-only replacement contract |
 | `:builtin-tools` | `1.0` active | `ailh-builtins` / `ailh-builtins` | `:core/builtin-tools` / — | `:tool-registry`, `:tool-executor`, `:content-store`, `:attachment-store` / `:execution` | No | `ailh-services` (`C`) |
 | `:mcp-manager` | `1.0` active | `ailh-integrations` / `ailh-integrations` | `:core/mcp` / — | `:tool-registry`, `:tool-executor` / `:prompt-registry` | No | `ailh-services` (`C`) |
 | `:lsp-manager` | `1.0` active | `ailh-integrations` / `ailh-integrations` | `:core/lsp` / — | `:tool-registry`, `:tool-executor` / — | No | `ailh-services` (`C`) |
-| `:model-gateway` | `1.0` active | `ailh-llm` / `ailh-llm` | `:core/model-gateway` / `ailh-llm-providers` | — / `:provider-registry` | No | `ailh-agent`, `ailh-agent-codec`, `ailh-agent-lifecycle`, `ailh-content`, `ailh-context`, `ailh-context-bridge`, `ailh-control`, `ailh-orchestration`, `ailh-services`, `ailh-session`, `ailh-skills`, `ailh-workflow` (`C`) |
+| `:model-gateway` | `1.0` active | `ailh-llm` / `ailh-llm` | `:core/model-gateway` / `ailh-llm-providers` | — / `:provider-registry` | No | `ailh-agent-codec`, `ailh-agent-runtime`, `ailh-content`, `ailh-context`, `ailh-context-bridge`, `ailh-control`, `ailh-orchestration`, `ailh-services`, `ailh-session`, `ailh-skills`, `ailh-workflow` (`C`) |
 | `:provider-registry` | `1.0` active | `ailh-llm` / `ailh-llm` | `:core/model-gateway` / — | — / — | No | `ailh-application`, `ailh-llm-providers`, `ailh-orchestration`, `ailh-services` (`C`) |
 | `:credential-provider` | `1.0` active | `ailh-llm-providers` / `ailh-llm-providers` | `:core/credential-provider` / — | — / — | No | provider-only replacement contract |
-| `:agent-registry` | `1.0` active | `ailh-agent-lifecycle` / `ailh-agent-lifecycle` | `:core/agent-registry` / — | — / — | No | `ailh-services` (`C`) |
-| `:agent-loop` | `1.0` active | `ailh-agent` / `ailh-agent` | `:core/agent-loop` / — | — / — | No | `ailh-agent-lifecycle`, `ailh-orchestration`, `ailh-services` (`C`) |
-| `:agent-manager` | `1.0` active | `ailh-agent-lifecycle` / `ailh-agent-lifecycle` | `:core/agent-manager` / — | `:agent-registry`, `:agent-loop`, `:model-gateway`, `:tool-registry`, `:tool-executor` / `:persistence-service` | No | `ailh-services` (`C`) |
-| `:run-manager` | `1.0` active | `ailh-agent-protocol` / `ailh-agent-protocol` | `:core/run-manager` / `ailh-agent-runtime` | `:agent-registry`, `:agent-loop` / `:persistence-service` | No | `ailh-services` (`C`) |
+| `:agent-registry` | `1.0` active | `ailh-agent-runtime` / `ailh-agent-runtime` | `:core/agent-registry` / — | — / — | No | `ailh-agent-runtime`, `ailh-services` (`C`) |
+| `:agent-loop` | `1.0` active | `ailh-agent-runtime` / `ailh-agent-runtime` | `:core/agent-loop` / — | — / — | No | `ailh-agent-runtime`, `ailh-orchestration`, `ailh-services` (`C`) |
+| `:run-manager` | `1.0` active | `ailh-agent-protocol` / `ailh-agent-protocol` | `:core/run-manager` / — | `:agent-registry`, `:agent-loop` / `:persistence-service` | No | `ailh-services` (`C`) |
 | `:workspace-service` | `1.0` active | `ailh-workspace` / `ailh-workspace` | `:core/workspace` / — | — / — | No | provider-only replacement contract |
 | `:task-service` | `1.0` active | `ailh-task` / `ailh-task` | `:core/task` / — | — / — | No | provider-only replacement contract |
 | `:artifact-service` | `1.0` active | `ailh-content` / `ailh-content` | `:core/content-store` / — | — / `:content-store` | No | provider-only replacement contract |
-| `:context-controller` | `1.0` active | `ailh-agent-protocol` / `ailh-agent-protocol` | `:core/context` / `ailh-context-bridge` | `:context-budgets`, `:context-compaction`, `:context-spill`, `:content-store` / — | No | `ailh-agent`, `ailh-services` (`C`) |
+| `:context-controller` | `1.0` active | `ailh-agent-protocol` / `ailh-agent-protocol` | `:core/context` / `ailh-context-bridge` | `:context-budgets`, `:context-compaction`, `:context-spill`, `:content-store` / — | No | `ailh-agent-runtime`, `ailh-services` (`C`) |
 | `:session-persistence` | `1.0` active | `ailh-session` / `ailh-session` | `:core/session` / — | `:session-backend-provider` / `:persistence-service` | Yes (`:session-persistence`) | `ailh-application`, `ailh-control`, `ailh-observability`, `ailh-orchestration`, `ailh-orchestration-runtime`, `ailh-services`, `ailh-skills`, `ailh-workflow` (`C`) |
 | `:session-backend` | `1.0` active | `ailh-session` / `ailh-session` | `:core/session` / — | `:session-backend-provider` / — | Yes (`:session-persistence`) | `ailh-application`, `ailh-control`, `ailh-orchestration`, `ailh-orchestration-runtime`, `ailh-services` (`C`) |
 | `:session-backend-provider` | `1.0` active | `ailh-session` / `ailh-session` | `:provider/session-memory`, `:provider/session-file` / — | — / — | Yes (`:session-persistence`) | provider-only replacement contract |
-| `:persistence-service` | `1.0` active | `ailh-persistence` / `ailh-persistence` | `:core/persistence` / — | `:persistence-backend-provider` / — | Yes (`:session-persistence`) | `ailh-agent-lifecycle`, `ailh-application`, `ailh-orchestration`, `ailh-session`, `ailh-workflow` (`C`) |
+| `:persistence-service` | `1.0` active | `ailh-persistence` / `ailh-persistence` | `:core/persistence` / — | `:persistence-backend-provider` / — | Yes (`:session-persistence`) | `ailh-agent-runtime`, `ailh-application`, `ailh-orchestration`, `ailh-session`, `ailh-workflow` (`C`) |
 | `:persistence-backend-provider` | `1.0` active | `ailh-persistence` / `ailh-persistence` | `:provider/persistence-memory`, `:provider/persistence-file` / — | — / — | Yes (`:session-persistence`) | provider-only replacement contract |
 | `:observability-hooks` | `1.0` active | `ailh-observability` / `ailh-observability` | `:core/observability` / — | — / `:session-persistence` | No | `ailh-application` (`C`) |
 | `:skill-registry` | `1.0` active | `ailh-skills` / `ailh-skills` | `:core/skills` / — | — / — | No | `ailh-orchestration-runtime`, `ailh-services`, `ailh-workflow` (`C`) |
@@ -191,9 +190,8 @@ scoped contributions, plugin-tree bundle gating, and plugin lifecycle cleanup.
 | `:core/builtin-tools` (`ailh-builtins`) | `:core-tools` | `:builtin-tools`; scoped `:TOOL` contributions | `:workspace-root`, `:workspace-directory`, `:additional-roots`, `:shell-executable`, `:auto-register-p` (requires `:tool-registry`, `:tool-executor`, `:content-store`, `:attachment-store` services) |
 | `:core/mcp` (`ailh-integrations`) | `:core-integrations` | `:mcp-manager`; root-scoped MCP tool/prompt contributions | `:servers`, `:start-p` |
 | `:core/lsp` (`ailh-integrations`) | `:core-integrations` | `:lsp-manager`; root-scoped LSP tool contributions | `:servers`, `:start-p` |
-| `:core/agent-registry` (`ailh-agent-lifecycle`) | `:core-base` | `:agent-registry` | — |
-| `:core/agent-loop` (`ailh-agent`) | `:core-base` | `:agent-loop`, `agent-loop`/`default-agent-loop` protocol service | `:default-max-turns` |
-| `:core/agent-manager` (`ailh-agent-lifecycle`) | `:core-base` | `:agent-manager`; lifecycle/pause/resume/checkpoint/recovery operations (legacy compatibility surface) | `:runtime-id`, `:persist-p` (requires `:agent-registry`, `:agent-loop`, `:model-gateway`, `:tool-registry`, `:tool-executor` services) |
+| `:core/agent-registry` (`ailh-agent-runtime`) | `:core-base` | `:agent-registry` (RFC-0009 immutable Agent Definition registry) | — |
+| `:core/agent-loop` (`ailh-agent-runtime`) | `:core-base` | `:agent-loop`, `agent-loop`/`default-agent-loop` protocol service | `:default-max-turns` |
 | `:core/run-manager` (`ailh-agent-runtime`) | `:core-base` | `:run-manager` (RFC-0007 Run Manager; requires `:agent-registry` and `:agent-loop`, optional `:persistence-service`) | `:runtime-id`, `:persist-p`, `:max-concurrent-runs` |
 | `:core/workspace` (`ailh-workspace`) | `:core-base` | `:workspace-service` (RFC-0010 Workspace domain) | — |
 | `:core/task` (`ailh-task`) | `:core-base` | `:task-service` (RFC-0010 Task domain) | — |
@@ -201,7 +199,7 @@ scoped contributions, plugin-tree bundle gating, and plugin lifecycle cleanup.
 Built-in core plugins are activated through the bootstrap host core catalog and
 profile bundles. `:core-base` composes the default storage, session,
 persistence, security, execution, context, tool, credential provider, agent
-registry/loop/manager and `:core/run-manager`, `:core/workspace`, `:core/task`,
+registry/loop and `:core/run-manager`, `:core/workspace`, `:core/task`,
 and model gateway plugins; `:core-tools`, `:core-execution`, `:core-context`, `:core-storage`,
 `:core-integrations`, `:core-observability`, `:core-skills`,
 `:core-orchestration`, and `:core-providers` provide additive bundles that can
@@ -211,8 +209,8 @@ profile/patch rules (`:disabled t`, `:replace t`); for example
 `:provider/execution-*` rows can be replaced by alternate backend providers.
 
 <!-- generated-service-contract-summary:start -->
-The core catalog contains 52 built-in descriptors and the service contract
-inventory contains 61 contracts (61 active, 0 reserved, 0 planned), including
+The core catalog contains 51 built-in descriptors and the service contract
+inventory contains 60 contracts (60 active, 0 reserved, 0 planned), including
 21 protected contracts. The table above and these counts are generated from
 the canonical service contract source catalog and the built-in core catalog by
 `scripts/contract-matrix.sh --write`. The generated machine-readable artifact is
@@ -224,18 +222,16 @@ report the started service/provider identity.
 Profile-composed runtime assembly resolves `:model-gateway`, `:content-store`,
 `:attachment-store`, `:context-controller`, `:security-manager`,
 `:execution-service`, `:execution`, `:prompt-registry`, `:tool-registry`,
-`:tool-executor`, `:agent-manager`, `:agent-loop`, context
+`:tool-executor`, `:run-manager`, `:agent-loop`, context
 budget/compaction/spill, MCP/LSP managers, and skill catalog/workflow
 registry/subagent manager/orchestration runtime through these kernel service
 contracts without reverse dependencies. The composed core tree additionally
-publishes `:run-manager`, `:workspace-service`, `:task-service`, and
-`:artifact-service` for RFC-0007/0009/0010 operations. Runtime agent creation resolves
-`:agent-loop` through the service contract and invokes
-`agent-loop-build-runtime`; a missing service fails closed instead of calling
-`make-agent` directly. The agent lifecycle manager's
-build and run paths likewise require its injected `AGENT-LOOP` and fail closed
-without a direct `make-agent`/`run-agent` fallback. Control hosts resolve
-:orchestration-runtime` through the host service resolver, registered kernel
+publishes `:agent-registry`, `:run-manager`, `:workspace-service`,
+`:task-service`, and `:artifact-service` for RFC-0007/0009/0010 operations.
+Runtime agent creation resolves `:agent-loop` through the service contract and
+invokes `agent-loop-build-runtime`; a missing service fails closed instead of
+calling `make-agent` directly. Control hosts resolve
+`:orchestration-runtime` through the host service resolver, registered kernel
 service registries, or the host context service registry; context keys are not
 used.
 LLM context convenience helpers require the gateway installed by the runtime or

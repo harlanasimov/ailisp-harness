@@ -48,23 +48,6 @@
                     (list :tool-executor (make-tool-executor :security-manager (default-security-manager))))))
     (apply #'make-subagent arguments)))
 
-(defun make-standalone-agent-manager (&rest arguments)
-  "Test-only convenience supplying explicit standalone manager collaborators."
-  (let ((arguments (copy-list arguments)))
-    (unless (%standalone-argument-present-p arguments :agent-loop)
-      (setf arguments
-            (append arguments
-                    (list :agent-loop (ailh-agent:make-default-agent-loop)))))
-    (unless (%standalone-argument-present-p arguments :tool-registry)
-      (setf arguments
-            (append arguments
-                    (list :tool-registry (make-tool-registry)))))
-    (unless (%standalone-argument-present-p arguments :tool-executor)
-      (setf arguments
-            (append arguments
-                    (list :tool-executor (make-tool-executor :security-manager (default-security-manager))))))
-    (apply #'make-agent-manager arguments)))
-
 (defun make-standalone-context-governor (&rest arguments)
   "Test-only convenience supplying explicit standalone governor collaborators."
   (let ((arguments (copy-list arguments)))

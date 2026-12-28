@@ -438,7 +438,7 @@ canonical `:version`/`:configuration`/`:bundles`/`:plugins` format.
 
 ## D40 — Make the Run Manager the sole owner of Run lifecycle state
 
-RFC-0007 replaces the baseline `agent-run-state`/`src/agent/lifecycle/registry.lisp`
+RFC-0007 replaces the baseline `agent-run-state`/`src/agent/registry.lisp`
 Run state with a versioned `:run-manager` service contract in
 `ailh-agent-protocol`, implemented by `ailh-agent-runtime` and provided by the
 `:core/run-manager` plugin. `:agent-registry` owns immutable Agent definitions
@@ -458,15 +458,18 @@ records across services were rejected because they duplicate lifecycle authority
 and make cancellation/recovery inconsistent. Implementation lives in `ailh-agent-runtime`: canonical Run values/conditions
 and service contracts are owned by `ailh-agent-protocol`, the Run Manager and
 `:core/run-manager` service publish Run lifecycle events and enforce limits,
-cancellation, timeout, and finalization cleanup, and legacy
-`ailh-agent-lifecycle` remains available for compatibility while consumers
-migrate. Contract details are frozen in [Phase 2 contracts](phase-2-contracts.md).
+cancellation, timeout, and finalization cleanup, and the legacy
+`ailh-agent-lifecycle` system, `:core/agent-manager` plugin, and
+`:agent-manager` contract were removed in M37A. Contract details are frozen in
+[Phase 2 contracts](phase-2-contracts.md).
 
-Implementation note (M37): `ailh-agent-runtime` and `:core/run-manager`
-implement the RFC-0007 Run Manager contract with deterministic lifecycle/
-limits/timeout/cancellation/handoff tests; legacy `:core/agent-manager`
-remains composed for compatibility while services/control/CLI consumers
-migrate.
+Implementation note (M37/M37A): `ailh-agent-runtime` and `:core/run-manager`
+implement the RFC-0007 Run Manager contract with deterministic
+lifecycle/limits/timeout/cancellation/handoff tests; the merged runtime also
+owns `:core/agent-registry` and `:core/agent-loop`. Services, control, CLI,
+orchestration, workflow, and examples consume `:run-manager`,
+`:agent-registry`, `:agent-loop`, and `ailh-agent-runtime` public APIs
+directly.
 
 ## D41 — Keep Session, Workspace, Task, and Artifact as independent L2 domains
 

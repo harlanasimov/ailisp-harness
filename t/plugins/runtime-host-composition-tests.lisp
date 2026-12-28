@@ -95,7 +95,6 @@
                                     :core/model-gateway
                                     :core/agent-registry
                                     :core/agent-loop
-                                    :core/agent-manager
                                     :core/run-manager
                                     :core/builtin-tools
                                     :core/skills
@@ -133,8 +132,8 @@
                        (host-composition-service services :tool-executor)))
                (is (eq (runtime-model-gateway runtime)
                        (host-composition-service services :model-gateway)))
-               (is (eq (runtime-agent-manager runtime)
-                       (host-composition-service services :agent-manager)))
+               (is (eq (runtime-run-manager runtime)
+                       (host-composition-service services :run-manager)))
                (is (eq (ailh-services:runtime-skill-registry runtime)
                        (host-composition-service services :skill-registry)))
                (is (eq (ailh-services:runtime-workflow-registry runtime)

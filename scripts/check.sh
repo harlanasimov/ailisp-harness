@@ -19,7 +19,6 @@ output="$(sbcl --noinform --non-interactive \
   --eval '(asdf:compile-system "ailh-execution-adapters" :force t)' \
   --eval '(asdf:compile-system "ailh-builtins" :force t)' \
   --eval '(asdf:compile-system "ailh-agent-protocol" :force t)' \
-  --eval '(asdf:compile-system "ailh-agent" :force t)' \
   --eval '(asdf:compile-system "ailh-agent-codec" :force t)' \
   --eval '(asdf:compile-system "ailh-context" :force t)' \
   --eval '(asdf:compile-system "ailh-context-bridge" :force t)' \
@@ -27,7 +26,6 @@ output="$(sbcl --noinform --non-interactive \
   --eval '(asdf:compile-system "ailh-session" :force t)' \
   --eval '(asdf:compile-system "ailh-workspace" :force t)' \
   --eval '(asdf:compile-system "ailh-task" :force t)' \
-  --eval '(asdf:compile-system "ailh-agent-lifecycle" :force t)' \
   --eval '(asdf:compile-system "ailh-agent-runtime" :force t)' \
   --eval '(asdf:compile-system "ailh-orchestration" :force t)' \
   --eval '(asdf:compile-system "ailh-orchestration-runtime-protocol" :force t)' \

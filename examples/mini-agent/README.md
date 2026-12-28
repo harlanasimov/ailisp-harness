@@ -12,7 +12,7 @@ infrastructure:
   registry, model gateway, and `complete-once-with-context` completion calls.
 
 It does not use the AILisp Harness bootstrap host, profiles, core plugin
-catalog, or the `ailh-agent` default runtime. The example owns its agent class,
+catalog, or the `ailh-agent-runtime` default runtime. The example owns its agent class,
 tool dispatch, and bounded tool-calling loop so developers can grow it into
 custom agent behavior.
 
@@ -108,9 +108,9 @@ findable by ASDF because `ailh-kernel` reads the shared `VERSION` file through
   `mini-agent-execute-tool` with the `ailh-tools` guarded pipeline and
   permissions.
 
-## Relationship to `ailh-agent`
+## Relationship to `ailh-agent-runtime`
 
-`ailh-agent` provides the Harness's built-in bounded tool-calling loop,
+`ailh-agent-runtime` provides the Harness's built-in bounded tool-calling loop,
 hooks, tracing, and `ailh-agent-protocol` run contracts. `mini-agent` shows the
 layer below: how to build your own agent class and control flow directly on
 Kernel, Foundation, and LLM infrastructure, so custom logic can be developed

@@ -2,7 +2,7 @@
   :description "AILisp Harness host/application facade: headless profile/composition, runtime configuration/assembly, control/runtime/management adapters, and host modes."
   :version (:read-file-line "VERSION")
   :license "AGPL-3.0-only"
-  :depends-on ("ailh-agent" "ailh-agent-lifecycle" "ailh-agent-protocol" "ailh-application" "ailh-boot" "ailh-builtins" "ailh-content" "ailh-context" "ailh-control" "ailh-execution-adapters" "ailh-execution-core" "ailh-foundation" "ailh-integrations" "ailh-kernel" "ailh-llm" "ailh-management" "ailh-orchestration" "ailh-orchestration-runtime-protocol" "ailh-platform" "ailh-security" "ailh-session" "ailh-skills" "ailh-tools" "ailh-workflow")
+  :depends-on ("ailh-agent-protocol" "ailh-agent-runtime" "ailh-application" "ailh-boot" "ailh-builtins" "ailh-content" "ailh-context" "ailh-control" "ailh-execution-adapters" "ailh-execution-core" "ailh-foundation" "ailh-integrations" "ailh-kernel" "ailh-llm" "ailh-management" "ailh-orchestration" "ailh-orchestration-runtime-protocol" "ailh-platform" "ailh-security" "ailh-session" "ailh-skills" "ailh-tools" "ailh-workflow")
   :in-order-to ((test-op (test-op "ailh-tests")))
   :pathname "src/services"
   :serial t

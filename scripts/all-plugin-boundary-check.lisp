@@ -48,9 +48,7 @@ the exact reviewed package/plugin pairs are enforced against the catalog.
 The current allowlist is empty: core plugins are owned by core packages.")
 
 (defparameter *core-packages*
-  '("ailh-agent"
-    "ailh-agent-codec"
-    "ailh-agent-lifecycle"
+  '("ailh-agent-codec"
     "ailh-agent-runtime"
     "ailh-builtins"
     "ailh-content"

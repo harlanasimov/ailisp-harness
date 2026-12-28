@@ -191,9 +191,13 @@
                      :test #'string=)))
     (is (member "ailh-llm" (gethash "ailh-llm-providers" graph) :test #'string=))
     (dolist (system '("ailh-agent-codec" "ailh-context" "ailh-context-bridge"))
-      (is (member system (%direct-system-dependencies "ailh-product") :test #'string=))
-      (is (not (member system (%direct-system-dependencies "ailh-agent")
-                       :test #'string=))))
+      (is (member system (%direct-system-dependencies "ailh-product") :test #'string=)))
+    (dolist (system '("ailh-agent-codec" "ailh-context-bridge"))
+      (is (member "ailh-agent-runtime" (%direct-system-dependencies system)
+                  :test #'string=)))
+    (is (not (member "ailh-agent-runtime"
+                     (%direct-system-dependencies "ailh-context")
+                     :test #'string=)))
     (is (not (member "ailh-orchestration" (gethash "ailh-control" graph)
                      :test #'string=))
         "ailh-control must consume orchestration through the runtime protocol")
@@ -205,10 +209,10 @@
         "ailh-control must depend on the orchestration runtime protocol, not implementation")
     (is (member "ailh-orchestration-runtime-protocol"
                 (gethash "ailh-control" graph) :test #'string=))
-    (is (not (member "ailh-agent-protocol"
-                     (gethash "ailh-agent-lifecycle" graph)
-                     :test #'string=))
-        "ailh-agent-lifecycle must not retain the stale agent-protocol dependency")
+    (let ((registered (mapcar #'string-downcase (asdf:registered-systems))))
+      (dolist (removed '("ailh-agent" "ailh-agent-lifecycle"))
+        (is (not (member removed registered :test #'string=))
+            "legacy agent system ~A must stay removed" removed)))
     (is (equal systems
                (sort (%direct-system-dependencies "ailh-product") #'string<))
         "ailh-product must depend on exactly every production module system")

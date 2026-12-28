@@ -395,31 +395,15 @@ the :BUILT-IN source type."
                :provided-services '((:id :model-gateway :version "1.0")
                                     (:id :provider-registry :version "1.0")))
      (manifest :core/agent-registry
-               "AILH-AGENT-LIFECYCLE:MAKE-AGENT-REGISTRY-CORE-PLUGIN"
-               "Built-in core agent definition/instance/run registry plugin."
-               :system "ailh-agent-lifecycle"
+               "AILH-AGENT-RUNTIME:MAKE-AGENT-REGISTRY-CORE-PLUGIN"
+               "Built-in core agent definition registry plugin."
+               :system "ailh-agent-runtime"
                :provided-services '((:id :agent-registry :version "1.0")))
      (manifest :core/agent-loop
-               "AILH-AGENT:MAKE-AGENT-LOOP-CORE-PLUGIN"
+               "AILH-AGENT-RUNTIME:MAKE-AGENT-LOOP-CORE-PLUGIN"
                "Built-in core agent loop service plugin."
-               :system "ailh-agent"
+               :system "ailh-agent-runtime"
                :provided-services '((:id :agent-loop :version "1.0")))
-     (manifest :core/agent-manager
-               "AILH-AGENT-LIFECYCLE:MAKE-AGENT-MANAGER-CORE-PLUGIN"
-               "Built-in core agent manager/lifecycle plugin."
-               :system "ailh-agent-lifecycle"
-               :required-dependencies '(:core/model-gateway :core/agent-registry
-                             :core/agent-loop :core/tool-registry
-                             :core/tool-executor)
-               :runtime-config-bindings
-               '((:config-key :runtime-id :source :runtime-id))
-               :required-consumed-services
-               '((:id :agent-registry :contract-version "1.0")
-                 (:id :agent-loop :contract-version "1.0")
-                 (:id :model-gateway :contract-version "1.0")
-                 (:id :tool-registry :contract-version "1.0")
-                 (:id :tool-executor :contract-version "1.0"))
-               :provided-services '((:id :agent-manager :version "1.0")))
      (manifest :core/run-manager
                "AILH-AGENT-RUNTIME:MAKE-RUN-MANAGER-CORE-PLUGIN"
                "Built-in core RFC-0007 Run Manager lifecycle plugin."
