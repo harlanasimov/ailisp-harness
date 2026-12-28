@@ -95,7 +95,9 @@
                 #:fiber-context #:fiber-cancelled #:fiber-cancelled-reason
                 #:service-registry-resolve #:compare-versions #:context-child #:make-scope
                 #:kernel-emit-event #:context-id #:scope-id #:scope-cancellation-token
-                #:scope-cancel)
+                #:scope-cancel #:kernel-listen-event #:event-context-event
+                #:runtime-event-data #:runtime-event-type #:current-resource-owner
+                #:current-plugin-scope #:scope-add-resource)
   (:import-from #:ailh-llm
                 #:message #:make-system-message #:make-user-message #:make-tool-message
                 #:message-role #:message-content #:message-tool-calls #:message-tool-call-id
@@ -116,7 +118,8 @@
                 #:retryable-error-p #:provider-error #:provider-error-message
                 #:make-provider-error
                 #:provider-rate-limit-error #:provider-rate-limit-error-retry-after
-                #:make-message)
+                #:make-message #:redact-sensitive-data #:model-lifecycle-event-types
+                #:model-event-payload)
   (:import-from #:ailh-persistence
                 #:persistence-now #:persistence-digest #:make-memory-checkpoint-store
                 #:make-memory-definition-snapshot-store #:make-memory-state-repository
@@ -132,7 +135,8 @@
                 #:repository-list #:make-persistent-event #:append-event
                 #:persistence-service-checkpoint-store #:persistence-service-definition-store
                 #:persistence-service-state-repository #:persistence-service-event-store
-                #:persistence-service)
+                #:persistence-service-outbox #:enqueue-outbox #:replay-events
+                #:invalid-persistence-codec #:persistence-service)
   (:import-from #:ailh-platform
                 #:cancellation-token #:make-cancellation-token
                 #:cancellation-token-cancelled-p #:cancellation-token-reason
@@ -319,4 +323,7 @@
    #:run-transition-allowed-p #:run-version #:run-wait-reason #:transition-handoff-state
    #:transition-run-state #:validate-agent-definition
    #:register-agent-runtime-persistence-codecs
+   #:+model-event-aggregate-type+ #:+model-event-outbox-destination+
+   #:model-event-persistent-event #:record-model-event #:replay-model-events
+   #:install-model-event-persistence
    ))

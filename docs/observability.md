@@ -98,6 +98,12 @@ RFC-0017 cost/resource accounting lives in `cost.lisp`:
   `:amount-by-currency` totals (records with `NIL` amount still count but do not
   contribute; missing currency groups under `""`), and `:count-by-type`, sorted
   by currency/type symbol name, optionally filtered by `:run-id`.
+- Model lifecycle events (`:model/request-completed`, `:model/request-failed`,
+  `:model/stream-completed`, `:model/stream-cancelled`) are converted into
+  `:model-input`/`:model-output` cost records by `model-event-cost-records`;
+  `aggregate-model-event-usage-cost` returns deterministic cumulative token
+  usage, usage-source counts, latency totals, per-request summaries, and cost
+  amount/type aggregation filtered optionally by `:run-id`.
 
 ## Future evaluation and quality extension seams
 

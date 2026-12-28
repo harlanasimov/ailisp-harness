@@ -47,6 +47,10 @@ end-to-end acceptance suite:
   `:core/workspace`, `:core/task`, and `:core/content-store` plugins.
 - `:ailh-example-core-plugin` (`t/plugins/example-core-plugin-tests.lisp`) —
   the worked core plugin module example (`ailh-example`, `:core-example`).
+- `:ailh-llm-events`, `:ailh-agent-model-event-persistence`, and
+  `:ailh-observability` — model request/stream event order, usage/cost
+  accounting, redaction, persistence codecs/replay/outbox, and observability
+  aggregation.
 
 The secondary-development example matrix (`examples/mini-app`, `mini-agent`,
 `mini-harness`, `mini-harness-profile`, `plugins/hello`, and `profiles/`) is

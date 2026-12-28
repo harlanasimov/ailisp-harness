@@ -154,6 +154,8 @@
    #:normalize-cost-hooks
    #:collect-cost-records
    #:aggregate-cost-records
+   #:+model-lifecycle-event-types+ #:+model-terminal-event-types+
+   #:model-event-cost-records #:aggregate-model-event-usage-cost
    ;; Core plugin and service contract
    #:+observability-service-contract-version+
    #:observability-service

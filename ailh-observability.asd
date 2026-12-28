@@ -15,6 +15,7 @@
    (:file "telemetry-bridge")
    (:file "provenance")
    (:file "cost")
+   (:file "model-cost")
    (:file "plugin")
   )
 )

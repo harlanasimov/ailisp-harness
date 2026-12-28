@@ -119,6 +119,10 @@
   :in :ailh-llm
   :description "Model Effect handler lifecycle, policy, authorization, cancellation, deadline, budget, and audit tests.")
 
+(def-suite :ailh-llm-events
+  :in :ailh-llm
+  :description "Model lifecycle event order, accounting, redaction, and aggregation tests.")
+
 (def-suite :ailh-tools
   :in :ailh
   :description "Tool call, definition, registry, and execution tests.")
@@ -146,6 +150,10 @@
 (def-suite :ailh-agent-effect
   :in :ailh-agent
   :description "Agent Loop Model Effect routing, policy/authorization fail-closed, timeout/cancellation, and no-bypass boundary tests.")
+
+(def-suite :ailh-agent-model-event-persistence
+  :in :ailh-agent
+  :description "Model event persistence codecs, redaction, replay, and outbox tests.")
 
 (def-suite :ailh-session
   :in :ailh

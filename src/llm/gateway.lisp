@@ -851,6 +851,10 @@ LLM-PROVIDER. Returns true when valid or signals MODEL-CAPABILITY-ERROR."))
                                  kernel-context)
   (declare (ignore gateway))
   (let* ((hints (request-context-hints-from-request request))
+         (request-metadata (completion-request-metadata request))
+         (base-metadata
+           (append (when policy (list :policy policy))
+                   (when request-metadata (copy-tree request-metadata))))
          (effective-deadline
            (or deadline
                (let ((timeout (getf hints :timeout)))
@@ -875,7 +879,7 @@ LLM-PROVIDER. Returns true when valid or signals MODEL-CAPABILITY-ERROR."))
                        :kernel-context kernel-context
                        :deadline effective-deadline
                        :stream-p stream-p
-                       :metadata (when policy (list :policy policy))))))
+                       :metadata base-metadata))))
     (%apply-request-context-hints context request)
     (when request-context
       (setf (request-context-provider-id context) provider-id

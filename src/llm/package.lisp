@@ -61,6 +61,7 @@
                 #:kernel-service-registry
                 #:service-registry-resolve
                 #:diagnostics-emit
+                #:kernel-emit-event
                 #:context-diagnostics-sink
                 #:diagnostics-write
                 #:context-trace-id
@@ -385,6 +386,12 @@ streaming protocol, provider registry, retry/timeout handling, and fake provider
    #:model-router #:make-model-router #:router-model-registry #:router-policies
    #:router-health-registry #:router-configuration #:router-aliases #:router-candidates
    #:resolve-model-alias #:filter-candidates #:rank-candidates #:select-candidate #:route-request
+   ;; Model lifecycle events
+   #:+model-request-started-event-type+ #:+model-request-completed-event-type+
+   #:+model-request-failed-event-type+ #:+model-stream-started-event-type+
+   #:+model-stream-completed-event-type+ #:+model-stream-cancelled-event-type+
+   #:+model-lifecycle-event-types+ #:model-lifecycle-event-types
+   #:model-usage-data #:model-event-payload #:emit-model-event
    ;; Model Effect boundary
    #:+model-complete-effect-type+ #:+model-stream-open-effect-type+ #:model-effect-error
    #:model-effect-handler #:model-complete-effect-handler #:model-stream-open-effect-handler

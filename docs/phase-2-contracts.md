@@ -644,15 +644,21 @@ policy/authorization/cancellation/deadline/budget with audit metadata, invokes
 the gateway, and maps results/errors to `effect-result`/typed conditions.
 Streaming is bounded, incremental, cancelable, and emits normalized
 `stream-event` values; no provider payload escapes `ailh-llm-providers`.
-Durable `:model/request-*`/`:model/stream-*` event and usage/cost persistence
-wiring remains follow-up work on top of the Effect boundary.
+The gateway emits ordered `:model/request-*`/`:model/stream-*` events with
+redacted correlation/audit/usage/cost payloads, observability converts terminal
+events into cost records and aggregates usage/cost, and Agent Runtime registers
+persistence/outbox codecs plus optional `:core/run-manager` event-store
+persistence.
 
 Model event contracts (namespaced keywords): `:model/request-started`,
 `:model/request-completed`, `:model/request-failed`, `:model/stream-started`,
 `:model/stream-completed`, `:model/stream-cancelled`, with correlation IDs,
-provider/model identifiers, usage, latency, and typed error metadata. Durable
-usage/cost records are appended through `:event-store`/outbox or telemetry
-hooks; no secrets/prompts are emitted unless explicitly permitted and redacted.
+provider/model identifiers, usage, latency, and typed error metadata. Durable usage/cost records are appended through `:event-store`/outbox or
+telemetry hooks; model events redact metadata/errors before publication and
+persistence, and no secrets/prompts are emitted. Non-streaming requests emit
+request-started then request-completed/request-failed; streaming requests emit
+request-started then stream-started followed by stream-completed or
+stream-cancelled (or request-failed when the stream cannot open).
 
 ### 4.3 Agent Runtime and Context contracts
 
@@ -1227,6 +1233,9 @@ Phase 2 implementation should follow the contract dependencies:
    `:agent-manager` and the old agent systems were removed in M37A).
 2. Model gateway/context controller contracts and Effect handlers; replace
    baseline Run state in `ailh-agent-runtime` and context bridge integration.
+   **Implemented in M37A** (`:model/complete`/`:model/stream-open` Effects,
+   request/stream lifecycle events, observability usage/cost aggregation, and
+   persistence/outbox codecs; multimodal media limits remain follow-up).
 3. Isolation provider protocol and execution backend registry/service split;
    adapt execution adapters to isolation sessions and effect boundaries.
 4. Persistence service contracts (`event-store`, outbox, checkpoints,
@@ -1234,10 +1243,11 @@ Phase 2 implementation should follow the contract dependencies:
 5. Workflow durable engine/activity dispatch and tool provider/executor/skills
    integration; migrate built-ins/integrations to provider contracts.
 
-Status note: step 1 is implemented by M37 (RFC-0007/0009/0010; RFC-0006's
-model gateway/Effect boundary, execution/isolation, persistence/recovery, and
-workflow/tool/skill adaptation remain pending as tracked in the roadmap and
-[RFC refactor status](roadmap.md#rfc-refactor-status)). Each contract work
+Status note: step 1 is implemented by M37 (RFC-0007/0009/0010) and the
+RFC-0006 model gateway/Effect/event/accounting boundary by M37A (multimodal
+conversion and media limits remain pending); execution/isolation,
+persistence/recovery, and workflow/tool/skill adaptation remain pending as
+tracked in the roadmap and [RFC refactor status](roadmap.md#rfc-refactor-status). Each contract work
 package must add offline contract tests for:
 
 - service lifecycle/resolution/replacement neutrality and missing-service

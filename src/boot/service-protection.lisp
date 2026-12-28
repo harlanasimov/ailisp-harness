@@ -110,7 +110,12 @@
          :contract-version "1.0"
          :category :execution
          :permission :execution
-         :description "Protected optional computer-use adapter provider contract."))
+         :description "Protected optional computer-use adapter provider contract.")
+   (list :id :model-gateway
+         :contract-version "1.0"
+         :category :policy
+         :permission :policy
+         :description "Protected model gateway, provider routing, model event, and usage/cost accounting contract."))
   "Protected/trusted service contracts that require explicit trust and permission.")
 
 (defun protected-service-contracts ()

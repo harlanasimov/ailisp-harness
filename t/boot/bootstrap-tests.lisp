@@ -882,7 +882,7 @@
                   :execution-backend-browser :execution-backend-computer
                   :execution-backend-worktree
                   :session-persistence :session-backend
-                  :persistence-service))
+                  :persistence-service :model-gateway))
       (is (ailh-boot:protected-service-p id)
           "Service ~S must be protected." id))
     (dolist (id '(:policy-service :policy :capability-token

@@ -113,7 +113,7 @@ Dependencies are service IDs.
 | `:builtin-tools` | `1.0` active | `ailh-builtins` / `ailh-builtins` | `:core/builtin-tools` / — | `:tool-registry`, `:tool-executor`, `:content-store`, `:attachment-store` / `:execution` | No | `ailh-services` (`C`) |
 | `:mcp-manager` | `1.0` active | `ailh-integrations` / `ailh-integrations` | `:core/mcp` / — | `:tool-registry`, `:tool-executor` / `:prompt-registry` | No | `ailh-services` (`C`) |
 | `:lsp-manager` | `1.0` active | `ailh-integrations` / `ailh-integrations` | `:core/lsp` / — | `:tool-registry`, `:tool-executor` / — | No | `ailh-services` (`C`) |
-| `:model-gateway` | `1.0` active | `ailh-llm` / `ailh-llm` | `:core/model-gateway` / `ailh-llm-providers` | — / `:provider-registry` | No | `ailh-agent-codec`, `ailh-agent-runtime`, `ailh-content`, `ailh-context`, `ailh-context-bridge`, `ailh-control`, `ailh-orchestration`, `ailh-services`, `ailh-session`, `ailh-skills`, `ailh-workflow` (`C`) |
+| `:model-gateway` | `1.0` active | `ailh-llm` / `ailh-llm` | `:core/model-gateway` / `ailh-llm-providers` | — / `:provider-registry` | Yes (`:policy`) | `ailh-agent-codec`, `ailh-agent-runtime`, `ailh-content`, `ailh-context`, `ailh-context-bridge`, `ailh-control`, `ailh-orchestration`, `ailh-services`, `ailh-session`, `ailh-skills`, `ailh-workflow` (`C`) |
 | `:provider-registry` | `1.0` active | `ailh-llm` / `ailh-llm` | `:core/model-gateway` / — | — / — | No | `ailh-application`, `ailh-llm-providers`, `ailh-orchestration`, `ailh-services` (`C`) |
 | `:credential-provider` | `1.0` active | `ailh-llm-providers` / `ailh-llm-providers` | `:core/credential-provider` / — | — / — | No | provider-only replacement contract |
 | `:agent-registry` | `1.0` active | `ailh-agent-runtime` / `ailh-agent-runtime` | `:core/agent-registry` / — | — / — | No | `ailh-agent-runtime`, `ailh-services` (`C`) |
@@ -211,7 +211,7 @@ profile/patch rules (`:disabled t`, `:replace t`); for example
 <!-- generated-service-contract-summary:start -->
 The core catalog contains 51 built-in descriptors and the service contract
 inventory contains 60 contracts (60 active, 0 reserved, 0 planned), including
-21 protected contracts. The table above and these counts are generated from
+22 protected contracts. The table above and these counts are generated from
 the canonical service contract source catalog and the built-in core catalog by
 `scripts/contract-matrix.sh --write`. The generated machine-readable artifact is
 `docs/service-contracts.sexp`. Plugin scopes dispose backend registrations

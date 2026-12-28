@@ -25,8 +25,9 @@ Related documents: [Architecture](architecture.md),
   authorization headers, MCP/LSP environment values).
 - Protected capability contracts: security manager/policy/approval/capability/
   audit, execution service/usage ledger/backend providers, optional
-  browser/computer-use adapter providers, and session persistence/backend
-  providers (21 protected contracts out of 61 service contracts).
+  browser/computer-use adapter providers, session persistence/backend
+  providers, and the model gateway/routing/accounting contract (22 protected
+  contracts out of 60 service contracts).
 - Durable sessions, audit/security decisions, capability tokens, usage ledger,
   and plugin composition metadata.
 - Tool execution boundaries: permissions, approvals, sandbox policy, process
@@ -91,8 +92,8 @@ Treat these as untrusted data and validate at the boundary:
 **Threats**
 
 - An untrusted or misconfigured external plugin provides or replaces a
-  protected service (security manager, approval/policy, execution service or
-  backend, session persistence).
+  protected service (security manager, approval/policy, model gateway,
+  execution service or backend, session persistence).
 - A plugin uses a child scope overlay or a direct `service-registry-register`
   call outside its lifecycle to bypass protection.
 - A built-in/external plugin lacks the required manifest permission or uses an
@@ -100,9 +101,10 @@ Treat these as untrusted data and validate at the boundary:
 
 **Mitigations**
 
-- `src/boot/service-protection.lisp` defines 21 protected contracts across
+- `src/boot/service-protection.lisp` defines 22 protected contracts across
   security, execution, approval, policy, and session-persistence categories and
-  the required plugin permission set.
+  the required plugin permission set; `:model-gateway` is protected under the
+  `:policy` permission so external replacements require explicit trust.
 - `src/kernel/protected-services.lisp` enforces trusted plugin identity,
   declared permission, and compatible contract version in
   `%enforce-protected-service-provision`. `plugin-provide-service` enforces it
@@ -110,10 +112,13 @@ Treat these as untrusted data and validate at the boundary:
 - `src/kernel/services.lisp` stores the owning kernel on the root service
   registry and inherits it into scope overlay registries. Every
   `service-registry-register` call enforcing a kernel registry checks protected
-  contracts using the current kernel lifecycle plugin identity; scope overlays
-  and direct registration outside/inside a lifecycle therefore fail closed for
-  protected contracts (including spoofed `:owner` values) because the plugin
-  identity comes from the kernel binding, not caller metadata.
+  contracts using the current kernel lifecycle plugin identity; direct
+  registration and plugin scope overrides fail closed for protected contracts
+  (including spoofed `:owner` values) because the plugin identity comes from the
+  kernel binding, not caller metadata. Framework-internal scope overlays (for
+  example scoped model gateway wiring) are allowed only with no active plugin
+  identity and only when an ancestor registry already exposes the protected
+  service from a trusted plugin with the required permission.
 - Profile rows and plugin-tree activation validate protected service contracts
   against explicit profile `:governance (:trusted-plugins ...)` and manifest permissions in
   `src/boot/plugin-tree.lisp` / `src/boot/bootstrap.lisp`; built-in plugins are

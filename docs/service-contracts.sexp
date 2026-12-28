@@ -296,16 +296,18 @@
    :protected nil :permissions nil :notes
    "LSP server manager integration service preserving navigation/edit tools, workspace boundaries, approval requirements, and cleanup.")
   (:id :model-gateway :contract-version "1.0" :status :active :kind :core-service
-   :category nil :owner-system "ailh-llm" :interface-system "ailh-llm"
+   :category :policy :owner-system "ailh-llm" :interface-system "ailh-llm"
    :implementation-systems ("ailh-llm-providers") :provider-plugin :core/model-gateway
    :required-services nil :optional-services (:provider-registry) :consumer-systems
    ("ailh-agent-codec" "ailh-agent-runtime" "ailh-content" "ailh-context"
     "ailh-context-bridge" "ailh-control" "ailh-orchestration" "ailh-services"
     "ailh-session" "ailh-skills" "ailh-workflow")
    :composition-systems ("ailh-services") :events
-   (:kernel/service-available :kernel/service-unavailable :kernel/service-rebound)
-   :protected nil :permissions nil :notes
-   "Provider-neutral model gateway; concrete provider adapters are provider implementation packages and host services wire them during composition.")
+   (:kernel/service-available :kernel/service-unavailable :kernel/service-rebound
+    :model/request-started :model/request-completed :model/request-failed
+    :model/stream-started :model/stream-completed :model/stream-cancelled)
+   :protected t :permissions (:policy) :notes
+   "Provider-neutral model gateway; concrete provider adapters are provider implementation packages and host services wire them during composition. Emits redacted model request/stream lifecycle events with correlation/audit metadata and usage/cost accounting.")
   (:id :provider-registry :contract-version "1.0" :status :active :kind :core-service
    :category nil :owner-system "ailh-llm" :interface-system "ailh-llm"
    :implementation-systems nil :provider-plugin :core/model-gateway :required-services

@@ -147,6 +147,13 @@ RFC-0007 Run lifecycle service contract."))
                             :scope :singleton
                             :contract-version
                             +run-manager-service-contract-version+)
+    (when persistence
+      (let ((event-store (persistence-service-event-store persistence)))
+        (when (typep event-store 'event-store)
+          (install-model-event-persistence
+           (current-kernel) event-store
+           :outbox (persistence-service-outbox persistence)
+           :owner (plugin-id plugin)))))
     (diagnostics-emit context :info
                       (format nil "Run Manager core plugin ~S started."
                               (plugin-id plugin))

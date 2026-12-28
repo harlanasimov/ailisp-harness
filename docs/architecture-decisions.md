@@ -51,12 +51,16 @@ enforced by package-boundary and compliance tests.
 
 ## D6 — Model protected services as versioned contracts with explicit trust
 
-High-risk contracts (security, execution, and session/persistence backends)
-are protected contracts registered by the bootstrap host. Every registration
-path checks trusted plugin identity, declared manifest permissions, and
-compatible contract versions. External replacement requires explicit profile
-`:governance (:trusted-plugins ...)` authorization; security, execution, approval, and
-governance decisions remain separate.
+High-risk contracts (security, execution, model gateway, and
+session/persistence backends) are protected contracts registered by the
+bootstrap host. Every registration path checks trusted plugin identity,
+declared manifest permissions, and compatible contract versions. External
+replacement requires explicit profile `:governance (:trusted-plugins ...)`
+authorization; security, execution, approval, and governance decisions remain
+separate. Framework-internal scope overlays (for example scoped agent gateway
+wiring) may shadow a protected service only outside plugin lifecycles and only
+when the inherited definition came from a trusted plugin with the required
+permission; caller-supplied owners are never treated as trust.
 
 ## D7 — Use safe manifests, transactional lifecycle, and explicit cleanup
 
@@ -483,8 +487,10 @@ context/middleware/router/circuit-breaker/access-policy/redaction/accounting
 and the Model Effect boundary: `:core/model-gateway` registers
 `:model/complete` and `:model/stream-open` handlers on the Kernel Effect
 pipeline, and Agent Runtime/MCP sampling never call the gateway directly.
-Durable model event/usage persistence and multimodal media limits remain
-follow-ups.
+Model lifecycle events (`:model/request-*`/`:model/stream-*`) are emitted with
+redacted usage/cost/audit metadata, aggregated by observability, and persisted
+through event-store/outbox codecs and optional `:core/run-manager` wiring.
+Multimodal media limits remain follow-ups.
 
 # D41 — Keep Session, Workspace, Task, and Artifact as independent L2 domains
 

@@ -154,7 +154,7 @@
                             :browser-adapter :computer-use-adapter))
       (is (ailh-boot:protected-service-p contract)
           "contract ~S must be protected" contract))
-    (is (= 21 (length (ailh-boot:protected-service-contracts))))
+    (is (= 22 (length (ailh-boot:protected-service-contracts))))
     (signals invalid-plugin-config-value
       (ailh-security:make-security-core-plugin :approval-policy :bogus))
     (signals invalid-plugin-config-value

@@ -632,6 +632,9 @@ already visible through inheritance remain live and are never snapshotted."
   (%require-live-scope parent 'scope-child)
   (make-scope :parent parent :name name :isolated isolated))
 
+(declaim (ftype (function (t t t) t)
+               %protected-service-internal-overlay-allowed-p))
+
 (declaim (ftype (function (t t t t) t)
                %enforce-protected-service-provision))
 
@@ -650,7 +653,9 @@ service registry. Returns the effective SERVICE-DEFINITION."
                              :reason "Scope has no service registry overlay.")))
         (resource nil))
     (%require-live-scope target-scope 'scope-provide-service)
-    (when *current-kernel*
+    (when (and *current-kernel*
+               (not (%protected-service-internal-overlay-allowed-p
+                     *current-kernel* id registry)))
       (%enforce-protected-service-provision *current-kernel* id contract-version
                                             *current-plugin-id*))
     (setf resource

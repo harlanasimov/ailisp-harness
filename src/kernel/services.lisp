@@ -1,5 +1,8 @@
 (in-package #:ailh-kernel)
 
+(declaim (ftype (function (t t t) t)
+                %protected-service-internal-overlay-allowed-p))
+
 (declaim (ftype (function (t t t t) t)
                 %enforce-protected-service-provision))
 
@@ -647,7 +650,9 @@ resource is also owned by that owner."
       (%service-registry-authorize registry :register id
                                    :owner owner
                                    :context (and kernel (kernel-context kernel)))
-      (when kernel
+      (when (and kernel
+                 (not (%protected-service-internal-overlay-allowed-p
+                       kernel id registry)))
         (%enforce-protected-service-provision kernel id
                                               effective-contract-version
                                               *current-plugin-id*)))

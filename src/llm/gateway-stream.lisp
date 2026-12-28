@@ -86,6 +86,16 @@
                                         :finish-reason (request-context-finish-reason context)
                                         :stream-metrics metrics
                                         :operation operation)
+          (emit-model-event
+           gateway context
+           (if (eq effective-status :cancelled)
+               +model-stream-cancelled-event-type+
+               +model-stream-completed-event-type+)
+           :status (cond
+                     ((eq effective-status :ok) :completed)
+                     ((eq effective-status :cancelled) :cancelled)
+                     (t :failed))
+           :condition (or error (%gateway-stream-finish-error stream)))
           (%gateway-bump-stats
            gateway
            :requests 1

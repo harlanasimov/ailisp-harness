@@ -61,12 +61,6 @@
     :run/completed
     :run/failed
     :run/timed-out
-    :model/request-started
-    :model/request-completed
-    :model/request-failed
-    :model/stream-started
-    :model/stream-completed
-    :model/stream-cancelled
     :tool/started
     :tool/completed
     :tool/failed
@@ -103,6 +97,65 @@
     :artifact/archived
     :artifact/deleted)
   "RFC-0007 and RFC-0009 runtime event types published through the Event Dispatcher.")
+
+(defparameter +model-lifecycle-event-types+
+  '(:model/request-started
+    :model/request-completed
+    :model/request-failed
+    :model/stream-started
+    :model/stream-completed
+    :model/stream-cancelled)
+  "Model lifecycle runtime event types with detailed payload schemas.")
+
+(defparameter +model-lifecycle-event-payload-schema+
+  '(:plist :allow-unknown-p t
+    :fields ((:request-id :string :required-p t)
+             (:operation (:enum :complete :stream) :required-p t)
+             (:status (:enum :started :completed :failed :cancelled)
+              :required-p t)
+             (:provider-id (:or :symbol :null) :required-p nil)
+             (:model (:or :string :null) :required-p nil)
+             (:finish-reason (:or :keyword :string :null) :required-p nil)
+             (:attempt-count :integer :required-p nil)
+             (:retry-count :integer :required-p nil)
+             (:fallback-count :integer :required-p nil)
+             (:usage (:or :null :plist) :required-p nil)
+             (:usage-source (:or :keyword :string :null) :required-p nil)
+             (:cost (:or :null :plist) :required-p nil)
+             (:duration-seconds (:or :real :null) :required-p nil)
+             (:stream-metrics (:or :null :plist) :required-p nil)
+             (:trace-id (:or :string :null) :required-p nil)
+             (:span-id (:or :string :null) :required-p nil)
+             (:parent-span-id (:or :string :null) :required-p nil)
+             (:correlation-id (:or :string :null) :required-p nil)
+             (:session-id (:or :string :null) :required-p nil)
+             (:agent-id (:or :string :null) :required-p nil)
+             (:run-id (:or :string :null) :required-p nil)
+             (:task-id (:or :string :null) :required-p nil)
+             (:runtime-id (:or :string :null) :required-p nil)
+             (:execution-status :keyword :required-p nil)
+             (:uncertain-execution-p :boolean :required-p nil)
+             (:error (:or :string :null) :required-p nil)
+             (:error-category (:or :keyword :null) :required-p nil)
+             (:error-code (:or :keyword :string :null) :required-p nil)
+             (:redaction-applied-p :boolean :required-p t)
+             (:metadata (:or :null :plist) :required-p nil)))
+  "Detailed payload schema for model request/stream lifecycle events.")
+
+(defun %register-model-lifecycle-event-contracts (registry)
+  (dolist (type +model-lifecycle-event-types+)
+    (register-event-type
+     registry
+     :type type
+     :version 1
+     :dispatch-mode :emit
+     :payload-schema +model-lifecycle-event-payload-schema+
+     :metadata (list :category :runtime-event
+                     :owner :agent-runtime
+                     :key-event-p t
+                     :description
+                     (format nil "Model request/stream lifecycle event ~S." type))
+     :replace t)))
 
 (defparameter +rfc-runtime-event-payload-schema+
   '(:plist :allow-unknown-p t
@@ -226,6 +279,7 @@
    :replace t)
   (%register-bootstrap-lifecycle-event-contracts registry)
   (%register-rfc-runtime-event-contracts registry)
+  (%register-model-lifecycle-event-contracts registry)
   registry)
 
 (register-bootstrap-event-contracts)

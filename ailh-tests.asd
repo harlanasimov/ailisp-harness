@@ -68,7 +68,8 @@
                  (:file "m25-ecosystem-tests")
                  (:file "rfc0006-contract-tests")
                  (:file "gateway-policy-resilience-tests")
-                 (:file "model-effect-tests")))
+                 (:file "model-effect-tests")
+                 (:file "model-event-tests")))
    (:module "content"
     :pathname "content"
     :serial t
@@ -106,6 +107,7 @@
                  (:file "agent-event-tests")
                  (:file "agent-protocol-tests")
                  (:file "model-effect-boundary-tests")
+                 (:file "model-event-persistence-tests")
                  (:file "runtime-contracts-tests")
                  (:module "lifecycle"
                   :pathname "lifecycle"
@@ -144,7 +146,8 @@
    (:module "observability"
     :pathname "observability"
     :serial t
-    :components ((:file "observability-tests")))
+    :components ((:file "observability-tests")
+                 (:file "model-cost-tests")))
    (:module "runtime"
     :pathname "runtime"
     :serial t

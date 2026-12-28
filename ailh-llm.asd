@@ -23,6 +23,7 @@
    (:file "gateway-cost")
    (:file "policy")
    (:file "gateway-context")
+   (:file "model-events")
    (:file "gateway-middleware")
    (:file "model-router")
    (:file "gateway-resilience")

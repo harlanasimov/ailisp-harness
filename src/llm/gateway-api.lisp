@@ -36,13 +36,17 @@
                     gateway provider processed-request context operation
                     retry effective-timeout cancellation-token sleep-function)))
                (response
-                 (call-with-model-request-fiber
-                  context
-                  (lambda ()
-                    (with-telemetry-context
-                        ((request-context-telemetry-context context))
-                      (%gateway-run-middleware gateway request context terminal)))
-                  :name "model-request-complete")))
+                 (progn
+                   (emit-model-event gateway context
+                                     +model-request-started-event-type+
+                                     :status :started)
+                   (call-with-model-request-fiber
+                    context
+                    (lambda ()
+                      (with-telemetry-context
+                          ((request-context-telemetry-context context))
+                        (%gateway-run-middleware gateway request context terminal)))
+                    :name "model-request-complete"))))
           (unless (typep response 'completion-response)
             (error 'provider-response-error
                    :provider-id (provider-id provider)
@@ -57,6 +61,9 @@
              :usage-source usage-source
              :cost cost
              :operation operation))
+          (emit-model-event gateway context
+                            +model-request-completed-event-type+
+                            :status :completed)
           (values response context))
       (error (condition)
         (%gateway-record-failure gateway context condition :operation operation)
@@ -64,6 +71,11 @@
          gateway context span
          (if (typep condition 'model-request-cancelled) :cancelled :error)
          :operation operation)
+        (emit-model-event gateway context
+                          +model-request-failed-event-type+
+                          :status (if (typep condition 'model-request-cancelled)
+                                      :cancelled :failed)
+                          :condition condition)
         (error condition)))))
 
 (defun gateway-stream (gateway request &key provider-id
@@ -100,6 +112,9 @@
                   (%gateway-invoke-with-retry
                    gateway provider processed-request context operation
                    retry effective-timeout cancellation-token sleep-function))))
+          (emit-model-event gateway context
+                            +model-request-started-event-type+
+                            :status :started)
           (setf stream
                 (call-with-model-request-fiber
                  context
@@ -115,6 +130,9 @@
                                     stream)))
           (let ((wrapped (%make-gateway-llm-stream
                           gateway request context stream span operation)))
+            (emit-model-event gateway context
+                              +model-stream-started-event-type+
+                              :status :started)
             (values wrapped context)))
       (error (condition)
         (%gateway-record-failure gateway context condition :operation operation)
@@ -122,6 +140,11 @@
          gateway context span
          (if (typep condition 'model-request-cancelled) :cancelled :error)
          :operation operation)
+        (emit-model-event gateway context
+                          +model-request-failed-event-type+
+                          :status (if (typep condition 'model-request-cancelled)
+                                      :cancelled :failed)
+                          :condition condition)
         (error condition)))))
 
 (defun gateway-resolve-model (gateway model-reference)

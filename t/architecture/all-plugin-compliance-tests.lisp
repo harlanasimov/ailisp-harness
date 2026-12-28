@@ -536,7 +536,7 @@ overrides instead of mutating shared executor hooks.")
                   "plugin ~S factory service contracts must match descriptor ~S"
                   id id))))))
     (let ((protected-contracts (ailh-boot:protected-service-contracts)))
-      (is (= 21 (length protected-contracts)))
+      (is (= 22 (length protected-contracts)))
       (dolist (protected protected-contracts)
         (let ((entry (find (getf protected :id) contracts
                            :key (lambda (contract) (getf contract :id))

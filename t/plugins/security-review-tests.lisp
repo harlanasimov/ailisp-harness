@@ -139,6 +139,59 @@
     (is (null (service-registry-find (kernel-service-registry kernel)
                                      service-id)))))
 
+(test security-review-protected-model-gateway-internal-overlay-boundary
+  (let ((kernel (make-kernel))
+        (child nil))
+    (let ((trusted
+            (make-instance 'recording-plugin
+                           :id :security-review/trusted-model-gateway
+                           :version "1.0.0"
+                           :permissions '(:policy)
+                           :trusted-p t
+                           :provided-service
+                           (list :id :model-gateway
+                                 :value :trusted-gateway))))
+      (kernel-register-protected-service kernel :model-gateway
+                                         :permission :policy
+                                         :contract-version "1.0")
+      (kernel-register-plugin kernel trusted))
+    (unwind-protect
+         (progn
+           (kernel-start kernel)
+           (is (eq :trusted-gateway
+                   (service-registry-resolve
+                    (kernel-service-registry kernel) :model-gateway)))
+           (setf child (make-scope :parent (kernel-root-scope kernel)
+                                   :name :model-gateway-overlay))
+           (scope-provide-service child :model-gateway
+                                  :value :scoped-gateway
+                                  :owner :agent-scope)
+           (is (eq :scoped-gateway
+                   (service-registry-resolve
+                    (scope-service-registry child) :model-gateway)))
+           (let ((untrusted
+                   (make-instance 'recording-plugin
+                                  :id :security-review/evil-model-gateway
+                                  :version "1.0.0"
+                                  :provided-service
+                                  (list :id :model-gateway
+                                        :value :forged
+                                        :scope-p t))))
+             (kernel-register-plugin kernel untrusted)
+             (handler-case
+                 (progn
+                   (kernel-start-plugin kernel
+                                        :security-review/evil-model-gateway)
+                   (fail "Expected untrusted model gateway scope override to fail closed."))
+               (protected-service-violation (condition)
+                 (is (eq :model-gateway
+                         (protected-service-violation-service-id condition)))
+                 (is (eq :security-review/evil-model-gateway
+                         (protected-service-violation-plugin-id condition)))))))
+      (when child
+        (ignore-errors (scope-dispose child)))
+      (ignore-errors (kernel-stop kernel)))))
+
 (test security-review-profile-trust-and-overrides-fail-closed
   (m24-with-temp-dir (directory)
     (let* ((workspace (merge-pathnames "workspace/" directory))

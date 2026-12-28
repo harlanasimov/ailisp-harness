@@ -12,7 +12,7 @@ Regenerate with `./scripts/contract-matrix.sh --write`; verify with `--check`.
 | --- | ---: |
 | Inventory contracts | 60 |
 | Core-catalog contract entries | 55 |
-| Protected contracts | 21 |
+| Protected contracts | 22 |
 | Event descriptors | 100 |
 | Key events | 83 |
 | Schema-bearing descriptors | 83 |
@@ -55,7 +55,7 @@ Regenerate with `./scripts/contract-matrix.sh --write`; verify with `--check`.
 | `:builtin-tools` | `1.0` | `:active` | `:core-service` | no | `:core/builtin-tools` | `:tool-registry`, `:tool-executor`, `:content-store`, `:attachment-store` | `:execution` | `ailh-builtins` / `ailh-builtins` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | `ailh-services` |
 | `:mcp-manager` | `1.0` | `:active` | `:core-service` | no | `:core/mcp` | `:tool-registry`, `:tool-executor` | `:prompt-registry` | `ailh-integrations` / `ailh-integrations` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | `ailh-services` |
 | `:lsp-manager` | `1.0` | `:active` | `:core-service` | no | `:core/lsp` | `:tool-registry`, `:tool-executor` | — | `ailh-integrations` / `ailh-integrations` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | `ailh-services` |
-| `:model-gateway` | `1.0` | `:active` | `:core-service` | no | `:core/model-gateway` | — | `:provider-registry` | `ailh-llm` / `ailh-llm` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | `ailh-agent-codec`, `ailh-agent-runtime`, `ailh-content`, `ailh-context`, `ailh-context-bridge`, `ailh-control`, `ailh-orchestration`, `ailh-services`, `ailh-session`, `ailh-skills`, `ailh-workflow` |
+| `:model-gateway` | `1.0` | `:active` | `:core-service` | yes | `:core/model-gateway` | — | `:provider-registry` | `ailh-llm` / `ailh-llm` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound`, `:model/request-started`, `:model/request-completed`, `:model/request-failed`, `:model/stream-started`, `:model/stream-completed`, `:model/stream-cancelled` | `ailh-agent-codec`, `ailh-agent-runtime`, `ailh-content`, `ailh-context`, `ailh-context-bridge`, `ailh-control`, `ailh-orchestration`, `ailh-services`, `ailh-session`, `ailh-skills`, `ailh-workflow` |
 | `:provider-registry` | `1.0` | `:active` | `:core-service` | no | `:core/model-gateway` | — | — | `ailh-llm` / `ailh-llm` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | `ailh-application`, `ailh-llm-providers`, `ailh-orchestration`, `ailh-services` |
 | `:credential-provider` | `1.0` | `:active` | `:core-service` | no | `:core/credential-provider` | — | — | `ailh-llm-providers` / `ailh-llm-providers` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | — |
 | `:agent-registry` | `1.0` | `:active` | `:core-service` | no | `:core/agent-registry` | — | — | `ailh-agent-runtime` / `ailh-agent-runtime` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | `ailh-agent-runtime`, `ailh-services` |
@@ -356,7 +356,7 @@ Dispatch modes declared: `:cascade`, `:emit`.
 - owner/category: :agent-runtime / :runtime-event
 - dispatch mode: `:emit`
 - codec: —
-- payload schema: (PLIST ALLOW-UNKNOWN-P T FIELDS ((RUN-ID ANY REQUIRED-P NIL) (AGENT-ID ANY REQUIRED-P NIL) (DEFINITION-ID ANY REQUIRED-P NIL) (VERSION ANY REQUIRED-P NIL) (CONTEXT-ID ANY REQUIRED-P NIL) (STEP-ID ANY REQUIRED-P NIL) (HANDOFF-ID ANY REQUIRED-P NIL) (STATE ANY REQUIRED-P NIL) (OUTCOME ANY REQUIRED-P NIL) (STATUS ANY REQUIRED-P NIL) (KIND ANY REQUIRED-P NIL) (SEQUENCE ANY REQUIRED-P NIL) ...))
+- payload schema: (PLIST ALLOW-UNKNOWN-P T FIELDS ((REQUEST-ID STRING REQUIRED-P T) (OPERATION (ENUM COMPLETE STREAM) REQUIRED-P T) (STATUS (ENUM STARTED COMPLETED FAILED CANCELLED) REQUIRED-P T) (PROVIDER-ID (OR SYMBOL NULL) REQUIRED-P NIL) (MODEL (OR STRING NULL) REQUIRED-P NIL) (FINISH-REASON (OR KEYWORD STRING NULL) REQUIRED-P NIL) (ATTEMPT-COUNT INTEGER REQUIRED-P NIL) (RETRY-COUNT INTEGER REQUIRED-P NIL) (FALLBACK-COUNT INTEGER REQUIRED-P NIL) (USAGE (OR NULL PLIST) REQUIRED-P NIL) (USAGE-SOURCE (OR KEYWORD STRING NULL) REQUIRED-P NIL) (COST (OR NULL PLIST) REQUIRED-P NIL) ...))
 
 ### `:model/request-failed`
 
@@ -364,7 +364,7 @@ Dispatch modes declared: `:cascade`, `:emit`.
 - owner/category: :agent-runtime / :runtime-event
 - dispatch mode: `:emit`
 - codec: —
-- payload schema: (PLIST ALLOW-UNKNOWN-P T FIELDS ((RUN-ID ANY REQUIRED-P NIL) (AGENT-ID ANY REQUIRED-P NIL) (DEFINITION-ID ANY REQUIRED-P NIL) (VERSION ANY REQUIRED-P NIL) (CONTEXT-ID ANY REQUIRED-P NIL) (STEP-ID ANY REQUIRED-P NIL) (HANDOFF-ID ANY REQUIRED-P NIL) (STATE ANY REQUIRED-P NIL) (OUTCOME ANY REQUIRED-P NIL) (STATUS ANY REQUIRED-P NIL) (KIND ANY REQUIRED-P NIL) (SEQUENCE ANY REQUIRED-P NIL) ...))
+- payload schema: (PLIST ALLOW-UNKNOWN-P T FIELDS ((REQUEST-ID STRING REQUIRED-P T) (OPERATION (ENUM COMPLETE STREAM) REQUIRED-P T) (STATUS (ENUM STARTED COMPLETED FAILED CANCELLED) REQUIRED-P T) (PROVIDER-ID (OR SYMBOL NULL) REQUIRED-P NIL) (MODEL (OR STRING NULL) REQUIRED-P NIL) (FINISH-REASON (OR KEYWORD STRING NULL) REQUIRED-P NIL) (ATTEMPT-COUNT INTEGER REQUIRED-P NIL) (RETRY-COUNT INTEGER REQUIRED-P NIL) (FALLBACK-COUNT INTEGER REQUIRED-P NIL) (USAGE (OR NULL PLIST) REQUIRED-P NIL) (USAGE-SOURCE (OR KEYWORD STRING NULL) REQUIRED-P NIL) (COST (OR NULL PLIST) REQUIRED-P NIL) ...))
 
 ### `:model/request-started`
 
@@ -372,7 +372,7 @@ Dispatch modes declared: `:cascade`, `:emit`.
 - owner/category: :agent-runtime / :runtime-event
 - dispatch mode: `:emit`
 - codec: —
-- payload schema: (PLIST ALLOW-UNKNOWN-P T FIELDS ((RUN-ID ANY REQUIRED-P NIL) (AGENT-ID ANY REQUIRED-P NIL) (DEFINITION-ID ANY REQUIRED-P NIL) (VERSION ANY REQUIRED-P NIL) (CONTEXT-ID ANY REQUIRED-P NIL) (STEP-ID ANY REQUIRED-P NIL) (HANDOFF-ID ANY REQUIRED-P NIL) (STATE ANY REQUIRED-P NIL) (OUTCOME ANY REQUIRED-P NIL) (STATUS ANY REQUIRED-P NIL) (KIND ANY REQUIRED-P NIL) (SEQUENCE ANY REQUIRED-P NIL) ...))
+- payload schema: (PLIST ALLOW-UNKNOWN-P T FIELDS ((REQUEST-ID STRING REQUIRED-P T) (OPERATION (ENUM COMPLETE STREAM) REQUIRED-P T) (STATUS (ENUM STARTED COMPLETED FAILED CANCELLED) REQUIRED-P T) (PROVIDER-ID (OR SYMBOL NULL) REQUIRED-P NIL) (MODEL (OR STRING NULL) REQUIRED-P NIL) (FINISH-REASON (OR KEYWORD STRING NULL) REQUIRED-P NIL) (ATTEMPT-COUNT INTEGER REQUIRED-P NIL) (RETRY-COUNT INTEGER REQUIRED-P NIL) (FALLBACK-COUNT INTEGER REQUIRED-P NIL) (USAGE (OR NULL PLIST) REQUIRED-P NIL) (USAGE-SOURCE (OR KEYWORD STRING NULL) REQUIRED-P NIL) (COST (OR NULL PLIST) REQUIRED-P NIL) ...))
 
 ### `:model/stream-cancelled`
 
@@ -380,7 +380,7 @@ Dispatch modes declared: `:cascade`, `:emit`.
 - owner/category: :agent-runtime / :runtime-event
 - dispatch mode: `:emit`
 - codec: —
-- payload schema: (PLIST ALLOW-UNKNOWN-P T FIELDS ((RUN-ID ANY REQUIRED-P NIL) (AGENT-ID ANY REQUIRED-P NIL) (DEFINITION-ID ANY REQUIRED-P NIL) (VERSION ANY REQUIRED-P NIL) (CONTEXT-ID ANY REQUIRED-P NIL) (STEP-ID ANY REQUIRED-P NIL) (HANDOFF-ID ANY REQUIRED-P NIL) (STATE ANY REQUIRED-P NIL) (OUTCOME ANY REQUIRED-P NIL) (STATUS ANY REQUIRED-P NIL) (KIND ANY REQUIRED-P NIL) (SEQUENCE ANY REQUIRED-P NIL) ...))
+- payload schema: (PLIST ALLOW-UNKNOWN-P T FIELDS ((REQUEST-ID STRING REQUIRED-P T) (OPERATION (ENUM COMPLETE STREAM) REQUIRED-P T) (STATUS (ENUM STARTED COMPLETED FAILED CANCELLED) REQUIRED-P T) (PROVIDER-ID (OR SYMBOL NULL) REQUIRED-P NIL) (MODEL (OR STRING NULL) REQUIRED-P NIL) (FINISH-REASON (OR KEYWORD STRING NULL) REQUIRED-P NIL) (ATTEMPT-COUNT INTEGER REQUIRED-P NIL) (RETRY-COUNT INTEGER REQUIRED-P NIL) (FALLBACK-COUNT INTEGER REQUIRED-P NIL) (USAGE (OR NULL PLIST) REQUIRED-P NIL) (USAGE-SOURCE (OR KEYWORD STRING NULL) REQUIRED-P NIL) (COST (OR NULL PLIST) REQUIRED-P NIL) ...))
 
 ### `:model/stream-completed`
 
@@ -388,7 +388,7 @@ Dispatch modes declared: `:cascade`, `:emit`.
 - owner/category: :agent-runtime / :runtime-event
 - dispatch mode: `:emit`
 - codec: —
-- payload schema: (PLIST ALLOW-UNKNOWN-P T FIELDS ((RUN-ID ANY REQUIRED-P NIL) (AGENT-ID ANY REQUIRED-P NIL) (DEFINITION-ID ANY REQUIRED-P NIL) (VERSION ANY REQUIRED-P NIL) (CONTEXT-ID ANY REQUIRED-P NIL) (STEP-ID ANY REQUIRED-P NIL) (HANDOFF-ID ANY REQUIRED-P NIL) (STATE ANY REQUIRED-P NIL) (OUTCOME ANY REQUIRED-P NIL) (STATUS ANY REQUIRED-P NIL) (KIND ANY REQUIRED-P NIL) (SEQUENCE ANY REQUIRED-P NIL) ...))
+- payload schema: (PLIST ALLOW-UNKNOWN-P T FIELDS ((REQUEST-ID STRING REQUIRED-P T) (OPERATION (ENUM COMPLETE STREAM) REQUIRED-P T) (STATUS (ENUM STARTED COMPLETED FAILED CANCELLED) REQUIRED-P T) (PROVIDER-ID (OR SYMBOL NULL) REQUIRED-P NIL) (MODEL (OR STRING NULL) REQUIRED-P NIL) (FINISH-REASON (OR KEYWORD STRING NULL) REQUIRED-P NIL) (ATTEMPT-COUNT INTEGER REQUIRED-P NIL) (RETRY-COUNT INTEGER REQUIRED-P NIL) (FALLBACK-COUNT INTEGER REQUIRED-P NIL) (USAGE (OR NULL PLIST) REQUIRED-P NIL) (USAGE-SOURCE (OR KEYWORD STRING NULL) REQUIRED-P NIL) (COST (OR NULL PLIST) REQUIRED-P NIL) ...))
 
 ### `:model/stream-started`
 
@@ -396,7 +396,7 @@ Dispatch modes declared: `:cascade`, `:emit`.
 - owner/category: :agent-runtime / :runtime-event
 - dispatch mode: `:emit`
 - codec: —
-- payload schema: (PLIST ALLOW-UNKNOWN-P T FIELDS ((RUN-ID ANY REQUIRED-P NIL) (AGENT-ID ANY REQUIRED-P NIL) (DEFINITION-ID ANY REQUIRED-P NIL) (VERSION ANY REQUIRED-P NIL) (CONTEXT-ID ANY REQUIRED-P NIL) (STEP-ID ANY REQUIRED-P NIL) (HANDOFF-ID ANY REQUIRED-P NIL) (STATE ANY REQUIRED-P NIL) (OUTCOME ANY REQUIRED-P NIL) (STATUS ANY REQUIRED-P NIL) (KIND ANY REQUIRED-P NIL) (SEQUENCE ANY REQUIRED-P NIL) ...))
+- payload schema: (PLIST ALLOW-UNKNOWN-P T FIELDS ((REQUEST-ID STRING REQUIRED-P T) (OPERATION (ENUM COMPLETE STREAM) REQUIRED-P T) (STATUS (ENUM STARTED COMPLETED FAILED CANCELLED) REQUIRED-P T) (PROVIDER-ID (OR SYMBOL NULL) REQUIRED-P NIL) (MODEL (OR STRING NULL) REQUIRED-P NIL) (FINISH-REASON (OR KEYWORD STRING NULL) REQUIRED-P NIL) (ATTEMPT-COUNT INTEGER REQUIRED-P NIL) (RETRY-COUNT INTEGER REQUIRED-P NIL) (FALLBACK-COUNT INTEGER REQUIRED-P NIL) (USAGE (OR NULL PLIST) REQUIRED-P NIL) (USAGE-SOURCE (OR KEYWORD STRING NULL) REQUIRED-P NIL) (COST (OR NULL PLIST) REQUIRED-P NIL) ...))
 
 ### `:permission`
 

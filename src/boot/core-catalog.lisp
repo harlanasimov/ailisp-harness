@@ -393,7 +393,8 @@ the :BUILT-IN source type."
                  (:config-key :budget-middleware :constant nil)
                  (:config-key :telemetry-middleware :constant nil))
                :provided-services '((:id :model-gateway :version "1.0")
-                                    (:id :provider-registry :version "1.0")))
+                                    (:id :provider-registry :version "1.0"))
+               :permissions '(:policy))
      (manifest :core/agent-registry
                "AILH-AGENT-RUNTIME:MAKE-AGENT-REGISTRY-CORE-PLUGIN"
                "Built-in core agent definition registry plugin."

@@ -33,6 +33,38 @@ property list."
   (check-type kernel kernel)
   (copy-tree (gethash service-id (%kernel-protected-services kernel))))
 
+(defun %protected-service-trusted-local-definition-p
+    (kernel definition contract)
+  (let* ((owner (and definition (service-definition-owner definition)))
+         (plugin (and owner (kernel-find-plugin kernel owner)))
+         (permissions (and plugin (slot-value plugin 'permissions)))
+         (required-permission (getf contract :permission)))
+    (and plugin
+         (slot-value plugin 'trusted-p)
+         (or (null required-permission)
+             (member required-permission permissions :test #'eq)))))
+
+(defun %protected-service-internal-overlay-allowed-p
+    (kernel service-id registry)
+  "Return true when a framework-internal scope overlay may shadow SERVICE-ID.
+
+An overlay is trusted only when no plugin identity is active and an ancestor
+registry already exposes SERVICE-ID from a trusted plugin with the required
+contract permission. Plugin lifecycles always run with *CURRENT-PLUGIN-ID* bound
+and therefore never take this path."
+  (and (null *current-plugin-id*)
+       (let ((contract (kernel-protected-service-contract kernel service-id)))
+         (when contract
+           (loop for current = (%service-registry-lookup-parent registry)
+                   then (%service-registry-lookup-parent current)
+                 while current
+                 for definition = (%service-registry-local-definition current service-id)
+                 when definition
+                   do (when (or (null (service-definition-owner definition))
+                                (%protected-service-trusted-local-definition-p
+                                 kernel definition contract))
+                        (return t)))))))
+
 (defun %enforce-protected-service-provision
     (kernel service-id contract-version plugin-id)
   (when kernel
