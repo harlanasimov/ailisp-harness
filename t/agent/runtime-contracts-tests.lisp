@@ -6,6 +6,8 @@
   ((steps-left :initarg :steps-left :initform 1 :accessor rfc-test-loop-steps-left)
    (wait-on-first :initarg :wait-on-first :initform nil
                   :accessor rfc-test-loop-wait-on-first)
+   (step-hook :initarg :step-hook :initform nil
+              :accessor rfc-test-loop-step-hook)
    (steps :initform 0 :accessor rfc-test-loop-steps)
    (cancelled-p :initform nil :accessor rfc-test-loop-cancelled-p)
    (finalized-p :initform nil :accessor rfc-test-loop-finalized-p)))
@@ -17,6 +19,8 @@
 (defmethod ailh-agent-protocol:agent-loop-step ((loop rfc-test-loop) run)
   (declare (ignore run))
   (incf (rfc-test-loop-steps loop))
+  (let ((hook (rfc-test-loop-step-hook loop)))
+    (when hook (funcall hook)))
   (cond
     ((rfc-test-loop-cancelled-p loop)
      (list :outcome :cancelled :reason "loop cancelled"))
@@ -190,21 +194,30 @@
         (is (eq :failed
                 (ailh-agent-protocol:run-result-outcome
                  (ailh-agent-runtime:run-manager-run-result manager3 run3-id)))))
-      ;; Deadline timeout finalizes :timed-out and signals.
-      (let* ((loop4 (make-instance 'rfc-test-loop :steps-left 100))
-             (manager4 (ailh-agent-runtime:make-run-manager
-                        :registry registry :agent-loop loop4))
-             (run4 (ailh-agent-runtime:run-manager-create-run
-                    manager4 (list :agent-id :rfc-controller
-                                   :limits '(:timeout 0.000001))))
-             (run4-id (ailh-agent-protocol:run-id run4)))
-        (ailh-agent-runtime:run-manager-queue-run manager4 run4-id)
-        (signals ailh-agent-protocol:run-timed-out
-              (ailh-agent-runtime:run-manager-start-run manager4 run4-id))
-        (is (eq :timed-out (ailh-agent-protocol:run-state run4)))
-        (is (eq :timed-out
-                (ailh-agent-protocol:run-result-outcome
-                 (ailh-agent-runtime:run-manager-run-result manager4 run4-id))))))))
+      ;; Deadline timeout finalizes :timed-out and signals. Drive it with a
+      ;; fake clock because native clocks may be too coarse to observe a
+      ;; sub-millisecond timeout across a fast loop.
+      (let* ((platform (make-fake-platform :now 100.0d0))
+             (clock (ailh-platform:platform-clock platform))
+             (loop4 (make-instance 'rfc-test-loop
+                                   :steps-left 100
+                                   :step-hook (lambda ()
+                                                (fake-clock-advance clock 1.0d0)))))
+        (with-platform (platform)
+          (let* ((manager4 (ailh-agent-runtime:make-run-manager
+                            :registry registry :agent-loop loop4))
+                 (run4 (ailh-agent-runtime:run-manager-create-run
+                        manager4 (list :agent-id :rfc-controller
+                                       :limits '(:timeout 0.000001))))
+                 (run4-id (ailh-agent-protocol:run-id run4)))
+            (ailh-agent-runtime:run-manager-queue-run manager4 run4-id)
+            (signals ailh-agent-protocol:run-timed-out
+                  (ailh-agent-runtime:run-manager-start-run manager4 run4-id))
+            (is (eq :timed-out (ailh-agent-protocol:run-state run4)))
+            (is (eq :timed-out
+                    (ailh-agent-protocol:run-result-outcome
+                     (ailh-agent-runtime:run-manager-run-result
+                      manager4 run4-id))))))))))
 
 (test rfc-0009-agent-registry-version-api
   (multiple-value-bind (registry definition)
