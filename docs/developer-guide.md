@@ -395,7 +395,11 @@ Existing shared contracts are the attachment points for future modules:
   `ailh-security` hooks; RFC-0007/0009 `ailh-agent-runtime` Run Manager and
   registry API/DSL are implemented, and RFC-0010 domain owners `ailh-session`,
   `ailh-workspace`, `ailh-task`, and `ailh-content` are implemented with
-  replaceable stores; future owners are `ailh-identity`, `ailh-governance`,
+  replaceable stores and owning-domain persistence codecs/snapshots. Durable
+  outbox delivery uses the injected-handler `outbox-dispatcher`
+  (`make-outbox-dispatcher`, `dispatch-outbox`) with destination filtering,
+  idempotent publish recovery, inbox deduplication, retry/dead-letter, and
+  reconciliation-required markers; future owners are `ailh-identity`, `ailh-governance`,
   `ailh-capability`, `ailh-memory`, `ailh-inference`,
   `ailh-isolation`, `ailh-dsl`, `ailh-image`, `ailh-change`, `ailh-operations`,
   `ailh-evaluation`, `ailh-devtools`, and `ailh-testing` as mapped in the

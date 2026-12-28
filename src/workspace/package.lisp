@@ -24,6 +24,10 @@
                 #:platform-universal-time
                 #:make-lock
                 #:with-lock)
+  (:import-from #:ailh-persistence
+                #:current-persistence-codec-registry
+                #:register-persistence-event-codec
+                #:register-persistence-snapshot-codec)
   (:documentation "RFC-0010 Workspace domain entity: identity, ownership/tenant
 metadata, lifecycle, resource references, access-policy metadata, retention and
 archive rules, and replaceable workspace stores. Filesystem, process, task,
@@ -121,4 +125,6 @@ artifact, and Run implementations are consumed outside this module.")
    #:workspace-associate-session
    ;; Core plugin
    #:workspace-core-plugin
-   #:make-workspace-core-plugin))
+   #:make-workspace-core-plugin
+   ;; Persistence codecs
+   #:register-workspace-persistence-codecs))

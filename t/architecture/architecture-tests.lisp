@@ -545,7 +545,8 @@
                   "src/persistence/delivery.lisp"
                   "src/persistence/idempotency.lisp"
                   "src/persistence/reconciliation.lisp"
-                  "src/persistence/service.lisp"))
+                  "src/persistence/service.lisp"
+                  "src/persistence/dispatcher.lisp"))
     (let ((source (%m29-read-file path)))
       (is (not (search "ailh-control:" source))
           "persistence reaches control layer in ~A" path)
@@ -595,6 +596,9 @@
                          "CREATE-DEFINITION-SNAPSHOT" "VERIFY-DEFINITION-SNAPSHOT"
                          "ENQUEUE-OUTBOX" "INBOX-PROCESS-ONCE"
                          "CALL-WITH-IDEMPOTENCY" "RECORD-RECONCILIATION-REQUIRED"
+                         "MAKE-OUTBOX-DISPATCHER" "DISPATCH-OUTBOX"
+                         "MAKE-PERSISTENCE-SERVICE-OUTBOX-DISPATCHER"
+                         "OUTBOX-DELIVERY-UNCERTAIN"
                          "FIND-INCOMPLETE-EXECUTIONS"
                          "ACQUIRE-RUNTIME-LEASE" "RENEW-RUNTIME-LEASE"
                          "RELEASE-RUNTIME-LEASE" "CALL-WITH-TRANSACTION"
@@ -623,7 +627,8 @@
 (test persistence-codec-registration-boundary
   (dolist (path '("src/persistence/codecs.lisp"
                   "src/persistence/event-store.lisp"
-                  "src/persistence/snapshot.lisp"))
+                  "src/persistence/snapshot.lisp"
+                  "src/persistence/dispatcher.lisp"))
     (let ((source (%m29-read-file path)))
       (dolist (forbidden '("ailh-agent-runtime:"
                            "ailh-session:" "ailh-orchestration:"
@@ -634,15 +639,18 @@
   (is (not (probe-file (merge-pathnames "src/session/persistence-codecs.lisp"
                                         (asdf:system-source-directory "ailh")))))
   (let ((agent-codecs (%m29-read-file "src/agent/persistence-codecs.lisp"))
+        (session-codecs (%m29-read-file "src/session/domain-persistence-codecs.lisp"))
+        (workspace-codecs (%m29-read-file "src/workspace/persistence-codecs.lisp"))
+        (task-codecs (%m29-read-file "src/task/persistence-codecs.lisp"))
+        (content-codecs (%m29-read-file "src/content/persistence-codecs.lisp"))
+        (security-codecs (%m29-read-file "src/security/persistence-codecs.lisp"))
         (orchestration-codecs (%m29-read-file "src/orchestration/persistence-codecs.lisp"))
         (workflow-codecs (%m29-read-file "src/workflow/persistence-codecs.lisp"))
         (snapshot-source (%m29-read-file "src/persistence/snapshot.lisp")))
-    (is (search "register-persistence-event-codec" agent-codecs))
-    (is (search "register-persistence-snapshot-codec" agent-codecs))
-    (is (search "register-persistence-event-codec" orchestration-codecs))
-    (is (search "register-persistence-snapshot-codec" orchestration-codecs))
-    (is (search "register-persistence-event-codec" workflow-codecs))
-    (is (search "register-persistence-snapshot-codec" workflow-codecs))
+    (dolist (source (list agent-codecs session-codecs workspace-codecs task-codecs
+                          content-codecs security-codecs orchestration-codecs workflow-codecs))
+      (is (search "register-persistence-event-codec" source))
+      (is (search "register-persistence-snapshot-codec" source)))
     (is (search "encode-definition-snapshot-content" snapshot-source))
     (is (search "decode-definition-snapshot-content" snapshot-source)))
   (dolist (symbol-name '("PERSISTENCE-CODEC-REGISTRY"

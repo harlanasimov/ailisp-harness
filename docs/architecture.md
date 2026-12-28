@@ -167,7 +167,7 @@ contracts, not direct package wiring.
 | L2 Capability domain | `ailh-execution-adapters` | `src/execution/adapters/`, `ailh-execution-adapters.asd` | Advanced execution facade, local/terminal/browser/computer/worktree backend provider plugins, optional browser/computer-use adapter provider plugins; `:core/execution` |
 | L2 Capability domain | `ailh-tools` | `src/tools/`, `ailh-tools.asd` | Tool validation, scope-aware registry, permissions/approval hooks, guarded execution pipeline, sandbox policy, optional interaction provider plugins; `:core/tool-registry`, `:core/tool-executor` |
 | L2 Capability domain | `ailh-builtins` | `src/builtins/`, `ailh-builtins.asd` | Built-in filesystem/search/shell/web tools and web configuration; `:core/builtin-tools` |
-| L2 Capability domain | `ailh-persistence` | `src/persistence/`, `ailh-persistence.asd` | Persistence protocols, codecs, migrations, snapshots, and backend contracts; `:core/persistence` |
+| L2 Capability domain | `ailh-persistence` | `src/persistence/`, `ailh-persistence.asd` | Persistence protocols, codecs, migrations, snapshots, durable outbox dispatcher, and backend contracts; `:core/persistence` |
 | L2 Capability domain | `ailh-persistence-sql` | `src/persistence-sql/`, `ailh-persistence-sql.asd` | Shared SQL persistence substrate: backend driver protocol, schema bootstrap/migration, and SQL-backed stores over `ailh-persistence` protocols; no database driver imports |
 | L2 Capability domain | `ailh-persistence-postgres` | `src/persistence-postgres/`, `ailh-persistence-postgres.asd` | PostgreSQL persistence provider plugin over native libpq (initial relational provider); `:provider/persistence-postgres` |
 | L2 Capability domain | `ailh-persistence-sqlite` | `src/persistence-sqlite/`, `ailh-persistence-sqlite.asd` | Optional SQLite persistence provider plugin over native libsqlite3; `:provider/persistence-sqlite` |
@@ -287,16 +287,16 @@ modules are created only when their RFC phase starts.
 | `ailh-agent-codec` | L2 | Retain | Session/agent codecs (RFC-0007/0015) | Event and session codec contracts remain independent from runtime implementation |
 | `ailh-context` | L2 | Retain | Context management (RFC-0009) | Prompt sections, budgets, compaction/spill, workspace instructions |
 | `ailh-context-bridge` | L2 | Retain | Context governor (RFC-0009) | Session/event specializations and context controller plugin |
-| `ailh-session` | L2 | Retain (decouple) | Session domain (RFC-0010) | Remove `ailh-agent`/`ailh-llm` dependencies; Session is independent of Run state |
-| `ailh-content` | L2 | Retain | Artifact/Content domain (RFC-0010) | Owns content/artifact identity, stores, spill, and attachment contracts; remove `ailh-llm` dependency |
-| `ailh-workspace` | L2 | New | Workspace domain (RFC-0010) | Separate module for Workspace identity, ownership, resources, and lifecycle |
-| `ailh-task` | L2 | New | Task domain (RFC-0010) | Task entity/dependencies/completion criteria; orchestration and workflow consume it |
-| `ailh-persistence` | L2 | Retain | Persistence (RFC-0015) | State/event/checkpoint/definition stores, outbox/inbox, leases, idempotency |
+| `ailh-session` | L2 | Retain (decouple) | Session domain (RFC-0010) | Remove `ailh-agent`/`ailh-llm` dependencies; Session is independent of Run state; registers domain event/snapshot codecs |
+| `ailh-content` | L2 | Retain | Artifact/Content domain (RFC-0010) | Owns content/artifact identity, stores, spill, attachment contracts, and artifact event/snapshot codecs |
+| `ailh-workspace` | L2 | New | Workspace domain (RFC-0010) | Separate module for Workspace identity, ownership, resources, lifecycle, and persistence codecs |
+| `ailh-task` | L2 | New | Task domain (RFC-0010) | Task entity/dependencies/completion criteria/persistence codecs; orchestration and workflow consume it |
+| `ailh-persistence` | L2 | Retain | Persistence (RFC-0015) | State/event/checkpoint/definition stores, outbox/inbox dispatcher, leases, idempotency, reconciliation markers |
 | `ailh-persistence-sql` | L2 | New | Shared SQL persistence substrate (RFC-0015) | Backend driver protocol, schema migrations, and SQL state/event/checkpoint/definition/outbox/inbox/idempotency/lease/reconciliation stores consuming persistence protocols without database driver imports |
 | `ailh-persistence-postgres` | L2 | New | PostgreSQL provider (RFC-0015) | Initial relational persistence provider plugin over native libpq; config validation, safe conninfo, schema bootstrap, `:provider/persistence-postgres` |
 | `ailh-persistence-sqlite` | L2 | New | SQLite provider (RFC-0015) | Optional relational persistence provider adapter over native libsqlite3; file or `:memory:` database paths, `:provider/persistence-sqlite` |
 | `ailh-recovery` | L2 | New | Execution recovery (RFC-0028) | Baseline recovery manager/scanners moved from `ailh-persistence`; undo/compensation, recovery plans/operations, execution journal coordination |
-| `ailh-security` | L2 | Retain (narrow) | Authorization core (RFC-0012/0023/0024) | Authorization, policy decision, capability lifecycle, approval/audit hooks; never imports `ailh-identity` or `ailh-governance` |
+| `ailh-security` | L2 | Retain (narrow) | Authorization core (RFC-0012/0023/0024) | Authorization, policy decision, capability lifecycle, approval/audit hooks, and redacted persistence codecs; never imports `ailh-identity` or `ailh-governance` |
 | `ailh-identity` | L2 | New | Identity/trust (RFC-0023) | Identity/principal registry, authentication/credential providers, tenant/trust/delegation adapters |
 | `ailh-governance` | L2 | New | Governance (RFC-0024) | Risk classification, behavior boundaries, policy lifecycle, oversight, emergency control |
 | `ailh-capability` | L2 | New | Runtime capability (RFC-0029) | Capability contracts, catalog/query/resolution; distinct from `auth-capability`; delegates composition plans/activation to RFC-0005 |
@@ -1102,11 +1102,17 @@ Task identity/dependency DAG/lifecycle/completion criteria/retry and Run/Artifac
 references through `:core/task`; `ailh-content` owns Artifact
 identity/version/provenance/retention and `:artifact-service` over the content
 store. `ailh-persistence` owns persistence protocols, codecs, schema/migration
-support, and backend contracts. `:core/session` and `:core/persistence` publish
-protected session-persistence/persistence services and resolve backend provider
-plugins through profile rows. RFC-0010 domain events (`:session/*`,
-`:workspace/*`, `:task/*`, `:artifact/*`) are registered in the bootstrap event
-catalog.
+support, the durable outbox dispatcher, and backend contracts. `:core/session`
+and `:core/persistence` publish protected session-persistence/persistence
+services and resolve backend provider plugins through profile rows. RFC-0010
+domain events (`:session/*`, `:workspace/*`, `:task/*`, `:artifact/*`) are
+registered in the bootstrap event catalog. Owning domains register their own
+event payload and aggregate snapshot codecs (`session-state`, `workspace-state`,
+`task-state`, `artifact-state`, `security-audit-record`, plus agent runtime,
+orchestration, and workflow codecs) through the persistence codec registry; the
+outbox dispatcher claims destination-filtered records, invokes an injected
+delivery handler, records idempotent publication, and marks uncertain outcomes
+for reconciliation.
 
 PostgreSQL is the initial default backend provider for the persistence
 service (`:provider/persistence-postgres`) and is replaceable through

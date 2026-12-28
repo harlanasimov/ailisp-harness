@@ -26,6 +26,10 @@
                 #:platform-monotonic-seconds
                 #:make-lock
                 #:with-lock)
+  (:import-from #:ailh-persistence
+                #:current-persistence-codec-registry
+                #:register-persistence-event-codec
+                #:register-persistence-snapshot-codec)
   (:documentation "RFC-0010 Task domain entity, deterministic lifecycle, dependency DAG,
 completion criteria, result/run/artifact references, authorization checks, and
 replaceable task stores. This package is independent of scheduling, workflow,
@@ -146,4 +150,6 @@ agent, and Run implementations.")
    #:delete-task
    ;; Core plugin
    #:task-core-plugin
-   #:make-task-core-plugin))
+   #:make-task-core-plugin
+   ;; Persistence codecs
+   #:register-task-persistence-codecs))

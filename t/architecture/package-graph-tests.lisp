@@ -341,7 +341,7 @@
                  (asdf:system-source-directory "ailh")))
          (dependencies (cdr (assoc "ailh-content" graph :test #'string=)))
          (allowed '("ailh-kernel" "ailh-platform" "ailh-config"
-                    "ailh-llm")))
+                    "ailh-llm" "ailh-persistence")))
     (is (not (null dependencies)))
     (is (member "ailh-kernel" dependencies :test #'string=))
     (is (member "ailh-llm" dependencies :test #'string=))
@@ -349,7 +349,7 @@
       (is (member dependency allowed :test #'string=)
           "content must depend only on shared layers, found ~A" dependency))
     (dolist (forbidden '("ailh-agent-runtime" "ailh-agent-protocol" "ailh-session"
-                         "ailh-persistence" "ailh-tools" "ailh-context"
+                         "ailh-tools" "ailh-context"
                          "ailh-control" "ailh-services" "ailh-orchestration"
                          "ailh-cli" "ailh-product"))
       (is (not (member forbidden dependencies :test #'string=))
@@ -402,16 +402,17 @@
                  (asdf:system-source-directory "ailh")))
          (dependencies (cdr (assoc "ailh-security" graph :test #'string=)))
          (allowed (append (%dependency-layer-packages :kernel)
-                          (%dependency-layer-packages :foundation))))
+                          (%dependency-layer-packages :foundation)
+                          (list "ailh-persistence"))))
     (is (not (null dependencies)))
     (is (member "ailh-kernel" dependencies :test #'string=))
     (dolist (dependency dependencies)
       (is (member dependency allowed :test #'string=)
-          "security must depend only on kernel/foundation layers, found ~A"
+          "security must depend only on kernel/foundation layers and persistence protocols, found ~A"
           dependency))
     (dolist (forbidden '("ailh-execution-core"
                          "ailh-execution-adapters" "ailh-tools" "ailh-agent-runtime"
-                         "ailh-session" "ailh-persistence" "ailh-orchestration"
+                         "ailh-session" "ailh-orchestration"
                          "ailh-control" "ailh-services" "ailh-cli" "ailh-product"))
       (is (not (member forbidden dependencies :test #'string=))
           "security imports concrete domain/application package ~A"

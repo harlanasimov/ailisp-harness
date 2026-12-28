@@ -36,7 +36,9 @@
                 #:persistence-session-append-extension-event
                 #:persistence-session-recover-backend
                 #:persistence-session-event-record
-                #:current-persistence-codec-registry)
+                #:current-persistence-codec-registry
+                #:register-persistence-event-codec
+                #:register-persistence-snapshot-codec)
   (:import-from #:ailh-llm
                 #:message
                 #:message-role
@@ -405,4 +407,6 @@ with in-memory and S-expression file implementations.")
    #:session-access-denied
    #:session-access-denied-session-id
    #:session-access-denied-action
-   #:session-access-denied-reason))
+   #:session-access-denied-reason
+   ;; Domain persistence codecs
+   #:register-session-domain-persistence-codecs))

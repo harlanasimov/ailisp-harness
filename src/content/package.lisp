@@ -40,6 +40,10 @@
                 #:utf8-string-to-octets
                 #:utf8-octets-to-string
                 #:platform-universal-time)
+  (:import-from #:ailh-persistence
+                #:current-persistence-codec-registry
+                #:register-persistence-event-codec
+                #:register-persistence-snapshot-codec)
   (:documentation "Shared content contracts: artifact identity/locator/media/digest metadata, content stores and spill policy, bounded attachments, base64/media helpers, and content-block adapters. Independent of session internals.")
   (:export
    ;; Conditions
@@ -241,4 +245,6 @@
    #:make-attachment-store-core-plugin
    #:attachment-store-backend-provider-plugin
    #:make-attachment-memory-backend-plugin
-   #:make-attachment-file-backend-plugin))
+   #:make-attachment-file-backend-plugin
+   ;; Persistence codecs
+   #:register-content-persistence-codecs))

@@ -83,7 +83,7 @@ target module map and status definition are recorded in
 | RFC-0012 | Execution backend and security isolation | Baseline | Execution service/backends/profiles/quotas, container/remote protocol models, sandbox policy, terminal/browser/computer/worktree adapters exist; concrete container/remote transports and OS-enforced quotas remain |
 | RFC-0013 | Memory and knowledge | Planned | Session-level persistence only; no `ailh-memory` subsystem |
 | RFC-0014 | Lisp-native DSL and definition versioning | Baseline | `ailh-definition-registry` descriptors/versions and `ailh-config` schema validation exist; `ailh-dsl` macros, expansion introspection, activation/audit helpers remain |
-| RFC-0015 | Persistence and event sourcing substrate | Baseline | Persistence substrate documented and partially implemented with memory/file stores: repositories/state/event/checkpoint-payload/definition-snapshot stores, outbox/inbox, idempotency, lease/reconciliation records, schema/migration support, and conformance checkers; persistence service protocol convergence, PostgreSQL/SQLite provider adapters, codec/domain wiring, and contract tests remain (M38A); execution recovery semantics are owned by RFC-0028 |
+| RFC-0015 | Persistence and event sourcing substrate | Baseline | Persistence substrate implemented with memory/file/SQLite/PostgreSQL providers: repositories/state/event/checkpoint-payload/definition-snapshot stores, transactional outbox/inbox, durable outbox dispatcher, idempotency, lease/reconciliation records, schema/migration support, domain codec/snapshot wiring, and conformance checkers; exit-gate contract/RFC status convergence remains (M38A); execution recovery semantics are owned by RFC-0028 |
 | RFC-0016 | Development environment and REPL integration | Baseline | REPL/CLI workflows and development sessions exist; mode policies, session bounds/audit, remote REPL governance, compile/load delegation, and workbench integration remain; Image/Live Programming lifecycle is owned by RFC-0025 |
 | RFC-0017 | Observability, tracing, evaluation, quality | Baseline | Telemetry, spans/metrics/logs, provenance/cost records, OTLP exporters, session-event bridge exist; evaluation datasets/evaluators/scoring/regression/quality gates remain |
 | RFC-0018 | Deployment, operations and HA | Baseline | Host-owned Runtime instance lifecycle, runtime lease/epoch fencing, recovery manager, health/readiness reports, shutdown/recovery exist; deployment/upgrade/backup/restore, operations-coordinated lease/worker registry/scheduler recovery and HA failover remain; no Kernel Runtime Manager or lease/scheduler primitives |
@@ -334,10 +334,15 @@ RFC-0028.
   persistence protocols; shared SQL substrate in `ailh-persistence-sql` with no
   database driver imports in capability modules; memory/file providers and
   domain-neutral conformance checkers (`pconf-check-*`) remain passing.
-- [ ] **Domain wiring:** register persistence codecs/snapshots from owning
+- [x] **Domain wiring:** register persistence codecs/snapshots from owning
   domains (session, agent runtime, workspace, task, artifact, orchestration,
   workflow, security/governance as they land) through `ailh-persistence`; wire
   durable outbox event delivery and idempotent publish/reconcile tests.
+  Implemented domain event/snapshot codecs for session, workspace, task,
+  artifact/content, security, agent runtime, orchestration, and workflow
+  (governance follows RFC-0024), plus `outbox-dispatcher` with destination
+  filtering, idempotent publish recovery, inbox deduplication, retry/backoff,
+  dead-letter handling, and reconciliation-required markers.
 - [ ] **Exit gate:** provider protocol and migration/concurrency/recovery
   contract tests pass; no capability imports DB drivers; RFC-0015 becomes
   Refactored.

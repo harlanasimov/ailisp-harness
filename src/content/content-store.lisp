@@ -340,7 +340,7 @@ retention metadata."))
                            (media-type "text/plain") (size nil size-supplied-p)
                            digest metadata (state nil state-supplied-p)
                            name description content-reference (version 1)
-                           provenance integrity owner created-at updated-at
+                           provenance integrity owner created-at updated-at archived-at
                            retention supersedes superseded-by domain-record-p)
   "Create a validated ARTIFACT entity or legacy content metadata record."
   (let* ((id (if id-supplied-p id artifact-id))
@@ -379,6 +379,7 @@ retention metadata."))
                    :owner owner
                    :created-at created-at
                    :updated-at updated-at
+                   :archived-at archived-at
                    :retention retention
                    :supersedes supersedes
                    :superseded-by superseded-by
@@ -424,6 +425,7 @@ retention metadata."))
         :owner (artifact-owner artifact)
         :created-at (artifact-created-at artifact)
         :updated-at (artifact-updated-at artifact)
+        :archived-at (artifact-archived-at artifact)
         :retention (artifact-retention artifact)
         :supersedes (artifact-supersedes artifact)
         :superseded-by (artifact-superseded-by artifact)

@@ -97,17 +97,21 @@
            (%sql-save-outbox backend record nil)
            record))))))
 
-(defmethod outbox-pending ((outbox sql-outbox-store) &key limit (now (persistence-now)))
+(defmethod outbox-pending ((outbox sql-outbox-store) &key limit (now (persistence-now)) destination)
   (let ((backend (sql-store-backend outbox)))
     (with-sql-lock (backend)
-      (let* ((sql (format nil "~A WHERE status = ? AND (next_attempt_at IS NULL OR next_attempt_at <= ?) AND (locked_by IS NULL OR locked_until IS NULL OR locked_until <= ?) ORDER BY created_at, id~@[ LIMIT ~D~]"
-                          (%sql-outbox-select) limit))
+      (let* ((sql (format nil "~A WHERE status = ? AND (next_attempt_at IS NULL OR next_attempt_at <= ?) AND (locked_by IS NULL OR locked_until IS NULL OR locked_until <= ?)~A ORDER BY created_at, id~@[ LIMIT ~D~]"
+                          (%sql-outbox-select)
+                          (if destination " AND destination = ?" "")
+                          limit))
              (rows (%raw-query backend sql
-                               (list (%sql-encode-value :pending) now now))))
+                               (append (list (%sql-encode-value :pending) now now)
+                                       (when destination
+                                         (list (%sql-encode-value destination)))))))
         (mapcar #'%sql-outbox-from-row rows)))))
 
 (defmethod claim-outbox ((outbox sql-outbox-store) worker-id
-                        &key limit (now (persistence-now)) (lease-seconds 30))
+                        &key limit (now (persistence-now)) (lease-seconds 30) destination)
   (unless (or (%non-empty-string-p worker-id) (and (symbolp worker-id) worker-id))
     (error 'outbox-error :reason "Outbox worker id must be a valid id."))
   (unless (and (realp lease-seconds) (plusp lease-seconds))
@@ -116,7 +120,7 @@
     (call-with-sql-transaction
      backend
      (lambda ()
-       (let ((claimed (outbox-pending outbox :limit limit :now now)))
+       (let ((claimed (outbox-pending outbox :limit limit :now now :destination destination)))
          (dolist (record claimed)
            (let ((until (+ now lease-seconds)))
              (setf (outbox-record-locked-by record) worker-id

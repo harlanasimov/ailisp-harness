@@ -35,6 +35,10 @@
                 #:platform-universal-time
                 #:call-with-platform-timeout
                 #:platform-timeout)
+  (:import-from #:ailh-persistence
+                #:current-persistence-codec-registry
+                #:register-persistence-event-codec
+                #:register-persistence-snapshot-codec)
   (:import-from #:ailh-definition-registry
                 #:+definition-default-version+
                 #:definition-descriptor-of
@@ -255,4 +259,6 @@ decision and constraints, never policy or identity logic.")
    #:security-audit-service-clear
    #:security-audit-service-report
    #:security-core-plugin
-   #:make-security-core-plugin))
+   #:make-security-core-plugin
+   ;; Persistence codecs
+   #:register-security-persistence-codecs))

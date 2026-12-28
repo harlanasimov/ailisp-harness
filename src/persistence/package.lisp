@@ -73,6 +73,8 @@
    #:idempotency-conflict-reason
    #:outbox-error
    #:outbox-error-reason
+   #:outbox-delivery-uncertain
+   #:outbox-delivery-uncertain-reason
    #:inbox-error
    #:inbox-error-reason
    #:runtime-lease-conflict
@@ -319,6 +321,25 @@
    #:mark-outbox-failed
    #:outbox-records
    #:outbox-count
+   ;; Durable outbox dispatcher
+   #:+outbox-publish-idempotency-scope+
+   #:outbox-dispatcher
+   #:make-outbox-dispatcher
+   #:make-persistence-service-outbox-dispatcher
+   #:make-outbox-inbox-handler
+   #:outbox-dispatcher-outbox
+   #:outbox-dispatcher-event-store
+   #:outbox-dispatcher-handler
+   #:outbox-dispatcher-inbox
+   #:outbox-dispatcher-idempotency-store
+   #:outbox-dispatcher-reconciliation-service
+   #:outbox-dispatcher-worker-id
+   #:outbox-dispatcher-consumer
+   #:outbox-dispatcher-destination
+   #:outbox-dispatcher-max-attempts
+   #:outbox-dispatcher-backoff-seconds
+   #:outbox-dispatcher-lease-seconds
+   #:dispatch-outbox
    ;; Inbox
    #:+inbox-statuses+
    #:inbox-record

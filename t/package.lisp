@@ -716,7 +716,13 @@
                 #:outbox-record-id #:outbox-record-status #:outbox-record-attempts #:outbox-record-next-attempt-at #:outbox-record-locked-by
                 #:outbox-record-locked-until #:outbox-record-published-at #:outbox-record-event-id #:outbox-record-destination
                 #:make-memory-outbox-store #:enqueue-outbox #:outbox-pending #:claim-outbox #:mark-outbox-published #:mark-outbox-failed
-                #:outbox-records #:outbox-count #:inbox-record #:inbox-record-status #:make-memory-inbox-store #:make-file-inbox-store
+                #:outbox-records #:outbox-count #:outbox-record-last-error #:inbox-record-status
+                #:outbox-delivery-uncertain #:outbox-delivery-uncertain-reason
+                #:make-outbox-dispatcher #:make-persistence-service-outbox-dispatcher
+                #:make-outbox-inbox-handler #:dispatch-outbox
+                #:persistence-service-outbox #:persistence-service-inbox
+                #:persistence-service-idempotency-store #:persistence-service-reconciliation-service
+                #:make-memory-inbox-store #:make-file-inbox-store
                 #:inbox-receive #:find-inbox-record #:inbox-records #:inbox-process-once #:inbox-mark-processed #:inbox-mark-failed #:inbox-error
                 #:idempotency-record-status #:idempotency-record-created-at #:idempotency-record-result #:make-memory-idempotency-store
                 #:make-file-idempotency-store #:make-file-outbox-store
@@ -725,6 +731,7 @@
                 #:make-file-reconciliation-service #:record-side-effect-intent #:side-effect-records #:find-side-effect-record
                 #:unresolved-side-effects #:record-reconciliation-required #:side-effect-record-reconciliation-required-p #:persistence-now #:persistence-digest #:invalid-persistence-migration #:make-schema-migration #:schema-migration-version #:schema-migration-checksum #:schema-migration-checksum-for #:make-schema-migration-registry #:register-schema-migration #:find-schema-migration #:list-schema-migrations #:pending-schema-migrations #:verify-applied-schema-migrations
                 #:call-with-transaction #:commit-state-transition #:make-persistence-service #:persistence-service-event-store #:persistence-service-state-repository #:register-state-repository
+                #:make-memory-idempotency-store
                 #:find-state-repository  #:install-persistence-service #:context-persistence-service #:find-incomplete-executions
                 #:+incomplete-execution-statuses+
                 #:persistence-codec-error #:persistence-codec-error-reason #:invalid-persistence-codec #:invalid-persistence-codec-reason

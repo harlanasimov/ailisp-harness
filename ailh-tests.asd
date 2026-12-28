@@ -124,7 +124,8 @@
                  (:file "m33-tests")
                  (:file "domain-tests")
                  (:file "persistence-conformance-tests")
-                 (:file "persistence-relational-provider-tests")))
+                 (:file "persistence-relational-provider-tests")
+                 (:file "persistence-domain-wiring-tests")))
    (:module "workspace"
     :pathname "workspace"
     :serial t

@@ -149,6 +149,61 @@ queries, reconciliation-required markers, and explicit lease epochs. It also
 runs a recovery scenario over memory and file stores (including reopening file
 stores and lease fencing), plus session replay/export/fork conformance.
 
+## Domain codec and snapshot registration
+
+Owning domain modules register their own persistence codecs and snapshots into
+`ailh-persistence` at load time (and expose explicit `register-*-persistence-codecs`
+functions for tests and replacement registries):
+
+| Owner | Event codecs | Snapshot source reference |
+| --- | --- | --- |
+| `ailh-session` | `:session/created`, `:session/activated`, `:session/idle`, `:session/closed` | `session-state` |
+| `ailh-agent-runtime` | agent definition/run and `:model/*` lifecycle events | `agent-definition` |
+| `ailh-workspace` | `:workspace/created`, `:workspace/activated`, `:workspace/suspended`, `:workspace/archived`, `:workspace/deleted` | `workspace-state` |
+| `ailh-task` | `:task/created`, `:task/ready`, `:task/started`, `:task/completed`, `:task/failed`, `:task/cancelled`, `:task/blocked` | `task-state` |
+| `ailh-content` | `:artifact/created`, `:artifact/available`, `:artifact/superseded`, `:artifact/archived`, `:artifact/deleted` | `artifact-state` |
+| `ailh-orchestration` | orchestration coordination/blackboard/handoff/plan events | `orchestration-agent-descriptor` |
+| `ailh-workflow` | `:workflow`, `:workflow-version` | `orchestration-workflow-version` |
+| `ailh-security` | `:security/policy`, `:security/approval` | `security-audit-record` |
+
+Security event and audit snapshot codecs normalize embedded security objects to
+safe plists and redact sensitive keys such as tokens, API keys, passwords, and
+authorization credentials before persistence. Governance codecs will register
+with the same mechanism when `ailh-governance` lands. Unregistered event types
+and malformed snapshot payloads continue to fail closed with
+`invalid-persistence-codec`.
+
+`t/session/persistence-domain-wiring-tests.lisp`
+(`:ailh-persistence-domain-wiring`) verifies every owning-domain event and
+snapshot codec registration, snapshot round-trips, security redaction, and
+fail-closed malformed input handling.
+
+## Durable outbox dispatcher
+
+`ailh-persistence` provides `outbox-dispatcher` as the storage-only delivery
+primitive: `make-outbox-dispatcher` (or
+`make-persistence-service-outbox-dispatcher` to reuse a persistence service's
+outbox, event store, inbox, idempotency store, and reconciliation service) and
+`dispatch-outbox`. The dispatcher:
+
+- claims due records for an optional `:destination` filter under a lease and
+  loads the stored persistent event;
+- invokes the injected handler as `(handler persistent-event outbox-record)`
+  and marks the record published only after successful delivery;
+- records publication in the idempotency store (`:outbox-publish` scope), so a
+  crash after publish but before marking the outbox record recovers without
+  invoking the handler again;
+- optionally deduplicates consumer handling through an `inbox-store`
+  (`make-outbox-inbox-handler` or the dispatcher's `:inbox` slot);
+- records normal failures for retry with `:max-attempts`/`:backoff-seconds`,
+  transitions exhausted records to `:dead-letter`, and maps
+  `outbox-delivery-uncertain` outcomes to reconciliation-required side-effect
+  markers without blindly republishing.
+
+Outbox destinations are application-provided delivery sinks; the dispatcher is
+not tied to the in-memory Event Bus. Model lifecycle events persisted by
+`ailh-agent-runtime` are delivered through the same outbox primitive.
+
 `t/session/persistence-relational-provider-tests.lisp`
 (`:ailh-persistence-relational`) runs the same `pconf-check-*` family against
 the SQLite provider on a temporary database file, verifies provider plugin

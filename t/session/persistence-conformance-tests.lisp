@@ -215,6 +215,12 @@
     (is (= 2 (outbox-count store)))
     (is (= 2 (length (outbox-records store :destination "pconf-destination"))))
     (is (= 2 (length (outbox-pending store :now base-now))))
+    (is (= 2 (length (outbox-pending store :now base-now
+                                     :destination "pconf-destination"))))
+    (is (null (outbox-pending store :now base-now
+                              :destination "pconf-missing-destination")))
+    (is (null (claim-outbox store "pconf-worker-missing" :now base-now
+                            :destination "pconf-missing-destination")))
     (let ((claimed (claim-outbox store "pconf-worker" :now base-now
                                                          :lease-seconds 5)))
       (is (= 2 (length claimed)))

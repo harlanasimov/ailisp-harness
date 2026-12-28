@@ -816,3 +816,31 @@ Compatibility/migration: all additions are optional or activated through
 existing core plugin activation; existing standalone tool executors, telemetry
 precedence, cancellation contracts, and stream event timing are preserved.
 Kernel remains capability-free and no new external dependency is introduced.
+
+## D56 — Domain-owned persistence codecs and durable outbox dispatcher
+
+RFC-0015 domain wiring keeps the persistence substrate storage-only while
+letting each owning domain register its own event payload codecs and aggregate
+snapshot codecs through `ailh-persistence`. Session, agent runtime, workspace,
+task, content/artifact, orchestration, workflow, and security domains register
+load-time codecs and expose explicit registration functions; `ailh-governance`
+will register through the same seam when it lands. Domain modules depend only
+on persistence protocols, never on PostgreSQL/SQLite providers or database
+drivers. Security codecs normalize embedded security objects to safe plists and
+redact sensitive keys before persistence. Unregistered types and malformed
+payloads fail closed with `invalid-persistence-codec`.
+
+The durable outbox dispatcher lives in `ailh-persistence` as a protocol-driven
+primitive (`make-outbox-dispatcher`, `make-persistence-service-outbox-dispatcher`,
+`dispatch-outbox`) with an injected destination handler. It claims due records
+by optional destination, loads persisted events, records publication under an
+`:outbox-publish` idempotency scope, supports inbox deduplication, retries with
+backoff/dead-letter, and records reconciliation-required markers for
+`outbox-delivery-uncertain` outcomes instead of blindly republishing. The
+dispatcher never turns the in-memory Event Bus into a durable source and keeps
+semantic reconciliation/resumption decisions in `ailh-recovery`.
+
+Compatibility/migration: existing memory/file/SQL stores, `pconf-check-*`
+contracts, and callback-free persistence usages remain valid; destination
+filtering is an optional keyword on `outbox-pending`/`claim-outbox`, and new
+codecs are additive registrations with `:replace t`.

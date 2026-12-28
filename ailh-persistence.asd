@@ -20,4 +20,5 @@
    (:file "idempotency")
    (:file "reconciliation")
    (:file "service")
+   (:file "dispatcher")
    (:file "plugin")))

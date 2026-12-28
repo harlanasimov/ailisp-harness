@@ -53,11 +53,11 @@
 (defgeneric enqueue-outbox (outbox event destination)
   (:documentation "Enqueue an EVENT (persistent event or id) for DESTINATION and return the record."))
 
-(defgeneric outbox-pending (outbox &key limit now)
-  (:documentation "Return due pending outbox records in deterministic order."))
+(defgeneric outbox-pending (outbox &key limit now destination)
+  (:documentation "Return due pending outbox records in deterministic order, optionally filtered by DESTINATION."))
 
-(defgeneric claim-outbox (outbox worker-id &key limit now lease-seconds)
-  (:documentation "Claim due outbox records for WORKER-ID under a short lease and return them."))
+(defgeneric claim-outbox (outbox worker-id &key limit now lease-seconds destination)
+  (:documentation "Claim due outbox records for WORKER-ID under a short lease and return them, optionally filtered by DESTINATION."))
 
 (defgeneric mark-outbox-published (outbox record-id &key now)
   (:documentation "Mark an outbox record published and return it."))
@@ -132,11 +132,13 @@
   (with-lock ((%outbox-lock outbox))
     (hash-table-count (%outbox-records outbox))))
 
-(defun %outbox-pending-unlocked (outbox limit now)
+(defun %outbox-pending-unlocked (outbox limit now &optional destination)
   (let ((records
           (remove-if-not
            (lambda (record)
              (and (eq (outbox-record-status record) :pending)
+                  (or (null destination)
+                      (equal destination (outbox-record-destination record)))
                   (or (null (outbox-record-next-attempt-at record))
                       (<= (outbox-record-next-attempt-at record) now))
                   (or (null (outbox-record-locked-by record))
@@ -145,18 +147,18 @@
            (%outbox-ordered-records outbox))))
     (if limit (subseq records 0 (min limit (length records))) records)))
 
-(defmethod outbox-pending ((outbox memory-outbox-store) &key limit (now (persistence-now)))
+(defmethod outbox-pending ((outbox memory-outbox-store) &key limit (now (persistence-now)) destination)
   (with-lock ((%outbox-lock outbox))
-    (%outbox-pending-unlocked outbox limit now)))
+    (%outbox-pending-unlocked outbox limit now destination)))
 
 (defmethod claim-outbox ((outbox memory-outbox-store) worker-id
-                        &key limit (now (persistence-now)) (lease-seconds 30))
+                        &key limit (now (persistence-now)) (lease-seconds 30) destination)
   (unless (%valid-id-p worker-id)
     (%persistent-error 'outbox-error "Outbox worker id must be a valid id."))
   (unless (and (realp lease-seconds) (plusp lease-seconds))
     (%persistent-error 'outbox-error "Outbox claim lease-seconds must be positive."))
   (with-lock ((%outbox-lock outbox))
-    (let ((claimed (%outbox-pending-unlocked outbox limit now)))
+    (let ((claimed (%outbox-pending-unlocked outbox limit now destination)))
       (dolist (record claimed)
         (setf (outbox-record-locked-by record) worker-id
               (outbox-record-locked-until record) (+ now lease-seconds)))
@@ -439,11 +441,13 @@
   (with-lock ((%file-outbox-lock outbox))
     (length (%file-outbox-items outbox))))
 
-(defun %file-outbox-pending-unlocked (outbox limit now)
+(defun %file-outbox-pending-unlocked (outbox limit now &optional destination)
   (let ((records
           (remove-if-not
            (lambda (record)
              (and (eq (outbox-record-status record) :pending)
+                  (or (null destination)
+                      (equal destination (outbox-record-destination record)))
                   (or (null (outbox-record-next-attempt-at record))
                       (<= (outbox-record-next-attempt-at record) now))
                   (or (null (outbox-record-locked-by record))
@@ -453,18 +457,18 @@
     (let ((sorted (%file-outbox-sort records)))
       (if limit (subseq sorted 0 (min limit (length sorted))) sorted))))
 
-(defmethod outbox-pending ((outbox file-outbox-store) &key limit (now (persistence-now)))
+(defmethod outbox-pending ((outbox file-outbox-store) &key limit (now (persistence-now)) destination)
   (with-lock ((%file-outbox-lock outbox))
-    (%file-outbox-pending-unlocked outbox limit now)))
+    (%file-outbox-pending-unlocked outbox limit now destination)))
 
 (defmethod claim-outbox ((outbox file-outbox-store) worker-id
-                        &key limit (now (persistence-now)) (lease-seconds 30))
+                        &key limit (now (persistence-now)) (lease-seconds 30) destination)
   (unless (%valid-id-p worker-id)
     (%persistent-error 'outbox-error "Outbox worker id must be a valid id."))
   (unless (and (realp lease-seconds) (plusp lease-seconds))
     (%persistent-error 'outbox-error "Outbox claim lease-seconds must be positive."))
   (with-lock ((%file-outbox-lock outbox))
-    (let ((claimed (%file-outbox-pending-unlocked outbox limit now)))
+    (let ((claimed (%file-outbox-pending-unlocked outbox limit now destination)))
       (dolist (record claimed)
         (setf (outbox-record-locked-by record) worker-id
               (outbox-record-locked-until record) (+ now lease-seconds))

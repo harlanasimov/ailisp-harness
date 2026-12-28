@@ -20,7 +20,7 @@ project root can be supplied for fixture and seeded-cycle tests.
 
 ```text
 <!-- generated-package-dependencies:start -->
-Package dependency graph: 45 packages, 230 edges
+Package dependency graph: 45 packages, 234 edges
   ailh-agent-codec -> ailh-agent-runtime, ailh-event-catalog, ailh-ir, ailh-kernel, ailh-llm
   ailh-agent-protocol -> ailh-kernel
   ailh-agent-runtime -> ailh-agent-protocol, ailh-definition-registry, ailh-event-catalog, ailh-ir, ailh-kernel, ailh-llm, ailh-persistence, ailh-platform, ailh-telemetry, ailh-tools, ailh-transport
@@ -29,7 +29,7 @@ Package dependency graph: 45 packages, 230 edges
   ailh-builtins -> ailh-config, ailh-content, ailh-execution-core, ailh-ir, ailh-json, ailh-kernel, ailh-platform, ailh-tools, ailh-transport
   ailh-cli -> ailh-protocols, ailh-services
   ailh-config -> ailh-kernel
-  ailh-content -> ailh-config, ailh-kernel, ailh-llm, ailh-platform
+  ailh-content -> ailh-config, ailh-kernel, ailh-llm, ailh-persistence, ailh-platform
   ailh-context -> ailh-agent-protocol, ailh-content, ailh-ir, ailh-kernel, ailh-llm, ailh-platform
   ailh-context-bridge -> ailh-agent-protocol, ailh-agent-runtime, ailh-content, ailh-context, ailh-kernel, ailh-llm
   ailh-control -> ailh-agent-protocol, ailh-agent-runtime, ailh-event-catalog, ailh-ir, ailh-kernel, ailh-llm, ailh-orchestration-runtime-protocol, ailh-platform, ailh-session, ailh-tools
@@ -56,23 +56,23 @@ Package dependency graph: 45 packages, 230 edges
   ailh-platform -> (none)
   ailh-protocols -> ailh-event-catalog, ailh-json, ailh-kernel, ailh-platform, ailh-services, ailh-transport
   ailh-recovery -> ailh-persistence, ailh-platform
-  ailh-security -> ailh-definition-registry, ailh-event-catalog, ailh-kernel, ailh-platform
+  ailh-security -> ailh-definition-registry, ailh-event-catalog, ailh-kernel, ailh-persistence, ailh-platform
   ailh-services -> ailh-agent-protocol, ailh-agent-runtime, ailh-application, ailh-boot, ailh-builtins, ailh-config, ailh-content, ailh-context, ailh-control, ailh-execution-adapters, ailh-execution-core, ailh-integrations, ailh-ir, ailh-kernel, ailh-llm, ailh-management, ailh-orchestration, ailh-orchestration-runtime-protocol, ailh-platform, ailh-security, ailh-session, ailh-skills, ailh-tools, ailh-workflow
   ailh-session -> ailh-agent-codec, ailh-agent-runtime, ailh-event-catalog, ailh-ir, ailh-kernel, ailh-llm, ailh-persistence, ailh-platform
   ailh-skills -> ailh-agent-runtime, ailh-definition-registry, ailh-ir, ailh-kernel, ailh-llm, ailh-session, ailh-tools
-  ailh-task -> ailh-kernel, ailh-platform
+  ailh-task -> ailh-kernel, ailh-persistence, ailh-platform
   ailh-telemetry -> ailh-kernel, ailh-platform
   ailh-tools -> ailh-event-catalog, ailh-execution-core, ailh-ir, ailh-kernel, ailh-platform, ailh-security, ailh-telemetry
   ailh-transport -> ailh-json, ailh-kernel, ailh-platform
   ailh-workflow -> ailh-agent-runtime, ailh-definition-registry, ailh-kernel, ailh-llm, ailh-orchestration, ailh-persistence, ailh-platform, ailh-security, ailh-session, ailh-skills, ailh-task
-  ailh-workspace -> ailh-kernel, ailh-platform
+  ailh-workspace -> ailh-kernel, ailh-persistence, ailh-platform
 Cycles: none
 <!-- generated-package-dependencies:end -->
 ```
 
 The architecture tests enforce the no-cycle guard on every run and use seeded
 cycle fixtures to prove that the guard fails when a cycle is introduced. The
-current graph has 41 packages, 219 edges, and zero cycles.
+current graph has 45 packages, 234 edges, and zero cycles.
 
 ## Dependency rules
 
@@ -108,10 +108,10 @@ core-plugin factory fails the All-Plugin boundary check.
 The R0 target module map in [Architecture](architecture.md#target-refactor-module-map-r0) fixes the dependency directions the refactor must satisfy. Current guards enforce the active graph; after each refactor phase the corresponding target rule becomes a hard guard, and no target exception is allowed.
 
 - **L0/L1 baseline:** `ailh-platform` depends on nothing; `ailh-kernel` depends only on `ailh-platform`; `ailh-foundation` packages depend only on kernel/platform. Kernel/foundation remain capability-free.
-- **Domain base independence:** `ailh-session`, `ailh-workspace`, `ailh-task`, `ailh-content`, and `ailh-persistence` must not depend on `ailh-agent` (retired; merged into `ailh-agent-runtime`), `ailh-agent-runtime`, `ailh-llm`, `ailh-tools`, `ailh-orchestration`, or `ailh-workflow`. `ailh-session` and `ailh-content` must be decoupled from agent/LLM internals.
-- **Task below scheduling and workflow:** `ailh-orchestration` and `ailh-workflow` both consume `ailh-task`; neither depends on the other, and `ailh-task` depends only on domain/kernel/foundation boundaries.
+- **Domain base independence:** `ailh-session`, `ailh-workspace`, `ailh-task`, `ailh-content`, and `ailh-persistence` must not depend on `ailh-agent` (retired; merged into `ailh-agent-runtime`), `ailh-agent-runtime`, `ailh-tools`, `ailh-orchestration`, or `ailh-workflow`; session/content domain internals stay decoupled from agent/LLM internals. Domain modules may depend on `ailh-persistence` protocols to register owning-domain codecs/snapshots and never import database drivers or relational provider packages.
+- **Task below scheduling and workflow:** `ailh-orchestration` and `ailh-workflow` both consume `ailh-task`; neither depends on the other, and `ailh-task` depends only on domain/kernel/foundation boundaries plus `ailh-persistence` protocols.
 - **Isolation below execution:** `ailh-isolation` sits below `ailh-execution-core`; `ailh-execution-core` and `ailh-execution-adapters` consume isolation contracts, and execution adapters must not depend on `ailh-tools`.
-- **Security/identity/governance layering:** `ailh-security` never depends on `ailh-identity` or `ailh-governance`. `ailh-identity` and `ailh-governance` may depend on `ailh-security` public authorization/policy protocols and persistence. `ailh-governance` may consume public workflow contracts; security remains independent.
+- **Security/identity/governance layering:** `ailh-security` never depends on `ailh-identity` or `ailh-governance`; it may depend on `ailh-persistence` protocols to register redacted audit/event codecs. `ailh-identity` and `ailh-governance` may depend on `ailh-security` public authorization/policy protocols and persistence. `ailh-governance` may consume public workflow contracts; security remains independent.
 - **Capability discovery:** `ailh-capability` depends on kernel/platform/foundation plus event catalog, RFC-0004/RFC-0008 and security public protocols; it builds a derived capability catalog/query/resolution layer, must not replace the Service Registry, domain registries, or RFC-0005 composition authority, and must not grant authorization or depend on host/application/UI packages.
 - **Runtime lifecycle/operations boundary:** Runtime instance lifecycle orchestration belongs to `ailh-boot`/`ailh-services` (future `ailh-operations`), never `ailh-kernel`; runtime lease/fencing storage belongs to `ailh-persistence`, and lease/worker-registry/scheduler-recovery coordination belongs to future `ailh-operations` plugin services. `ailh-kernel` exposes only kernel start/stop and mechanisms and must not add Runtime Manager, lease, scheduler, or worker-registry APIs.
 - **Recovery boundary:** `ailh-persistence` owns storage/lease/query primitives only; `ailh-recovery` depends on `ailh-persistence`, domain public protocols, and `ailh-security` public protocols, owns checkpoint/undo/recovery semantics, and must not depend on `ailh-image`, `ailh-operations`, or `ailh-change`.

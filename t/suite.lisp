@@ -339,6 +339,10 @@
   :in :ailh
   :description "SQL persistence substrate, SQLite/PostgreSQL provider plugins, and provider conformance tests.")
 
+(def-suite :ailh-persistence-domain-wiring
+  :in :ailh
+  :description "Domain persistence codec/snapshot registrations and durable outbox delivery tests.")
+
 (def-suite :ailh-m34
   :in :ailh
   :description "Agent definitions/instances/runs, middleware ordering, pause/resume/recovery, plugin lifecycle completion, and runtime capability provider registration tests.")

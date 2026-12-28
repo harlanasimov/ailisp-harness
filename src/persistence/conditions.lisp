@@ -120,6 +120,14 @@
              (format stream "Inbox error: ~A" (inbox-error-reason condition))))
   (:documentation "Signaled when an inbox operation is invalid."))
 
+(define-condition outbox-delivery-uncertain (persistence-error)
+  ((reason :initarg :reason
+           :reader outbox-delivery-uncertain-reason))
+  (:report (lambda (condition stream)
+             (format stream "Outbox delivery outcome is uncertain: ~A"
+                     (outbox-delivery-uncertain-reason condition))))
+  (:documentation "Signaled by an outbox delivery handler when the publish outcome is unknown and requires reconciliation."))
+
 (define-condition runtime-lease-conflict (persistence-error)
   ((runtime-id :initarg :runtime-id
                :reader runtime-lease-conflict-runtime-id)

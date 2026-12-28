@@ -28,5 +28,6 @@
    (:file "fixture")
    (:file "plugin")
    (:file "domain")
+   (:file "domain-persistence-codecs")
   )
 )
