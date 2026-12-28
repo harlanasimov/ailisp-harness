@@ -14,13 +14,44 @@ the [User guide](../../docs/user-guide.md).
 | File | Use it for | Provider | Extra setup |
 | --- | --- | --- | --- |
 | `profile.sexp.example` | Basic one-shot/chat with built-in tools | DeepSeek | `DEEPSEEK_API_KEY` |
+| `development.sexp.example` | Local development, debugging, and experimentation with observability and orchestration | DeepSeek | `DEEPSEEK_API_KEY`; optional third-party devtools plugins |
+| `agent-runtime.sexp.example` | Core agent execution and guarded tool integration | DeepSeek | `DEEPSEEK_API_KEY`; optional third-party memory/evaluation plugins |
+| `coding-agent.sexp.example` | Code analysis, editing, execution, LSP, and read-only code-index MCP | OpenAI-compatible | `OPENAI_API_KEY`, LSP server, code-index MCP server |
+| `research-agent.sexp.example` | Research, retrieval, and knowledge workflows with read-only tools and Tavily web search | DeepSeek | `DEEPSEEK_API_KEY`, `TAVILY_API_KEY`, research MCP server |
+| `production.sexp.example` | Governed and monitored production execution with fail-closed approval, observability, and file-backed storage | DeepSeek | `DEEPSEEK_API_KEY`, writable storage directories, OTLP endpoint if used |
+| `minimal.sexp.example` | Lightweight read-only runtime with base capability, one provider, built-in tools, and small context budgets | DeepSeek | `DEEPSEEK_API_KEY` |
 | `market-mcp.sexp.example` | Validate a market-data MCP server without an LLM call | None | MCP server or wrapper |
 | `equity-research.sexp.example` | Research workflow with web search/fetch, read-only market MCP, and the bundled skill | DeepSeek | `DEEPSEEK_API_KEY`, `TAVILY_API_KEY`, MCP server, skill copy |
 | `live-acceptance-deepseek.sexp.example` | Opt-in live acceptance with DeepSeek and a user market MCP | DeepSeek | `DEEPSEEK_API_KEY`, MCP server |
 | `live-acceptance-openai.sexp.example` | Opt-in live acceptance with an OpenAI-compatible endpoint and a user market MCP | OpenAI-compatible | `OPENAI_API_KEY`, MCP server |
 
+The six scenario profiles (`development`, `agent-runtime`, `coding-agent`,
+`research-agent`, `production`, and `minimal`) follow the RFC-0005 §5.2
+Profile Examples scenarios. They are ordinary declarative profiles over the
+same Kernel implementation; they are not separate runtime implementations.
+
 Add `:core-orchestration` to `:bundles` when you need skills, workflows,
 tasks, or subagents beyond the starter profile.
+
+## Missing plugins and placeholders
+
+Some scenario capabilities are not built-in yet. Each scenario profile keeps
+the intended plugin rows as `:disabled t` placeholder rows with a
+`:third-party/...` plugin id and comments explaining it. Because disabled rows
+are retained in the plugin tree for provenance but are not resolved, loaded, or
+started, the profile composes and boots without those plugins installed.
+
+To supply a missing capability, either install a third-party plugin into the
+per-user plugin store (`ailisp-harness --plugin-dir DIR plugin add ...`) or add
+the corresponding in-repository core plugin, then update the row's `:plugin`
+id and `:config` and set `:disabled nil`. Keep external protected services
+(security, execution, approval, policy, session persistence, and execution
+backends) behind manifest permissions and explicit
+`:governance (:trusted-plugins (...))`.
+
+The coding and research profiles also use `/path/to/your/...` command
+placeholders for third-party MCP/LSP servers; replace them with installed
+servers or local wrappers before starting those rows.
 
 ## Quick start: basic profile
 
@@ -100,6 +131,15 @@ prints a cost warning and skips cleanly when the opt-in gates are missing; see
 | `/path/to/home` | Home directory for the MCP server process |
 | `/path/to/market-data-mcp-wrapper.sh` | Your installed market-data MCP server or wrapper |
 | `/path/to/your/market-mcp` | Your installed market-data MCP command in live templates |
+| `/path/to/your/language-server` | Your installed LSP language server command |
+| `/path/to/your/code-index-mcp` | Your installed code-index MCP server or wrapper |
+| `/path/to/your/research-mcp` | Your installed research/knowledge MCP server or wrapper |
+| `/path/to/content/` | File content backend directory (production profile) |
+| `/path/to/attachments/` | File attachment backend directory (production profile) |
+| `/path/to/persistence/` | File persistence backend directory (production profile) |
+| `/path/to/artifacts/` | Artifact directory (production profile) |
+| `/path/to/evaluation/` | Evaluation dataset directory for a future third-party plugin |
+| `/path/to/logs/` | Operations log directory for a future third-party plugin |
 
 Credentials are environment references only: `DEEPSEEK_API_KEY`,
 `OPENAI_API_KEY`, and `TAVILY_API_KEY`. Never put API keys, tokens, or other

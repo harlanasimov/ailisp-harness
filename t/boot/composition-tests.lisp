@@ -660,3 +660,32 @@
                       (ailh-boot:composition-plan-state-history
                        (ailh-boot:composition-plan composition)))))
       (ailh-boot:bootstrap-shutdown host))))
+
+(test composition-disabled-placeholder-plugin-row-does-not-require-descriptor
+  (let* ((manager (r4-manager
+                   :descriptors
+                   (list (r4-bare-descriptor :r4/active)))))
+    (ailh-boot:register-profile
+     manager
+     (ailh-boot:make-profile
+      :id :r4/disabled-placeholder
+      :version "1.0.0"
+      :plugins (list
+                (list :id :third-party/placeholder
+                      :plugin :third-party/missing
+                      :disabled t
+                      :config '(:placeholder t))
+                (list :id :r4/active :plugin :r4/active))))
+    (let* ((composition
+             (ailh-boot:resolve-composition manager :r4/disabled-placeholder))
+           (tree (ailh-boot:composition-plugin-tree composition))
+           (row (ailh-boot:bootstrap-plugin-tree-find-row
+                 tree :third-party/placeholder)))
+      (is (equal '(:r4/active)
+                 (ailh-boot:composition-activation-order composition)))
+      (is (not (null row)))
+      (is (getf row :disabled))
+      (is (not (getf row :active-p)))
+      (is (equal '(:placeholder t) (getf row :config)))
+      (is (null (ailh-boot:bootstrap-plugin-tree-find-row
+                 tree :third-party/missing))))))

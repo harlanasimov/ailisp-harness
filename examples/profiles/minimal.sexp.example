@@ -1,0 +1,67 @@
+; Minimal profile: lightweight runtime with essential capabilities.
+;
+; Copy to a private path, replace every /path/to/... placeholder, then export
+; the credential and run:
+;   export DEEPSEEK_API_KEY="..."
+;   ./scripts/ailisp-harness --profile /path/to/minimal.sexp run "Hello"
+;
+; Uses only the base bundle plus a single provider, built-in tools, and small
+; context budgets; sessions stay in memory. Never put credentials in this file.
+; See README.md in this directory.
+(:id "minimal"
+ :version "1.0.0"
+ :description "Lightweight runtime with essential capabilities profile."
+ :configuration
+ (
+:workspace-root "/path/to/workspace"
+:workspace-directory "/path/to/workspace"
+:session-directory nil
+:sandbox-mode :read-only
+:approval-policy :never
+:allow-network-p nil
+:max-turns 8
+:provider-id :deepseek
+:model "deepseek-chat"
+:start-plugins t
+ )
+ :bundles (:core-base)
+ :plugins
+ ((:id :provider/deepseek
+   :plugin :provider/deepseek
+   :config
+   (:provider-id :deepseek
+    :model "deepseek-chat"
+    :credential-env "DEEPSEEK_API_KEY"
+    :default-max-tokens 1024
+    :timeout 30
+    :idle-timeout 15))
+  (:id :core/builtin-tools
+   :plugin :core/builtin-tools
+   :config
+   (:auto-register-p t
+    :web-config (:enabled nil)))
+  (:id :core/context-budgets
+   :plugin :core/context-budgets
+   :config
+   (:context-window 8192
+    :output-reserve 1024
+    :pressure-threshold 0.8
+    :critical-threshold 0.95))
+  (:id :core/context-compaction
+   :plugin :core/context-compaction
+   :config
+   (:keep-recent-turns 1
+    :keep-recent-events 4
+    :prune-tool-results-p t
+    :keep-recent-tool-results 1
+    :max-summary-chars 2000
+    :spill-enabled-p nil))
+  ;; PLACEHOLDER plugin (not built in yet): lightweight local/embedded model
+  ;; provider. Install a third-party plugin or add the core plugin, then set
+  ;; :disabled nil and adjust :plugin/:config.
+  (:id :third-party/local-model-provider
+   :plugin :third-party/local-model-provider
+   :disabled t
+   :config (:model "small-local-model"
+            :context-window 4096)))
+)

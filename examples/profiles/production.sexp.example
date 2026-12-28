@@ -1,0 +1,126 @@
+; Production profile: governed and monitored production execution.
+;
+; Copy to a private path, replace every /path/to/... placeholder (including the
+; file backend directories), then export the credential:
+;   export DEEPSEEK_API_KEY="..."
+;   ./scripts/ailisp-harness --profile /path/to/production.sexp run "Hello"
+;
+; Production profile with non-interactive fail-closed approval, restricted
+; network access, explicit governance policy, observability hooks, audit
+; records, and file-backed persistent storage providers. Never put credentials
+; in this file. See README.md in this directory.
+(:id "production"
+ :version "1.0.0"
+ :description "Governed and monitored production execution profile."
+ :configuration
+ (
+:workspace-root "/path/to/workspace"
+:workspace-directory "/path/to/workspace"
+:session-directory "/path/to/sessions/"
+:artifact-directory "/path/to/artifacts/"
+:sandbox-mode :workspace-write
+:approval-policy :never
+:allow-network-p nil
+:max-turns 24
+:provider-id :deepseek
+:model "deepseek-chat"
+:system-prompt
+"You are a production execution assistant. Follow governance and sandbox policy, fail closed on uncertain permissions or missing services, and report outcomes accurately without exposing credentials or sensitive data."
+:start-plugins t
+ )
+ :bundles (:core-base :core-observability)
+ :plugins
+ ((:id :provider/deepseek
+   :plugin :provider/deepseek
+   :config
+   (:provider-id :deepseek
+    :model "deepseek-chat"
+    :credential-env "DEEPSEEK_API_KEY"
+    :default-max-tokens 4096
+    :timeout 60
+    :idle-timeout 30
+    :model-capabilities
+    ((:model "deepseek-chat"
+      :context-window 131072
+      :max-output-tokens 8192
+      :supports-streaming-p t
+      :supports-tools-p t
+      :supports-tool-choice-p t))))
+  (:id :core/builtin-tools
+   :plugin :core/builtin-tools
+   :config
+   (:auto-register-p t
+    :web-config (:enabled nil)))
+  (:id :core/observability
+   :plugin :core/observability
+   :config
+   (:service-name "ailisp-harness-production"
+    :provenance-enabled t
+    :cost-enabled t
+    :otlp-endpoint nil))
+  (:id :core/security-manager
+   :plugin :core/security-manager
+   :config
+   (:manager-name "production-security-manager"
+    :audit-max-records 10000
+    :approval-policy :never))
+  (:id :core/tool-executor
+   :plugin :core/tool-executor
+   :config
+   (:approval-policy :never
+    :sandbox-mode :workspace-write
+    :workspace-root "/path/to/workspace"
+    :allow-network-p nil
+    :timeout 120
+    :max-attempts 1))
+  ;; Replace the default in-memory storage providers with file-backed ones.
+  (:id :provider/content-memory
+   :plugin :provider/content-file
+   :replace t
+   :config (:directory "/path/to/content/"))
+  (:id :provider/attachment-memory
+   :plugin :provider/attachment-file
+   :replace t
+   :config (:directory "/path/to/attachments/"))
+  (:id :provider/session-memory
+   :plugin :provider/session-file
+   :replace t
+   :config (:directory "/path/to/sessions/"))
+  (:id :provider/persistence-memory
+   :plugin :provider/persistence-file
+   :replace t
+   :config (:directory "/path/to/persistence/"))
+  (:id :core/context-budgets
+   :plugin :core/context-budgets
+   :config
+   (:context-window 65536
+    :output-reserve 4096
+    :pressure-threshold 0.75
+    :critical-threshold 0.9))
+  (:id :core/context-compaction
+   :plugin :core/context-compaction
+   :config
+   (:keep-recent-turns 2
+    :keep-recent-events 8
+    :prune-tool-results-p t
+    :keep-recent-tool-results 2
+    :max-summary-chars 6000
+    :spill-max-inline-bytes 4096
+    :spill-preview-bytes 512
+    :spill-enabled-p t))
+  ;; PLACEHOLDER plugins (not built in yet): future governance policy and
+  ;; operations/supervision capabilities. Install third-party plugins or add
+  ;; the core plugins, then set :disabled nil and adjust :plugin/:config.
+  (:id :third-party/governance-policy
+   :plugin :third-party/governance-policy
+   :disabled t
+   :config (:mode :enforce))
+  (:id :third-party/operations-supervisor
+   :plugin :third-party/operations-supervisor
+   :disabled t
+   :config (:log-directory "/path/to/logs/")))
+ :governance
+ (:bundle-allowlist (:core-base :core-observability)
+  :required-capabilities (:security :execution :session-persistence)
+  :trusted-plugins ())
+)

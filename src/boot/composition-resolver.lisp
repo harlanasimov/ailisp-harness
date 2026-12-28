@@ -599,25 +599,26 @@
            :sources (getf reference :sources)
            :configuration (getf reference :configuration)))
         (dolist (entry (getf profile-data :plugins))
-          (let ((constraints (%reference-constraint-plist entry))
-                (row-id (getf entry :id))
-                (plugin-id (getf entry :plugin)))
-            ;; A replacing row (for example a runtime-selected provider variant)
-            ;; supersedes any bundle-selected plugin occupying the same row id.
-            (when (and (getf entry :replace)
-                       row-id
-                       (not (eq row-id plugin-id))
-                       (gethash row-id selection))
-              (remhash row-id selection))
-            (%add-plugin-selection
-             selection plugin-id
-             :required (getf entry :required)
-             :constraints (when constraints (list constraints))
-             :sources (list (list :profile profile-id))
-             :configuration (getf entry :configuration))))
+          (unless (getf entry :disabled)
+            (let ((constraints (%reference-constraint-plist entry))
+                  (row-id (getf entry :id))
+                  (plugin-id (getf entry :plugin)))
+              ;; A replacing row (for example a runtime-selected provider variant)
+              ;; supersedes any bundle-selected plugin occupying the same row id.
+              (when (and (getf entry :replace)
+                         row-id
+                         (not (eq row-id plugin-id))
+                         (gethash row-id selection))
+                (remhash row-id selection))
+              (%add-plugin-selection
+               selection plugin-id
+               :required (getf entry :required)
+               :constraints (when constraints (list constraints))
+               :sources (list (list :profile profile-id))
+               :configuration (getf entry :configuration)))))
         (dolist (row (%collect-layer-plugin-rows raw-layers))
           (let ((plugin-id (%row-plugin-id row)))
-            (when plugin-id
+            (when (and plugin-id (not (getf row :disabled)))
               (%add-plugin-selection
                selection plugin-id
                :required t

@@ -524,8 +524,10 @@ CLI `inspect plugin-tree|plugin-composition|composition|lock-manifest|
 service-providers|waiting-reasons|effective-config|health` and `diagnostics`
 show effective rows, composition/plan/lock state, service providers, waiting
 reasons, and health. Profiles
-start from `examples/profiles/profile.sexp.example` or
-`equity-research.sexp.example` for research.
+start from `examples/profiles/profile.sexp.example`, the RFC-0005 §5.2
+scenario profiles (`development`, `agent-runtime`, `coding-agent`,
+`research-agent`, `production`, `minimal`), or `equity-research.sexp.example`
+for research.
 
 ### 4.7 Session composition, fault injection, security, performance, and compliance
 

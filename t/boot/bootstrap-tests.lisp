@@ -1416,11 +1416,17 @@
 (test shipped-profile-examples-use-plugin-tree-only
   (let* ((root (asdf:system-source-directory "ailh"))
          (all-examples
-           '("examples/profiles/equity-research.sexp.example"
+           '("examples/profiles/agent-runtime.sexp.example"
+             "examples/profiles/coding-agent.sexp.example"
+             "examples/profiles/development.sexp.example"
+             "examples/profiles/equity-research.sexp.example"
              "examples/profiles/live-acceptance-deepseek.sexp.example"
              "examples/profiles/live-acceptance-openai.sexp.example"
              "examples/profiles/market-mcp.sexp.example"
-             "examples/profiles/profile.sexp.example")))
+             "examples/profiles/minimal.sexp.example"
+             "examples/profiles/profile.sexp.example"
+             "examples/profiles/production.sexp.example"
+             "examples/profiles/research-agent.sexp.example")))
     (dolist (relative all-examples)
       (let* ((path (merge-pathnames relative root))
              (form (test-read-safe-bootstrap-profile-file path))

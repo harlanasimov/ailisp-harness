@@ -74,8 +74,11 @@ RFC-0005 sections: `:configuration` (runtime selection/safety keys),
 rows), and optional `:governance` (`:trusted-plugins`); flat composition fields
 are not part of the profile schema. All shipped examples in
 `examples/profiles/` use this canonical format; `profile.sexp.example` is the
-smallest complete provider example and `equity-research.sexp.example` combines
-provider, web, MCP, and context plugin rows. A minimal shape is:
+smallest complete provider example, the RFC-0005 §5.2 scenario templates
+(`development`, `agent-runtime`, `coding-agent`, `research-agent`,
+`production`, `minimal`) cover typical deployment scenarios, and
+`equity-research.sexp.example` combines provider, web, MCP, and context plugin
+rows. A minimal shape is:
 
 ```lisp
 (:id "local"
@@ -133,7 +136,11 @@ when `XDG_DATA_HOME` is set); only active `:plugins` rows are loaded.
   across layers, explicit NIL clears), `:disabled` (boolean),
   `:replace` (boolean), and `:service-binding` (NIL, a service id symbol, or
   `(:service ID :contract-version VERSION :required BOOL)`; defaults are
-  `"1.0"` and `T`).
+  `"1.0"` and `T`). A disabled row is retained in the effective plugin tree for
+  provenance but is excluded from catalog resolution, activation order, and
+  boot, so it MAY use a placeholder or not-yet-installed third-party plugin id
+  (the scenario profiles in `examples/profiles/` use `:third-party/...`
+  placeholder rows; enable them after installing or adding the plugin).
 - `:bundles` selects built-in core or registered bundles and defaults to
   `:core-base`; bundle rows seed default plugin rows and service bindings
   before profile/patch rows are applied. Governance trust uses

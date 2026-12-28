@@ -684,7 +684,7 @@ overrides instead of mutating shared executor hooks.")
 (test all-plugin-compliance-tree-boot-matrix-shipped-profiles
   (%all-plugin-compliance-with-temp-dir (directory)
     (let ((examples (%all-plugin-compliance-profile-example-files)))
-      (is (= 5 (length examples)))
+      (is (= 11 (length examples)))
       (dolist (example examples)
         (let* ((form (test-read-safe-bootstrap-profile-file example))
                (sanitized (%all-plugin-compliance-sanitize-profile-form form directory))

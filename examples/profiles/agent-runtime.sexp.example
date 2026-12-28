@@ -1,0 +1,87 @@
+; Agent Runtime profile: core agent execution and tool integration.
+;
+; Copy to a private path, replace every /path/to/... placeholder, then export
+; the credential and run:
+;   export DEEPSEEK_API_KEY="..."
+;   ./scripts/ailisp-harness --profile /path/to/agent-runtime.sexp run "Hello"
+;
+; Focused on the agent loop, model gateway, guarded tool pipeline, and context
+; governance without optional orchestration/integration plugins. Never put
+; credentials in this file. See README.md in this directory.
+(:id "agent-runtime"
+ :version "1.0.0"
+ :description "Core agent execution and tool integration profile."
+ :configuration
+ (
+:workspace-root "/path/to/workspace"
+:workspace-directory "/path/to/workspace"
+:session-directory "/path/to/sessions/"
+:sandbox-mode :workspace-write
+:approval-policy :ask
+:allow-network-p nil
+:max-turns 16
+:provider-id :deepseek
+:model "deepseek-chat"
+:system-prompt
+"You are a tool-capable agent runtime assistant. Use guarded tools only when needed, keep tool arguments minimal, and report failures or unavailable services instead of guessing."
+:start-plugins t
+ )
+ :bundles (:core-base :core-tools)
+ :plugins
+ ((:id :provider/deepseek
+   :plugin :provider/deepseek
+   :config
+   (:provider-id :deepseek
+    :model "deepseek-chat"
+    :credential-env "DEEPSEEK_API_KEY"
+    :default-max-tokens 4096
+    :timeout 120
+    :idle-timeout 60
+    :model-capabilities
+    ((:model "deepseek-chat"
+      :context-window 131072
+      :max-output-tokens 8192
+      :supports-streaming-p t
+      :supports-tools-p t
+      :supports-tool-choice-p t))))
+  (:id :core/builtin-tools
+   :plugin :core/builtin-tools
+   :config
+   (:auto-register-p t
+    :web-config (:enabled nil)))
+  (:id :core/tool-executor
+   :plugin :core/tool-executor
+   :config
+   (:approval-policy :ask
+    :sandbox-mode :workspace-write
+    :workspace-root "/path/to/workspace"
+    :allow-network-p nil
+    :timeout 60
+    :max-attempts 1))
+  (:id :core/context-budgets
+   :plugin :core/context-budgets
+   :config
+   (:context-window 32768
+    :output-reserve 2048
+    :pressure-threshold 0.8
+    :critical-threshold 0.95))
+  (:id :core/context-compaction
+   :plugin :core/context-compaction
+   :config
+   (:keep-recent-turns 2
+    :keep-recent-events 8
+    :prune-tool-results-p t
+    :keep-recent-tool-results 3
+    :spill-enabled-p t))
+  ;; PLACEHOLDER plugins (not built in yet): install a third-party plugin into
+  ;; the per-user plugin store, or implement the corresponding core plugin,
+  ;; then set :disabled nil and adjust :plugin/:config.
+  (:id :third-party/agent-memory
+   :plugin :third-party/agent-memory
+   :disabled t
+   :config (:scope :agent))
+  (:id :third-party/agent-evaluation
+   :plugin :third-party/agent-evaluation
+   :disabled t
+   :config (:dataset-directory "/path/to/evaluation/")))
+)

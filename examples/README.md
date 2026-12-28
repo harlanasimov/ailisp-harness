@@ -22,8 +22,13 @@ secondary-development matrix of AILisp Harness.
 - `profiles/` — secret-free `.sexp.example` profile templates, all using the
   `:configuration` + `:bundles` + `:plugins` composition model. Start with
   [`profiles/README.md`](profiles/README.md) to choose a template and follow
-  the copy/replace/run steps: `profile.sexp.example` is the basic starter,
-  `market-mcp.sexp.example` checks a market-data MCP server without an LLM,
+  the copy/replace/run steps: the RFC-0005 §5.2 scenario profiles
+  (`development`, `agent-runtime`, `coding-agent`, `research-agent`,
+  `production`, `minimal`) cover local development, core agent runtime, coding,
+  research, governed production, and lightweight runtimes with disabled
+  `:third-party/...` placeholder rows for not-yet-built plugins;
+  `profile.sexp.example` is the basic starter, `market-mcp.sexp.example`
+  checks a market-data MCP server without an LLM,
   `equity-research.sexp.example` combines LLM + web search/fetch + read-only
   market-data MCP research, and the live-acceptance templates are opt-in
   real-provider checks. Always copy templates to a private location before
