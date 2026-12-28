@@ -411,6 +411,7 @@ the :BUILT-IN source type."
                :required-dependencies '(:core/agent-registry :core/agent-loop)
                :runtime-config-bindings '((:config-key :runtime-id :source :runtime-id))
                :required-consumed-services '((:id :agent-registry :contract-version "1.0") (:id :agent-loop :contract-version "1.0"))
+               :optional-consumed-services '((:id :persistence-service :contract-version "1.0"))
                :provided-services '((:id :run-manager :version "1.0")))
      (manifest :core/workspace "AILH-WORKSPACE:MAKE-WORKSPACE-CORE-PLUGIN" "Built-in RFC-0010 Workspace domain plugin." :system "ailh-workspace" :provided-services '((:id :workspace-service :version "1.0")))
      (manifest :core/task "AILH-TASK:MAKE-TASK-CORE-PLUGIN" "Built-in RFC-0010 Task domain plugin." :system "ailh-task" :provided-services '((:id :task-service :version "1.0")))

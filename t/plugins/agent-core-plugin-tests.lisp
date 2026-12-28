@@ -122,6 +122,9 @@
                  (:id :agent-loop :contract-version "1.0"))
                (ailh-kernel:plugin-descriptor-required-services
                 run-manager)))
+    (is (equal '((:id :persistence-service :contract-version "1.0"))
+               (ailh-kernel:plugin-descriptor-optional-services
+                run-manager)))
     (is (equal '((:id :run-manager :version "1.0"))
                (ailh-kernel:plugin-descriptor-provided-services
                 run-manager)))
@@ -201,6 +204,7 @@
                        :id "agent-runtime"
                        :workspace-root (namestring workspace)
                        :workspace-directory (namestring workspace))))
+               (is (eq agent-registry (runtime-agent-registry runtime)))
                (is (eq manager (runtime-run-manager runtime)))
                (let ((agent (runtime-create-agent
                              runtime
@@ -295,11 +299,33 @@
             :start-managers nil
             :agent-loop nil)))))))
 
+(test runtime-requires-agent-registry-service
+  (m24-with-temp-dir (directory)
+    (let* ((workspace (merge-pathnames "workspace/" directory))
+           (context (make-context)))
+      (ensure-directories-exist workspace)
+      (let ((config (runtime-config-from-profile-plist
+                     (list :id "agent-registry-required"
+                           :workspace-root (namestring workspace)
+                           :workspace-directory (namestring workspace))
+                     :base-directory directory
+                     :id "agent-registry-required")))
+        (signals invalid-runtime-config
+          (make-runtime
+           :context context
+           :config config
+           :service-registry
+           (make-test-runtime-services
+            context config
+            :start-managers nil
+            :agent-registry nil)))))))
+
 (test runtime-uses-agent-loop-service
   (m24-with-temp-dir (directory)
     (let* ((workspace (merge-pathnames "workspace/" directory))
            (context (make-context))
            (agent-loop (make-instance 'agent-mock-agent-loop))
+           (agent-registry (make-agent-registry))
            (runtime nil))
       (ensure-directories-exist workspace)
       (let ((config (runtime-config-from-profile-plist
@@ -318,7 +344,11 @@
                       (make-test-runtime-services
                        context config
                        :start-managers nil
-                       :agent-loop agent-loop)))
+                       :agent-loop agent-loop
+                       :agent-registry agent-registry)))
+               (is (eq agent-registry (runtime-agent-registry runtime)))
+               (is (eq agent-registry
+                       (run-manager-registry (runtime-run-manager runtime))))
                (is (typep (runtime-run-manager runtime)
                           'ailh-agent-runtime:run-manager))
                (let* ((created

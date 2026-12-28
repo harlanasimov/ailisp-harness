@@ -84,7 +84,7 @@
                 #:find-agent-definition #:list-agent-definitions #:discover-agents
                 #:register-agent-runtime-persistence-codecs #:agent-registry
                 #:agent-loop #:make-default-agent-loop #:agent-loop-build-runtime #:agent-loop-run
-                #:run-manager #:make-run-manager #:run-manager-health #:run-manager-create-run)
+                #:run-manager #:run-manager-registry #:make-run-manager #:run-manager-health #:run-manager-create-run)
   (:import-from #:ailh-content
                 #:invalid-attachment #:attachment-limit-exceeded #:attachment-not-found #:attachment-corrupt #:attachment-corrupt-locator
                 #:invalid-content-store #:invalid-artifact #:artifact-corrupt #:artifact-corrupt-locator #:invalid-spill-policy
@@ -922,7 +922,7 @@
                                #:management-health-error #:management-health-report
                                #:profile-config-schema #:profile-configuration-dump
                                #:profile-configuration-names #:read-safe-profile-file
-                               #:resolve-profile #:runtime #:runtime-run-manager
+                               #:resolve-profile #:runtime #:runtime-run-manager #:runtime-agent-registry
                                #:runtime-attachment-store #:runtime-budget-registry
                                #:runtime-close #:runtime-closed-p
                                #:runtime-compaction-policy #:runtime-config

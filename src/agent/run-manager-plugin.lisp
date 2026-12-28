@@ -93,6 +93,8 @@ RFC-0007 Run lifecycle service contract."))
                  :required-services
                  '((:id :agent-registry :contract-version "1.0")
                    (:id :agent-loop :contract-version "1.0"))
+                 :optional-services
+                 '((:id :persistence-service :contract-version "1.0"))
                  :provided-services
                  (list (list :id :run-manager
                              :version

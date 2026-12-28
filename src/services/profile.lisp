@@ -258,8 +258,8 @@ through the shared %COMPOSE-HEADLESS-PROFILE path."
 (defparameter +profile-required-core-services+
   '(:prompt-registry :content-store :attachment-store :security-manager
     :execution-service :execution :tool-registry :tool-executor
-    :model-gateway :agent-registry :run-manager :context-budgets :context-compaction
-    :context-spill)
+    :model-gateway :agent-registry :agent-loop :run-manager
+    :context-budgets :context-compaction :context-spill)
   "Core services required for a profile-composed runtime.")
 
 (defun %validate-profile-core-services (kernel)
