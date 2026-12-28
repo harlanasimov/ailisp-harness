@@ -466,3 +466,13 @@ AILisp Harness MUST preserve these execution guarantees:
 - Run finalization reliably releases owned resources.
 
 **An Agent defines what can execute. A Run defines one execution. This RFC defines how that execution is managed; RFC-0009 defines how the Agent Runtime prepares and orchestrates its context, model, tool, and handoff behavior.**
+
+## Implementation status (0.5.0)
+
+RFC-0007 is **Accepted** and **Refactored** in the 0.5.0 release.
+`ailh-agent-runtime` owns the canonical Run Manager and default Agent Loop,
+legacy agent modules and `:agent-manager` contracts are removed, and model/tool
+invocations pass through the Kernel Effect/governance boundaries. Run
+lifecycle, limits/timeout/cancellation, persistence/events, and Agent
+Definition registry/context handoff behavior are accepted by the offline
+runtime contract suites and `./scripts/check.sh`.

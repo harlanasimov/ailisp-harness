@@ -39,7 +39,7 @@ service-provider domains rather than hardwired runtime modules.
 | RFC-0003 | [RFC-0003](./RFC-0003-plugin-lifecycle.md) | Plugin Lifecycle, Context, Scope and Effects | Accepted | Refactored |
 | RFC-0004 | [RFC-0004](./RFC-0004-service-event.md) | Service Registry and Event System | Accepted | Refactored |
 | RFC-0005 | [RFC-0005](./RFC-0005-profiles-bundles.md) | Plugin Composition, Profiles and Bundles | Accepted | Refactored |
-| RFC-0006 | [RFC-0006](./RFC-0006-gateway-provider.md) | Model Gateway and Provider Protocol | Draft | Partial |
+| RFC-0006 | [RFC-0006](./RFC-0006-gateway-provider.md) | Model Gateway and Provider Protocol | Accepted | Refactored |
 | RFC-0007 | [RFC-0007](./RFC-0007-agent-runtime-lifecycle.md) | Agent Execution Runtime and Run Lifecycle | Accepted | Refactored |
 | RFC-0008 | [RFC-0008](./RFC-0008-plugin-lifecycle.md) | Plugin Packaging and Plugin Manager | Accepted | Refactored |
 | RFC-0009 | [RFC-0009](./RFC-0009-runtime-context.md) | Agent Runtime and Context Management | Accepted | Refactored |
@@ -65,7 +65,7 @@ service-provider domains rather than hardwired runtime modules.
 | RFC-0029 | [RFC-0029](./RFC-0029-discovery-composition.md) | Generic Capability Catalog, Query and Provider Resolution | Proposed | Baseline |
 | RFC-0030 | [RFC-0030](./RFC-0030-runtime-isolation.md) | Production Runtime Isolation and Security Boundaries | Proposed | Baseline |
 
-RFC-0006 implementation progress and remaining gaps are tracked in the [RFC-0006 gap matrix](../rfc-0006-gap-matrix.md).
+RFC-0006 acceptance evidence and non-blocking post-0.5.0 hardening follow-ups are tracked in the [RFC-0006 gap matrix](../rfc-0006-gap-matrix.md).
 
 ## RFC metadata schema
 

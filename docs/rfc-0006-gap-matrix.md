@@ -1,6 +1,9 @@
 # RFC-0006 Model Gateway Contract Gap Matrix
 
-This document records the alignment between `ailh-llm` /
+RFC-0006 is **Accepted** and **Refactored** in the 0.5.0 release. Its acceptance
+criteria and contract suites pass offline; this document also records
+non-blocking post-0.5.0 hardening follow-ups without changing the accepted
+contract. It records the alignment between `ailh-llm` /
 `ailh-llm-providers` and
 [RFC-0006 Model Gateway and Provider Protocol](./rfcs/RFC-0006-gateway-provider.md).
 It is maintained as the implementation ledger for M37A; the focused contract
@@ -17,6 +20,8 @@ Status legend:
   [Roadmap](roadmap.md).
 - **Deferred** — not part of the current gateway-contract alignment; tracked in
   the M37A follow-up bullets and the roadmap.
+- **Post-0.5.0 hardening** — non-blocking enhancement beyond RFC-0006 acceptance;
+  the accepted provider-neutral contract remains intact.
 
 ## 1. Core boundary and principles (RFC-0006 §4–§5)
 
@@ -57,7 +62,7 @@ Status legend:
 | Terminal event semantics | `make-stream-finish` returns `stream-end`, `stream-error-event`, or `stream-cancelled` by finish reason; `stream-error` requires an error condition; error conditions are only valid for error terminals. | Aligned |
 | Stream interface | `model-stream` is the RFC base class; `llm-stream` is a compatible subclass; `stream-next` returns `(values event present-p)`; `cancel-stream`/`close-stream` delegate to existing cancellable/close operations. | Aligned |
 | Provider stream invariants | Fake and SSE provider streams emit `stream-start` before content events and exactly one terminal event; the block assembler ignores informational events and continues to assemble content/tool blocks; cancellation and cleanup paths remain covered by existing tests. | Aligned |
-| Backpressure / bounded buffering | Existing stream implementations are incremental and cancellation-aware. | Partial (provider-specific buffering limits remain adapter hardening) |
+| Backpressure / bounded buffering | Existing stream implementations are incremental and cancellation-aware. | Post-0.5.0 hardening (provider-specific buffering limits) |
 
 ## 5. Multimodal and capability negotiation (RFC-0006 §10, §12)
 
@@ -66,16 +71,16 @@ Status legend:
 | Modality enumeration and request output/input separation | `+model-modalities+` defines `:text :image :audio :video :document :spatial :structured-json`; request `modalities` describes output; input modalities derive from message blocks. | Aligned |
 | Native/transformed/unsupported/unknown support reporting | `model-capabilities` (subclass-compatible with `model-capability`) reports input/output modalities and per-modality support maps with `:native/:transformed/:unsupported/:unknown`; explicit support maps are merged with derived defaults. | Aligned |
 | Capability validation before serialization | Gateway and `validate-model-request` validate tool support, tool-choice, structured output, context window, max input/output token limits, input/output modality support, and sampling parameter compatibility. | Aligned |
-| Explicit unknown capability values | Modality support maps allow `:unknown`; boolean capability flags remain explicit T/NIL with defaults (NIL means unsupported, not silently unknown). | Partial (flags do not carry a tri-state value) |
-| Model specification registry | Provider/model resolution uses provider registry and capability catalogs (`gateway-resolve-model`, `provider-model-capabilities`). A standalone `model-spec` record is not introduced. | Deferred |
-| Explicit conversion recording and media fetch limits | Multimodal blocks validate shape/size constraints and external URLs stay untrusted; recording `:transformed` conversions into request/response metadata and per-modality fetch/size policy enforcement are not yet centralized in the gateway. | Deferred |
+| Explicit unknown capability values | Modality support maps allow `:unknown`; boolean capability flags remain explicit T/NIL with defaults (NIL means unsupported, not silently unknown). | Post-0.5.0 hardening (optional tri-state boolean flags) |
+| Model specification registry | Provider/model resolution uses provider registry and capability catalogs (`gateway-resolve-model`, `provider-model-capabilities`). A standalone `model-spec` record is not introduced. | Post-0.5.0 hardening (optional umbrella record) |
+| Explicit conversion recording and media fetch limits | Multimodal blocks validate shape/size constraints and external URLs stay untrusted; recording `:transformed` conversions into request/response metadata and per-modality fetch/size policy enforcement are not yet centralized in the gateway. | Post-0.5.0 hardening |
 
 ## 6. Provider adapter protocol (RFC-0006 §11, §16–§17)
 
 | RFC requirement | Current implementation | Status / remaining work |
 | --- | --- | --- |
 | Adapter base, registry, capability/health introspection | `llm-provider` base class, provider registry, `provider-model-capabilities`, and added `provider-capabilities`/`provider-health` generics; `ailh-llm-providers` provides DeepSeek, OpenAI-compatible, Anthropic Messages, and Gemini generateContent adapters with built-in provider plugins registered only through `:provider-registry` and plugin lifecycle. | Aligned |
-| Provider completion/stream invocation context | Gateway request context carries request id, correlation/trace/span, deadline, cancellation, idempotency key, execution status/uncertainty, agent/run/task/runtime/session ids, attempts, provider/model, usage/cost, and middleware policy; request metadata/extensions hints are propagated and explicit contexts retain precedence. `provider-complete`/`provider-stream` keep `(provider request)` signatures; gateway/request-context supplies context and policy. | Partial (per-call provider `:context`/`:policy` keyword arguments are not added to the provider generics) |
+| Provider completion/stream invocation context | Gateway request context carries request id, correlation/trace/span, deadline, cancellation, idempotency key, execution status/uncertainty, agent/run/task/runtime/session ids, attempts, provider/model, usage/cost, and middleware policy; request metadata/extensions hints are propagated and explicit contexts retain precedence. `provider-complete`/`provider-stream` keep `(provider request)` signatures; gateway/request-context supplies context and policy. | Post-0.5.0 hardening (optional per-call provider context keywords) |
 | SSE/HTTP transport, cancellation, error redaction | SSE parser, HTTP transport, cancellation, sanitized errors, and bounded cleanup live in `ailh-llm-providers`; transport failures map to `provider-transport-error`/category `:transport`. | Aligned |
 | Provider access policy and security classification enforcement | `provider-access-policy` validates allowed/denied providers/models/modalities/classifications, request cost, token budget, and external-network restrictions; enforced by `access-policy-middleware` for direct providers and by gateway target checks for routing targets. Access decisions are recorded on request context and denials signal `provider-access-denied` with the triggering rule. | Aligned |
 | Credential isolation | Credential resolution, environment/named references, and redaction are exclusively in `ailh-llm-providers`; core never stores or logs secrets. | Aligned |
@@ -102,7 +107,7 @@ Status legend:
 | Model lifecycle event/usage persistence | Gateway emits ordered `:model/request-started`/`:model/request-completed`/`:model/request-failed` and `:model/stream-started`/`:model/stream-completed`/`:model/stream-cancelled` events through the Kernel Event System with correlation/audit metadata, provider/model/finish-reason, latency, stream metrics, usage, cost, and redacted error/metadata. Event descriptors declare a dedicated payload schema. Observability converts terminal model events into `cost-record`s and aggregates usage/cost (`model-event-cost-records`, `aggregate-model-event-usage-cost`). Agent Runtime registers model event persistence codecs and `record-model-event`/`replay-model-events`/`install-model-event-persistence` helpers; the `:core/run-manager` plugin persists model events into `:persistence-service` event stores and enqueues them on the `:model-events` outbox destination. | Aligned |
 | Configuration schema and validation | Provider/model-capability/model-route config domains are registered and validated; capability schema now includes structured output, input/output modalities, modality support maps, and sampling parameters; credentials remain references. | Aligned |
 | Offline deterministic contract tests | `t/llm/provider-contract-tests.lisp` (`:ailh-llm-provider-contract`) replays recorded HTTP/SSE fixtures from `t/fixtures/providers/*.sexp` across DeepSeek, OpenAI-compatible, Anthropic, and Gemini adapters and covers SSE streams, error mapping/retry-after/redaction, usage statistics, cancellation/timeouts, idempotent gateway retry/deduplication, and provider plugin install/replace/uninstall with credential-reference-only configuration. Existing `t/llm/rfc0006-contract-tests.lisp`, `t/llm/gateway-policy-resilience-tests.lisp`, model-effect/event, persistence, observability, provider, recorded/replay, and fake tests cover the remaining RFC contracts. | Aligned |
-| RFC acceptance criteria | Message/request/response/stream/error/capability, provider adapter contract/fixtures and plugin lifecycle, request context/middleware/router/circuit-breaker/access-policy, Model Effect boundary, model lifecycle event/usage/cost persistence, redaction, and accounting tests pass offline without real network; provider adapters remain isolated. Multimodal conversion metadata/media-fetch limits remain M37A follow-ups. | Partial |
+| RFC acceptance criteria | Message/request/response/stream/error/capability, provider adapter contract/fixtures and plugin lifecycle, request context/middleware/router/circuit-breaker/access-policy, Model Effect boundary, model lifecycle event/usage/cost persistence, redaction, and accounting tests pass offline without real network; provider adapters remain isolated. Non-blocking post-0.5.0 hardening is tracked separately. | Refactored |
 
 ## 9. Verification
 
@@ -128,9 +133,12 @@ The full quality gate is `./scripts/check.sh`; the focused gateway tests are
 `t/agent/model-event-persistence-tests.lisp`, and
 `t/observability/model-cost-tests.lisp`.
 
-## 10. Remaining M37A work from this matrix
+## 10. Post-0.5.0 hardening follow-ups (non-blocking)
 
 1. Multimodal conversion metadata recording, per-modality media-fetch/size
-   limits, standalone `model-spec` registry, and tri-state capability flags.
-2. Live-gated provider smoke validation remains opt-in and outside the default
+   limits, optional standalone `model-spec` registry, and tri-state capability
+   flags.
+2. Optional per-call provider context/policy keyword extensions and
+   provider-specific stream buffering limits.
+3. Live-gated provider smoke validation remains opt-in and outside the default
    offline contract suite.

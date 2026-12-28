@@ -493,7 +493,8 @@ through event-store/outbox codecs and optional `:core/run-manager` wiring.
 `ailh-llm-providers` now also provides Anthropic and Gemini adapters plus
 recorded HTTP/SSE offline contract fixtures; provider plugins register only
 through `:provider-registry` and credential configuration accepts references
-(environment or named) only. Multimodal media limits remain follow-ups.
+(environment or named) only. RFC-0006/0007 are Refactored in 0.5.0; multimodal
+media limits and other non-blocking hardening remain post-0.5.0 follow-ups.
 
 # D41 — Keep Session, Workspace, Task, and Artifact as independent L2 domains
 

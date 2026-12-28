@@ -7,7 +7,7 @@ wrapper around an LLM API.
 
 ## Current status
 
-Version `0.4.0` (see [CHANGELOG.md](CHANGELOG.md) and
+Version `0.5.0` (see [CHANGELOG.md](CHANGELOG.md) and
 [Release notes](docs/release-notes.md)). The runtime uses the All-Plugin
 architecture: a capability-free bootstrap host composes layered profiles into a
 service-driven plugin tree, and built-in core plugins and extension plugins
@@ -24,10 +24,11 @@ project management, and personal knowledge bases are intentionally deferred to
 later RFCs (for example RFC-0013).
 
 The frozen kernel/plugin/service/event/composition baseline (RFC-0002–RFC-0005
-and RFC-0008) and the RFC-0007/0009/0010 Run Manager, Agent Runtime/Context,
-and Session/Workspace/Task/Artifact domains are implemented. RFC-0006 and
-RFC-0011/0021/0022 remain partial, with baseline or planned later RFCs tracked
-by completion status in the [Roadmap](docs/roadmap.md).
+and RFC-0008), RFC-0006 Model Gateway/provider protocol, and the
+RFC-0007/0009/0010 Run Manager, Agent Runtime/Context, and
+Session/Workspace/Task/Artifact domains are Refactored. RFC-0011/0021/0022
+remain partial, with baseline or planned later RFCs tracked by completion
+status in the [Roadmap](docs/roadmap.md).
 
 ## Highlights
 
@@ -36,8 +37,8 @@ by completion status in the [Roadmap](docs/roadmap.md).
 - **Small plugin kernel:** manifests and lifecycle, dependencies, scopes,
   effects/services, typed events, layered configuration, and transactional
   start/stop/replace.
-- **Provider-independent model gateway:** DeepSeek and OpenAI-compatible
-  providers, native block streaming, retries/timeouts/cancellation, capability
+- **Provider-independent model gateway:** DeepSeek, OpenAI-compatible, Anthropic,
+  and Gemini provider plugins, native block streaming, retries/timeouts/cancellation, capability
   catalogs, routing/fallback, and token/cost telemetry.
 - **Agent runtime and orchestration:** RFC-0007 Run Manager lifecycle,
   RFC-0009 immutable Agent Definition/Context Snapshot runtime, RFC-0010
@@ -84,7 +85,7 @@ Run the CLI wrapper:
 
 `version` prints the product version from `VERSION` and the Git commit ID
 injected by the wrapper/build scripts (`git describe --tags --always --dirty`),
-for example `ailisp-harness 0.4.0 (commit 65af6fd)`.
+for example `ailisp-harness 0.5.0 (commit 65af6fd)`.
 
 Create `profile-deepseek.sexp` (never put API keys in a profile):
 

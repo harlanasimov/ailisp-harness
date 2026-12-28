@@ -44,13 +44,16 @@ than a separate persistent business model. The runtime composes capabilities
 from built-in core plugins and extension plugins through layered profiles,
 versioned service contracts, and the capability-free bootstrap host.
 
-Version `0.4.0` is the pre-refactor baseline (milestones M0–M35): plugin kernel and
-All-Plugin composition, provider-independent model gateway and block streaming,
-guarded tools and integrations, bounded agent/context runtime, durable
-sessions, skills, workflows, orchestration, observability, and
-CLI/control/Emacs interfaces. Under the new RFC architecture this baseline is
-marked **Baseline**, not **Refactored**; the R0 target module map and status
-definition are recorded in [Architecture decisions](architecture-decisions.md).
+Version `0.5.0` delivers milestone M37A: RFC-0006 Model Gateway/provider
+protocol, RFC-0007/0009 Agent Runtime convergence, and the Model Effect,
+model-event/usage-persistence, and provider-adapter exit gates are Refactored.
+The pre-refactor `0.4.0` baseline (milestones M0–M35) contained the plugin
+kernel, provider-independent model gateway, guarded tools/integrations,
+bounded agent/context runtime, durable sessions, skills, workflows,
+orchestration, observability, and CLI/control/Emacs interfaces; it is recorded
+as **Baseline**, not **Refactored** under the new RFC architecture. The R0
+target module map and status definition are recorded in
+[Architecture decisions](architecture-decisions.md).
 
 ## Pre-refactor baseline (M0–M35, baseline)
 
@@ -71,8 +74,8 @@ definition are recorded in [Architecture decisions](architecture-decisions.md).
 | RFC-0003 | Plugin lifecycle, context, scope, effects | Refactored | R1 refactored structured Context, resource owner/scope resources, deterministic cleanup, and Effect Handler/Pipeline contracts; R2 completed the Discovered→Unloaded lifecycle state machine, plugin manager operations, manifest service/event declarations, dependency-aware shutdown, and failure-isolation acceptance; K3/K7/K10 add lifecycle-gated Effects and the tool `:tool/execute` pilot |
 | RFC-0004 | Service registry and event system | Refactored | R3 implements closed service lifecycle states (Registered/Initialized/Available/Unavailable/Failed/Unregistered, only Available resolvable), full service definition fields, required/optional dependency constraints and cycle detection, controlled replacement with compatibility/consumer-impact checks and fail-safe behavior, governance authorizers, immutable runtime-event metadata, event contract validation, subscription filters/priorities/cleanup, synchronous and asynchronous dispatch, handler failure isolation/reporting, and explicit in-memory delivery semantics |
 | RFC-0005 | Plugin composition, profiles, bundles | Refactored | R4 implements Bundle/Profile/Composition/Plan/Lock Manifest models, recursive versioned bundle resolution, fixed five-tier configuration precedence (Plugin Defaults → Bundle → Profile → Environment → Explicit Runtime Overrides), deterministic dependency/conflict resolution, governed activation with approval hooks, lifecycle activation/deactivation, diff-based profile switching with active-execution protection and rollback, and safe lock-manifest round-trip generation; R5 converges canonical profile-file loading, runtime config assembly, and host composition into `ailh-services`/`ailh-boot`; accepted by `:ailh-composition`, `:ailh-management-m24`, and host composition tests |
-| RFC-0006 | Model Gateway and provider protocol | Partial | Message IR, model request/response/usage, canonical stream events/envelope, typed error categories, capability negotiation, retry policy, routing fallback preservation, request-context propagation, deterministic middleware, model router strategies/aliases, circuit breaker/health states, access policy, idempotency/uncertain execution, redaction, and token/cost accounting are aligned with RFC-0006 and covered by `t/llm/rfc0006-contract-tests.lisp` and `t/llm/gateway-policy-resilience-tests.lisp` plus existing LLM suites; `:model/complete`/`:model/stream-open` Effect handlers are registered by `:core/model-gateway` and Agent Runtime/MCP sampling route model calls through the Kernel Effect pipeline with policy/authorization/cancellation/deadline/budget/audit enforcement; `:model/request-*`/`:model/stream-*` events, observability usage/cost aggregation, and persistence/outbox codecs are aligned with `t/llm/model-event-tests.lisp` and `t/agent/model-event-persistence-tests.lisp`; DeepSeek/OpenAI-compatible/Anthropic/Gemini adapter plugins and offline recorded HTTP/SSE fixtures are covered by `t/llm/provider-contract-tests.lisp`; multimodal conversion metadata/media-fetch limits remain pending (M37A); see [RFC-0006 gap matrix](rfc-0006-gap-matrix.md) |
-| RFC-0007 | Agent run lifecycle | Refactored | `ailh-agent-protocol` defines canonical Run states/transitions, Run limits/counters/results, Agent Loop contract, Run Manager contract, and Run conditions; `ailh-agent-runtime` implements the RFC-0007 Run Manager, lifecycle/limits/timeout/cancellation/finalization cleanup, Run events/persistence, and `:core/run-manager` service plugin; the merged `ailh-agent-runtime` owns the default Agent Loop and `:core/agent-registry`/`:core/agent-loop`/`:core/run-manager` plugins; legacy `ailh-agent`/`ailh-agent-lifecycle` systems and `:agent-manager` were removed in M37A |
+| RFC-0006 | Model Gateway and provider protocol | Refactored | Message IR, model request/response/usage, canonical stream events/envelope, typed error categories, capability negotiation, retry policy, routing/fallback preservation, request-context propagation, deterministic middleware, model router strategies/aliases, circuit breaker/health states, access policy, idempotency/uncertain execution, redaction, and token/cost accounting are aligned and covered by `t/llm/rfc0006-contract-tests.lisp` and `t/llm/gateway-policy-resilience-tests.lisp`; `:model/complete`/`:model/stream-open` Effect handlers are registered by `:core/model-gateway` and Agent Runtime/MCP sampling route model calls through the Kernel Effect pipeline with policy/authorization/cancellation/deadline/budget/audit enforcement; `:model/request-*`/`:model/stream-*` events, observability usage/cost aggregation, and persistence/outbox codecs are covered by `t/llm/model-event-tests.lisp` and `t/agent/model-event-persistence-tests.lisp`; DeepSeek/OpenAI-compatible/Anthropic/Gemini adapter plugins and offline recorded fixtures are covered by `t/llm/provider-contract-tests.lisp`; non-blocking post-0.5.0 hardening is tracked in [RFC-0006 gap matrix](rfc-0006-gap-matrix.md) |
+| RFC-0007 | Agent run lifecycle | Refactored | `ailh-agent-protocol` defines canonical Run states/transitions, Run limits/counters/results, Agent Loop contract, Run Manager contract, and Run conditions; `ailh-agent-runtime` implements the RFC-0007 Run Manager, lifecycle/limits/timeout/cancellation/finalization cleanup, Run events/persistence, and `:core/run-manager` service plugin; the merged `ailh-agent-runtime` owns the default Agent Loop and `:core/agent-registry`/`:core/agent-loop`/`:core/run-manager` plugins; legacy `ailh-agent`/`ailh-agent-lifecycle` systems and `:agent-manager` were removed in M37A; model invocations route through Kernel Effects and the 0.5.0 acceptance suite passes |
 | RFC-0008 | Plugin packaging and Plugin Manager | Refactored | R2 manifest v2 (Kernel compatibility, dependencies, lifecycle entry points, provided/consumed services, published/subscribed events, configuration, capabilities, permissions, metadata), `define-plugin` declarative DSL, Plugin Manager Discover/Register/Resolve/Initialize/Activate/Deactivate/Stop/Unload/Restart/Replace/Recover, lifecycle health/migrate entry points, health-changed/replaced lifecycle events, deterministic dependency ordering/cycle detection, shutdown timeouts, failure isolation, controlled recovery, transactional replace/upgrade, and plugin store/management |
 | RFC-0009 | Agent Runtime and context management | Refactored | Immutable Agent Definition registry API (`get-agent-definition`, `validate-agent-definition`, `register-agent-definition-version`), deterministic immutable Context Snapshot/segments/sources/provenance/untrusted marking/window checks in `ailh-context`, run-level context controller contracts, handoff transfer model/state machine/orchestration over `:run-manager`, `define-agent`/`define-agent-policy` DSL, and RFC runtime event contracts; default Agent Loop implements the RFC-0007 loop contract |
 | RFC-0010 | Session/Workspace/Task/Artifact domain | Refactored | `ailh-session` Session aggregate lifecycle/relationships, new `ailh-workspace` Workspace domain, new `ailh-task` Task domain with dependency DAG/completion criteria/retry, and `ailh-content` Artifact lifecycle/version/provenance/retention with replaceable stores and `:workspace-service`/`:task-service`/`:artifact-service` contracts; `ailh-orchestration` and `ailh-workflow` consume `ailh-task`; RFC-0010 domain events and authorization/ownership/retention checks |
@@ -140,7 +143,7 @@ policy above.
 
 | Target | Work package | RFCs | Main outcomes | Prerequisites |
 | --- | --- | --- | --- | --- |
-| 0.5.0 | M37A | RFC-0006, RFC-0007/0009 follow-up | Remove legacy agent compatibility surface; align model gateway, middleware, routing, circuit breaker, retry/idempotency, access policy, redaction, and accounting; register `:model/complete`/`:model/stream-open` Effect handlers; model events/usage/cost; provider contract tests | M37 |
+| 0.5.0 | M37A (delivered) | RFC-0006, RFC-0007/0009 follow-up | Remove legacy agent compatibility surface; align model gateway, middleware, routing, circuit breaker, retry/idempotency, access policy, redaction, and accounting; register `:model/complete`/`:model/stream-open` Effect handlers; model events/usage/cost persistence; Anthropic/Gemini adapters and offline provider contract tests; 0.5.0 exit gate | M37 |
 | 0.6.0 | M38A, M38 (identity part) | RFC-0015, RFC-0023 | Persistence service protocol convergence with PostgreSQL/SQLite providers; `ailh-identity` identity/principal/tenant/credential/trust/delegation adapters | M37A |
 | 0.7.0 | M45A, M41 | RFC-0012, RFC-0014 | Execution service/backend registry split + `:execution/submit` Effect; isolation session contract; `ailh-dsl` authoring/expansion/validation | RFC-0006, RFC-0015, RFC-0023 |
 | 0.8.0 | M38 (governance part), M39, M42A | RFC-0024, RFC-0029, RFC-0025 | `ailh-governance` policy lifecycle/oversight/emergency control; `ailh-capability` discovery/resolution; `ailh-image` image lifecycle/live redefinition | RFC-0014, RFC-0012, RFC-0023 |
@@ -148,10 +151,12 @@ policy above.
 | 0.10.0 | M46A, M40, M48A, M47, M48, M46B | RFC-0017, RFC-0013, RFC-0021, RFC-0018, RFC-0022, RFC-0020 | Evaluation/quality; memory subsystem; durable workflow/activity Effects; deployment/operations/HA; marketplace trust; testing/simulation DSL | RFC-0011, RFC-0012, RFC-0014, RFC-0015, RFC-0017, RFC-0023, RFC-0028, RFC-0029 |
 | 1.0.0 | M46C, final convergence | RFC-0019, RFC-0001 | `ailh-devtools` workbench read models/consoles; all RFCs Refactored; security/performance/release verification | All previous |
 
-Each task must add or update the owning package boundary, service contract
-catalog, event descriptors, configuration schema, tests, and documentation.
-Breaking changes do not keep legacy compatibility shims before 1.0; replace and
-delete superseded APIs/services/events in the same change.
+The 0.5.0/M37A work package is delivered; the next active work package is
+0.6.0 (M38A/M38 identity convergence). Each task must add or update the owning
+package boundary, service contract catalog, event descriptors, configuration
+schema, tests, and documentation. Breaking changes do not keep legacy
+compatibility shims before 1.0; replace and delete superseded APIs/services/
+events in the same change.
 
 ## Remaining milestones
 
@@ -238,7 +243,7 @@ delete superseded APIs/services/events in the same change.
   `:core/task`, `:artifact-service` and RFC-0010 domain events).
 - Owner/interface/dependency boundaries: [Future RFC Module Map](future-module-map.md).
 
-### M37A — Runtime convergence and Model Gateway (RFC-0006/0009) (partial)
+### M37A — Runtime convergence and Model Gateway (RFC-0006/0009) (refactored)
 
 Dependencies: M37. Target release: 0.5.0. Breaking changes are direct (no
 compatibility layer/migration plan before 1.0).
@@ -273,10 +278,6 @@ compatibility layer/migration plan before 1.0).
   redaction, and provider-vs-estimated token/cost accounting; added
   `t/llm/gateway-policy-resilience-tests.lisp` and updated the
   [RFC-0006 gap matrix](rfc-0006-gap-matrix.md).
-- [ ] **RFC-0006 multimodal conversion and media limits:** record explicit
-  `:transformed` modality conversions and enforce centralized per-modality
-  fetch/size limits; optionally formalize `model-spec` and tri-state capability
-  flags; see [RFC-0006 gap matrix](rfc-0006-gap-matrix.md).
 - [x] **Model events, usage, and cost persistence:** emit ordered
   `:model/request-started`/`:model/request-completed`/`:model/request-failed`
   and `:model/stream-started`/`:model/stream-completed`/`:model/stream-cancelled`
@@ -302,10 +303,19 @@ compatibility layer/migration plan before 1.0).
   plugins registered only through `:provider-registry` and plugin lifecycle;
   verified install/replace/uninstall and credential-reference-only
   configuration (`t/llm/provider-contract-tests.lisp`).
-- [ ] **Exit gate:** RFC-0006 becomes Refactored, legacy agent modules/services
-  are absent, model calls flow through Effects, and `./scripts/check.sh` passes
-  with updated contract inventories and docs.
+- [x] **Exit gate:** RFC-0006/0007 are Refactored, legacy agent modules/services
+  are absent, model calls flow through Effects, VERSION/release notes are
+  synchronized to 0.5.0, and `./scripts/check.sh` passes with updated contract
+  inventories and docs.
 - Owner/interface/dependency boundaries: [Future RFC Module Map](future-module-map.md).
+
+#### Post-0.5.0 hardening follow-ups (non-blocking)
+
+- [ ] Record explicit `:transformed` multimodal conversions and enforce
+  centralized per-modality media fetch/size limits; optionally formalize
+  `model-spec` and tri-state capability flags.
+- [ ] Extend provider adapter context/policy options and configurable
+  provider-specific stream buffering limits.
 
 ### M38A — Persistence substrate convergence (RFC-0015) (baseline)
 

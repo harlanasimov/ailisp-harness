@@ -1244,8 +1244,9 @@ Phase 2 implementation should follow the contract dependencies:
    integration; migrate built-ins/integrations to provider contracts.
 
 Status note: step 1 is implemented by M37 (RFC-0007/0009/0010) and the
-RFC-0006 model gateway/Effect/event/accounting boundary by M37A (multimodal
-conversion and media limits remain pending); execution/isolation,
+RFC-0006 model gateway/Effect/event/accounting boundary by M37A (Refactored in
+0.5.0; non-blocking multimodal conversion/media-limit hardening is tracked in
+the RFC-0006 gap matrix); execution/isolation,
 persistence/recovery, and workflow/tool/skill adaptation remain pending as
 tracked in the roadmap and [RFC refactor status](roadmap.md#rfc-refactor-status). Each contract work
 package must add offline contract tests for:

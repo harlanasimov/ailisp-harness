@@ -4,8 +4,8 @@
 | --- | --- |
 | RFC | 0006 |
 | Title | Model Gateway and Provider Protocol |
-| Status | Draft |
-| Implementation | Partial |
+| Status | Accepted |
+| Implementation | Refactored |
 | Category | Model Gateway / Provider Protocol |
 | Version | 0.1.0 |
 | Depends On | RFC-0001, RFC-0002, RFC-0003, RFC-0004, RFC-0005, RFC-0008 |
@@ -2911,3 +2911,15 @@ provided by the built-in `:core/model-gateway` core plugin; concrete provider
 adapters are replaceable provider plugins composed through profile rows.
 
 It SHOULD provide a stable foundation for future Agent Runtime, Multi-Agent Orchestration, multimodal interaction, local inference, and distributed execution without becoming a monolithic AI framework.
+
+## Implementation status (0.5.0)
+
+RFC-0006 is **Accepted** and **Refactored** in the 0.5.0 release. The
+provider-neutral contracts, gateway middleware/routing/resilience/accounting,
+Model Effect boundary, model lifecycle events and persistence, and
+DeepSeek/OpenAI-compatible/Anthropic/Gemini provider plugins with offline
+recorded contract tests are implemented and accepted by `./scripts/check.sh`.
+Non-blocking hardening follow-ups (multimodal conversion/media limits,
+standalone `model-spec`, tri-state capability flags, per-call provider context
+keywords, and provider-specific stream buffering limits) are tracked in the
+[RFC-0006 gap matrix](../rfc-0006-gap-matrix.md).
