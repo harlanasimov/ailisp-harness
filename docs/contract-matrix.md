@@ -13,9 +13,9 @@ Regenerate with `./scripts/contract-matrix.sh --write`; verify with `--check`.
 | Inventory contracts | 65 |
 | Core-catalog contract entries | 60 |
 | Protected contracts | 27 |
-| Event descriptors | 100 |
+| Event descriptors | 113 |
 | Key events | 83 |
-| Schema-bearing descriptors | 83 |
+| Schema-bearing descriptors | 96 |
 | Generated issues | 0 |
 
 ## 2. Service contract matrix
@@ -31,17 +31,17 @@ Regenerate with `./scripts/contract-matrix.sh --write`; verify with `--check`.
 | `:content-store-backend` | `1.0` | `:active` | `:core-service` | no | `:provider/content-memory`, `:provider/content-file` | — | — | `ailh-content` / `ailh-content` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | — |
 | `:attachment-store` | `1.0` | `:active` | `:core-service` | no | `:core/attachment-store` | `:attachment-store-backend` | — | `ailh-content` / `ailh-content` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | `ailh-application`, `ailh-builtins`, `ailh-context`, `ailh-services` |
 | `:attachment-store-backend` | `1.0` | `:active` | `:core-service` | no | `:provider/attachment-memory`, `:provider/attachment-file` | — | — | `ailh-content` / `ailh-content` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | — |
-| `:security-manager` | `1.0` | `:active` | `:core-service` | yes | `:core/security-manager` | — | — | `ailh-security` / `ailh-security` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | `ailh-execution-core`, `ailh-orchestration`, `ailh-services`, `ailh-tools`, `ailh-workflow` |
-| `:security-policy` | `1.0` | `:active` | `:core-service` | yes | `:core/security-manager` | — | — | `ailh-security` / `ailh-security` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | `ailh-execution-core`, `ailh-orchestration`, `ailh-services`, `ailh-tools`, `ailh-workflow` |
+| `:security-manager` | `1.0` | `:active` | `:core-service` | yes | `:core/security-manager` | — | — | `ailh-security` / `ailh-security` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound`, `:authorization/requested`, `:authorization/allowed`, `:authorization/denied`, `:authorization/approval-required`, `:authorization/indeterminate`, `:capability/issued`, `:capability/validated`, `:capability/denied`, `:capability/revoked`, `:policy/created`, `:policy/updated`, `:policy/published`, `:policy/revoked` | `ailh-execution-core`, `ailh-orchestration`, `ailh-services`, `ailh-tools`, `ailh-workflow` |
+| `:security-policy` | `1.0` | `:active` | `:core-service` | yes | `:core/security-manager` | — | — | `ailh-security` / `ailh-security` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound`, `:policy/created`, `:policy/updated`, `:policy/published`, `:policy/revoked` | `ailh-execution-core`, `ailh-orchestration`, `ailh-services`, `ailh-tools`, `ailh-workflow` |
 | `:approval-service` | `1.0` | `:active` | `:core-service` | yes | `:core/security-manager` | `:security-manager` | — | `ailh-security` / `ailh-security` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | `ailh-execution-core`, `ailh-tools` |
-| `:capability-service` | `1.0` | `:active` | `:core-service` | yes | `:core/security-manager` | `:security-manager` | — | `ailh-security` / `ailh-security` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | `ailh-execution-core`, `ailh-services`, `ailh-tools` |
+| `:capability-service` | `1.0` | `:active` | `:core-service` | yes | `:core/security-manager` | `:security-manager` | — | `ailh-security` / `ailh-security` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound`, `:capability/issued`, `:capability/validated`, `:capability/denied`, `:capability/revoked` | `ailh-execution-core`, `ailh-services`, `ailh-tools` |
 | `:audit-service` | `1.0` | `:active` | `:core-service` | yes | `:core/security-manager` | `:security-manager` | — | `ailh-security` / `ailh-security` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | `ailh-execution-core`, `ailh-services`, `ailh-tools` |
-| `:security-pipeline` | `1.0` | `:active` | `:core-service` | yes | `:core/security-manager` | `:security-manager` | — | `ailh-security` / `ailh-security` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | `ailh-execution-core`, `ailh-tools`, `ailh-workflow` |
-| `:identity-service` | `1.0` | `:active` | `:core-service` | yes | `:core/identity` | — | `:security-manager`, `:security-pipeline` | `ailh-identity` / `ailh-identity` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | — |
-| `:tenant-service` | `1.0` | `:active` | `:core-service` | yes | `:core/identity` | — | `:security-manager` | `ailh-identity` / `ailh-identity` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | — |
-| `:delegation-service` | `1.0` | `:active` | `:core-service` | yes | `:core/identity` | — | `:security-manager`, `:capability-service` | `ailh-identity` / `ailh-identity` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | — |
-| `:trust-service` | `1.0` | `:active` | `:core-service` | yes | `:core/identity` | — | `:security-manager` | `ailh-identity` / `ailh-identity` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | — |
-| `:federation-service` | `1.0` | `:active` | `:core-service` | yes | `:core/identity` | — | `:identity-service`, `:trust-service` | `ailh-identity` / `ailh-identity` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | — |
+| `:security-pipeline` | `1.0` | `:active` | `:core-service` | yes | `:core/security-manager` | `:security-manager` | — | `ailh-security` / `ailh-security` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound`, `:authorization/requested`, `:authorization/allowed`, `:authorization/denied`, `:authorization/approval-required`, `:authorization/indeterminate`, `:capability/validated`, `:capability/denied` | `ailh-execution-core`, `ailh-tools`, `ailh-workflow` |
+| `:identity-service` | `1.0` | `:active` | `:core-service` | yes | `:core/identity` | — | `:security-manager`, `:security-pipeline`, `:persistence-service` | `ailh-identity` / `ailh-identity` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound`, `:identity/registered`, `:identity/verified`, `:identity/activated`, `:identity/suspended`, `:identity/revoked`, `:identity/credential-rotated`, `:identity/credential-revoked`, `:principal/created`, `:principal/updated`, `:principal/disabled` | — |
+| `:tenant-service` | `1.0` | `:active` | `:core-service` | yes | `:core/identity` | — | `:security-manager`, `:persistence-service` | `ailh-identity` / `ailh-identity` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound`, `:tenant/created`, `:tenant/updated`, `:tenant/suspended`, `:tenant/revoked`, `:tenant/membership-created`, `:tenant/membership-revoked` | — |
+| `:delegation-service` | `1.0` | `:active` | `:core-service` | yes | `:core/identity` | — | `:security-manager`, `:capability-service`, `:persistence-service` | `ailh-identity` / `ailh-identity` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound`, `:delegation/created`, `:delegation/accepted`, `:delegation/rejected`, `:delegation/revoked` | — |
+| `:trust-service` | `1.0` | `:active` | `:core-service` | yes | `:core/identity` | — | `:security-manager`, `:persistence-service` | `ailh-identity` / `ailh-identity` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound`, `:trust/evaluated`, `:trust/updated`, `:trust/revoked` | — |
+| `:federation-service` | `1.0` | `:active` | `:core-service` | yes | `:core/identity` | — | `:identity-service`, `:trust-service`, `:persistence-service` | `ailh-identity` / `ailh-identity` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound`, `:federation/created`, `:federation/verified`, `:federation/revoked` | — |
 | `:execution-service` | `1.0` | `:active` | `:core-service` | yes | `:core/execution-service` | `:security-manager`, `:security-pipeline`, `:execution-usage-ledger` | — | `ailh-execution-core` / `ailh-execution-core` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | `ailh-builtins`, `ailh-orchestration`, `ailh-services`, `ailh-tools` |
 | `:execution` | `1.0` | `:active` | `:core-service` | yes | `:core/execution` | `:execution-service`, `:security-manager` | `:execution-backend-local-process`, `:execution-backend-terminal`, `:execution-backend-browser`, `:execution-backend-computer`, `:execution-backend-worktree`, `:browser-adapter`, `:computer-use-adapter` | `ailh-execution-core` / `ailh-execution-core` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | `ailh-builtins`, `ailh-tools` |
 | `:execution-usage-ledger` | `1.0` | `:active` | `:core-service` | yes | `:core/execution-usage-ledger` | — | — | `ailh-execution-core` / `ailh-execution-core` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | — |
@@ -116,6 +116,15 @@ Dispatch modes declared: `:cascade`, `:emit`.
 | `:assistant-attempt-end` | 1 | `:session-event` | `:agent` | no | — | — | encode/decode | descriptor presence |
 | `:assistant-attempt-start` | 1 | `:session-event` | `:agent` | no | — | — | encode/decode | descriptor presence |
 | `:assistant-stream` | 1 | `:session-event` | `:agent` | no | — | — | encode/decode | descriptor presence |
+| `:authorization/allowed` | 1 | `:security-event` | `:security` | no | `:emit` | yes | — | payload schema |
+| `:authorization/approval-required` | 1 | `:security-event` | `:security` | no | `:emit` | yes | — | payload schema |
+| `:authorization/denied` | 1 | `:security-event` | `:security` | no | `:emit` | yes | — | payload schema |
+| `:authorization/indeterminate` | 1 | `:security-event` | `:security` | no | `:emit` | yes | — | payload schema |
+| `:authorization/requested` | 1 | `:security-event` | `:security` | no | `:emit` | yes | — | payload schema |
+| `:capability/denied` | 1 | `:security-event` | `:security` | no | `:emit` | yes | — | payload schema |
+| `:capability/issued` | 1 | `:security-event` | `:security` | no | `:emit` | yes | — | payload schema |
+| `:capability/revoked` | 1 | `:security-event` | `:security` | no | `:emit` | yes | — | payload schema |
+| `:capability/validated` | 1 | `:security-event` | `:security` | no | `:emit` | yes | — | payload schema |
 | `:closer` | 1 | `:session-event` | `:agent` | no | — | — | encode/decode | descriptor presence |
 | `:compaction` | 1 | `:session-event` | `:agent` | no | — | — | encode/decode | descriptor presence |
 | `:context/assembled` | 1 | `:runtime-event` | `:agent-runtime` | yes | `:emit` | yes | — | schema + dispatch mode + payload |
@@ -154,6 +163,10 @@ Dispatch modes declared: `:cascade`, `:emit`.
 | `:plugin/unregistered` | 1 | `:kernel-event` | `:kernel` | yes | `:emit` | yes | — | schema + dispatch mode + payload |
 | `:plugin/upgraded` | 1 | `:kernel-event` | `:kernel` | yes | `:emit` | yes | — | schema + dispatch mode + payload |
 | `:plugin/waiting` | 1 | `:kernel-event` | `:kernel` | yes | `:emit` | yes | — | schema + dispatch mode + payload |
+| `:policy/created` | 1 | `:security-event` | `:security` | no | `:emit` | yes | — | payload schema |
+| `:policy/published` | 1 | `:security-event` | `:security` | no | `:emit` | yes | — | payload schema |
+| `:policy/revoked` | 1 | `:security-event` | `:security` | no | `:emit` | yes | — | payload schema |
+| `:policy/updated` | 1 | `:security-event` | `:security` | no | `:emit` | yes | — | payload schema |
 | `:retry` | 1 | `:session-event` | `:agent` | no | — | — | encode/decode | descriptor presence |
 | `:run/cancelled` | 1 | `:runtime-event` | `:agent-runtime` | yes | `:emit` | yes | — | schema + dispatch mode + payload |
 | `:run/completed` | 1 | `:runtime-event` | `:agent-runtime` | yes | `:emit` | yes | — | schema + dispatch mode + payload |

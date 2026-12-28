@@ -172,10 +172,28 @@ capability tokens through the security protocol."))
       (setf (slot-value capability 'actions) actions
             (slot-value capability 'subject) subject))))
 
+(defun %capability-audience-p (value)
+  (or (%capability-id-p value)
+      (and (%proper-list-p value)
+           value
+           (every #'%capability-id-p value))))
+
+(defun %capability-with-audience (constraints audience)
+  (cond
+    ((null audience) constraints)
+    ((not (%capability-audience-p audience))
+     (%security-invalid 'capability-invalid
+                        (format nil "Capability audience must be an identifier or identifier list, got ~S."
+                                audience)))
+    (t
+     (let ((result (copy-tree (or constraints '()))))
+       (setf (getf result :audience) (copy-tree audience))
+       result))))
+
 (defun make-capability (&key id issuer subject resource actions constraints
                             issued-at expires-at delegation-policy parent-id
                             revocation-id revocation-policy metadata
-                            session-id task-id agent-id)
+                            session-id task-id agent-id audience)
   "Create a validated CAPABILITY without registering it in a manager."
   (make-instance 'capability
                  :id id
@@ -184,7 +202,8 @@ capability tokens through the security protocol."))
                  :resource resource
                  :actions actions
                  :constraints (%capability-context-constraints
-                               constraints session-id task-id agent-id)
+                               (%capability-with-audience constraints audience)
+                               session-id task-id agent-id)
                  :issued-at (or issued-at (platform-universal-time))
                  :expires-at expires-at
                  :delegation-policy delegation-policy
@@ -237,6 +256,11 @@ capability tokens through the security protocol."))
   (check-type capability capability)
   (getf (capability-constraints capability) key default))
 
+(defun capability-audience (capability)
+  "Return CAPABILITY's explicit audience constraint, or NIL."
+  (check-type capability capability)
+  (capability-constraint capability :audience))
+
 (defun capability-data (capability)
   "Return a safe plist representation of CAPABILITY including revocation state."
   (check-type capability capability)
@@ -247,6 +271,7 @@ capability tokens through the security protocol."))
           :resource (copy-tree (capability-resource capability))
           :actions (copy-list (%capability-actions capability))
           :constraints (copy-tree (%capability-constraints capability))
+          :audience (capability-audience capability)
           :issued-at (capability-issued-at capability)
           :expires-at (capability-expires-at capability)
           :delegation-policy (copy-tree (%capability-delegation-policy capability))
@@ -327,7 +352,7 @@ capability tokens through the security protocol."))
 (defun issue-capability (manager &key id issuer subject resource actions constraints
                                   issued-at expires-at delegation-policy parent-id
                                   revocation-id revocation-policy metadata
-                                  session-id task-id agent-id)
+                                  session-id task-id agent-id audience)
   "Issue and register a new capability in MANAGER.
 
 SUBJECT must be a principal or principal id. Defaults: issuer is the manager
@@ -345,6 +370,7 @@ time, and delegation-policy defaults to NIL (delegation allowed unless
             :resource resource
             :actions actions
             :constraints constraints
+            :audience audience
             :issued-at effective-issued-at
             :expires-at expires-at
             :delegation-policy delegation-policy
@@ -747,7 +773,16 @@ narrowing-only and propagates revocation policy to descendants."
                                                  key key expected (getf context key)))))))
       (when (and (getf constraints :agent-id) principal
                  (not (equal (getf constraints :agent-id) principal)))
-        (%capability-fail 'capability-denied (capability-id capability) "Capability agent-id constraint does not match principal.")))))
+        (%capability-fail 'capability-denied (capability-id capability) "Capability agent-id constraint does not match principal."))
+      (let ((audience (getf constraints :audience)))
+        (when audience
+          (let ((request-audience (and context (getf context :audience))))
+            (unless (and request-audience
+                         (or (equal audience request-audience)
+                             (and (listp audience)
+                                  (member request-audience audience :test #'equal))))
+              (%capability-fail 'capability-denied (capability-id capability)
+                                "Capability audience constraint is not satisfied."))))))))
 
 (defun validate-capability (manager capability principal resource action
                             &key (now (platform-universal-time)) context

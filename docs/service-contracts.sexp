@@ -90,9 +90,13 @@
    ("ailh-execution-core" "ailh-orchestration" "ailh-services" "ailh-tools"
     "ailh-workflow")
    :composition-systems nil :events
-   (:kernel/service-available :kernel/service-unavailable :kernel/service-rebound)
+   (:kernel/service-available :kernel/service-unavailable :kernel/service-rebound
+    :authorization/requested :authorization/allowed :authorization/denied
+    :authorization/approval-required :authorization/indeterminate :capability/issued
+    :capability/validated :capability/denied :capability/revoked :policy/created
+    :policy/updated :policy/published :policy/revoked)
    :protected t :permissions (:security) :notes
-   "Protected security core plugin manager contract; canonical shared services are :security-manager, :security-policy, :capability-service, :approval-service, :audit-service, and :security-pipeline.")
+   "Protected security core plugin manager contract; canonical shared services are :security-manager, :security-policy, :capability-service, :approval-service, :audit-service, and :security-pipeline; owns authorization, capability, and policy lifecycle event descriptors.")
   (:id :security-policy :contract-version "1.0" :status :active :kind :core-service
    :category :policy :owner-system "ailh-security" :interface-system "ailh-security"
    :implementation-systems nil :provider-plugin :core/security-manager :required-services
@@ -100,9 +104,10 @@
    ("ailh-execution-core" "ailh-orchestration" "ailh-services" "ailh-tools"
     "ailh-workflow")
    :composition-systems nil :events
-   (:kernel/service-available :kernel/service-unavailable :kernel/service-rebound)
+   (:kernel/service-available :kernel/service-unavailable :kernel/service-rebound
+    :policy/created :policy/updated :policy/published :policy/revoked)
    :protected t :permissions (:policy) :notes
-   "Protected canonical security policy engine contract; exposed by the protected security core plugin.")
+   "Protected canonical security policy engine contract; exposed by the protected security core plugin with versioned policy lifecycle event descriptors.")
   (:id :approval-service :contract-version "1.0" :status :active :kind :core-service
    :category :approval :owner-system "ailh-security" :interface-system "ailh-security"
    :implementation-systems nil :provider-plugin :core/security-manager :required-services
@@ -116,9 +121,10 @@
    :implementation-systems nil :provider-plugin :core/security-manager :required-services
    (:security-manager) :optional-services nil :consumer-systems
    ("ailh-execution-core" "ailh-services" "ailh-tools") :composition-systems nil :events
-   (:kernel/service-available :kernel/service-unavailable :kernel/service-rebound)
+   (:kernel/service-available :kernel/service-unavailable :kernel/service-rebound
+    :capability/issued :capability/validated :capability/denied :capability/revoked)
    :protected t :permissions (:security) :notes
-   "Protected canonical capability issuance, delegation, validation, and revocation service backed by the security manager.")
+   "Protected canonical capability issuance, delegation, validation, audience/scope/constraint enforcement, and revocation service backed by the security manager.")
   (:id :audit-service :contract-version "1.0" :status :active :kind :core-service
    :category :security :owner-system "ailh-security" :interface-system "ailh-security"
    :implementation-systems nil :provider-plugin :core/security-manager :required-services
@@ -126,55 +132,66 @@
    ("ailh-execution-core" "ailh-services" "ailh-tools") :composition-systems nil :events
    (:kernel/service-available :kernel/service-unavailable :kernel/service-rebound)
    :protected t :permissions (:security) :notes
-   "Protected canonical correlated security audit service and bounded sink contract.")
+   "Protected canonical correlated security audit service, bounded in-memory sink, and append-only hash-chained security-audit-log over persistence protocols; redacted trace data helpers keep audit facts provider-neutral and tamper-evident.")
   (:id :security-pipeline :contract-version "1.0" :status :active :kind :core-service
    :category :security :owner-system "ailh-security" :interface-system "ailh-security"
    :implementation-systems nil :provider-plugin :core/security-manager :required-services
    (:security-manager) :optional-services nil :consumer-systems
    ("ailh-execution-core" "ailh-tools" "ailh-workflow") :composition-systems nil :events
-   (:kernel/service-available :kernel/service-unavailable :kernel/service-rebound)
+   (:kernel/service-available :kernel/service-unavailable :kernel/service-rebound
+    :authorization/requested :authorization/allowed :authorization/denied
+    :authorization/approval-required :authorization/indeterminate :capability/validated
+    :capability/denied)
    :protected t :permissions (:security) :notes
-   "Protected security pipeline service and factory; injects security manager, event bus, audit sink, and governance/approval defaults for workflow, execution, and tool consumers.")
+   "Protected security pipeline service and factory; injects security manager, event bus, audit sink, and governance/approval defaults for workflow, execution, tool, and handoff consumers; supports Allow/Deny/Approval/Indeterminate decisions and redacted traces.")
   (:id :identity-service :contract-version "1.0" :status :active :kind :core-service
    :category :identity :owner-system "ailh-identity" :interface-system "ailh-identity"
    :implementation-systems nil :provider-plugin :core/identity :required-services nil
-   :optional-services (:security-manager :security-pipeline) :consumer-systems nil
-   :composition-systems nil :events
-   (:kernel/service-available :kernel/service-unavailable :kernel/service-rebound)
+   :optional-services (:security-manager :security-pipeline :persistence-service)
+   :consumer-systems nil :composition-systems nil :events
+   (:kernel/service-available :kernel/service-unavailable :kernel/service-rebound
+    :identity/registered :identity/verified :identity/activated :identity/suspended
+    :identity/revoked :identity/credential-rotated :identity/credential-revoked
+    :principal/created :principal/updated :principal/disabled)
    :protected t :permissions (:security) :notes
-   "Protected RFC-0023 identity and principal registry, agent/workload identity, credential-reference authentication provider, and validated security-principal bridge.")
+   "Protected RFC-0023 identity and principal registry, agent/workload/run identity, credential-reference authentication provider, validated security-principal/request bridge, identity authorization cache key/trace helpers, revocation epoch/kill-switch cascades, and durable identity record store over persistence protocols.")
   (:id :tenant-service :contract-version "1.0" :status :active :kind :core-service
    :category :tenant :owner-system "ailh-identity" :interface-system "ailh-identity"
    :implementation-systems nil :provider-plugin :core/identity :required-services nil
-   :optional-services (:security-manager) :consumer-systems nil :composition-systems nil
-   :events
-   (:kernel/service-available :kernel/service-unavailable :kernel/service-rebound)
+   :optional-services (:security-manager :persistence-service) :consumer-systems nil
+   :composition-systems nil :events
+   (:kernel/service-available :kernel/service-unavailable :kernel/service-rebound
+    :tenant/created :tenant/updated :tenant/suspended :tenant/revoked
+    :tenant/membership-created :tenant/membership-revoked)
    :protected t :permissions (:security) :notes
-   "Protected RFC-0023 tenant registry, trusted tenant-context creation, isolation levels, and tenant/scope boundary checks.")
+   "Protected RFC-0023 tenant registry, trusted tenant-context creation, isolation levels, tenant/scope boundary checks, and tenant-scoped identity record filtering.")
   (:id :delegation-service :contract-version "1.0" :status :active :kind :core-service
    :category :delegation :owner-system "ailh-identity" :interface-system "ailh-identity"
    :implementation-systems nil :provider-plugin :core/identity :required-services nil
-   :optional-services (:security-manager :capability-service) :consumer-systems nil
-   :composition-systems nil :events
-   (:kernel/service-available :kernel/service-unavailable :kernel/service-rebound)
+   :optional-services (:security-manager :capability-service :persistence-service)
+   :consumer-systems nil :composition-systems nil :events
+   (:kernel/service-available :kernel/service-unavailable :kernel/service-rebound
+    :delegation/created :delegation/accepted :delegation/rejected :delegation/revoked)
    :protected t :permissions (:security) :notes
-   "Protected RFC-0023 delegation record/chain registry with max-depth enforcement, monotonic capability narrowing, and ancestor revocation propagation.")
+   "Protected RFC-0023 delegation record/chain registry with max-depth enforcement, monotonic capability narrowing, ancestor revocation propagation, and tenant-scoped durable records.")
   (:id :trust-service :contract-version "1.0" :status :active :kind :core-service
    :category :trust :owner-system "ailh-identity" :interface-system "ailh-identity"
    :implementation-systems nil :provider-plugin :core/identity :required-services nil
-   :optional-services (:security-manager) :consumer-systems nil :composition-systems nil
-   :events
-   (:kernel/service-available :kernel/service-unavailable :kernel/service-rebound)
+   :optional-services (:security-manager :persistence-service) :consumer-systems nil
+   :composition-systems nil :events
+   (:kernel/service-available :kernel/service-unavailable :kernel/service-rebound
+    :trust/evaluated :trust/updated :trust/revoked)
    :protected t :permissions (:security) :notes
-   "Protected RFC-0023 trust evidence, trust policy, trust record, and contextual trust evaluation service; trust never bypasses authorization.")
+   "Protected RFC-0023 versioned trust evidence, trust policy, trust record, and contextual trust evaluation service; trust never bypasses authorization.")
   (:id :federation-service :contract-version "1.0" :status :active :kind :core-service
    :category :federation :owner-system "ailh-identity" :interface-system "ailh-identity"
    :implementation-systems nil :provider-plugin :core/identity :required-services nil
-   :optional-services (:identity-service :trust-service) :consumer-systems nil
-   :composition-systems nil :events
-   (:kernel/service-available :kernel/service-unavailable :kernel/service-rebound)
+   :optional-services (:identity-service :trust-service :persistence-service)
+   :consumer-systems nil :composition-systems nil :events
+   (:kernel/service-available :kernel/service-unavailable :kernel/service-rebound
+    :federation/created :federation/verified :federation/revoked)
    :protected t :permissions (:security) :notes
-   "Protected RFC-0023 identity federation, explicit identity-mapping adapter, and external credential validation service without internal capability propagation.")
+   "Protected RFC-0023 identity federation, explicit identity-mapping adapter, and external credential validation service without internal capability propagation or system-principal mapping.")
   (:id :execution-service :contract-version "1.0" :status :active :kind :core-service
    :category :execution :owner-system "ailh-execution-core" :interface-system
    "ailh-execution-core" :implementation-systems nil :provider-plugin

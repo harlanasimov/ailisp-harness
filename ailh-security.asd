@@ -10,6 +10,7 @@
    (:file "package")
    (:file "conditions")
    (:file "model")
+   (:file "events")
    (:file "redaction")
    (:file "capability")
    (:file "approval")

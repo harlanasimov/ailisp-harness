@@ -48,6 +48,7 @@
                 #:make-persistent-record
                 #:persistent-record-kind
                 #:persistent-record-payload
+                #:entity-metadata
                 #:entity-version
                 #:persistence-service
                 #:persistence-service-state-repository
@@ -532,10 +533,12 @@ narrowed capability inputs through the security public protocol.")
    #:make-identity-store
    #:identity-store-repository
    #:identity-store-persistence-service
+   #:identity-store-tenant-id
    #:identity-store-codec-registry
    #:identity-record-kind
    #:identity-record-source-reference
    #:identity-record-id
+   #:identity-record-tenant-id
    #:identity-store-save
    #:identity-store-load
    #:identity-store-list

@@ -285,10 +285,19 @@ when `XDG_DATA_HOME` is set); only active `:plugins` rows are loaded.
   `:allowed-domains`, `:search-backend`, `:search-api-key-env`);
   `:core/mcp` and `:core/lsp` accept `:servers` and `:start-p`; orchestration
   core plugins validate `:workflow-directories`, `:max-concurrent`, `:policy`,
-  `:max-active-subagents`, `:max-depth`, and `:register-tools-p`. A disabled row
+  `:max-active-subagents`, `:max-depth`, and `:register-tools-p`;
+  `:core/security-manager` accepts `:manager-name`, `:audit-max-records`,
+  `:approval-policy` (`:ask`, `:never`, `:defer`), and `:approval-timeout`;
+  `:core/identity` accepts `:service-name` (default
+  `"default-identity-service"`) and `:restore-p` (default `t`), restoring
+  durable identity records from the injected/context-resolved
+  `:persistence-service` when enabled. A disabled row
   does not load or provide its service; a `:replace t` row can
   substitute an external descriptor such as a replacement
-  `:observability-hooks` provider. When profile composition supplies a kernel
+  `:observability-hooks` provider. Identity records persisted through
+  `identity-store` carry `:tenant-id` metadata and can be scoped with
+  `make-identity-store :tenant-id` or `identity-store-list :tenant-id` for
+  fail-closed tenant repository filtering. When profile composition supplies a kernel
   service registry, the runtime resolves required core components
   (prompt/context/context-controller/content/attachment/security/execution/
   tools/model/agent manager) from active plugin services and fails closed if a

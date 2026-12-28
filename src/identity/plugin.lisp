@@ -39,17 +39,25 @@
           :accessor %identity-plugin-store)
    (persistence-service :initarg :persistence-service
                         :initform nil
-                        :accessor %identity-plugin-persistence-service)
-   (restore-p :initarg :restore-p
-              :initform t
-              :accessor %identity-plugin-restore-p))
+                        :accessor %identity-plugin-persistence-service))
   (:documentation "Protected core identity plugin providing identity, tenant,
 delegation, trust, and federation service contracts."))
+
+(defmethod plugin-config-spec ((plugin identity-core-plugin))
+  (declare (ignore plugin))
+  (list (make-config-spec :service-name
+                          :type 'string
+                          :default "default-identity-service")
+        (make-config-spec :restore-p
+                          :type '(member t nil)
+                          :default t)))
 
 (defun make-identity-core-plugin
     (&key (id :core/identity) (version +ailisp-harness-version+)
           service event-sink security-manager security-pipeline
-          store persistence-service (restore-p t))
+          store persistence-service
+          (service-name nil service-name-supplied-p)
+          (restore-p nil restore-p-supplied-p))
   "Create the protected built-in RFC-0023 identity core plugin."
   (when (and service (not (typep service 'identity-service)))
     (error 'identity-invalid
@@ -77,7 +85,12 @@ delegation, trust, and federation service contracts."))
                  :security-pipeline security-pipeline
                  :store store
                  :persistence-service persistence-service
-                 :restore-p restore-p
+                 :configuration-requirements '(:optional (:service-name :restore-p))
+                 :config (append
+                          (when service-name-supplied-p
+                            (list :service-name service-name))
+                          (when restore-p-supplied-p
+                            (list :restore-p restore-p)))
                  :provided-services
                  (list (list :id :identity-service
                              :version +identity-service-contract-version+)
@@ -108,6 +121,7 @@ delegation, trust, and federation service contracts."))
   (let* ((service
            (or (%identity-plugin-service plugin)
                (make-identity-service
+                :name (plugin-config-value plugin :service-name)
                 :event-sink (%identity-plugin-event-sink plugin)
                 :security-manager
                 (%identity-plugin-resolve-security-manager plugin context)
@@ -118,7 +132,7 @@ delegation, trust, and federation service contracts."))
                 (%identity-plugin-resolve-persistence-service plugin context)))))
     (setf (%identity-plugin-service plugin) service)
     (when (and (identity-service-store service)
-               (%identity-plugin-restore-p plugin))
+               (plugin-config-value plugin :restore-p))
       (restore-identity-service service))
     (dolist (service-id +identity-service-ids+)
       (plugin-provide-service
@@ -156,8 +170,7 @@ delegation, trust, and federation service contracts."))
         (%identity-plugin-security-manager plugin) nil
         (%identity-plugin-security-pipeline plugin) nil
         (%identity-plugin-store plugin) nil
-        (%identity-plugin-persistence-service plugin) nil
-        (%identity-plugin-restore-p plugin) t)
+        (%identity-plugin-persistence-service plugin) nil)
   plugin)
 
 (defmethod plugin-health ((plugin identity-core-plugin) context)

@@ -912,3 +912,20 @@ resulting authorization trace is attached to handoff event payloads and the
 handoff APIs return the trace as a second value without changing existing
 single-value callers. `ailh-security` still never depends on `ailh-identity`,
 and no second authorization path is added.
+
+
+## D59 — Scope RFC-0023 Refactored to the 0.6.0 identity/trust exit gate
+
+RFC-0023 is Refactored for the 0.6.0 release train's identity/trust scope while
+keeping governance, policy lifecycle/oversight, and Phase 6 workbench visualization/policy simulation under RFC-0024 and later milestones. The exit gate requires the identity/trust acceptance criteria to be executable rather than prose-only:
+
+- `t/identity/identity-acceptance-tests.lisp` maps identity/principal, agent definition/run identity, workload identity, trusted tenant context/ownership/repository filtering, structured Allow/Deny/Approval/Indeterminate and RBAC/ABAC/ReBAC policy composition, capability subject/audience/scope/expiry/revocation, delegation narrowing/depth/ancestor revocation, trust evidence/policy versioning and trust-not-permission behavior, federation/system-principal rejection, identity/tenant/capability/delegation kill switches, credential references/rotation, append-only audit/trace evidence, restart recovery, and plugin config/service/event contracts to assertions.
+- `:core/identity` declares a kernel config schema (`:service-name`, `:restore-p`) and activation consumes the validated values; identity records persist `:tenant-id` metadata and `identity-store` supports tenant-scoped saves/loads/lists/deletes without importing database drivers.
+- `ailh-security` supports `:indeterminate` as a fail-closed authorization decision (distinct predicate, denied/allowed fail-closed behavior, and combine ordering) and explicit capability `:audience` constraints validated against request context.
+- Service contract entries list identity domain events, target release notes, RFC index metadata, roadmap/milestone state, architecture, developer/configuration/persistence/contract inventories, and the RFC-0023 scope note are synchronized with the Refactored status.
+
+Compatibility/migration: existing identity/security constructors and records
+remain valid (new keywords/fields are optional); RFC-0024 governance continues
+to attach through `security-governance-hook`, `security-approval-hook`, and
+audit sinks without becoming an identity dependency or creating a second
+authorization path.

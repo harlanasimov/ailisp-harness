@@ -25,11 +25,12 @@ automation built on the All-Plugin architecture:
 - **Scope:** session management, recovery, and history are complete; the
   All-Plugin kernel/composition baseline (RFC-0002–RFC-0005/0008),
   RFC-0007/0009/0010 Run Manager, Agent Runtime/Context, Session, Workspace,
-  Task, and Artifact domains, and the RFC-0015 persistence substrate
+  Task, and Artifact domains, the RFC-0015 persistence substrate
   (memory/file/PostgreSQL/SQLite providers, owning-domain codecs/snapshots,
-  and durable outbox delivery) are Refactored/implemented. Future RFC domains
-  (memory, DSL, identity/governance, capability discovery, isolation,
-  recovery, inference, deployment/HA, evaluation/workbench, and
+  and durable outbox delivery), and the RFC-0023 identity/authorization/trust
+  substrate (0.6.0 identity/trust scope) are Refactored/implemented. Future
+  RFC domains (memory, DSL, governance/oversight, capability discovery,
+  isolation, recovery, inference, deployment/HA, evaluation/workbench, and
   self-modification) are tracked in the [Roadmap](roadmap.md) and
   [Future RFC Module Map](future-module-map.md).
 

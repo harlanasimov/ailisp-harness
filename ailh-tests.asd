@@ -136,7 +136,8 @@
     :serial t
     :components ((:file "identity-tests")
                  (:file "identity-security-persistence-tests")
-                 (:file "identity-b3-security-tests")))
+                 (:file "identity-b3-security-tests")
+                 (:file "identity-acceptance-tests")))
    (:module "task"
     :pathname "task"
     :serial t

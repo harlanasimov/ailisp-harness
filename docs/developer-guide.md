@@ -621,11 +621,17 @@ Determine the owning layer before editing:
   on `ailh-persistence` protocols. `ailh-security` never imports
   `ailh-identity`. Agent handoff authorization re-authorizes through the
   injected/context-resolved security pipeline and fails closed on cross-tenant
-  handoff without explicit authorization. Security audit trace and append-only
-  log regression coverage includes `t/security/audit-log-tests.lisp`; identity
-  regression coverage lives in `t/identity/identity-tests.lisp`,
-  `t/identity/identity-security-persistence-tests.lisp`, and
-  `t/identity/identity-b3-security-tests.lisp`.
+  handoff without explicit authorization. `:core/identity` validates
+  `:service-name` and `:restore-p` through `plugin-config-spec`; identity
+  records carry tenant ownership metadata and `identity-store` supports
+  tenant-scoped filtering. Security audit trace and append-only log regression
+  coverage includes `t/security/audit-log-tests.lisp`; identity regression
+  coverage lives in `t/identity/identity-tests.lisp`,
+  `t/identity/identity-security-persistence-tests.lisp`,
+  `t/identity/identity-b3-security-tests.lisp`, and
+  `t/identity/identity-acceptance-tests.lisp`. RFC-0023 identity/trust is
+  Refactored for the 0.6.0 scope with synchronized service/event/config/contract
+  documentation.
 - Agent/context/session behavior: `ailh-agent-protocol`,
   `ailh-agent-runtime`, `ailh-context`,
   `ailh-context-bridge`, `ailh-session`, `ailh-workspace`, `ailh-task`,

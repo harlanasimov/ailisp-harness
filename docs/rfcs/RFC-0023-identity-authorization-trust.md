@@ -4,8 +4,8 @@
 | --- | --- |
 | RFC | 0023 |
 | Title | Agent Identity, Authorization and Trust Management |
-| Status | Draft |
-| Implementation | Partial |
+| Status | Accepted |
+| Implementation | Refactored |
 | Category | Identity / Authorization / Trust |
 | Version | 0.1.0 |
 | Depends On | RFC-0002, RFC-0003, RFC-0004, RFC-0005, RFC-0008, RFC-0009, RFC-0010, RFC-0015 |
@@ -52,6 +52,19 @@ Core principle:
 > Identity proves who the subject is; authorization determines what the subject can do; trust determines under what conditions the system accepts the subject and its behavior; and delegation determines how permissions are transferred in a constrained manner between subjects.
 
 An Agent cannot declare its own identity, create permissions, elevate its trust level, or expand its delegation scope.
+
+**0.6.0 implementation status (identity/trust scope):** RFC-0023 is
+**Refactored** for the 0.6.0 identity/trust release-train scope. The
+identity/principal/agent/workload/credential-reference/tenant/delegation/trust/
+federation substrate, validated security inputs and policy-callback
+composition, revocation epochs/cache keys, kill-switch cascades, agent handoff
+authorization, authorization decision traces, and append-only hash-chained
+security audit logs are implemented and covered by acceptance tests
+(`t/identity/identity-acceptance-tests.lisp`,
+`t/identity/identity-b3-security-tests.lisp`,
+`t/security/audit-log-tests.lisp`). Phase 6 workbench visualization/policy
+simulation and the RFC-0024 governance/policy-lifecycle responsibilities remain
+with RFC-0024 and later workbench milestones.
 
 **Ownership boundary:** RFC-0023 is the sole normative owner of identity, Principal, authentication, authorization decisions, `auth-capability` issuance/validation/delegation/revocation, Tenant, Trust, security policy decisions, and the Security Manager coordination entry point. RFC-0012 owns execution backends/profiles/isolation and consumes RFC-0023 authorization decisions and `auth-capability` contracts; RFC-0024 owns governance, risk, human approval, and policy lifecycle; RFC-0030 owns production isolation levels and providers. RFC-0012 and RFC-0030 MUST NOT define a second authorization engine, capability issuance API, or capability model.
 
@@ -3126,6 +3139,23 @@ The first implementation of RFC-0023 must pass at least the following acceptance
 | 48 | Support single-process deployment with All-Plugin Runtime composition |
 | 49 | Authorization failures do not automatically degrade to execution without permission checks |
 | 50 | Policies that fail security tests must not enter production active state |
+
+**0.6.0 identity/trust exit gate:** The identity/trust acceptance criteria are
+verified by `t/identity/identity-acceptance-tests.lisp` together with the B1–B3
+identity/security suites and `t/security/audit-log-tests.lisp`: stable
+identity/principal separation, agent definition/run identity and principal
+context, workload identity, trusted tenant context/ownership/filtering,
+structured Allow/Deny/Approval/Indeterminate decisions and RBAC/ABAC/ReBAC
+policy composition, capability audience/scope/expiry/revocation, delegation
+narrowing/depth/ancestor revocation, trust evidence/policy versioning and
+trust-not-permission behavior, federation mapping and system-principal
+rejection, tenant/identity/capability/delegation kill switches, revocation
+epoch/cache-key safety, credential reference/rotation, append-only audit
+records and authorization traces, state recovery after restart, and All-Plugin
+service/event/config contracts. Policy lifecycle/policy simulation/delegation
+graph workbench visualization and RFC-0024 governance/oversight behavior remain
+out of the 0.6.0 identity/trust scope and are tracked by M38 governance/M44/
+M46C milestones.
 
 ---
 

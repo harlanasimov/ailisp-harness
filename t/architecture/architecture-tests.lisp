@@ -2357,3 +2357,73 @@
                        "pconf-check-runtime-lease-store-contract"))
       (is (search checker relational)
           "relational provider suite must cover ~A" checker))))
+
+(test identity-rfc0023-exit-gate-status-and-synchronized-evidence
+  (let ((rfc-0023 (%m29-read-file "docs/rfcs/RFC-0023-identity-authorization-trust.md"))
+        (rfc-index (%m29-read-file "docs/rfcs/README.md"))
+        (roadmap (%m29-read-file "docs/roadmap.md"))
+        (architecture (%m29-read-file "docs/architecture.md"))
+        (decisions (%m29-read-file "docs/architecture-decisions.md"))
+        (contracts (%m29-read-file "docs/contract-inventory.md"))
+        (system-inventory (%m29-read-file "docs/all-plugin-system-inventory.md"))
+        (configuration (%m29-read-file "docs/configuration.md"))
+        (developer-guide (%m29-read-file "docs/developer-guide.md"))
+        (persistence (%m29-read-file "docs/persistence-backends.md"))
+        (acceptance (%m29-read-file "t/identity/identity-acceptance-tests.lisp"))
+        (identity-plugin (%m29-read-file "src/identity/plugin.lisp"))
+        (security-events (%m29-read-file "src/security/events.lisp"))
+        (service-contracts (%m29-read-file "docs/service-contracts.sexp")))
+    (is (search "| Status | Accepted |" rfc-0023))
+    (is (search "| Implementation | Refactored |" rfc-0023))
+    (is (search "**0.6.0 implementation status (identity/trust scope):**" rfc-0023))
+    (is (search "**0.6.0 identity/trust exit gate:**" rfc-0023))
+    (is (search "| RFC-0023 | [RFC-0023](./RFC-0023-identity-authorization-trust.md) | Agent Identity, Authorization and Trust Management | Accepted | Refactored |"
+                rfc-index))
+    (is (search "| RFC-0023 | Identity, authorization and trust | Refactored |"
+                roadmap))
+    (is (search "### M38 — Identity, authorization, trust, and governance (identity/trust refactored; governance baseline)"
+                roadmap))
+    (is (search "- [x] **RFC-0023 identity/trust exit gate (0.6.0):**" roadmap))
+    (is (search "#### RFC-0023 identity/trust exit gate" architecture))
+    (is (search "RFC-0023 is **Refactored** for the 0.6.0 identity/trust scope"
+                architecture))
+    (is (search "## D59 — Scope RFC-0023 Refactored to the 0.6.0 identity/trust exit gate"
+                decisions))
+    (is (search "t/identity/identity-acceptance-tests.lisp" contracts))
+    (is (search "identity-acceptance-tests.lisp" system-inventory))
+    (is (search "identity-acceptance-tests.lisp" developer-guide))
+    (is (search "identity-acceptance-tests.lisp" persistence))
+    (is (search "tenant-scoped identity" persistence))
+    (is (search "repository filtering" persistence))
+    (is (search ":core/identity" configuration))
+    (is (search ":service-name" configuration))
+    (is (search ":restore-p" configuration))
+    (is (search "identity-store" configuration))
+    (is (search "(defmethod plugin-config-spec ((plugin identity-core-plugin))"
+                identity-plugin))
+    (is (search ":service-name" identity-plugin))
+    (is (search ":restore-p" identity-plugin))
+    (is (search ":authorization/requested" security-events))
+    (is (search ":capability/revoked" security-events))
+    (is (search ":policy/published" security-events))
+    (is (search ":identity/registered" service-contracts))
+    (is (search ":federation/verified" service-contracts))
+    (is (search ":authorization/denied" service-contracts))
+    (is (search ":capability/issued" service-contracts))
+    (dolist (name '("rfc-0023-acceptance-identity-principal-and-tenant-foundations"
+                    "rfc-0023-acceptance-tenant-ownership-and-repository-filter"
+                    "rfc-0023-acceptance-structured-decisions-and-policy-models"
+                    "rfc-0023-acceptance-capability-delegation-trust-and-federation"
+                    "rfc-0023-acceptance-audit-revocation-and-kill-switches"
+                    "rfc-0023-acceptance-security-recovery-and-plugin-contracts"))
+      (is (search name acceptance)
+          "RFC-0023 acceptance suite must contain ~A" name))
+    (dolist (token '("policy-decision-indeterminate-p"
+                     "capability-audience"
+                     "identity-store-tenant-id"
+                     "identity-record-tenant-id"
+                     "security-audit-log-verify"))
+      (is (search token acceptance)
+          "RFC-0023 acceptance suite must cover ~A" token))
+    (is (search "defun validate-capability" (%m29-read-file "src/security/capability.lisp")))
+    (is (search "capability-audience" (%m29-read-file "src/security/package.lisp")))))

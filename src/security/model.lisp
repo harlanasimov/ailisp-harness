@@ -228,7 +228,8 @@ AUTHORIZE-SECURITY-REQUEST or be evaluated inside execution adapters."))
                 :reader policy-decision-audit-level))
   (:documentation "Authorization decision produced by policy evaluation.
 
-DECISION is :ALLOW, :DENY, :REQUIRE-APPROVAL, or :ALLOW-WITH-CONSTRAINTS.
+DECISION is :ALLOW, :DENY, :REQUIRE-APPROVAL, :ALLOW-WITH-CONSTRAINTS, or
+:INDETERMINATE (fail-closed when critical authorization data is unavailable).
 OBLIGATIONS is a property list of constraints (for example :MAX-OUTPUT-BYTES)
 that callers may enforce; it never expands permissions.
 
@@ -244,10 +245,11 @@ the final decision/constraints and never evaluate authorization or governance.")
         (obligations (policy-decision-obligations decision-object))
         (approval (policy-decision-approval-required-p decision-object))
         (audit (policy-decision-audit-level decision-object)))
-    (unless (member decision '(:allow :deny :require-approval :allow-with-constraints)
+    (unless (member decision '(:allow :deny :require-approval
+                               :allow-with-constraints :indeterminate)
                     :test #'eq)
       (%security-invalid 'invalid-policy-decision
-                         (format nil "Decision must be :ALLOW, :DENY, :REQUIRE-APPROVAL, or :ALLOW-WITH-CONSTRAINTS, got ~S."
+                         (format nil "Decision must be :ALLOW, :DENY, :REQUIRE-APPROVAL, :ALLOW-WITH-CONSTRAINTS, or :INDETERMINATE, got ~S."
                                  decision)))
     (unless (or (null reason) (stringp reason))
       (%security-invalid 'invalid-policy-decision
@@ -293,9 +295,15 @@ has approved it and the policy is re-evaluated."
           :test #'eq))
 
 (defun policy-decision-denied-p (decision)
-  "Return true when DECISION is an explicit deny."
+  "Return true when DECISION is an explicit denial or fail-closed indeterminate."
   (check-type decision policy-decision)
-  (eq :deny (policy-decision-decision decision)))
+  (member (policy-decision-decision decision) '(:deny :indeterminate)
+          :test #'eq))
+
+(defun policy-decision-indeterminate-p (decision)
+  "Return true when DECISION is :INDETERMINATE and must fail closed."
+  (check-type decision policy-decision)
+  (eq :indeterminate (policy-decision-decision decision)))
 
 (defun policy-decision-constraint (decision key &optional default)
   "Return constraint KEY from DECISION's obligations plist, or DEFAULT."
@@ -569,7 +577,8 @@ through the kernel event chain."
   (let* ((real (remove-if #'null decisions))
          (decision-rank (lambda (decision)
                           (case (policy-decision-decision decision)
-                            (:deny 4)
+                            (:deny 5)
+                            (:indeterminate 4)
                             (:require-approval 3)
                             (:allow-with-constraints 2)
                             (:allow 1)

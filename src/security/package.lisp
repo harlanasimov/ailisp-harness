@@ -128,6 +128,7 @@ decision and constraints, never policy or identity logic.")
    #:policy-decision-audit-level
    #:policy-decision-allowed-p
    #:policy-decision-denied-p
+   #:policy-decision-indeterminate-p
    #:policy-decision-constraint
    #:policy-decision-data
    #:policy-decision-explanation
@@ -162,6 +163,7 @@ decision and constraints, never policy or identity logic.")
    #:capability-resource
    #:capability-actions
    #:capability-constraints
+   #:capability-audience
    #:capability-issued-at
    #:capability-expires-at
    #:capability-delegation-policy
@@ -283,6 +285,11 @@ decision and constraints, never policy or identity logic.")
    #:security-audit-log-head-hash
    #:security-audit-log-verify
    #:security-audit-log-sink
+   ;; Authorization/capability/policy event types
+   #:+security-authorization-event-types+
+   #:+security-capability-event-types+
+   #:+security-policy-lifecycle-event-types+
+   #:+security-event-types+
    #:security-core-plugin
    #:make-security-core-plugin
    ;; Persistence codecs

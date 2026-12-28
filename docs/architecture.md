@@ -542,6 +542,39 @@ Execution adapters never evaluate identity or policy; authorization and
 governance remain separate and only narrow or deny; credentials are references
 only and never enter prompts/logs.
 
+#### RFC-0023 identity/trust exit gate
+
+RFC-0023 is **Refactored** for the 0.6.0 identity/trust scope (M38 exit gate).
+The gate is covered by:
+
+- `t/identity/identity-acceptance-tests.lisp` — RFC-0023 identity/trust
+  acceptance criteria: stable identity/principal separation, agent definition/
+  run identity with principal context, workload identity, trusted tenant
+  context/ownership/repository filtering, structured Allow/Deny/Approval/
+  Indeterminate decisions with RBAC/ABAC/ReBAC policy composition, capability
+  subject/audience/scope/expiry/revocation and delegation narrowing/depth/
+  ancestor revocation, trust evidence/policy versioning and
+  trust-not-permission behavior, federation and external-principal mapping,
+  identity/tenant/capability/delegation kill switches, credential references/
+  rotation, append-only audit traces, recovery after restart, and plugin
+  config/service/event contracts;
+- `t/identity/identity-tests.lisp`,
+  `t/identity/identity-security-persistence-tests.lisp`,
+  `t/identity/identity-b3-security-tests.lisp`, and
+  `t/security/audit-log-tests.lisp` — identity/security integration,
+  fail-closed tenant/revocation/cache safety, handoff authorization, durable
+  codecs/store restore, and hash-chained append-only audit verification;
+- `:core/identity` plugin config schema (`:service-name`, `:restore-p`),
+  tenant-scoped identity store metadata/filtering, identity event descriptors
+  registered in the bootstrap event catalog, and service contract inventory
+  entries for `:identity-service`, `:tenant-service`, `:delegation-service`,
+  `:trust-service`, and `:federation-service`;
+- synchronized service/event/contract inventories
+  (`./scripts/contract-matrix.sh --check`) and documentation checks. RFC-0024
+  governance/policy-lifecycle behavior and Phase 6 workbench policy
+  simulation/delegation graph visualization remain with RFC-0024 and later
+  milestones.
+
 ### Runtime architecture contracts and seams (RFC-0002–RFC-0005, RFC-0007–RFC-0010, RFC-0025–RFC-0030)
 
 RFC-0002–RFC-0005 and RFC-0007–RFC-0010, together with RFC-0025–RFC-0030,
@@ -1278,12 +1311,14 @@ typed event handling, health reporting, and reversible cleanup.
   persistence backends are optional deployments, not requirements for core
   operation.
 - Cross-session memory/knowledge (RFC-0013), DSL authoring (RFC-0014),
-  governance/oversight extensions (RFC-0024) and remaining RFC-0023 advanced
-  policy acceptance items (`ailh-identity` implements the identity/tenant/
-  credential-reference/delegation/trust/federation substrate), capability
-  discovery (RFC-0029), recursive inference (RFC-0027), checkpoint/undo/recovery
-  (RFC-0028), image lifecycle, development environment, evaluation/workbench/
-  simulation, operations/HA, and self-modification/runtime isolation
+  governance/oversight extensions (RFC-0024) and later workbench
+  policy-simulation/delegation-graph items (`ailh-identity` implements the
+  RFC-0023 identity/tenant/credential-reference/delegation/trust/federation
+  substrate; RFC-0023 is Refactored for the 0.6.0 identity/trust scope),
+  capability discovery (RFC-0029), recursive inference (RFC-0027),
+  checkpoint/undo/recovery (RFC-0028), image lifecycle, development
+  environment, evaluation/workbench/simulation, operations/HA, and
+  self-modification/runtime isolation
   (RFC-0016/RFC-0017/RFC-0018/RFC-0019/RFC-0020/RFC-0025/RFC-0026/RFC-0030)
   remain future modules mapped in the [Future RFC Module Map](future-module-map.md).
   The RFC-0002–0005/0008 baseline and M37 RFC-0007/0009/0010 agent/domain

@@ -176,10 +176,11 @@ entries with sequence continuity verification and no update/delete/clear API.
 Identity codecs preserve safe
 credential provider references (never secret material) in credential snapshot
 records while redacting credential locators from event payloads and diagnostic
-data; `ailh-identity` exposes `identity-store` record operations and
-`persist-identity-service` / `restore-identity-service` over persistence state
-repositories and persistence services, so identity records survive memory/file/
-SQL provider restarts without importing a database driver. Governance codecs
+data; `ailh-identity` exposes `identity-store` record operations (including
+`:tenant-id` ownership metadata and tenant-scoped list/load/delete filtering)
+and `persist-identity-service` / `restore-identity-service` over persistence
+state repositories and persistence services, so identity records survive
+memory/file/SQL provider restarts without importing a database driver. Governance codecs
 will register with the same mechanism when `ailh-governance` lands. Unregistered
 event types and malformed snapshot payloads continue to fail closed with
 `invalid-persistence-codec`.
@@ -190,8 +191,10 @@ snapshot codec registration, snapshot round-trips, security redaction, and
 fail-closed malformed input handling. Identity record codecs, credential
 reference persistence, memory/file state repositories, optimistic concurrency,
 and service restore are covered by
-`t/identity/identity-security-persistence-tests.lisp`; append-only audit log
-reopen/tamper detection is covered by `t/security/audit-log-tests.lisp`.
+`t/identity/identity-security-persistence-tests.lisp`; tenant-scoped identity
+repository filtering and RFC-0023 acceptance evidence are covered by
+`t/identity/identity-acceptance-tests.lisp`; append-only audit log reopen/tamper
+detection is covered by `t/security/audit-log-tests.lisp`.
 
 ## Durable outbox dispatcher
 

@@ -34,7 +34,7 @@ Production packages are grouped by runtime role. Every package declares one
 | L2 Capability domain | `ailh-llm` | `src/llm/`, `ailh-llm.asd` | Provider-neutral Model Gateway, message IR, streaming, routing, middleware, token/cost accounting; `:core/model-gateway` |
 | L2 Capability domain | `ailh-llm-providers` | `src/llm/providers/`, `ailh-llm-providers.asd` | Credential provider core plugin and concrete DeepSeek/OpenAI-compatible/Anthropic/Gemini provider plugins (`:core/credential-provider`, `:provider/deepseek`, `:provider/openai-compatible`, `:provider/anthropic`, `:provider/gemini`) |
 | L2 Capability domain | `ailh-security` | `src/security/`, `ailh-security.asd` | Security principal/request, policies, capability lifecycle, approval/governance hooks, decision trace data, append-only hash-chained security audit log over persistence protocols, and redacted persistence codecs; `:core/security-manager` |
-| L2 Capability domain | `ailh-identity` | `src/identity/`, `ailh-identity.asd` | RFC-0023 identity/principal registry, agent/workload identity, credential-reference-only authentication providers, trusted tenant contexts/scopes, delegation chains with capability narrowing and ancestor revocation, trust evidence/policy, federation/mapping adapters, validated security inputs/policy callback composition, revocation epoch/cache-key/trace helpers and kill-switch cascades, durable identity/credential/tenant/delegation/trust record store and persistence codecs; `:core/identity` providing `:identity-service`, `:tenant-service`, `:delegation-service`, `:trust-service`, `:federation-service` |
+| L2 Capability domain | `ailh-identity` | `src/identity/`, `ailh-identity.asd` | RFC-0023 identity/trust substrate (**Refactored** for the 0.6.0 scope): identity/principal registry, agent/run/workload identity, credential-reference-only authentication providers, trusted tenant contexts/scopes, delegation chains with capability narrowing and ancestor revocation, trust evidence/policy, federation/mapping adapters, validated security inputs/policy callback composition, revocation epoch/cache-key/trace helpers, kill-switch cascades, tenant-scoped durable identity/credential/tenant/delegation/trust record store and persistence codecs, and `:core/identity` config schema (`:service-name`, `:restore-p`); `:core/identity` providing `:identity-service`, `:tenant-service`, `:delegation-service`, `:trust-service`, `:federation-service` |
 | L2 Capability domain | `ailh-execution-core` | `src/execution/core/`, `ailh-execution-core.asd` | Execution service/backend protocols, request/result models, quotas, and security boundary contracts |
 | L2 Capability domain | `ailh-execution-adapters` | `src/execution/adapters/`, `ailh-execution-adapters.asd` | Advanced execution facade, local/terminal/browser/computer/worktree backend provider plugins, optional browser/computer-use adapter provider plugins; `:core/execution` |
 | L2 Capability domain | `ailh-tools` | `src/tools/`, `ailh-tools.asd` | Tool validation, scope-aware registry, permissions/approval hooks, guarded execution pipeline, sandbox policy, optional interaction provider plugins; `:core/tool-registry`, `:core/tool-executor` |
@@ -131,18 +131,21 @@ protected metadata.
   protocol, migration/concurrency/recovery-boundary, domain codec/snapshot,
   and durable outbox delivery contracts.
 - `t/identity/identity-tests.lisp`,
-  `t/identity/identity-security-persistence-tests.lisp`, and
-  `t/identity/identity-b3-security-tests.lisp` — RFC-0023 identity/principal
-  registry, agent/workload identity, credential-reference authentication
-  providers, trusted tenant context/isolation, delegation
+  `t/identity/identity-security-persistence-tests.lisp`,
+  `t/identity/identity-b3-security-tests.lisp`, and
+  `t/identity/identity-acceptance-tests.lisp` — RFC-0023 identity/principal
+  registry, agent/run/workload identity, credential-reference authentication
+  providers, trusted tenant context/isolation/ownership/filtering, delegation
   chain/narrowing/ancestor revocation, trust evidence/policy/evaluation,
   federation/mapping adapters, security-principal/validated-input/policy
-  callback integration without a second authorization path, durable identity
-  record store/codecs, file persistence round-trips, service restore,
-  fail-closed tenant isolation, revocation cache-key/kill-switch cascades,
-  cross-agent delegation/handoff authorization, trace data, and append-only
-  security audit integration; `t/security/audit-log-tests.lisp` covers
-  hash-chain append-only verification, redaction, file reopen, and tamper/sequence
+  callback integration without a second authorization path, structured
+  Allow/Deny/Approval/Indeterminate and RBAC/ABAC/ReBAC policy composition,
+  durable identity record store/codecs, file persistence round-trips, service
+  restore, fail-closed tenant isolation, revocation cache-key/kill-switch
+  cascades, cross-agent delegation/handoff authorization, trace data, plugin
+  config schema, service/event contract descriptors, and append-only security
+  audit integration; `t/security/audit-log-tests.lisp` covers hash-chain
+  append-only verification, redaction, file reopen, and tamper/sequence
   detection.
 - `t/architecture/package-graph-tests.lisp` — database-driver confinement guard.
 - `./scripts/contract-matrix.sh --check` — generated contract/event matrix,
