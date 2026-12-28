@@ -760,5 +760,5 @@
         (declare (ignore usage))
         (is (string= "streamed" text))
         (is (eq :stop finish-reason))
-        (is (equal '(:block-start :text-delta :block-end :stream-finish)
+        (is (equal '(:stream-start :content-start :text-delta :content-end :stream-end)
                    (mapcar #'stream-event-kind events)))))))

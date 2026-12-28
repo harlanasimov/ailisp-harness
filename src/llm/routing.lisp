@@ -21,13 +21,18 @@
 
 (defparameter +model-route-fallback-kinds+
   '(:timeout :rate-limit :transient :response :unexpected :authentication
-    :unknown-provider)
-  "Provider failure kinds eligible for route fallback.")
+    :unknown-provider
+    :authorization :quota-exceeded :provider-unavailable :provider-timeout
+    :server-error :transport :content-filter :parse-error :internal
+    :unsupported-capability :context-length)
+  "Provider failure kinds and RFC-0006 categories eligible for route fallback.")
 
 (defparameter +model-route-default-fallback-on+
   '(:timeout :rate-limit :transient :response :unexpected :authentication
-    :unknown-provider)
-  "Default failure kinds that trigger fallback to the next route target.")
+    :unknown-provider
+    :authorization :quota-exceeded :provider-unavailable :provider-timeout
+    :server-error :transport :content-filter :parse-error :internal)
+  "Default failure kinds/categories that trigger fallback to the next route target.")
 
 (defparameter +model-route-max-targets+ 16)
 
@@ -291,12 +296,20 @@ unknown-provider when omitted; pass NIL to disable fallback."
     (values
      (if (and (stringp effective-model)
               (not (string= effective-model (completion-request-model request))))
-         (make-completion-request
+         (make-model-request
+          :request-id (completion-request-id request)
           :model effective-model
           :messages (completion-request-messages request)
           :temperature (completion-request-temperature request)
           :max-tokens (completion-request-max-tokens request)
-          :tools (completion-request-tools request))
+          :tools (completion-request-tools request)
+          :tool-choice (completion-request-tool-choice request)
+          :response-format (copy-tree (completion-request-response-format request))
+          :sampling (copy-tree (completion-request-sampling request))
+          :limits (copy-tree (completion-request-limits request))
+          :modalities (copy-list (completion-request-modalities request))
+          :metadata (copy-tree (completion-request-metadata request))
+          :extensions (copy-tree (completion-request-extensions request)))
          request)
      target-provider
      effective-model

@@ -12,6 +12,7 @@
    (:file "conditions")
    (:file "blocks")
    (:file "model")
+   (:file "model-stream")
    (:file "stream-events")
    (:file "errors")
    (:file "provider")

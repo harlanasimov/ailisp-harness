@@ -471,7 +471,17 @@ orchestration, workflow, and examples consume `:run-manager`,
 `:agent-registry`, `:agent-loop`, and `ailh-agent-runtime` public APIs
 directly.
 
-## D41 — Keep Session, Workspace, Task, and Artifact as independent L2 domains
+#Implementation note (M37A): `ailh-llm` now exposes the RFC-0006 canonical
+message metadata/extensions, `model-request`/`model-response` and accessors,
+canonical stream events with envelope stamping and terminal subclasses, typed
+RFC error categories and HTTP mapping, `model-capabilities` modality/
+structured-output/tool-choice/sampling negotiation, extended retry policy, and
+fallback request preservation; `ailh-llm-providers` keeps vendor payloads,
+credentials, and transport details isolated. The contract gap matrix is
+[RFC-0006 gap matrix](rfc-0006-gap-matrix.md); Effect mediation and advanced
+router/access-policy work remain pending.
+
+# D41 — Keep Session, Workspace, Task, and Artifact as independent L2 domains
 
 RFC-0010 freezes four independent domain modules with stable-ID links and
 explicit lifecycles. `ailh-session` owns interactions/session projections,

@@ -49,7 +49,7 @@
             :id :fake
             :responses (list "first"
                              (list :content "second"
-                                   :finish-reason :max-tokens
+                                   :finish-reason :length
                                    :usage (list :prompt-tokens 3
                                                 :completion-tokens 2)))))
          (request (make-test-request :model "m1"))
@@ -61,7 +61,7 @@
     (is (null (completion-response-usage first)))
     (let ((second (provider-complete provider request)))
       (is (string= "second" (message-content (completion-response-message second))))
-      (is (eq :max-tokens (completion-response-finish-reason second)))
+      (is (eq :length (completion-response-finish-reason second)))
       (is (= 5 (token-usage-total-tokens (completion-response-usage second)))))
     (let ((third (provider-complete provider request)))
       (is (string= "second" (message-content (completion-response-message third)))))
@@ -133,11 +133,11 @@
       (is (string= "Hello" text))
       (is (eq :stop finish))
       (is (= 3 (token-usage-total-tokens usage)))
-      (is (equal '(:block-start :text-delta :text-delta :block-end
-                   :usage :stream-finish)
+      (is (equal '(:stream-start :content-start :text-delta :text-delta
+                   :content-end :usage-update :stream-end)
                  (mapcar #'stream-event-kind events)))
-      (is (= 0 (text-delta-block-index (second events))))
-      (is (= 0 (text-delta-block-index (third events)))))
+      (is (= 0 (text-delta-block-index (third events))))
+      (is (= 0 (text-delta-block-index (fourth events)))))
     (is (null (llm-stream-next stream)))
     (let ((calls (fake-provider-calls provider)))
       (is (= 1 (length calls)))
@@ -152,7 +152,7 @@
                                       (make-text-delta "explicit" :block-index 0)
                                       (make-block-end 0 :text)
                                       (make-stream-finish
-                                       :finish-reason :max-tokens)))))))
+                                       :finish-reason :length)))))))
     (multiple-value-bind (text finish)
         (collect-llm-stream (provider-stream provider (make-test-request)))
       (is (string= "one" text))
@@ -160,7 +160,7 @@
     (multiple-value-bind (text finish)
         (collect-llm-stream (provider-stream provider (make-test-request)))
       (is (string= "explicit" text))
-      (is (eq :max-tokens finish)))))
+      (is (eq :length finish)))))
 
 (test fake-provider-stream-errors
   (let ((provider
@@ -182,6 +182,7 @@
                         :mid-error (list :kind :transient :message "boom")
                         :after 2))))
          (stream (provider-stream provider (make-test-request))))
+    (is (typep (llm-stream-next stream) 'stream-start))
     (is (typep (llm-stream-next stream) 'block-start))
     (is (typep (llm-stream-next stream) 'text-delta))
     (handler-case

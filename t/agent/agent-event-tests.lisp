@@ -782,8 +782,8 @@
             (remove-if-not (lambda (event)
                              (typep event 'assistant-stream-event))
                            events)))
-      (is (= 4 (length stream-events)))
-      (is (equal '(:block-start :text-delta :block-end :stream-finish)
+      (is (= 5 (length stream-events)))
+      (is (equal '(:stream-start :content-start :text-delta :content-end :stream-end)
                  (mapcar (lambda (event)
                            (stream-event-kind
                             (assistant-stream-event-stream-event event)))

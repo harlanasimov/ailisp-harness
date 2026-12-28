@@ -665,13 +665,13 @@
             (is (equal '(:text "hi") (tool-call-arguments call)))))
         (let ((kinds (mapcar #'stream-event-kind
                              (assistant-stream-accumulator-events accumulator))))
-          (is (member :block-start kinds))
-          (is (member :block-end kinds))
+          (is (member :content-start kinds))
+          (is (member :content-end kinds))
           (is (member :text-delta kinds))
           (is (member :reasoning-delta kinds))
           (is (member :tool-call-delta kinds))
-          (is (member :usage kinds))
-          (is (eq :stream-finish (car (last kinds)))))
+          (is (member :usage-update kinds))
+          (is (eq :stream-end (car (last kinds)))))
         (let ((headers (getf (first (mock-server-requests server)) :headers)))
           (is (string= "text/event-stream"
                        (%find-header headers "accept")))
@@ -713,12 +713,19 @@
       (is (typep condition 'provider-rate-limit-error))
       (is (not (search (%test-secret) (provider-error-message condition))))
       (is (search "[REDACTED]" (provider-error-message condition))))
-    (let ((condition (collect-error
-                      (list "{\"type\":\"message_start\",\"message\":{\"id\":\"m\",\"model\":\"deepseek-chat\"}}"
-                            "{\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"weird\"}}"
-                            "{\"type\":\"message_stop\"}"))))
-      (is (typep condition 'provider-response-error))
-      (is (eq :malformed-response (provider-error-code condition))))
+    (let (provider)
+      (with-mock-server (server
+                         (%deepseek-stream-handler
+                          (list "{\"type\":\"message_start\",\"message\":{\"id\":\"m\",\"model\":\"deepseek-chat\"}}"
+                                "{\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"weird\"}}"
+                                "{\"type\":\"message_stop\"}")))
+        (setf provider (%deepseek-provider :server server))
+        (let ((accumulator
+                (collect-llm-stream-accumulator
+                 (provider-stream provider
+                                  (%test-request :provider-model "deepseek-chat")))))
+          (is (eq :unknown
+                  (assistant-stream-accumulator-finish-reason accumulator))))))
     (let (provider)
       (with-mock-server (server
                          (lambda (request stream)
@@ -931,12 +938,13 @@
                        (provider-rate-limit-error (c) c))))
       (is (not (null condition)))
       (is (= 4 (provider-rate-limit-error-retry-after condition))))
-    (let ((condition (handler-case
-                         (call-with-response 200 '()
-                                           "{\"model\":\"gpt-test\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"ok\"},\"finish_reason\":\"unknown_reason\"}]}")
-                       (provider-response-error (c) c))))
-      (is (not (null condition)))
-      (is (eq :malformed-response (provider-error-code condition))))
+    (let ((response (call-with-response
+                     200 '()
+                     "{\"model\":\"gpt-test\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"ok\"},\"finish_reason\":\"unknown_reason\"}]}")))
+      (is (eq :unknown (completion-response-finish-reason response)))
+      (is (equal "unknown_reason"
+                 (getf (response-extensions response)
+                       :provider-finish-reason))))
     (let ((condition (handler-case
                          (call-with-response 200 '()
                                            "{\"model\":\"gpt-test\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"tool_calls\":[{\"id\":\"c1\",\"type\":\"function\",\"function\":{\"name\":\"echo\",\"arguments\":\"{bad\"}}]},\"finish_reason\":\"tool_calls\"}]}")
@@ -958,7 +966,7 @@
                                                           :body "{\"model\":\"gpt-test\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"ok\"},\"finish_reason\":\"length\"}]}")))
         (setf provider (%openai-provider :server server))
         (let ((response (provider-complete provider (%test-request :provider-model "gpt-test"))))
-          (is (eq :max-tokens (completion-response-finish-reason response))))))))
+          (is (eq :length (completion-response-finish-reason response))))))))
 
 (defun %openai-sse-handler (chunks &key (status 200) headers)
   (let ((status (or status 200)))
@@ -1015,13 +1023,13 @@
             (is (equal '(:text "hi") (tool-call-arguments call)))))
         (let ((kinds (mapcar #'stream-event-kind
                              (assistant-stream-accumulator-events accumulator))))
-          (is (member :block-start kinds))
-          (is (member :block-end kinds))
+          (is (member :content-start kinds))
+          (is (member :content-end kinds))
           (is (member :reasoning-delta kinds))
           (is (member :text-delta kinds))
           (is (member :tool-call-delta kinds))
-          (is (member :usage kinds))
-          (is (eq :stream-finish (car (last kinds))))))))
+          (is (member :usage-update kinds))
+          (is (eq :stream-end (car (last kinds))))))))
   (let ((provider nil))
     (with-mock-server (server
                        (%openai-sse-handler
@@ -1123,7 +1131,7 @@
                (accumulator (collect-llm-stream-accumulator stream)))
           (is (assistant-stream-accumulator-terminal-p accumulator))
           (is (member (assistant-stream-accumulator-finish-reason accumulator)
-                      '(:stop :max-tokens)))))))
+                      '(:stop :length)))))))
 
 (test live-openai-compatible-provider-e2e
   (if (not (%live-e2e-enabled-p "OPENAI_API_KEY"))

@@ -223,6 +223,12 @@
         (need :temperature))
       (when (completion-request-max-tokens request)
         (need :max-tokens))
+      (when (and (completion-request-tools request)
+                 (let ((choice (completion-request-tool-choice request)))
+                   (and (not (eq choice :auto)) (not (eq choice :none)))))
+        (need :tool-choice))
+      (unless (eq (completion-request-response-format request) :text)
+        (need :structured-output))
       (dolist (message (completion-request-messages request))
         (dolist (block (message-content-blocks message))
           (cond
@@ -235,6 +241,64 @@
 
 (defun %request-feature-p (request operation feature)
   (member feature (%request-capability-requirements request operation) :test #'eq))
+
+(defun %block-modality (block)
+  (cond
+    ((typep block 'text-block) :text)
+    ((typep block 'image-block) :image)
+    ((typep block 'audio-block) :audio)
+    ((typep block 'video-block) :video)
+    ((or (typep block 'document-block) (typep block 'file-block)) :document)
+    (t nil)))
+
+(defun %capability-modality-supported-p (capability modality direction)
+  (member (model-capability-modality-support capability modality :direction direction)
+          '(:native :transformed)
+          :test #'eq))
+
+(defun %validate-request-modalities (provider-id model capability request)
+  (let ((requested (or (completion-request-modalities request) (list :text))))
+    (dolist (modality requested)
+      (unless (%capability-modality-supported-p capability modality :output)
+        (error 'model-capability-error
+               :provider-id provider-id
+               :kind :invalid-request
+               :code :unsupported-modality
+               :message (format nil "Model ~S (provider ~S) does not support output modality ~S."
+                                model provider-id modality)
+               :feature modality
+               :model model))))
+  (dolist (message (completion-request-messages request))
+    (dolist (block (message-content-blocks message))
+      (let ((modality (%block-modality block)))
+        (when (and modality
+                   (not (%capability-modality-supported-p capability modality :input)))
+          (error 'model-capability-error
+                 :provider-id provider-id
+                 :kind :invalid-request
+                 :code :unsupported-modality
+                 :message (format nil "Model ~S (provider ~S) does not support input modality ~S."
+                                  model provider-id modality)
+                 :feature modality
+                 :model model))))))
+
+(defun %validate-request-sampling (provider-id model capability request)
+  (let ((supported (model-capability-sampling-parameters capability))
+        (sampling (completion-request-sampling request)))
+    (when (and supported sampling)
+      (loop for (key nil) on sampling by #'cddr
+            unless (member key supported :test #'eq)
+              do (error 'model-capability-error
+                        :provider-id provider-id
+                        :kind :invalid-request
+                        :code :unsupported-sampling-parameter
+                        :message (format nil "Model ~S (provider ~S) does not support sampling parameter ~S."
+                                         model provider-id key)
+                        :feature key
+                        :model model)))))
+
+(defun %request-limit (request key)
+  (getf (completion-request-limits request) key))
 
 (defun %validate-request-capability (provider provider-id model request operation)
   (let ((capability (handler-case (provider-model-capability provider model)
@@ -250,10 +314,23 @@
                                   model provider-id feature)
                  :feature feature
                  :model model)))
+      (%validate-request-modalities provider-id model capability request)
+      (%validate-request-sampling provider-id model capability request)
       (let ((window (model-capability-context-window capability))
             (max-output (model-capability-max-output-tokens capability))
             (estimated (estimate-request-input-tokens request))
-            (requested-max (completion-request-max-tokens request)))
+            (requested-max (or (completion-request-max-tokens request)
+                               (%request-limit request :max-output-tokens)))
+            (requested-input (%request-limit request :max-input-tokens)))
+        (when (and window requested-input (> requested-input window))
+          (error 'model-capability-error
+                 :provider-id provider-id
+                 :kind :invalid-request
+                 :code :max-input-tokens-exceeded
+                 :message (format nil "Requested max input tokens ~D exceed model context window ~D."
+                                  requested-input window)
+                 :feature :max-input-tokens
+                 :model model))
         (when (and window (> estimated window))
           (error 'model-capability-error
                  :provider-id provider-id
@@ -273,6 +350,74 @@
                  :feature :max-output-tokens
                  :model model))))
   capability))
+
+(defgeneric validate-model-request (model-info request)
+  (:documentation "Validate REQUEST against MODEL-INFO capabilities.
+
+MODEL-INFO may be a MODEL-CAPABILITY/MODEL-CAPABILITIES instance or an
+LLM-PROVIDER. Returns true when valid or signals MODEL-CAPABILITY-ERROR."))
+
+(defmethod validate-model-request ((capability model-capability) request)
+  (check-type request completion-request)
+  (let ((model (completion-request-model request))
+        (provider-id :model-capability))
+    (dolist (feature (%request-capability-requirements request :complete))
+      (unless (model-capability-feature-p capability feature)
+        (error 'model-capability-error
+               :provider-id provider-id
+               :kind :invalid-request
+               :code :unsupported-capability
+               :message (format nil "Model ~S does not support feature ~S."
+                                model feature)
+               :feature feature
+               :model model)))
+    (%validate-request-modalities provider-id model capability request)
+    (%validate-request-sampling provider-id model capability request)
+    (let ((window (model-capability-context-window capability))
+          (max-output (model-capability-max-output-tokens capability))
+          (estimated (estimate-request-input-tokens request))
+          (requested-max (or (completion-request-max-tokens request)
+                             (%request-limit request :max-output-tokens)))
+          (requested-input (%request-limit request :max-input-tokens)))
+      (when (and window requested-input (> requested-input window))
+        (error 'model-capability-error
+               :provider-id provider-id
+               :kind :invalid-request
+               :code :max-input-tokens-exceeded
+               :message (format nil "Requested max input tokens ~D exceed model context window ~D."
+                                requested-input window)
+               :feature :max-input-tokens
+               :model model))
+      (when (and window (> estimated window))
+        (error 'model-capability-error
+               :provider-id provider-id
+               :kind :invalid-request
+               :code :context-window-exceeded
+               :message (format nil "Estimated prompt tokens ~D exceed model context window ~D."
+                                estimated window)
+               :feature :context-window
+               :model model))
+      (when (and max-output requested-max (> requested-max max-output))
+        (error 'model-capability-error
+               :provider-id provider-id
+               :kind :invalid-request
+               :code :max-output-tokens-exceeded
+               :message (format nil "Requested max tokens ~D exceed model max output ~D."
+                                requested-max max-output)
+               :feature :max-output-tokens
+               :model model))))
+  t)
+
+(defmethod validate-model-request ((provider llm-provider) request)
+  (let* ((model (completion-request-model request))
+         (capability (handler-case (provider-model-capability provider model)
+                       (error () nil))))
+    (if capability
+        (progn
+          (%validate-request-capability provider (provider-id provider) model
+                                        request :complete)
+          t)
+        t)))
 
 (defun %gateway-validate-response (provider-id operation result)
   (ecase operation

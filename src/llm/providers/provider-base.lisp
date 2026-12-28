@@ -753,26 +753,26 @@ Callers must pass only safe, already-redacted data."))
                  :kind :response
                  :code :malformed-response))
          (:tls-error
-          (error 'provider-unexpected-error
+          (error 'provider-transport-error
                  :provider-id (provider-id provider)
                  :message message
                  :cause condition
-                 :kind :unexpected
+                 :kind :transport
                  :code :tls-error))
          (otherwise
-          (error 'provider-transient-error
+          (error 'provider-transport-error
                  :provider-id (provider-id provider)
                  :message message
                  :cause condition
-                 :kind :transient
+                 :kind :transport
                  :code kind)))))
     ((typep condition 'http-transport-unavailable)
-     (error 'provider-unexpected-error
+     (error 'provider-transport-error
             :provider-id (provider-id provider)
             :message (%sanitize-provider-text
                       (transport-error-reason condition) secret)
             :cause condition
-            :kind :unexpected
+            :kind :transport
             :code :transport-unavailable))
     ((typep condition 'provider-authentication-error)
      (error condition))

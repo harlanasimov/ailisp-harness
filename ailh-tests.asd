@@ -65,7 +65,8 @@
                  (:file "llm-stream-tests")
                  (:file "providers-tests")
                  (:file "m31-tests")
-                 (:file "m25-ecosystem-tests")))
+                 (:file "m25-ecosystem-tests")
+                 (:file "rfc0006-contract-tests")))
    (:module "content"
     :pathname "content"
     :serial t

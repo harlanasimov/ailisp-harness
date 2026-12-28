@@ -110,13 +110,23 @@ KIND classifies the failure, CODE is a stable provider-neutral failure code
 
 (defun %default-provider-error-kind (condition)
   (cond
+    ((typep condition 'provider-authorization-error) :authorization)
+    ((typep condition 'provider-quota-exceeded-error) :quota-exceeded)
+    ((typep condition 'provider-content-filter-error) :content-filter)
+    ((typep condition 'provider-unsupported-capability-error)
+     :unsupported-capability)
     ((typep condition 'provider-timeout-error) :timeout)
     ((typep condition 'provider-rate-limit-error) :rate-limit)
+    ((typep condition 'provider-unavailable-error) :provider-unavailable)
+    ((typep condition 'provider-server-error) :server-error)
     ((typep condition 'provider-transient-error) :transient)
     ((typep condition 'provider-authentication-error) :authentication)
     ((typep condition 'provider-context-overflow-error) :context-overflow)
+    ((typep condition 'provider-parse-error) :parse-error)
     ((typep condition 'provider-invalid-request-error) :invalid-request)
     ((typep condition 'provider-response-error) :response)
+    ((typep condition 'provider-transport-error) :transport)
+    ((typep condition 'provider-internal-error) :internal)
     ((typep condition 'provider-unexpected-error) :unexpected)
     (t :generic)))
 
@@ -174,9 +184,25 @@ KIND classifies the failure, CODE is a stable provider-neutral failure code
   ()
   (:documentation "Signaled when provider credentials are missing or rejected."))
 
+(define-condition provider-authorization-error (provider-authentication-error)
+  ()
+  (:documentation "Signaled when provider credentials lack permission for the request."))
+
+(define-condition provider-quota-exceeded-error (provider-rate-limit-error)
+  ()
+  (:documentation "Signaled when provider quota or billing limits are exceeded."))
+
 (define-condition provider-invalid-request-error (provider-error)
   ()
   (:documentation "Signaled when a provider rejects the request as invalid."))
+
+(define-condition provider-unsupported-capability-error (provider-invalid-request-error)
+  ()
+  (:documentation "Signaled when a provider cannot preserve requested capability semantics."))
+
+(define-condition provider-content-filter-error (provider-invalid-request-error)
+  ()
+  (:documentation "Signaled when provider content filtering rejects or stops generation."))
 
 (define-condition provider-context-overflow-error (provider-invalid-request-error)
   ()
@@ -186,9 +212,29 @@ KIND classifies the failure, CODE is a stable provider-neutral failure code
   ()
   (:documentation "Signaled when a provider returns a malformed or invalid response."))
 
+(define-condition provider-parse-error (provider-response-error)
+  ()
+  (:documentation "Signaled when a provider response or stream cannot be parsed."))
+
 (define-condition provider-unexpected-error (provider-error)
   ()
   (:documentation "Signaled when a provider operation fails with a non-provider error."))
+
+(define-condition provider-transport-error (provider-unexpected-error)
+  ()
+  (:documentation "Signaled when the provider transport fails before a protocol response."))
+
+(define-condition provider-internal-error (provider-unexpected-error)
+  ()
+  (:documentation "Signaled for an internal gateway or provider implementation failure."))
+
+(define-condition provider-unavailable-error (provider-transient-error)
+  ()
+  (:documentation "Signaled when a provider or model endpoint is temporarily unavailable."))
+
+(define-condition provider-server-error (provider-transient-error)
+  ()
+  (:documentation "Signaled when a provider returns a server-side failure."))
 
 (define-condition invalid-recorded-fixture (llm-error)
   ((reason :initarg :reason
@@ -291,3 +337,62 @@ KIND classifies the failure, CODE is a stable provider-neutral failure code
 (define-condition model-request-cancelled (provider-error)
   ()
   (:documentation "Signaled when a model request observes cooperative cancellation."))
+
+
+(defparameter +model-error-categories+
+  '(:authentication :authorization :invalid-request :unsupported-capability
+    :rate-limit :quota-exceeded :context-length :provider-unavailable
+    :provider-timeout :transport :server-error :content-filter :cancelled
+    :parse-error :internal)
+  "Closed set of RFC-0006 normalized model error categories.")
+
+(defun model-error-category (condition)
+  "Return the normalized RFC-0006 error category for CONDITION.
+
+Provider-specific condition classes and legacy KIND values are mapped into the
+closed RFC-0006 category set so callers never need to inspect vendor payloads."
+  (cond
+    ((typep condition 'provider-authorization-error) :authorization)
+    ((typep condition 'provider-quota-exceeded-error) :quota-exceeded)
+    ((typep condition 'provider-content-filter-error) :content-filter)
+    ((typep condition 'model-capability-error) :unsupported-capability)
+    ((typep condition 'provider-unsupported-capability-error) :unsupported-capability)
+    ((typep condition 'provider-context-overflow-error) :context-length)
+    ((typep condition 'provider-timeout-error) :provider-timeout)
+    ((typep condition 'provider-parse-error) :parse-error)
+    ((typep condition 'provider-unavailable-error) :provider-unavailable)
+    ((typep condition 'provider-server-error) :server-error)
+    ((typep condition 'provider-transport-error) :transport)
+    ((typep condition 'provider-internal-error) :internal)
+    ((typep condition 'provider-response-error) :parse-error)
+    ((typep condition 'provider-transient-error) :provider-unavailable)
+    ((typep condition 'provider-rate-limit-error) :rate-limit)
+    ((typep condition 'provider-authentication-error) :authentication)
+    ((typep condition 'provider-invalid-request-error) :invalid-request)
+    ((typep condition 'provider-unexpected-error) :internal)
+    ((or (typep condition 'model-request-cancelled)
+         (typep condition 'llm-stream-cancelled)) :cancelled)
+    ((typep condition 'model-request-budget-error) :quota-exceeded)
+    ((typep condition 'model-gateway-error) :invalid-request)
+    ((typep condition 'provider-error)
+     (case (provider-error-kind condition)
+       (:authentication :authentication)
+       (:authorization :authorization)
+       (:unsupported-capability :unsupported-capability)
+       (:rate-limit :rate-limit)
+       (:quota-exceeded :quota-exceeded)
+       ((:context-overflow :context-length) :context-length)
+       ((:timeout :provider-timeout) :provider-timeout)
+       ((:transient :provider-unavailable) :provider-unavailable)
+       (:server-error :server-error)
+       ((:response :parse-error) :parse-error)
+       (:transport :transport)
+       (:content-filter :content-filter)
+       (:cancelled :cancelled)
+       (:internal :internal)
+       (:invalid-request :invalid-request)
+       (:unexpected :internal)
+       (otherwise :internal)))
+    ((typep condition 'llm-error) :invalid-request)
+    ((typep condition 'error) :internal)
+    (t :internal)))

@@ -1,5 +1,25 @@
 (in-package #:ailh-llm)
 
+;;; RFC-0006 stream event envelope stamping
+
+(defun %stamp-stream-event-envelope (stream event)
+  (when (and event (typep event 'stream-event))
+    (unless (stream-event-sequence event)
+      (setf (slot-value event 'sequence) (%stream-sequence-counter stream))
+      (incf (%stream-sequence-counter stream)))
+    (when (and (null (stream-event-request-id event))
+               (stream-request-id stream))
+      (setf (slot-value event 'request-id) (stream-request-id stream)))
+    (when (null (stream-event-timestamp event))
+      (setf (slot-value event 'timestamp) (platform-now))))
+  event)
+
+(defmethod llm-stream-next :around ((stream llm-stream))
+  (let ((event (call-next-method)))
+    (if event
+        (%stamp-stream-event-envelope stream event)
+        nil)))
+
 ;;; Cooperative cancellation protocol
 
 (defmethod llm-cancellation-requested-p ((token null))
@@ -122,6 +142,20 @@ INVALID-STREAM-EVENT fail-closed."
                 :elapsed-seconds effective-elapsed)
           (%stream-block-assembler-timing-reversed assembler)))
   (cond
+    ((typep event 'stream-start)
+     nil)
+    ((typep event 'message-start)
+     nil)
+    ((typep event 'message-end)
+     nil)
+    ((typep event 'tool-call-start)
+     nil)
+    ((typep event 'tool-call-complete)
+     nil)
+    ((or (typep event 'audio-delta)
+         (typep event 'audio-transcript-delta)
+         (typep event 'video-frame-event))
+     nil)
     ((typep event 'block-start)
      (%assembler-open-entry assembler
                             (block-start-block-index event)
@@ -381,7 +415,7 @@ Blocks must be closed (implicit text blocks are auto-closed at finish)."
 
 Signals the terminal finish error (or PROVIDER-RESPONSE-ERROR with code
 :STREAM-FINISH-ERROR) for :ERROR finishes, and LLM-STREAM-CANCELLED for
-:ABORTED finishes."
+:CANCELLED finishes."
   (check-type accumulator assistant-stream-accumulator)
   (check-type request completion-request)
   (assistant-stream-accumulator-finish accumulator)
@@ -395,9 +429,9 @@ Signals the terminal finish error (or PROVIDER-RESPONSE-ERROR with code
                     :provider-id nil
                     :code :stream-finish-error
                     :message "Stream finished with :ERROR and no error condition."))))
-      ((eq finish-reason :aborted)
+      ((eq finish-reason :cancelled)
        (error 'llm-stream-cancelled
-              :reason "Stream finished with reason :ABORTED."))
+              :reason "Stream was cancelled."))
       (t
        (make-completion-response
         :message (assistant-stream-accumulator-message accumulator)

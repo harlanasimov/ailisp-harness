@@ -81,13 +81,13 @@
                                      :usage (make-token-usage :prompt-tokens 1
                                                               :completion-tokens 2)
                                      :elapsed-seconds 0.7)))
-    (is (eq :block-start (stream-event-kind start)))
-    (is (eq :block-end (stream-event-kind end)))
+    (is (eq :content-start (stream-event-kind start)))
+    (is (eq :content-end (stream-event-kind end)))
     (is (eq :text-delta (stream-event-kind text)))
     (is (eq :reasoning-delta (stream-event-kind reasoning)))
     (is (eq :tool-call-delta (stream-event-kind delta)))
-    (is (eq :usage (stream-event-kind usage)))
-    (is (eq :stream-finish (stream-event-kind finish)))
+    (is (eq :usage-update (stream-event-kind usage)))
+    (is (eq :stream-end (stream-event-kind finish)))
     (is (= 1 (stream-event-index start)))
     (is (= 0.1 (stream-event-elapsed-seconds start)))
     (is (= 0 (block-start-block-index start)))
@@ -101,8 +101,12 @@
     (is (= 3 (token-usage-total-tokens (usage-event-usage usage))))
     (is (eq :tool-calls (stream-finish-finish-reason finish)))
     (is (null (stream-finish-error finish)))
-    (dolist (reason '(:stop :tool-calls :max-tokens :error :aborted))
-      (is (eq reason (stream-finish-finish-reason (make-stream-finish :finish-reason reason))))))
+    (dolist (reason '(:stop :tool-calls :length :error :cancelled))
+      (let ((finished-event (make-stream-finish
+                             :finish-reason reason
+                             :error (and (eq reason :error)
+                                         (make-provider-error :timeout :fake)))))
+        (is (eq reason (stream-finish-finish-reason finished-event))))))
   (signals invalid-stream-event (make-block-start -1 :text))
   (signals invalid-stream-event (make-block-start 0 :bogus))
   (signals invalid-stream-event (make-block-start 0 :text :metadata :not-a-plist))
@@ -114,7 +118,7 @@
   (signals invalid-stream-event (make-tool-call-delta :block-index 0 :tool-call-name "echo"))
   (signals invalid-stream-event (make-usage-event :bad))
   (signals invalid-stream-event (make-stream-finish :finish-reason :bogus))
-  (signals invalid-stream-event (make-stream-finish :finish-reason :length))
+  (signals invalid-stream-event (make-stream-finish :finish-reason :max-tokens))
   (signals invalid-stream-event
     (make-stream-finish :finish-reason :stop :error (make-condition 'simple-error)))
   (signals invalid-stream-event (make-text-delta "x" :index -1))
@@ -171,11 +175,11 @@
     (let ((timing (assistant-stream-accumulator-timing accumulator)))
       (is (= 13 (length timing)))
       (is (= 1 (getf (first timing) :ordinal)))
-      (is (eq :block-start (getf (first timing) :kind)))
+      (is (eq :content-start (getf (first timing) :kind)))
       (is (= 1 (getf (first timing) :index)))
       (is (= 0.01 (getf (first timing) :elapsed-seconds)))
       (is (= 13 (getf (car (last timing)) :ordinal)))
-      (is (eq :stream-finish (getf (car (last timing)) :kind)))
+      (is (eq :stream-end (getf (car (last timing)) :kind)))
       (is (= 13 (getf (car (last timing)) :index)))
       (is (= 0.13 (getf (car (last timing)) :elapsed-seconds))))
     (let* ((request (make-test-request :model "m"))
@@ -203,10 +207,10 @@
          (response (progn
                      (stream-test-feed-all
                       accumulator
-                      (list (make-stream-finish :finish-reason :max-tokens)))
+                      (list (make-stream-finish :finish-reason :length)))
                      (assistant-stream-accumulator-response
                       accumulator (make-test-request)))))
-    (is (eq :max-tokens (completion-response-finish-reason response)))
+    (is (eq :length (completion-response-finish-reason response)))
     (is (string= "" (message-content (completion-response-message response))))
     (is (null (message-content-blocks (completion-response-message response)))))
   (let* ((accumulator (make-assistant-stream-accumulator)))
@@ -236,7 +240,7 @@
         (is (string= "req-9" (provider-error-request-id condition))))))
   (let ((accumulator (make-assistant-stream-accumulator)))
     (stream-test-feed-all accumulator
-                          (list (make-stream-finish :finish-reason :aborted)))
+                          (list (make-stream-finish :finish-reason :cancelled)))
     (signals llm-stream-cancelled
       (assistant-stream-accumulator-response accumulator (make-test-request))))
   (let ((assembler (make-stream-block-assembler)))
@@ -287,11 +291,11 @@
          (stream (provider-stream provider (make-test-request)))
          (accumulator (collect-llm-stream-accumulator stream))
          (events (assistant-stream-accumulator-events accumulator)))
-    (is (equal '(:block-start :text-delta :block-end :stream-finish)
+    (is (equal '(:stream-start :content-start :text-delta :content-end :stream-end)
                (mapcar #'stream-event-kind events)))
-    (is (= 0 (block-start-block-index (first events))))
-    (is (eq :text (block-start-block-type (first events))))
-    (is (= 0 (text-delta-block-index (second events))))
+    (is (= 0 (block-start-block-index (second events))))
+    (is (eq :text (block-start-block-type (second events))))
+    (is (= 0 (text-delta-block-index (third events))))
     (let ((response (assistant-stream-accumulator-response
                      accumulator (make-test-request :model "m"))))
       (is (string= "streamed" (message-content (completion-response-message response))))
@@ -307,8 +311,8 @@
          (stream (provider-stream provider (make-test-request)))
          (accumulator (collect-llm-stream-accumulator stream))
          (events (assistant-stream-accumulator-events accumulator)))
-    (is (equal '(:block-start :text-delta :text-delta :block-end
-                 :usage :stream-finish)
+    (is (equal '(:stream-start :content-start :text-delta :text-delta
+                 :content-end :usage-update :stream-end)
                (mapcar #'stream-event-kind events)))
     (let ((usage-event (find-if (lambda (event) (typep event 'usage-event))
                                 events)))
@@ -337,9 +341,9 @@
          (events (assistant-stream-accumulator-events accumulator))
          (response (assistant-stream-accumulator-response
                     accumulator (make-test-request :model "m"))))
-    (is (equal '(:block-start :reasoning-delta :block-end
-                 :block-start :text-delta :block-end
-                 :usage :stream-finish)
+    (is (equal '(:stream-start :content-start :reasoning-delta :content-end
+                 :content-start :text-delta :content-end
+                 :usage-update :stream-end)
                (mapcar #'stream-event-kind events)))
     (is (string= "answer" (message-content (completion-response-message response))))
     (let ((blocks (message-content-blocks (completion-response-message response))))
@@ -358,7 +362,7 @@
          (context (stream-test-provider-context provider))
          (stream (stream-once-with-context context :fake (make-test-request)))
          (accumulator (collect-llm-stream-accumulator stream)))
-    (is (equal '(:block-start :text-delta :block-end :stream-finish)
+    (is (equal '(:stream-start :content-start :text-delta :content-end :stream-end)
                (mapcar #'stream-event-kind
                        (assistant-stream-accumulator-events accumulator))))))
 
@@ -371,6 +375,7 @@
                         :partial-disconnect 2
                         :request-id "req-partial"))))
          (stream (provider-stream provider (make-test-request))))
+    (is (typep (llm-stream-next stream) 'stream-start))
     (is (typep (llm-stream-next stream) 'block-start))
     (is (string= "a" (text-delta-text (llm-stream-next stream))))
     (handler-case
@@ -397,6 +402,7 @@
                                          :message "reset")
                         :after 0))))
          (stream (provider-stream provider (make-test-request))))
+    (is (typep (llm-stream-next stream) 'stream-start))
     (handler-case
         (progn
           (llm-stream-next stream)
@@ -452,7 +458,7 @@
          (accumulator (collect-llm-stream-accumulator stream))
          (response (assistant-stream-accumulator-response
                     accumulator (make-test-request :model "m"))))
-    (is (= 1 (length (assistant-stream-accumulator-events accumulator))))
+    (is (= 2 (length (assistant-stream-accumulator-events accumulator))))
     (is (eq :stop (completion-response-finish-reason response)))
     (is (string= "" (message-content (completion-response-message response))))
     (is (null (message-content-blocks (completion-response-message response)))))
@@ -510,6 +516,7 @@
             :stream-responses
             (list (list :deltas (list "a" "b") :cancel-after 1))))
          (stream (provider-stream provider (make-test-request))))
+    (is (typep (llm-stream-next stream) 'stream-start))
     (is (typep (llm-stream-next stream) 'block-start))
     (handler-case
         (progn
@@ -549,6 +556,7 @@
          (result :unset)
          (thread nil)
          (start (get-internal-real-time)))
+    (is (typep (llm-stream-next stream) 'stream-start))
     (is (typep (llm-stream-next stream) 'block-start))
     (setf thread (sb-thread:make-thread
                   (lambda ()
@@ -628,6 +636,7 @@
          (stream (stream-once-with-context
                   context :fake (make-test-request)
                   :cancellation-token (lambda () cancelled))))
+    (is (typep (llm-stream-next stream) 'stream-start))
     (is (typep (llm-stream-next stream) 'block-start))
     (setf cancelled t)
     (handler-case
@@ -665,6 +674,7 @@
          (condition nil)
          (thread nil)
          (start (get-internal-real-time)))
+    (is (typep (llm-stream-next stream) 'stream-start))
     (is (typep (llm-stream-next stream) 'block-start))
     (setf thread
           (sb-thread:make-thread
@@ -805,7 +815,7 @@
                             (recording-provider-fixture recorder))))
          (replayed (collect-llm-stream-accumulator
                     (provider-stream replay request))))
-    (is (equal '(:block-start :text-delta :block-end :stream-finish)
+    (is (equal '(:stream-start :content-start :text-delta :content-end :stream-end)
                (mapcar #'stream-event-kind
                        (assistant-stream-accumulator-events original))))
     (is (equal (mapcar #'stream-event-kind
@@ -827,6 +837,7 @@
          (recorder (make-recording-provider :inner inner :id :fake))
          (request (make-test-request))
          (stream (provider-stream recorder request)))
+    (is (typep (llm-stream-next stream) 'stream-start))
     (is (typep (llm-stream-next stream) 'block-start))
     (is (string= "a" (text-delta-text (llm-stream-next stream))))
     (signals provider-transient-error (llm-stream-next stream))
@@ -834,6 +845,7 @@
                      (recording-provider-fixture recorder)))
            (replay (make-replay-provider :id :fake :fixture fixture))
            (replayed-stream (provider-stream replay request)))
+      (is (typep (llm-stream-next replayed-stream) 'stream-start))
       (is (typep (llm-stream-next replayed-stream) 'block-start))
       (is (string= "a" (text-delta-text (llm-stream-next replayed-stream))))
       (handler-case
@@ -956,18 +968,18 @@
                               (and (eq 1 (session-event-turn event))
                                    (eq 1 (assistant-stream-event-attempt event))))
                             stream-events)))
-      (is (= 15 (length first-attempt-events)))
-      (is (equal '(:block-start :reasoning-delta :block-end
-                   :block-start :text-delta :block-end
-                   :block-start :block-end :block-start :block-end
-                   :block-start :tool-call-delta :block-end
-                   :usage :stream-finish)
+      (is (= 16 (length first-attempt-events)))
+      (is (equal '(:stream-start :content-start :reasoning-delta :content-end
+                   :content-start :text-delta :content-end
+                   :content-start :content-end :content-start :content-end
+                   :content-start :tool-call-delta :content-end
+                   :usage-update :stream-end)
                  (mapcar (lambda (event)
                            (stream-event-kind
                             (assistant-stream-event-stream-event event)))
                          first-attempt-events)))
       (let ((first (assistant-stream-event-stream-event
-                    (first first-attempt-events))))
+                    (second first-attempt-events))))
         (is (= 1 (stream-event-index first)))
         (is (= 0.01 (stream-event-elapsed-seconds first)))))
     (let* ((attempt-end
@@ -1002,10 +1014,10 @@
                (length decoded-stream-events)))
         (is (member :reasoning-delta decoded-kinds))
         (is (member :tool-call-delta decoded-kinds))
-        (is (member :usage decoded-kinds))
+        (is (member :usage-update decoded-kinds))
         (let ((decoded-first
                 (assistant-stream-event-stream-event
-                 (first decoded-stream-events))))
+                 (second decoded-stream-events))))
           (is (= 1 (stream-event-index decoded-first)))
           (is (= 0.01 (stream-event-elapsed-seconds decoded-first)))))
       (let* ((decoded-assistant-message
@@ -1135,7 +1147,7 @@
                         (list (make-block-start 0 :text)
                               (make-text-delta "x" :block-index 0)
                               (make-block-end 0 :text)
-                              (make-stream-finish :finish-reason :aborted))))))
+                              (make-stream-finish :finish-reason :cancelled))))))
          (context (stream-test-provider-context provider))
          (agent (make-standalone-agent :context context
                             :provider-id :fake
@@ -1154,7 +1166,7 @@
                 (and (typep event 'assistant-stream-event)
                      (typep (assistant-stream-event-stream-event event)
                             'stream-finish)
-                     (eq :aborted
+                     (eq :cancelled
                          (stream-finish-finish-reason
                           (assistant-stream-event-stream-event event)))))
               events)))

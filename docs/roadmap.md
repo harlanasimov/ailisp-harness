@@ -71,7 +71,7 @@ definition are recorded in [Architecture decisions](architecture-decisions.md).
 | RFC-0003 | Plugin lifecycle, context, scope, effects | Refactored | R1 refactored structured Context, resource owner/scope resources, deterministic cleanup, and Effect Handler/Pipeline contracts; R2 completed the Discovered→Unloaded lifecycle state machine, plugin manager operations, manifest service/event declarations, dependency-aware shutdown, and failure-isolation acceptance; K3/K7/K10 add lifecycle-gated Effects and the tool `:tool/execute` pilot |
 | RFC-0004 | Service registry and event system | Refactored | R3 implements closed service lifecycle states (Registered/Initialized/Available/Unavailable/Failed/Unregistered, only Available resolvable), full service definition fields, required/optional dependency constraints and cycle detection, controlled replacement with compatibility/consumer-impact checks and fail-safe behavior, governance authorizers, immutable runtime-event metadata, event contract validation, subscription filters/priorities/cleanup, synchronous and asynchronous dispatch, handler failure isolation/reporting, and explicit in-memory delivery semantics |
 | RFC-0005 | Plugin composition, profiles, bundles | Refactored | R4 implements Bundle/Profile/Composition/Plan/Lock Manifest models, recursive versioned bundle resolution, fixed five-tier configuration precedence (Plugin Defaults → Bundle → Profile → Environment → Explicit Runtime Overrides), deterministic dependency/conflict resolution, governed activation with approval hooks, lifecycle activation/deactivation, diff-based profile switching with active-execution protection and rollback, and safe lock-manifest round-trip generation; R5 converges canonical profile-file loading, runtime config assembly, and host composition into `ailh-services`/`ailh-boot`; accepted by `:ailh-composition`, `:ailh-management-m24`, and host composition tests |
-| RFC-0006 | Model Gateway and provider protocol | Partial | K11 bridges model request contexts to Kernel Context/Scope/cancellation and runs gateway requests in managed Fibers (`t/llm/llm-retry-tests.lisp`); baseline `ailh-llm`/`ailh-llm-providers` implements message IR, block streaming, DeepSeek/OpenAI-compatible providers, credentials, routing/middleware, retries/fallback, capability catalogs, token/cost, and multimodal blocks; `:model/complete`/`:model/stream-open` Effect handlers, model event/usage persistence wiring, and the full RFC-0006 contract refactor remain pending (M37A) |
+| RFC-0006 | Model Gateway and provider protocol | Partial | Message IR, model request/response/usage, canonical stream events/envelope, typed error categories, capability negotiation, retry policy, and routing fallback preservation are aligned with RFC-0006 and covered by `t/llm/rfc0006-contract-tests.lisp` plus existing LLM suites; `ailh-llm`/`ailh-llm-providers` keep providers isolated with DeepSeek/OpenAI-compatible adapters, credentials, middleware, token/cost, and multimodal blocks; see [RFC-0006 gap matrix](rfc-0006-gap-matrix.md); `:model/complete`/`:model/stream-open` Effect handlers, model event/usage persistence wiring, model router strategies/aliases/circuit breaker, and provider access policy remain pending (M37A) |
 | RFC-0007 | Agent run lifecycle | Refactored | `ailh-agent-protocol` defines canonical Run states/transitions, Run limits/counters/results, Agent Loop contract, Run Manager contract, and Run conditions; `ailh-agent-runtime` implements the RFC-0007 Run Manager, lifecycle/limits/timeout/cancellation/finalization cleanup, Run events/persistence, and `:core/run-manager` service plugin; the merged `ailh-agent-runtime` owns the default Agent Loop and `:core/agent-registry`/`:core/agent-loop`/`:core/run-manager` plugins; legacy `ailh-agent`/`ailh-agent-lifecycle` systems and `:agent-manager` were removed in M37A |
 | RFC-0008 | Plugin packaging and Plugin Manager | Refactored | R2 manifest v2 (Kernel compatibility, dependencies, lifecycle entry points, provided/consumed services, published/subscribed events, configuration, capabilities, permissions, metadata), `define-plugin` declarative DSL, Plugin Manager Discover/Register/Resolve/Initialize/Activate/Deactivate/Stop/Unload/Restart/Replace/Recover, lifecycle health/migrate entry points, health-changed/replaced lifecycle events, deterministic dependency ordering/cycle detection, shutdown timeouts, failure isolation, controlled recovery, transactional replace/upgrade, and plugin store/management |
 | RFC-0009 | Agent Runtime and context management | Refactored | Immutable Agent Definition registry API (`get-agent-definition`, `validate-agent-definition`, `register-agent-definition-version`), deterministic immutable Context Snapshot/segments/sources/provenance/untrusted marking/window checks in `ailh-context`, run-level context controller contracts, handoff transfer model/state machine/orchestration over `:run-manager`, `define-agent`/`define-agent-policy` DSL, and RFC runtime event contracts; default Agent Loop implements the RFC-0007 loop contract |
@@ -250,11 +250,23 @@ compatibility layer/migration plan before 1.0).
   `ailh-workflow`, examples, and tests to `:run-manager`, `:agent-registry`,
   `:agent-loop`, and `ailh-agent-runtime` public APIs; updated dependency
   graphs, service catalog, compatibility/boundary guards, and docs.
-- [ ] **RFC-0006 gateway contract alignment:** reconcile `ailh-llm` message IR,
-  model request/response/stream events, typed errors, capability negotiation,
-  request context, middleware, routing/aliases/health, bounded retry/fallback,
-  circuit breaker, credentials/access policy, and token/cost accounting with
-  RFC-0006; keep vendor payloads and credentials inside `ailh-llm-providers`.
+- [x] **RFC-0006 message/stream/response/error/capability contract alignment:**
+  aligned `ailh-llm` message IR metadata/extensions, model request/response/
+  usage contracts and accessors, canonical stream events (envelope, monotonic
+  sequence stamping, content-start/content-end, usage-update, terminal
+  stream-end/error/cancelled, stream-next/cancel-stream/close-stream), typed
+  RFC error categories/conditions and HTTP mapping, capability modality/
+  structured-output/tool-choice/sampling validation and `validate-model-request`,
+  extended retry policy, and fallback request-preservation; kept vendor payloads
+  and credentials inside `ailh-llm-providers`; added
+  `t/llm/rfc0006-contract-tests.lisp` and
+  [RFC-0006 gap matrix](rfc-0006-gap-matrix.md).
+- [ ] **RFC-0006 advanced routing, resilience, and access policy:** formal
+  `model-router` strategies/aliases/routing results, health states and circuit
+  breaker, provider access-policy/data-classification enforcement, multimodal
+  conversion metadata/media-fetch limits, and provider idempotency/uncertain
+  execution metadata; see
+  [RFC-0006 gap matrix](rfc-0006-gap-matrix.md).
 - [ ] **Model Effect boundary:** register `:model/complete` and
   `:model/stream-open` Effect handlers owned by `:core/model-gateway`; route
   default Agent Loop model calls through the Kernel Effect pipeline with

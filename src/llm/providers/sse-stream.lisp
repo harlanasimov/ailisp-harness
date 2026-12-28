@@ -25,6 +25,18 @@
 (defgeneric %sse-dispatch-event (stream event-name data)
   (:documentation "Translate one SSE event into a list of stream events."))
 
+(defmethod initialize-instance :after ((stream sse-http-stream) &key)
+  (let ((provider (%sse-stream-provider stream))
+        (request (%sse-stream-request stream)))
+    (unless (stream-request-id stream)
+      (setf (stream-request-id stream) (completion-request-id request)))
+    (%sse-stream-enqueue
+     stream
+     (list (make-stream-start
+            :provider-id (provider-id provider)
+            :model (completion-request-model request)
+            :request-id (completion-request-id request))))))
+
 (defun %sse-stream-enqueue (stream events)
   (dolist (event events)
     (setf (%sse-stream-pending stream)

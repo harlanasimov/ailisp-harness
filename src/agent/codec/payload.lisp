@@ -42,6 +42,10 @@
   "Encode stream EVENT as a safe S-expression datum."
   (append
    (cond
+     ((typep event 'stream-start)
+      (list :stream-start
+            :provider-id (stream-start-provider-id event)
+            :model (stream-start-model event)))
      ((typep event 'block-start)
       (list :block-start
             :block-index (block-start-block-index event)
@@ -94,12 +98,17 @@
     (let ((timing (list :index (getf plist :index)
                         :elapsed-seconds (getf plist :elapsed-seconds))))
       (case tag
-        (:block-start
+        (:stream-start
+         (apply #'make-stream-start
+                (append (list :provider-id (getf plist :provider-id)
+                              :model (getf plist :model))
+                        timing)))
+        ((:content-start :block-start)
          (apply #'make-block-start
                 (getf plist :block-index)
                 (getf plist :block-type)
                 (append (list :metadata (getf plist :metadata)) timing)))
-        (:block-end
+        ((:content-end :block-end)
          (apply #'make-block-end
                 (getf plist :block-index)
                 (getf plist :block-type)

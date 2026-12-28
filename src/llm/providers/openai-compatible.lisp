@@ -459,12 +459,10 @@ always resolved from a credential reference, never from raw secret strings."
                                     :code :malformed-response))
     ((string= reason "stop") :stop)
     ((member reason '("tool_calls" "function_call") :test #'string=) :tool-calls)
-    ((string= reason "length") :max-tokens)
-    ((string= reason "content_filter") :stop)
-    (t
-     (%provider-unexpected-response provider
-                                    (format nil "Unknown provider finish_reason ~S." reason)
-                                    :code :malformed-response))))
+    ((string= reason "length") :length)
+    ((string= reason "content_filter") :content-filter)
+    ((string= reason "refusal") :refusal)
+    (t :unknown)))
 
 (defun %openai-tool-calls-from-response (provider request tool-calls secret)
   (unless (%json-null-p tool-calls)
@@ -589,10 +587,20 @@ always resolved from a credential reference, never from raw secret strings."
                  (usage (%openai-usage-from-object
                          provider (json-object-get decoded "usage")
                          :secret secret)))
-            (make-completion-response :message message
-                                      :finish-reason finish
-                                      :model model
-                                      :usage usage)))))))
+            (let ((response-id (let ((value (json-object-get decoded "id")))
+                                 (and (stringp value) (plusp (length value)) value)))
+                  (raw-finish (let ((value (json-object-get choice "finish_reason")))
+                                (and (not (%json-null-p value))
+                                     (if (stringp value) value (princ-to-string value))))))
+              (make-completion-response
+               :response-id response-id
+               :message message
+               :finish-reason finish
+               :model model
+               :provider-id (provider-id provider)
+               :usage usage
+               :extensions (when raw-finish
+                             (list :provider-finish-reason raw-finish))))))))))
 
 (defmethod provider-complete ((provider openai-compatible-provider) request)
   (check-type request completion-request)

@@ -95,6 +95,10 @@
   :in :ailh-llm
   :description "LLM message, request, response, and stream model tests.")
 
+(def-suite :ailh-llm-contract
+  :in :ailh-llm
+  :description "RFC-0006 provider-neutral message, stream, response, error, and capability contract tests.")
+
 (def-suite :ailh-llm-provider
   :in :ailh-llm
   :description "Provider registry, context resolution, and fake provider tests.")

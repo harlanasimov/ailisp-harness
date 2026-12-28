@@ -338,6 +338,11 @@ Each call is a plist (:OPERATION :COMPLETE-or-:STREAM :REQUEST request)."
   ((provider-id :initarg :provider-id
                 :initform nil
                 :reader %fake-stream-provider-id)
+   (request :initarg :request
+            :initform nil
+            :reader %fake-stream-request)
+   (stream-start-emitted-p :initform nil
+                           :accessor %fake-stream-start-emitted-p)
    (events :initarg :events
            :initform #()
            :reader %fake-stream-events)
@@ -368,10 +373,12 @@ Each call is a plist (:OPERATION :COMPLETE-or-:STREAM :REQUEST request)."
    (closed-p :initform nil
              :accessor %fake-stream-closed-p)))
 
-(defun %make-fake-stream (events &key provider-id mid-error after chunk-delay
+(defun %make-fake-stream (events &key provider-id request mid-error after chunk-delay
                                      cancel-after stall-after stall-delay)
   (make-instance 'fake-stream
                  :provider-id provider-id
+                 :request request
+                 :request-id (and request (completion-request-id request))
                  :events (coerce events 'vector)
                  :mid-error mid-error
                  :after after
@@ -393,6 +400,14 @@ Each call is a plist (:OPERATION :COMPLETE-or-:STREAM :REQUEST request)."
   (when (or (%fake-stream-closed-p stream)
             (%fake-stream-cancelled-p stream))
     (return-from llm-stream-next nil))
+  (unless (%fake-stream-start-emitted-p stream)
+    (setf (%fake-stream-start-emitted-p stream) t)
+    (let ((request (%fake-stream-request stream)))
+      (return-from llm-stream-next
+        (make-stream-start
+         :provider-id (%fake-stream-provider-id stream)
+         :model (and request (completion-request-model request))
+         :request-id (and request (completion-request-id request))))))
   (let ((delay (%fake-stream-chunk-delay stream)))
     (when (and delay (plusp delay))
       (%fake-stream-delay-pump stream delay)))
@@ -647,13 +662,13 @@ Each call is a plist (:OPERATION :COMPLETE-or-:STREAM :REQUEST request)."
        (%fake-text-block-events deltas finish-reason usage)))))
 
 (defun %process-fake-stream-behavior (provider request behavior)
-  (declare (ignore request))
   (cond
     ((typep behavior 'error)
      (error behavior))
     ((stringp behavior)
      (%make-fake-stream (%fake-text-block-events (list behavior) :stop nil)
-                        :provider-id (provider-id provider)))
+                        :provider-id (provider-id provider)
+                        :request request))
     ((and (listp behavior) behavior)
      (%fake-delay provider behavior :delay)
      (when (getf behavior :malformed-data)
@@ -715,6 +730,7 @@ Each call is a plist (:OPERATION :COMPLETE-or-:STREAM :REQUEST request)."
            (%fake-stream-stall-settings provider behavior)
          (%make-fake-stream events
                             :provider-id (provider-id provider)
+                            :request request
                             :mid-error mid-error
                             :after after
                             :chunk-delay chunk-delay

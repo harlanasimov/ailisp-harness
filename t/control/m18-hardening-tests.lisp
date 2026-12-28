@@ -74,7 +74,7 @@
                   (list :kind :rate-limit :message "rate limited" :retry-after 2)
                   t)
             (list :transient 'provider-transient-error
-                  (list :kind :transient :message "transient" :status 503)
+                  (list :kind :transient :message "transient")
                   t)
             (list :authentication 'provider-authentication-error
                   (list :kind :authentication :message "bad key" :status 401)

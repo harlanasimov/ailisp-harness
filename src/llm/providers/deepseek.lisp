@@ -414,14 +414,12 @@ environment reference is DEEPSEEK_API_KEY."
      (%provider-unexpected-response provider
                                     "DeepSeek stop_reason must be a string."
                                     :code :malformed-response))
-    ((member stop-reason '("end_turn" "stop_sequence" "refusal" "pause_turn") :test #'string=)
+    ((member stop-reason '("end_turn" "stop_sequence" "pause_turn") :test #'string=)
      :stop)
+    ((string= stop-reason "refusal") :refusal)
     ((string= stop-reason "tool_use") :tool-calls)
-    ((string= stop-reason "max_tokens") :max-tokens)
-    (t
-     (%provider-unexpected-response provider
-                                    (format nil "Unknown DeepSeek stop_reason ~S." stop-reason)
-                                    :code :malformed-response))))
+    ((string= stop-reason "max_tokens") :length)
+    (t :unknown)))
 
 (defun %deepseek-response-error-condition (provider object secret)
   (let* ((error-object (json-object-get object "error"))
@@ -488,10 +486,19 @@ environment reference is DEEPSEEK_API_KEY."
                             value
                             (completion-request-model request))))
                (usage (%deepseek-usage-from-object (json-object-get decoded "usage"))))
-          (make-completion-response :message message
-                                    :finish-reason finish
-                                    :model model
-                                    :usage usage))))))
+          (let ((response-id (let ((value (json-object-get decoded "id")))
+                               (and (stringp value) (plusp (length value)) value)))
+                (raw-stop (let ((value (json-object-get decoded "stop_reason")))
+                            (and (not (%json-null-p value))
+                                 (if (stringp value) value (princ-to-string value))))))
+            (make-completion-response
+             :response-id response-id
+             :message message
+             :finish-reason finish
+             :model model
+             :provider-id (provider-id provider)
+             :usage usage
+             :extensions (when raw-stop (list :provider-finish-reason raw-stop)))))))))
 
 (defmethod provider-complete ((provider deepseek-provider) request)
   (check-type request completion-request)

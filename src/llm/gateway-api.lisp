@@ -208,6 +208,28 @@ symbol, or a model id string shared by a registered provider."
   (check-type gateway model-gateway)
   (%gateway-resolve-pricing gateway provider-id model))
 
+(defun model-gateway-complete (gateway request &key context policy)
+  "RFC-0006 wrapper around GATEWAY-COMPLETE using CONTEXT and POLICY."
+  (gateway-complete gateway request :request-context context :policy policy))
+
+(defun model-gateway-stream (gateway request &key context policy)
+  "RFC-0006 wrapper around GATEWAY-STREAM using CONTEXT and POLICY."
+  (gateway-stream gateway request :request-context context :policy policy))
+
+(defun model-gateway-resolve-model (gateway model-reference &key context)
+  "RFC-0006 wrapper around GATEWAY-RESOLVE-MODEL."
+  (declare (ignore context))
+  (gateway-resolve-model gateway model-reference))
+
+(defun model-gateway-health (gateway)
+  "RFC-0006 wrapper around GATEWAY-HEALTH."
+  (gateway-health gateway))
+
+(defun model-gateway-close (gateway)
+  "RFC-0006 wrapper around GATEWAY-CLOSE."
+  (gateway-close gateway))
+
+
 ;;; Context installation helpers
 
 (defun install-model-gateway (context gateway)

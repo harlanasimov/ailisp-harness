@@ -251,7 +251,10 @@ when `XDG_DATA_HOME` is set); only active `:plugins` rows are loaded.
   accepts `:name`, token/timeout limits, and boolean middleware toggles;
   `:provider/deepseek` and `:provider/openai-compatible` accept provider
   connection/model/credential-environment keys (never raw secrets) plus
-  `:model-capabilities` when overriding model capabilities; they optionally
+  `:model-capabilities` when overriding model capabilities (capability entries
+  accept structured-output, input/output modality lists, per-direction modality
+  support maps with `:native/:transformed/:unsupported/:unknown`, and supported
+  sampling parameter keys); they optionally
   inject the `:credential-provider` service when `:core/credential-provider`
   or a replacement credential provider is active. Context
   core plugins validate config through shared specs: `:core/workspace-instructions`

@@ -102,6 +102,10 @@
                 #:make-text-delta
                 #:text-delta-text
                 #:text-delta-block-index
+                #:stream-start
+                #:make-stream-start
+                #:stream-start-provider-id
+                #:stream-start-model
                 #:block-start
                 #:make-block-start
                 #:block-start-block-index

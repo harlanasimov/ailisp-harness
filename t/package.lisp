@@ -494,7 +494,51 @@
                 #:model-gateway-name #:model-gateway-stats #:gateway-state #:gateway-complete #:gateway-stream #:gateway-resolve-model
                 #:gateway-health #:gateway-close #:gateway-pricing #:gateway-stream-request-context #:context-model-gateway #:install-default-model-gateway #:make-function-middleware
                 #:make-telemetry-middleware #:model-pricing #:make-model-pricing #:model-gateway-error #:model-capability-error #:model-capability-error-feature
-                #:model-capability-error-model #:model-request-budget-error #:model-request-budget-error-kind #:model-request-budget-error-limit #:model-request-budget-error-observed)
+                #:model-capability-error-model #:model-request-budget-error #:model-request-budget-error-kind #:model-request-budget-error-limit #:model-request-budget-error-observed
+                #:stream-start #:stream-end #:stream-error-event #:stream-cancelled #:content-start #:content-end
+                #:make-content-start #:make-content-end #:make-stream-start #:make-message-start #:make-message-end
+                #:message-id #:message-name #:message-metadata #:message-extensions
+                #:content-block-metadata #:content-block-extensions
+                #:make-model-request #:make-model-response #:model-request #:model-response
+                #:model-request-id #:model-request-messages #:model-request-model #:model-request-tools #:model-request-tool-choice
+                #:model-request-response-format #:model-request-sampling #:model-request-limits #:model-request-modalities
+                #:model-request-metadata #:model-request-extensions
+                #:request-id #:request-messages #:request-model #:request-tools #:request-tool-choice #:request-response-format
+                #:request-sampling #:request-limits #:request-modalities #:request-metadata #:request-extensions
+                #:response-id #:response-model #:response-provider #:response-message #:response-finish-reason #:response-usage
+                #:response-latency #:response-metadata #:response-extensions
+                #:model-response-id #:model-response-model #:model-response-provider-id #:model-response-message
+                #:model-response-finish-reason #:model-response-usage #:model-response-metadata #:model-response-extensions
+                #:+model-finish-reasons+ #:+model-tool-choices+ #:+model-modalities+ #:+stream-finish-reasons+
+                #:+sampling-parameter-keys+ #:+request-limit-keys+
+                #:token-usage-input-tokens #:token-usage-output-tokens #:token-usage-cached-input-tokens
+                #:token-usage-reasoning-tokens #:token-usage-audio-input-tokens #:token-usage-audio-output-tokens
+                #:token-usage-image-input-tokens #:token-usage-estimated-p
+                #:stream-event-request-id #:stream-event-sequence #:stream-event-timestamp #:stream-event-metadata
+                #:event-request-id #:event-sequence #:event-timestamp #:event-metadata
+                #:message-start #:message-end #:usage-update #:make-usage-update
+                #:tool-call-start #:tool-call-complete #:make-tool-call-start #:make-tool-call-complete
+                #:audio-delta #:make-audio-delta #:audio-transcript-delta #:make-audio-transcript-delta
+                #:video-frame-event #:make-video-frame-event
+                #:text-delta-event #:tool-call-delta-event #:usage-update-event #:stream-error-event
+                #:model-stream #:stream-request-id #:stream-state #:stream-cancel-function #:stream-metadata
+                #:stream-next #:cancel-stream #:close-stream #:event-error #:event-text #:event-usage #:event-tool-call-id
+                #:provider-authorization-error #:provider-quota-exceeded-error #:provider-transport-error
+                #:provider-internal-error #:provider-content-filter-error #:provider-unsupported-capability-error
+                #:provider-parse-error #:provider-unavailable-error #:provider-server-error
+                #:+model-error-categories+ #:model-error-category #:+provider-error-kinds+
+                #:retry-policy-jitter #:retry-policy-retryable-errors #:retry-policy-respect-retry-after
+                #:retry-policy-jittered-delay #:+retry-jitter-strategies+
+                #:model-capabilities #:model-capability-supports-structured-output-p
+                #:model-capability-input-modalities #:model-capability-output-modalities
+                #:model-capability-input-modality-support #:model-capability-output-modality-support
+                #:model-capability-sampling-parameters
+                #:capabilities-input-modalities #:capabilities-output-modalities #:capabilities-tool-calling
+                #:capabilities-structured-output #:capabilities-streaming #:capabilities-reasoning-output
+                #:capabilities-context-window #:capabilities-max-output-tokens #:model-capability-modality-support
+                #:validate-model-request
+                #:provider-capabilities #:provider-health
+                #:completion-request #:tool-result-block-metadata #:freeze-message)
   (:import-from #:ailh-llm-providers
                 #:invalid-credential-reference #:credential-not-found #:credential-not-found-reference-label
                 #:credential-provider-unavailable #:credential-reference-description #:credential-reference-label

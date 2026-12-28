@@ -2,11 +2,22 @@
 
 ;;; Messages
 
+(defun %model-optional-plist-p (value)
+  (or (null value)
+      (handler-case (and (listp value) (evenp (length value)))
+        (error () nil))))
+
 (defclass message ()
-  ((role :initarg :role
+  ((id :initarg :id
+       :initform nil
+       :reader message-id)
+   (role :initarg :role
          :reader message-role)
    (content :initarg :content
             :reader message-content)
+   (name :initarg :name
+         :initform nil
+         :reader message-name)
    (content-blocks :initarg :content-blocks
                    :initform nil
                    :reader %message-content-blocks)
@@ -18,8 +29,14 @@
                  :reader message-tool-call-id)
    (tool-name :initarg :tool-name
               :initform nil
-              :reader message-tool-name))
-  (:documentation "One chat message with a role keyword and string content.
+              :reader message-tool-name)
+   (metadata :initarg :metadata
+             :initform nil
+             :reader %message-metadata)
+   (extensions :initarg :extensions
+               :initform nil
+               :reader %message-extensions))
+  (:documentation "One Message IR item with role, content, optional metadata, and extensions.
 
 Assistant messages may carry TOOL-CALLS. Tool result messages may carry
 TOOL-CALL-ID and TOOL-NAME correlating the observation with its invocation."))
@@ -38,12 +55,30 @@ TOOL-CALL-ID and TOOL-NAME correlating the observation with its invocation."))
     (t nil)))
 
 (defmethod initialize-instance :after ((message message) &key)
-  (let ((role (message-role message))
+  (let ((id (message-id message))
+        (role (message-role message))
         (content (message-content message))
+        (name (message-name message))
         (blocks (%message-content-blocks message))
         (tool-calls (message-tool-calls message))
         (tool-call-id (message-tool-call-id message))
-        (tool-name (message-tool-name message)))
+        (tool-name (message-tool-name message))
+        (metadata (%message-metadata message))
+        (extensions (%message-extensions message)))
+    (unless (or (null id)
+                (and (stringp id) (plusp (length id))))
+      (error 'invalid-llm-message
+             :reason (format nil "Message id must be NIL or a non-empty string, got ~S." id)))
+    (unless (or (null name) (symbolp name)
+                (and (stringp name) (plusp (length name))))
+      (error 'invalid-llm-message
+             :reason (format nil "Message name must be NIL, a symbol, or a non-empty string, got ~S." name)))
+    (unless (%model-optional-plist-p metadata)
+      (error 'invalid-llm-message
+             :reason (format nil "Message metadata must be NIL or a property list, got ~S." metadata)))
+    (unless (%model-optional-plist-p extensions)
+      (error 'invalid-llm-message
+             :reason (format nil "Message extensions must be NIL or a property list, got ~S." extensions)))
     (unless (member role '(:system :developer :user :assistant :tool) :test #'eq)
       (error 'invalid-llm-message
              :reason (format nil "Invalid role ~S (expected :system, :developer, :user, :assistant, or :tool)."
@@ -95,118 +130,286 @@ TOOL-CALL-ID and TOOL-NAME correlating the observation with its invocation."))
              :reason "Tool name must be a non-nil symbol on a :tool message."))
     (setf (slot-value message 'content) content
           (slot-value message 'content-blocks) (copy-list blocks)
-          (slot-value message 'tool-calls) (copy-list tool-calls))))
+          (slot-value message 'tool-calls) (copy-list tool-calls)
+          (slot-value message 'metadata) (copy-tree metadata)
+          (slot-value message 'extensions) (copy-tree extensions))))
 
 (defun message-content-blocks (message)
   "Return a fresh list of MESSAGE's content blocks."
   (check-type message message)
   (copy-list (%message-content-blocks message)))
 
+(defun message-metadata (message)
+  "Return a fresh copy of MESSAGE's metadata property list."
+  (check-type message message)
+  (copy-tree (%message-metadata message)))
+
+(defun message-extensions (message)
+  "Return a fresh copy of MESSAGE's provider extension property list."
+  (check-type message message)
+  (copy-tree (%message-extensions message)))
+
 (defun make-message (role content &key (tool-calls nil) (tool-call-id nil)
-                                      (tool-name nil) (content-blocks nil))
-  "Create a MESSAGE with ROLE, CONTENT, and optional blocks/tool metadata.
+                                      (tool-name nil) (content-blocks nil)
+                                      id name metadata extensions)
+  "Create a MESSAGE with ROLE, CONTENT, and optional blocks/metadata/tool fields.
 
 CONTENT may be NIL when CONTENT-BLOCKS are supplied; text content is then
 derived from text blocks. Tool calls are derived from tool-call blocks when no
 explicit TOOL-CALLS are supplied."
   (make-instance 'message
+                 :id id
                  :role role
                  :content content
+                 :name name
                  :content-blocks content-blocks
                  :tool-calls tool-calls
                  :tool-call-id tool-call-id
-                 :tool-name tool-name))
+                 :tool-name tool-name
+                 :metadata metadata
+                 :extensions extensions))
 
-(defun make-system-message (content)
+(defun make-system-message (content &key id name metadata extensions)
   "Create a :system MESSAGE with CONTENT."
-  (make-message :system content))
+  (make-message :system content :id id :name name
+                                :metadata metadata :extensions extensions))
 
-(defun make-developer-message (content)
+(defun make-developer-message (content &key id name metadata extensions)
   "Create a :developer MESSAGE with CONTENT."
-  (make-message :developer content))
+  (make-message :developer content :id id :name name
+                                   :metadata metadata :extensions extensions))
 
-(defun make-user-message (content &key content-blocks)
-  "Create a :user MESSAGE with CONTENT and optional image/file CONTENT-BLOCKS."
-  (make-message :user content :content-blocks content-blocks))
+(defun make-user-message (content &key content-blocks id name metadata extensions)
+  "Create a :user MESSAGE with CONTENT and optional content blocks."
+  (make-message :user content :id id :name name :content-blocks content-blocks
+                              :metadata metadata :extensions extensions))
 
-(defun make-user-message-from-blocks (blocks)
+(defun make-user-message-from-blocks (blocks &key id name metadata extensions)
   "Create a :user MESSAGE from ordered CONTENT-BLOCKS."
-  (make-message :user nil :content-blocks blocks))
+  (make-message :user nil :id id :name name :content-blocks blocks
+                           :metadata metadata :extensions extensions))
 
-(defun make-assistant-message (content &key (tool-calls nil) content-blocks)
+(defun make-assistant-message (content &key (tool-calls nil) content-blocks
+                                             id name metadata extensions)
   "Create an :assistant MESSAGE with CONTENT and optional TOOL-CALLS/BLOCKS."
-  (make-message :assistant content :tool-calls tool-calls :content-blocks content-blocks))
+  (make-message :assistant content :id id :name name :tool-calls tool-calls
+                                   :content-blocks content-blocks
+                                   :metadata metadata :extensions extensions))
 
-(defun make-assistant-message-from-blocks (blocks)
+(defun make-assistant-message-from-blocks (blocks &key id name metadata extensions)
   "Create an :assistant MESSAGE from ordered content BLOCKS."
-  (make-message :assistant nil :content-blocks blocks))
+  (make-message :assistant nil :id id :name name :content-blocks blocks
+                                :metadata metadata :extensions extensions))
 
-(defun make-tool-message (content &key (tool-call-id nil) (tool-name nil))
+(defun make-tool-message (content &key (tool-call-id nil) (tool-name nil)
+                                     id name metadata extensions)
   "Create a :tool MESSAGE with CONTENT and optional correlation metadata."
-  (make-message :tool content :tool-call-id tool-call-id :tool-name tool-name))
+  (make-message :tool content :id id :name name :tool-call-id tool-call-id
+                              :tool-name tool-name
+                              :metadata metadata :extensions extensions))
 
 ;;; Token usage
 
 (defclass token-usage ()
   ((prompt-tokens :initarg :prompt-tokens
+                  :initform nil
                   :reader token-usage-prompt-tokens)
    (completion-tokens :initarg :completion-tokens
+                      :initform nil
                       :reader token-usage-completion-tokens)
    (total-tokens :initarg :total-tokens
-                 :reader token-usage-total-tokens))
-  (:documentation "Optional token accounting attached to responses and stream finishes."))
+                 :initform nil
+                 :reader token-usage-total-tokens)
+   (cached-input-tokens :initarg :cached-input-tokens
+                        :initform nil
+                        :reader token-usage-cached-input-tokens)
+   (reasoning-tokens :initarg :reasoning-tokens
+                     :initform nil
+                     :reader token-usage-reasoning-tokens)
+   (audio-input-tokens :initarg :audio-input-tokens
+                       :initform nil
+                       :reader token-usage-audio-input-tokens)
+   (audio-output-tokens :initarg :audio-output-tokens
+                        :initform nil
+                        :reader token-usage-audio-output-tokens)
+   (image-input-tokens :initarg :image-input-tokens
+                       :initform nil
+                       :reader token-usage-image-input-tokens)
+   (estimated-p :initarg :estimated-p
+                :initform nil
+                :reader token-usage-estimated-p))
+  (:documentation "Token accounting attached to responses, streams, and request contexts.
 
-(defun make-token-usage (&key prompt-tokens completion-tokens (total-tokens nil total-supplied-p))
-  "Create a TOKEN-USAGE.
+PROMPT-TOKENS/COMPLETION-TOKENS are retained as aliases for the RFC-0006
+INPUT-TOKENS/OUTPUT-TOKENS fields. Missing values remain NIL and ESTIMATED-P is
+true only for locally estimated usage."))
 
-PROMPT-TOKENS, COMPLETION-TOKENS, and TOTAL-TOKENS must be NIL or non-negative
-integers. When TOTAL-TOKENS is not supplied it is computed from the other two
-counts when both are known."
-  (flet ((check-count (name value)
-           (unless (or (null value) (and (integerp value) (>= value 0)))
-             (error 'invalid-completion-response
-                    :reason (format nil "~A must be NIL or a non-negative integer, got ~S."
-                                    name value)))))
-    (check-count "Prompt tokens" prompt-tokens)
-    (check-count "Completion tokens" completion-tokens)
-    (when total-supplied-p
-      (check-count "Total tokens" total-tokens))
-    (let ((total (cond (total-supplied-p total-tokens)
-                       ((and (integerp prompt-tokens) (integerp completion-tokens))
-                        (+ prompt-tokens completion-tokens))
-                       (t nil))))
-      (make-instance 'token-usage
-                     :prompt-tokens prompt-tokens
-                     :completion-tokens completion-tokens
-                     :total-tokens total))))
+(defun token-usage-input-tokens (usage)
+  "Return USAGE's input (prompt) token count, or NIL when unknown."
+  (check-type usage token-usage)
+  (token-usage-prompt-tokens usage))
+
+(defun token-usage-output-tokens (usage)
+  "Return USAGE's output (completion) token count, or NIL when unknown."
+  (check-type usage token-usage)
+  (token-usage-completion-tokens usage))
+
+(defun make-token-usage (&key prompt-tokens input-tokens completion-tokens output-tokens
+                              (total-tokens nil total-supplied-p)
+                              cached-input-tokens reasoning-tokens
+                              audio-input-tokens audio-output-tokens
+                              image-input-tokens (estimated-p nil))
+  "Create a TOKEN-USAGE accepting RFC input/output and legacy prompt/completion keys.
+
+PROMPT-TOKENS/INPUT-TOKENS and COMPLETION-TOKENS/OUTPUT-TOKENS are NIL or
+non-negative integers. When TOTAL-TOKENS is not supplied it is computed when
+both input and output counts are known. ESTIMATED-P marks locally estimated
+usage."
+  (let ((effective-input (if (or input-tokens prompt-tokens)
+                             (or input-tokens prompt-tokens)
+                             nil))
+        (effective-output (if (or output-tokens completion-tokens)
+                              (or output-tokens completion-tokens)
+                              nil)))
+    (flet ((check-count (name value)
+             (unless (or (null value) (and (integerp value) (>= value 0)))
+               (error 'invalid-completion-response
+                      :reason (format nil "~A must be NIL or a non-negative integer, got ~S."
+                                      name value)))))
+      (check-count "Input tokens" effective-input)
+      (check-count "Output tokens" effective-output)
+      (check-count "Cached input tokens" cached-input-tokens)
+      (check-count "Reasoning tokens" reasoning-tokens)
+      (check-count "Audio input tokens" audio-input-tokens)
+      (check-count "Audio output tokens" audio-output-tokens)
+      (check-count "Image input tokens" image-input-tokens)
+      (when total-supplied-p
+        (check-count "Total tokens" total-tokens))
+      (unless (member estimated-p '(t nil))
+        (error 'invalid-completion-response
+               :reason (format nil "Token usage estimated-p must be T or NIL, got ~S."
+                               estimated-p)))
+      (let ((total (cond (total-supplied-p total-tokens)
+                         ((and (integerp effective-input)
+                               (integerp effective-output))
+                          (+ effective-input effective-output))
+                         (t nil))))
+        (make-instance 'token-usage
+                       :prompt-tokens effective-input
+                       :completion-tokens effective-output
+                       :total-tokens total
+                       :cached-input-tokens cached-input-tokens
+                       :reasoning-tokens reasoning-tokens
+                       :audio-input-tokens audio-input-tokens
+                       :audio-output-tokens audio-output-tokens
+                       :image-input-tokens image-input-tokens
+                       :estimated-p estimated-p)))))
 
 ;;; Requests
 
+(defparameter +model-tool-choices+
+  '(:auto :none :required)
+  "Closed set of non-forced RFC-0006 tool-choice values.")
+
+(defparameter +model-modalities+
+  '(:text :image :audio :video :document :spatial :structured-json)
+  "Closed set of RFC-0006 modality keywords.")
+
+(defparameter +sampling-parameter-keys+
+  '(:temperature :top-p :top-k :frequency-penalty :presence-penalty
+    :seed :stop-sequences :logprobs :logit-bias)
+  "Provider-neutral sampling parameter keys.")
+
+(defparameter +request-limit-keys+
+  '(:max-output-tokens :max-input-tokens :timeout :max-retries
+    :max-cost :max-tool-calls)
+  "Provider-neutral request limit keys.")
+
+(defun %valid-tool-choice-p (choice)
+  (or (member choice +model-tool-choices+ :test #'eq)
+      (and (consp choice)
+           (null (cddr choice))
+           (eq (car choice) :tool)
+           (let ((name (second choice)))
+             (or (and (symbolp name) name)
+                 (and (stringp name) (plusp (length name))))))))
+
+(defun %valid-response-format-p (format)
+  (or (member format '(:text :json) :test #'eq)
+      (and (consp format)
+           (null (cddr format))
+           (eq (car format) :json-schema)
+           (second format))))
+
 (defclass completion-request ()
-  ((model :initarg :model
+  ((request-id :initarg :request-id
+               :initarg :id
+               :initform nil
+               :reader completion-request-id)
+   (model :initarg :model
           :reader completion-request-model)
    (messages :initarg :messages
              :reader completion-request-messages)
+   (tools :initarg :tools
+          :initform nil
+          :reader completion-request-tools)
+   (tool-choice :initarg :tool-choice
+                :initform :auto
+                :reader completion-request-tool-choice)
+   (response-format :initarg :response-format
+                    :initform :text
+                    :reader completion-request-response-format)
+   (sampling :initarg :sampling
+             :initform nil
+             :reader completion-request-sampling)
+   (limits :initarg :limits
+           :initform nil
+           :reader completion-request-limits)
+   (modalities :initarg :modalities
+               :initform nil
+               :reader completion-request-modalities)
    (temperature :initarg :temperature
                 :initform nil
                 :reader completion-request-temperature)
    (max-tokens :initarg :max-tokens
                :initform nil
                :reader completion-request-max-tokens)
-   (tools :initarg :tools
-          :initform nil
-          :reader completion-request-tools))
-  (:documentation "Provider-independent chat completion request.
+   (metadata :initarg :metadata
+             :initform nil
+             :reader completion-request-metadata)
+   (extensions :initarg :extensions
+               :initform nil
+               :reader completion-request-extensions))
+  (:documentation "Provider-independent RFC-0006 Model Request.
 
 TOOLS is an optional list of TOOL-DEFINITION metadata objects made available
-to the model."))
+to the model. SAMPLING/LIMITS/METADATA/EXTENSIONS accept provider-neutral
+property lists; TEMPERATURE/MAX-TOKENS remain the convenience fields used by
+existing callers."))
+
+(defclass model-request (completion-request)
+  ()
+  (:documentation "RFC-0006 canonical MODEL-REQUEST class (subclass of COMPLETION-REQUEST)."))
 
 (defmethod initialize-instance :after ((request completion-request) &key)
-  (let ((model (completion-request-model request))
+  (let ((request-id (completion-request-id request))
+        (model (completion-request-model request))
         (messages (completion-request-messages request))
+        (tools (completion-request-tools request))
+        (tool-choice (completion-request-tool-choice request))
+        (response-format (completion-request-response-format request))
+        (sampling (completion-request-sampling request))
+        (limits (completion-request-limits request))
+        (modalities (completion-request-modalities request))
         (temperature (completion-request-temperature request))
         (max-tokens (completion-request-max-tokens request))
-        (tools (completion-request-tools request)))
+        (metadata (completion-request-metadata request))
+        (extensions (completion-request-extensions request)))
+    (unless (or (null request-id)
+                (and (stringp request-id) (plusp (length request-id))))
+      (error 'invalid-completion-request
+             :reason (format nil "Request id must be NIL or a non-empty string, got ~S."
+                             request-id)))
     (unless (and (stringp model) (plusp (length model)))
       (error 'invalid-completion-request
              :reason (format nil "Model must be a non-empty string, got ~S." model)))
@@ -215,6 +418,97 @@ to the model."))
                  (every (lambda (message) (typep message 'message)) messages))
       (error 'invalid-completion-request
              :reason "Messages must be a non-empty list of MESSAGE instances."))
+    (unless (and (listp tools)
+                 (every (lambda (tool) (typep tool 'tool-definition)) tools))
+      (error 'invalid-completion-request
+             :reason "Tools must be a list of TOOL-DEFINITION instances."))
+    (unless (%valid-tool-choice-p tool-choice)
+      (error 'invalid-completion-request
+             :reason (format nil "Tool choice must be :AUTO, :NONE, :REQUIRED, or (:TOOL name), got ~S."
+                             tool-choice)))
+    (unless (%valid-response-format-p response-format)
+      (error 'invalid-completion-request
+             :reason (format nil "Response format must be :TEXT, :JSON, or (:JSON-SCHEMA schema), got ~S."
+                             response-format)))
+    (unless (%model-optional-plist-p sampling)
+      (error 'invalid-completion-request
+             :reason (format nil "Sampling must be NIL or a property list, got ~S." sampling)))
+    (when sampling
+      (loop for (key value) on sampling by #'cddr
+            do (unless (member key +sampling-parameter-keys+ :test #'eq)
+                 (error 'invalid-completion-request
+                        :reason (format nil "Unknown sampling parameter ~S." key)))
+               (case key
+                 (:temperature
+                  (unless (and (realp value) (<= 0 value 2))
+                    (error 'invalid-completion-request
+                           :reason (format nil "Sampling temperature must be a real in [0,2], got ~S." value))))
+                 (:top-p
+                  (unless (and (realp value) (<= 0 value 1))
+                    (error 'invalid-completion-request
+                           :reason (format nil "Sampling top-p must be a real in [0,1], got ~S." value))))
+                 (:top-k
+                  (unless (and (integerp value) (plusp value))
+                    (error 'invalid-completion-request
+                           :reason (format nil "Sampling top-k must be a positive integer, got ~S." value))))
+                 ((:frequency-penalty :presence-penalty)
+                  (unless (realp value)
+                    (error 'invalid-completion-request
+                           :reason (format nil "Sampling ~S must be a real, got ~S." key value))))
+                 (:seed
+                  (unless (integerp value)
+                    (error 'invalid-completion-request
+                           :reason (format nil "Sampling seed must be an integer, got ~S." value))))
+                 (:stop-sequences
+                  (unless (and (listp value)
+                               (every (lambda (item) (and (stringp item) (plusp (length item)))) value))
+                    (error 'invalid-completion-request
+                           :reason (format nil "Sampling stop-sequences must be a list of non-empty strings, got ~S." value))))
+                 (:logprobs
+                  (unless (member value '(t nil))
+                    (error 'invalid-completion-request
+                           :reason (format nil "Sampling logprobs must be T or NIL, got ~S." value))))
+                 (:logit-bias
+                  (unless (%model-optional-plist-p value)
+                    (error 'invalid-completion-request
+                           :reason (format nil "Sampling logit-bias must be a property list, got ~S." value)))))))
+    (unless (%model-optional-plist-p limits)
+      (error 'invalid-completion-request
+             :reason (format nil "Limits must be NIL or a property list, got ~S." limits)))
+    (when limits
+      (loop for (key value) on limits by #'cddr
+            do (unless (member key +request-limit-keys+ :test #'eq)
+                 (error 'invalid-completion-request
+                        :reason (format nil "Unknown request limit ~S." key)))
+               (case key
+                 ((:max-output-tokens :max-input-tokens)
+                  (unless (and (integerp value) (plusp value))
+                    (error 'invalid-completion-request
+                           :reason (format nil "Request limit ~S must be a positive integer, got ~S." key value))))
+                 (:timeout
+                  (unless (and (realp value) (plusp value))
+                    (error 'invalid-completion-request
+                           :reason (format nil "Request timeout limit must be a positive real, got ~S." value))))
+                 (:max-retries
+                  (unless (and (integerp value) (not (minusp value)))
+                    (error 'invalid-completion-request
+                           :reason (format nil "Request max-retries limit must be a non-negative integer, got ~S." value))))
+                 (:max-cost
+                  (unless (and (realp value) (not (minusp value)))
+                    (error 'invalid-completion-request
+                           :reason (format nil "Request max-cost limit must be a non-negative real, got ~S." value))))
+                 (:max-tool-calls
+                  (unless (and (integerp value) (not (minusp value)))
+                    (error 'invalid-completion-request
+                           :reason (format nil "Request max-tool-calls limit must be a non-negative integer, got ~S." value)))))))
+    (unless (or (null modalities)
+                (and (listp modalities)
+                     (every (lambda (modality)
+                              (member modality +model-modalities+ :test #'eq))
+                            modalities)))
+      (error 'invalid-completion-request
+             :reason (format nil "Modalities must be a list of ~S values, got ~S."
+                             +model-modalities+ modalities)))
     (unless (or (null temperature)
                 (and (realp temperature) (>= temperature 0)))
       (error 'invalid-completion-request
@@ -225,43 +519,130 @@ to the model."))
       (error 'invalid-completion-request
              :reason (format nil "Max tokens must be NIL or a positive integer, got ~S."
                              max-tokens)))
-    (unless (and (listp tools)
-                 (every (lambda (tool) (typep tool 'tool-definition)) tools))
+    (unless (%model-optional-plist-p metadata)
       (error 'invalid-completion-request
-             :reason "Tools must be a list of TOOL-DEFINITION instances."))
+             :reason (format nil "Request metadata must be NIL or a property list, got ~S."
+                             metadata)))
+    (unless (%model-optional-plist-p extensions)
+      (error 'invalid-completion-request
+             :reason (format nil "Request extensions must be NIL or a property list, got ~S."
+                             extensions)))
     (setf (slot-value request 'messages) (copy-list messages)
-          (slot-value request 'tools) (copy-list tools))))
+          (slot-value request 'tools) (copy-list tools)
+          (slot-value request 'sampling) (copy-tree sampling)
+          (slot-value request 'limits) (copy-tree limits)
+          (slot-value request 'modalities) (copy-list modalities)
+          (slot-value request 'metadata) (copy-tree metadata)
+          (slot-value request 'extensions) (copy-tree extensions))))
 
-(defun make-completion-request (&key model messages (temperature nil) (max-tokens nil)
-                                     (tools nil))
-  "Create a validated COMPLETION-REQUEST."
-  (make-instance 'completion-request
+(defun make-model-request (&key (request-id nil request-id-supplied-p)
+                                id model messages (tools nil)
+                                (tool-choice :auto) (response-format :text)
+                                sampling limits modalities
+                                (temperature nil) (max-tokens nil)
+                                metadata extensions)
+  "Create a validated RFC-0006 MODEL-REQUEST."
+  (make-instance 'model-request
+                 :request-id (if request-id-supplied-p request-id id)
                  :model model
                  :messages messages
+                 :tools tools
+                 :tool-choice tool-choice
+                 :response-format response-format
+                 :sampling sampling
+                 :limits limits
+                 :modalities modalities
                  :temperature temperature
                  :max-tokens max-tokens
-                 :tools tools))
+                 :metadata metadata
+                 :extensions extensions))
+
+(defun make-completion-request (&rest arguments)
+  "Create a validated MODEL-REQUEST (COMPLETION-REQUEST-compatible constructor)."
+  (apply #'make-model-request arguments))
+
+;;; Canonical RFC-0006 Model Request accessors
+
+(defun model-request-id (request) (completion-request-id request))
+(defun model-request-messages (request) (completion-request-messages request))
+(defun model-request-model (request) (completion-request-model request))
+(defun model-request-tools (request) (completion-request-tools request))
+(defun model-request-tool-choice (request) (completion-request-tool-choice request))
+(defun model-request-response-format (request) (completion-request-response-format request))
+(defun model-request-sampling (request) (completion-request-sampling request))
+(defun model-request-limits (request) (completion-request-limits request))
+(defun model-request-modalities (request) (completion-request-modalities request))
+(defun model-request-metadata (request) (completion-request-metadata request))
+(defun model-request-extensions (request) (completion-request-extensions request))
+
+(defun request-id (request) (completion-request-id request))
+(defun request-messages (request) (completion-request-messages request))
+(defun request-model (request) (completion-request-model request))
+(defun request-tools (request) (completion-request-tools request))
+(defun request-tool-choice (request) (completion-request-tool-choice request))
+(defun request-response-format (request) (completion-request-response-format request))
+(defun request-sampling (request) (completion-request-sampling request))
+(defun request-limits (request) (completion-request-limits request))
+(defun request-modalities (request) (completion-request-modalities request))
+(defun request-metadata (request) (completion-request-metadata request))
+(defun request-extensions (request) (completion-request-extensions request))
 
 ;;; Responses
 
+(defparameter +model-finish-reasons+
+  '(:stop :length :tool-calls :content-filter :refusal :cancelled :error :unknown)
+  "Closed set of RFC-0006 model response finish reasons.")
+
 (defclass completion-response ()
-  ((message :initarg :message
+  ((response-id :initarg :response-id
+                :initarg :id
+                :initform nil
+                :reader completion-response-id)
+   (message :initarg :message
             :reader completion-response-message)
    (finish-reason :initarg :finish-reason
                   :initform :stop
                   :reader completion-response-finish-reason)
    (model :initarg :model
           :reader completion-response-model)
+   (provider-id :initarg :provider-id
+                :initarg :provider
+                :initform nil
+                :reader completion-response-provider-id)
    (usage :initarg :usage
           :initform nil
-          :reader completion-response-usage))
-  (:documentation "Provider-independent chat completion response."))
+          :reader completion-response-usage)
+   (latency :initarg :latency
+            :initform nil
+            :reader completion-response-latency)
+   (metadata :initarg :metadata
+             :initarg :raw-metadata
+             :initform nil
+             :reader completion-response-metadata)
+   (extensions :initarg :extensions
+               :initform nil
+               :reader completion-response-extensions))
+  (:documentation "Provider-independent RFC-0006 Model Response."))
+
+(defclass model-response (completion-response)
+  ()
+  (:documentation "RFC-0006 canonical MODEL-RESPONSE class (subclass of COMPLETION-RESPONSE)."))
 
 (defmethod initialize-instance :after ((response completion-response) &key)
-  (let ((message (completion-response-message response))
+  (let ((response-id (completion-response-id response))
+        (message (completion-response-message response))
         (finish-reason (completion-response-finish-reason response))
         (model (completion-response-model response))
-        (usage (completion-response-usage response)))
+        (provider-id (completion-response-provider-id response))
+        (usage (completion-response-usage response))
+        (latency (completion-response-latency response))
+        (metadata (completion-response-metadata response))
+        (extensions (completion-response-extensions response)))
+    (unless (or (null response-id)
+                (and (stringp response-id) (plusp (length response-id))))
+      (error 'invalid-completion-response
+             :reason (format nil "Response id must be NIL or a non-empty string, got ~S."
+                             response-id)))
     (unless (typep message 'message)
       (error 'invalid-completion-response
              :reason (format nil "Message must be a MESSAGE, got ~S." message)))
@@ -269,122 +650,77 @@ to the model."))
       (error 'invalid-completion-response
              :reason (format nil "Response message role must be :assistant, got ~S."
                              (message-role message))))
-    (unless (and (symbolp finish-reason) (not (null finish-reason)))
+    (unless (member finish-reason +model-finish-reasons+ :test #'eq)
       (error 'invalid-completion-response
-             :reason (format nil "Finish reason must be a non-nil symbol, got ~S."
-                             finish-reason)))
+             :reason (format nil "Finish reason must be one of ~S, got ~S."
+                             +model-finish-reasons+ finish-reason)))
     (unless (and (stringp model) (plusp (length model)))
       (error 'invalid-completion-response
              :reason (format nil "Model must be a non-empty string, got ~S." model)))
+    (unless (or (null provider-id)
+                (and (symbolp provider-id) provider-id))
+      (error 'invalid-completion-response
+             :reason (format nil "Provider id must be NIL or a non-nil symbol, got ~S."
+                             provider-id)))
     (unless (or (null usage) (typep usage 'token-usage))
       (error 'invalid-completion-response
-             :reason (format nil "Usage must be NIL or a TOKEN-USAGE, got ~S." usage)))))
+             :reason (format nil "Usage must be NIL or a TOKEN-USAGE, got ~S." usage)))
+    (unless (or (null latency)
+                (and (realp latency) (>= latency 0)))
+      (error 'invalid-completion-response
+             :reason (format nil "Response latency must be NIL or a non-negative real, got ~S."
+                             latency)))
+    (unless (%model-optional-plist-p metadata)
+      (error 'invalid-completion-response
+             :reason (format nil "Response metadata must be NIL or a property list, got ~S."
+                             metadata)))
+    (unless (%model-optional-plist-p extensions)
+      (error 'invalid-completion-response
+             :reason (format nil "Response extensions must be NIL or a property list, got ~S."
+                             extensions)))
+    (setf (slot-value response 'metadata) (copy-tree metadata)
+          (slot-value response 'extensions) (copy-tree extensions))))
 
-(defun make-completion-response (&key message (finish-reason :stop) model usage)
-  "Create a validated COMPLETION-RESPONSE."
-  (make-instance 'completion-response
+(defun make-model-response (&key (response-id nil response-id-supplied-p) id message
+                               (finish-reason :stop) model
+                               (provider-id nil provider-id-supplied-p) provider
+                               usage latency (metadata nil metadata-supplied-p) raw-metadata
+                               extensions)
+  "Create a validated RFC-0006 MODEL-RESPONSE."
+  (make-instance 'model-response
+                 :response-id (if response-id-supplied-p response-id id)
                  :message message
                  :finish-reason finish-reason
                  :model model
-                 :usage usage))
-
-;;; Streaming model and protocol
-
-(defclass stream-event ()
-  ((index :initarg :index
-          :initform nil
-          :reader stream-event-index)
-   (elapsed-seconds :initarg :elapsed-seconds
-                    :initform nil
-                    :reader stream-event-elapsed-seconds))
-  (:documentation "Base class for events produced by an LLM-STREAM.
-
-INDEX and ELAPSED-SECONDS are optional boundary/timing metadata preserved for
-durable attempt recording and deterministic replay."))
-
-(defmethod initialize-instance :after ((event stream-event) &key)
-  (let ((index (stream-event-index event))
-        (elapsed (stream-event-elapsed-seconds event)))
-    (unless (or (null index) (and (integerp index) (>= index 0)))
-      (error 'invalid-stream-event
-             :reason (format nil "Stream event index must be NIL or a non-negative integer, got ~S."
-                             index)))
-    (unless (or (null elapsed) (and (realp elapsed) (>= elapsed 0)))
-      (error 'invalid-stream-event
-             :reason (format nil "Stream event elapsed time must be NIL or a non-negative real, got ~S."
-                             elapsed)))))
-
-(defclass text-delta (stream-event)
-  ((text :initarg :text
-         :reader text-delta-text)
-   (block-index :initarg :block-index
-                :initform nil
-                :reader text-delta-block-index))
-  (:documentation "A chunk of assistant text, optionally associated with BLOCK-INDEX."))
-
-(defun make-text-delta (text &key block-index index elapsed-seconds)
-  "Create a TEXT-DELTA event containing TEXT."
-  (unless (stringp text)
-    (error 'invalid-stream-event
-           :reason (format nil "Text delta must be a string, got ~S." text)))
-  (unless (or (null block-index) (and (integerp block-index) (>= block-index 0)))
-    (error 'invalid-stream-event
-           :reason (format nil "Text delta block index must be NIL or a non-negative integer, got ~S."
-                           block-index)))
-  (make-instance 'text-delta :text text :block-index block-index
-                               :index index :elapsed-seconds elapsed-seconds))
-
-(defclass stream-finish (stream-event)
-  ((finish-reason :initarg :finish-reason
-                  :initform :stop
-                  :reader stream-finish-finish-reason)
-   (usage :initarg :usage
-          :initform nil
-          :reader stream-finish-usage)
-   (error :initarg :error
-          :initform nil
-          :reader stream-finish-error))
-  (:documentation "Final event of a stream with finish reason, optional usage, and
-optional terminal error condition."))
-
-(defparameter +stream-finish-reasons+
-  '(:stop :tool-calls :max-tokens :error :aborted)
-  "Closed set of terminal stream finish reasons.")
-
-(defun make-stream-finish (&key (finish-reason :stop) usage error index elapsed-seconds)
-  "Create a STREAM-FINISH event."
-  (unless (member finish-reason +stream-finish-reasons+ :test #'eq)
-    (error 'invalid-stream-event
-           :reason (format nil "Finish reason must be one of ~S, got ~S."
-                           +stream-finish-reasons+ finish-reason)))
-  (unless (or (null usage) (typep usage 'token-usage))
-    (error 'invalid-stream-event
-           :reason (format nil "Usage must be NIL or a TOKEN-USAGE, got ~S." usage)))
-  (unless (or (null error) (typep error 'error))
-    (error 'invalid-stream-event
-           :reason (format nil "Stream finish error must be NIL or an error condition, got ~S."
-                           error)))
-  (when (and error (not (eq finish-reason :error)))
-    (error 'invalid-stream-event
-           :reason "A stream finish error condition is only valid with :ERROR finish reason."))
-  (make-instance 'stream-finish
-                 :finish-reason finish-reason
+                 :provider-id (if provider-id-supplied-p provider-id provider)
                  :usage usage
-                 :error error
-                 :index index
-                 :elapsed-seconds elapsed-seconds))
+                 :latency latency
+                 :metadata (if metadata-supplied-p metadata raw-metadata)
+                 :extensions extensions))
 
-(defclass llm-stream ()
-  ()
-  (:documentation "Base class for provider streams consumed with LLM-STREAM-NEXT."))
+(defun make-completion-response (&rest arguments)
+  "Create a validated MODEL-RESPONSE (COMPLETION-RESPONSE-compatible constructor)."
+  (apply #'make-model-response arguments))
 
-(defmethod llm-stream-close ((stream llm-stream))
-  (declare (ignore stream))
-  nil)
+;;; Canonical RFC-0006 Model Response accessors
 
-(defmethod llm-stream-cancel ((stream llm-stream))
-  (llm-stream-close stream))
-
+(defun response-id (response) (completion-response-id response))
+(defun response-model (response) (completion-response-model response))
+(defun response-provider (response) (completion-response-provider-id response))
+(defun response-message (response) (completion-response-message response))
+(defun response-finish-reason (response) (completion-response-finish-reason response))
+(defun response-usage (response) (completion-response-usage response))
+(defun response-latency (response) (completion-response-latency response))
+(defun response-metadata (response) (completion-response-metadata response))
+(defun response-extensions (response) (completion-response-extensions response))
+(defun model-response-id (response) (completion-response-id response))
+(defun model-response-model (response) (completion-response-model response))
+(defun model-response-provider-id (response) (completion-response-provider-id response))
+(defun model-response-message (response) (completion-response-message response))
+(defun model-response-finish-reason (response) (completion-response-finish-reason response))
+(defun model-response-usage (response) (completion-response-usage response))
+(defun model-response-metadata (response) (completion-response-metadata response))
+(defun model-response-extensions (response) (completion-response-extensions response))
 
 ;;; Request freezing and deterministic digests
 
@@ -398,12 +734,16 @@ optional terminal error condition."))
   (check-type message message)
   (make-message (message-role message)
                 (message-content message)
+                :id (message-id message)
+                :name (message-name message)
                 :tool-calls (mapcar #'%copy-tool-call-for-freeze
                                     (message-tool-calls message))
                 :content-blocks (mapcar #'copy-content-block
                                         (%message-content-blocks message))
                 :tool-call-id (message-tool-call-id message)
-                :tool-name (message-tool-name message)))
+                :tool-name (message-tool-name message)
+                :metadata (message-metadata message)
+                :extensions (message-extensions message)))
 
 (defun freeze-completion-request (request)
   "Return a deep copy of REQUEST suitable for immutable provider preparation.
@@ -437,12 +777,20 @@ lists are copied so later caller mutation cannot affect the prepared call."
               :concurrency-safety (tool-definition-concurrency-safety definition)
               :side-effect-p (tool-definition-side-effect-p definition)))
            (completion-request-tools request))))
-    (make-completion-request
+    (make-model-request
+     :request-id (completion-request-id request)
      :model (completion-request-model request)
      :messages (mapcar #'freeze-message (completion-request-messages request))
+     :tools tools
+     :tool-choice (completion-request-tool-choice request)
+     :response-format (copy-tree (completion-request-response-format request))
+     :sampling (copy-tree (completion-request-sampling request))
+     :limits (copy-tree (completion-request-limits request))
+     :modalities (copy-list (completion-request-modalities request))
      :temperature (completion-request-temperature request)
      :max-tokens (completion-request-max-tokens request)
-     :tools tools)))
+     :metadata (copy-tree (completion-request-metadata request))
+     :extensions (copy-tree (completion-request-extensions request)))))
 
 (defun %content-block-digest-datum (block)
   (list (content-block-kind block)

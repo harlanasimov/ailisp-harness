@@ -65,6 +65,8 @@ service-provider domains rather than hardwired runtime modules.
 | RFC-0029 | [RFC-0029](./RFC-0029-discovery-composition.md) | Generic Capability Catalog, Query and Provider Resolution | Proposed | Baseline |
 | RFC-0030 | [RFC-0030](./RFC-0030-runtime-isolation.md) | Production Runtime Isolation and Security Boundaries | Proposed | Baseline |
 
+RFC-0006 implementation progress and remaining gaps are tracked in the [RFC-0006 gap matrix](../rfc-0006-gap-matrix.md).
+
 ## RFC metadata schema
 
 Every RFC starts with the same two-column metadata table. Required fields and

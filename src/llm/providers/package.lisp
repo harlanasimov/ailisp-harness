@@ -95,6 +95,15 @@
                 #:provider-invalid-request-error
                 #:provider-response-error
                 #:provider-unexpected-error
+                #:provider-authorization-error
+                #:provider-quota-exceeded-error
+                #:provider-transport-error
+                #:provider-internal-error
+                #:provider-content-filter-error
+                #:provider-unsupported-capability-error
+                #:provider-parse-error
+                #:provider-unavailable-error
+                #:provider-server-error
                 #:llm-stream-cancelled
                 #:provider-error-provider-id
                 #:provider-error-message
@@ -159,6 +168,9 @@
                 #:tool-call-block-tool-call
                 #:content-block-kind
                 #:content-block-text
+                #:completion-request-id
+                #:stream-request-id
+                #:make-stream-start
                 #:make-block-start
                 #:make-block-end
                 #:make-text-delta

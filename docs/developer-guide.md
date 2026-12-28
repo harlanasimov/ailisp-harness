@@ -84,8 +84,10 @@ Phase 2 service/event/effect and domain contracts are frozen in
 domain, gateway/runtime/context, execution/isolation, persistence/recovery, and
 workflow/tool/skill work. M37 implements RFC-0007/0009/0010
 (`ailh-agent-runtime`, `ailh-workspace`, `ailh-task`, `:artifact-service`);
-RFC-0006's gateway/effect refactor and the remaining Phase 2 contracts stay
-tracked in [Roadmap](roadmap.md).
+RFC-0006's message/stream/response/error/capability contracts are aligned per
+the [RFC-0006 gap matrix](rfc-0006-gap-matrix.md); the gateway Effect boundary,
+advanced routing, and remaining Phase 2 contracts stay tracked in
+[Roadmap](roadmap.md).
 
 Before modifying code, identify the public entry or package, ASDF dependency
 and component order, existing implementation and adjacent modules, covering
@@ -588,7 +590,8 @@ Determine the owning layer before editing:
 - Kernel lifecycle/service/scope behavior: `ailh-kernel` (`src/kernel/`) with
   `ailh-platform` for OS adaptation.
 - Model/provider behavior: `ailh-llm` contracts with provider plugins in
-  `ailh-llm-providers` or external provider plugins.
+  `ailh-llm-providers` or external provider plugins; contract status is tracked
+  in the [RFC-0006 gap matrix](rfc-0006-gap-matrix.md).
 - Tool/execution/security behavior: `ailh-tools`, `ailh-builtins`,
   `ailh-execution-core`, `ailh-execution-adapters`, `ailh-security`.
 - Agent/context/session behavior: `ailh-agent-protocol`,

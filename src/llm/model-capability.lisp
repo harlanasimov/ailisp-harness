@@ -50,6 +50,12 @@
         (config-field-spec :supports-max-tokens-p :boolean :allow-nil t)
         (config-field-spec :supports-tool-choice-p :boolean :allow-nil t)
         (config-field-spec :supports-parallel-tool-calls-p :boolean :allow-nil t)
+        (config-field-spec :supports-structured-output-p :boolean :allow-nil t)
+        (config-field-spec :input-modalities :keyword-list :allow-nil t)
+        (config-field-spec :output-modalities :keyword-list :allow-nil t)
+        (config-field-spec :input-modality-support :plist :allow-nil t)
+        (config-field-spec :output-modality-support :plist :allow-nil t)
+        (config-field-spec :sampling-parameters :keyword-list :allow-nil t)
         (config-field-spec :metadata :plist :allow-nil t)))
 
 (register-default-config-domain :model-route-target
@@ -118,6 +124,24 @@
    (supports-parallel-tool-calls-p :initarg :supports-parallel-tool-calls-p
                                    :initform nil
                                    :reader model-capability-supports-parallel-tool-calls-p)
+   (supports-structured-output-p :initarg :supports-structured-output-p
+                                 :initform nil
+                                 :reader model-capability-supports-structured-output-p)
+   (input-modalities :initarg :input-modalities
+                     :initform nil
+                     :reader model-capability-input-modalities)
+   (output-modalities :initarg :output-modalities
+                      :initform nil
+                      :reader model-capability-output-modalities)
+   (input-modality-support :initarg :input-modality-support
+                           :initform nil
+                           :reader model-capability-input-modality-support)
+   (output-modality-support :initarg :output-modality-support
+                            :initform nil
+                            :reader model-capability-output-modality-support)
+   (sampling-parameters :initarg :sampling-parameters
+                        :initform nil
+                        :reader model-capability-sampling-parameters)
    (metadata :initarg :metadata
              :initform nil
              :reader model-capability-metadata))
@@ -125,6 +149,53 @@
 
 Capabilities are descriptive configuration, not protocol guarantees; providers
 never send undocumented capability flags on the wire."))
+
+(defclass model-capabilities (model-capability)
+  ()
+  (:documentation "RFC-0006 canonical MODEL-CAPABILITIES class (subclass of MODEL-CAPABILITY)."))
+
+(defparameter +model-modality-support-values+
+  '(:native :transformed :unsupported :unknown)
+  "RFC-0006 modality support values.")
+
+(defun %capability-validate-modality-list (modalities description)
+  (unless (or (null modalities)
+              (and (listp modalities)
+                   (every (lambda (modality)
+                            (member modality +model-modalities+ :test #'eq))
+                          modalities)))
+    (error 'invalid-provider-config
+           :reason (format nil "~A must be NIL or a list of ~S values, got ~S."
+                           description +model-modalities+ modalities)))
+  modalities)
+
+(defun %capability-validate-modality-support (support description)
+  (unless (or (null support)
+              (and (listp support)
+                   (evenp (length support))
+                   (loop for (key value) on support by #'cddr
+                         always (and (member key +model-modalities+ :test #'eq)
+                                     (member value +model-modality-support-values+ :test #'eq)))))
+    (error 'invalid-provider-config
+           :reason (format nil "~A must be NIL or a plist mapping modality keywords to ~S, got ~S."
+                           description +model-modality-support-values+ support)))
+  support)
+
+(defun %capability-derived-input-modalities (capability)
+  (remove-duplicates
+   (append (list :text)
+           (when (model-capability-supports-images-p capability) (list :image))
+           (when (model-capability-supports-audio-p capability) (list :audio))
+           (when (model-capability-supports-video-p capability) (list :video))
+           (when (or (model-capability-supports-documents-p capability)
+                     (model-capability-supports-files-p capability))
+             (list :document)))
+   :test #'eq))
+
+(defun %capability-support-plist (modalities)
+  (loop for modality in +model-modalities+
+        collect modality
+        collect (if (member modality modalities :test #'eq) :native :unsupported)))
 
 (defmethod initialize-instance :after ((capability model-capability) &key)
   (let ((model (model-capability-model capability))
@@ -145,6 +216,57 @@ never send undocumented capability flags on the wire."))
     (unless (or (null metadata) (and (listp metadata) (evenp (length metadata))))
       (error 'invalid-provider-config
              :reason "Model capability metadata must be NIL or a property list."))
+    (unless (member (model-capability-supports-structured-output-p capability) '(t nil))
+      (error 'invalid-provider-config
+             :reason "Model capability supports-structured-output-p must be T or NIL."))
+    (let ((input (model-capability-input-modalities capability))
+          (output (model-capability-output-modalities capability))
+          (input-support (model-capability-input-modality-support capability))
+          (output-support (model-capability-output-modality-support capability))
+          (sampling (model-capability-sampling-parameters capability)))
+      (%capability-validate-modality-list input "Model input-modalities")
+      (%capability-validate-modality-list output "Model output-modalities")
+      (%capability-validate-modality-support input-support "Model input-modality-support")
+      (%capability-validate-modality-support output-support "Model output-modality-support")
+      (unless (or (null sampling)
+                  (and (listp sampling)
+                       (every (lambda (parameter)
+                                (member parameter +sampling-parameter-keys+ :test #'eq))
+                              sampling)))
+        (error 'invalid-provider-config
+               :reason (format nil "Model sampling-parameters must be NIL or a list of ~S keywords, got ~S."
+                               +sampling-parameter-keys+ sampling)))
+      (flet ((merge-support (explicit effective)
+               (loop for modality in +model-modalities+
+                     collect modality
+                     collect (let ((value (getf explicit modality :sentinel)))
+                               (if (eq value :sentinel)
+                                   (if (member modality effective :test #'eq)
+                                       :native
+                                       :unsupported)
+                                   value)))))
+        (let* ((derived-input (%capability-derived-input-modalities capability))
+               (derived-output (list :text))
+               (input-modalities (remove-duplicates
+                                  (append (or input derived-input)
+                                          (loop for (key value) on input-support by #'cddr
+                                                when (member value '(:native :transformed) :test #'eq)
+                                                  collect key))
+                                  :test #'eq))
+               (output-modalities (remove-duplicates
+                                   (append (or output derived-output)
+                                           (loop for (key value) on output-support by #'cddr
+                                                 when (member value '(:native :transformed) :test #'eq)
+                                                   collect key))
+                                   :test #'eq)))
+          (setf (slot-value capability 'input-modalities) (copy-list input-modalities)
+                (slot-value capability 'output-modalities) (copy-list output-modalities)
+                (slot-value capability 'input-modality-support)
+                (merge-support input-support input-modalities)
+                (slot-value capability 'output-modality-support)
+                (merge-support output-support output-modalities)
+                (slot-value capability 'sampling-parameters)
+                (copy-list sampling)))))
     (dolist (flag (list (cons "supports-streaming-p" (model-capability-supports-streaming-p capability))
                         (cons "supports-tools-p" (model-capability-supports-tools-p capability))
                         (cons "supports-reasoning-p" (model-capability-supports-reasoning-p capability))
@@ -178,9 +300,13 @@ never send undocumented capability flags on the wire."))
                                    (supports-max-tokens-p t)
                                    (supports-tool-choice-p nil)
                                    (supports-parallel-tool-calls-p nil)
+                                   (supports-structured-output-p nil)
+                                   input-modalities output-modalities
+                                   input-modality-support output-modality-support
+                                   sampling-parameters
                                    metadata)
-  "Create advisory model capability metadata for MODEL."
-  (make-instance 'model-capability
+  "Create advisory RFC-0006 model capability metadata for MODEL."
+  (make-instance 'model-capabilities
                  :model model
                  :context-window context-window
                  :max-output-tokens max-output-tokens
@@ -197,12 +323,57 @@ never send undocumented capability flags on the wire."))
                  :supports-max-tokens-p supports-max-tokens-p
                  :supports-tool-choice-p supports-tool-choice-p
                  :supports-parallel-tool-calls-p supports-parallel-tool-calls-p
+                 :supports-structured-output-p supports-structured-output-p
+                 :input-modalities input-modalities
+                 :output-modalities output-modalities
+                 :input-modality-support input-modality-support
+                 :output-modality-support output-modality-support
+                 :sampling-parameters sampling-parameters
                  :metadata metadata))
+
+;;; Canonical RFC-0006 MODEL-CAPABILITIES accessors
+
+(defun capabilities-input-modalities (capability)
+  (model-capability-input-modalities capability))
+
+(defun capabilities-output-modalities (capability)
+  (model-capability-output-modalities capability))
+
+(defun capabilities-tool-calling (capability)
+  (model-capability-supports-tools-p capability))
+
+(defun capabilities-structured-output (capability)
+  (model-capability-supports-structured-output-p capability))
+
+(defun capabilities-streaming (capability)
+  (model-capability-supports-streaming-p capability))
+
+(defun capabilities-reasoning-output (capability)
+  (model-capability-supports-reasoning-p capability))
+
+(defun capabilities-context-window (capability)
+  (model-capability-context-window capability))
+
+(defun capabilities-max-output-tokens (capability)
+  (model-capability-max-output-tokens capability))
+
+(defun model-capability-modality-support (capability modality &key (direction :input))
+  "Return CAPABILITY's RFC-0006 support value for MODALITY in DIRECTION."
+  (check-type capability model-capability)
+  (unless (member modality +model-modalities+ :test #'eq)
+    (error 'invalid-provider-config
+           :reason (format nil "Unknown modality ~S." modality)))
+  (let* ((support (ecase direction
+                    (:input (model-capability-input-modality-support capability))
+                    (:output (model-capability-output-modality-support capability))))
+         (value (getf support modality :unsupported)))
+    value))
 
 (defparameter +model-capability-feature-keywords+
   '(:streaming :tools :reasoning :images :files
     :audio :video :documents
-    :system-prompt :temperature :max-tokens :tool-choice :parallel-tool-calls)
+    :system-prompt :temperature :max-tokens :tool-choice :parallel-tool-calls
+    :structured-output)
   "Feature keywords recognized by MODEL-CAPABILITY-FEATURE-P and routing rules.")
 
 (defun model-capability-feature-p (capability feature)
@@ -222,6 +393,7 @@ never send undocumented capability flags on the wire."))
     (:max-tokens (model-capability-supports-max-tokens-p capability))
     (:tool-choice (model-capability-supports-tool-choice-p capability))
     (:parallel-tool-calls (model-capability-supports-parallel-tool-calls-p capability))
+    (:structured-output (model-capability-supports-structured-output-p capability))
     (otherwise
      (error 'invalid-provider-config
             :reason (format nil "Unknown model capability feature ~S." feature)))))
@@ -253,6 +425,13 @@ never send undocumented capability flags on the wire."))
         :supports-tool-choice-p (model-capability-supports-tool-choice-p capability)
         :supports-parallel-tool-calls-p
         (model-capability-supports-parallel-tool-calls-p capability)
+        :supports-structured-output-p
+        (model-capability-supports-structured-output-p capability)
+        :input-modalities (copy-list (model-capability-input-modalities capability))
+        :output-modalities (copy-list (model-capability-output-modalities capability))
+        :input-modality-support (copy-tree (model-capability-input-modality-support capability))
+        :output-modality-support (copy-tree (model-capability-output-modality-support capability))
+        :sampling-parameters (copy-list (model-capability-sampling-parameters capability))
         :features (model-capability-features capability)
         :metadata (copy-list (model-capability-metadata capability))))
 
@@ -268,6 +447,19 @@ never send undocumented capability flags on the wire."))
 (defmethod provider-model-capabilities ((provider llm-provider))
   (declare (ignore provider))
   nil)
+
+(defgeneric provider-capabilities (provider)
+  (:documentation "Return the provider-neutral capability catalog for PROVIDER."))
+
+(defmethod provider-capabilities ((provider llm-provider))
+  (provider-model-capabilities provider))
+
+(defgeneric provider-health (provider)
+  (:documentation "Return PROVIDER's current RFC-0006 health state keyword or plist."))
+
+(defmethod provider-health ((provider llm-provider))
+  (declare (ignore provider))
+  :healthy)
 
 (defmethod provider-model-capability ((provider llm-provider) model)
   (check-type model string)

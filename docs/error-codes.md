@@ -137,50 +137,63 @@ All entries below are returned by `control-error-code-reference`; `—` in the r
 
 ### 5.2 Provider family
 
-| Code | Category | Description | Condition types | Retryable | Ref. exit |
+| Code / kind | RFC-0006 category | Description | Condition types | Retryable | Ref. exit |
 | --- | --- | --- | --- | --- | --- |
-| `:timeout` | `:timeout` | Provider request timed out. | `PROVIDER-TIMEOUT-ERROR` | yes | — |
+| `:timeout` | `:provider-timeout` | Provider request timed out. | `PROVIDER-TIMEOUT-ERROR` | yes | — |
 | `:rate-limit` | `:rate-limit` | Provider rate limit was exceeded; `retry-after` may be present. | `PROVIDER-RATE-LIMIT-ERROR` | yes | — |
-| `:transient` | `:transient` | Provider transient/5xx failure. | `PROVIDER-TRANSIENT-ERROR` | yes | — |
-| `:authentication` | `:auth` | Provider authentication or authorization failed. | `PROVIDER-AUTHENTICATION-ERROR`, `CREDENTIAL-NOT-FOUND` | no | — |
-| `:invalid-request` | `:client` | Provider rejected the request as invalid. | `PROVIDER-INVALID-REQUEST-ERROR` | no | — |
-| `:no-eligible-target` | `:client` | No model route target satisfies feature requirements or is available. | `PROVIDER-INVALID-REQUEST-ERROR` | no | — |
-| `:context-overflow` | `:client` | Provider reported request context overflow. | `PROVIDER-CONTEXT-OVERFLOW-ERROR` | no | — |
-| `:response` | `:response` | Provider returned a malformed or unexpected response. | `PROVIDER-RESPONSE-ERROR` | no | — |
-| `:unexpected` | `:runtime` | Provider adapter encountered an unexpected failure. | `PROVIDER-UNEXPECTED-ERROR` | no | — |
-| `:generic` | `:runtime` | Generic provider error without a more specific kind. | `PROVIDER-ERROR` | no | — |
+| `:quota-exceeded` | `:quota-exceeded` | Provider quota or billing limit was exceeded; `retry-after` may be present. | `PROVIDER-QUOTA-EXCEEDED-ERROR` | yes | — |
+| `:transient` | `:provider-unavailable` | Provider transient/availability failure. | `PROVIDER-TRANSIENT-ERROR` | yes | — |
+| `:provider-unavailable` | `:provider-unavailable` | Provider or model endpoint is temporarily unavailable. | `PROVIDER-UNAVAILABLE-ERROR` | yes | — |
+| `:server-error` | `:server-error` | Provider returned a server-side failure. | `PROVIDER-SERVER-ERROR` | yes | — |
+| `:authentication` | `:authentication` | Provider credentials are missing or rejected. | `PROVIDER-AUTHENTICATION-ERROR`, `CREDENTIAL-NOT-FOUND` | no | — |
+| `:authorization` | `:authorization` | Provider credentials lack permission for the request. | `PROVIDER-AUTHORIZATION-ERROR` | no | — |
+| `:invalid-request` | `:invalid-request` | Provider rejected the request as invalid. | `PROVIDER-INVALID-REQUEST-ERROR` | no | — |
+| `:unsupported-capability` | `:unsupported-capability` | Requested feature/capability is not supported or cannot be preserved. | `PROVIDER-UNSUPPORTED-CAPABILITY-ERROR`, `MODEL-CAPABILITY-ERROR` | no | — |
+| `:no-eligible-target` | `:invalid-request` | No model route target satisfies feature requirements or is available. | `PROVIDER-INVALID-REQUEST-ERROR` | no | — |
+| `:context-overflow` | `:context-length` | Provider reported request context overflow. | `PROVIDER-CONTEXT-OVERFLOW-ERROR` | no | — |
+| `:transport` | `:transport` | Provider transport failed before a protocol response. | `PROVIDER-TRANSPORT-ERROR` | yes | — |
+| `:content-filter` | `:content-filter` | Provider content filtering rejected or stopped generation. | `PROVIDER-CONTENT-FILTER-ERROR` | no | — |
+| `:response` / `:parse-error` | `:parse-error` | Provider returned a malformed or unexpected response. | `PROVIDER-RESPONSE-ERROR`, `PROVIDER-PARSE-ERROR` | no | — |
+| `:unexpected` / `:internal` | `:internal` | Provider adapter or gateway encountered an unexpected/internal failure. | `PROVIDER-UNEXPECTED-ERROR`, `PROVIDER-INTERNAL-ERROR` | no | — |
+| `:cancelled` | `:cancelled` | Model request or stream was cancelled. | `MODEL-REQUEST-CANCELLED`, `LLM-STREAM-CANCELLED` | no | — |
+| `:generic` | `:internal` | Generic provider error without a more specific kind. | `PROVIDER-ERROR` | no | — |
 
 Additional provider-layer notes:
 
-- `provider-error-kind` returns the canonical kind (`:timeout`, `:rate-limit`, `:transient`, `:authentication`, `:invalid-request`, `:context-overflow`, `:response`, `:unexpected`, or `:generic`). `provider-error-code` returns the explicit code when supplied (for example `:http-429`, `:no-eligible-target`, or an upstream provider code) and otherwise defaults to the kind.
-- `model-capability-error`, `model-request-budget-error`, and routing failures signaled as `provider-invalid-request-error` all belong to the `:invalid-request` family; the routing provider uses code `:no-eligible-target` when every route target is unavailable or lacks required features.
+- `provider-error-kind` returns the condition kind (legacy kinds such as `:timeout`, `:rate-limit`, `:transient`, `:authentication`, `:invalid-request`, `:context-overflow`, `:response`, `:unexpected`, `:generic`, plus RFC-0006 kinds such as `:authorization`, `:quota-exceeded`, `:provider-unavailable`, `:server-error`, `:transport`, `:content-filter`, `:parse-error`, `:cancelled`, `:internal`). `provider-error-code` returns the explicit code when supplied (for example `:http-429`, `:no-eligible-target`, or an upstream provider code) and otherwise defaults to the kind.
+- `model-error-category` maps every provider condition into the closed RFC-0006 category set in `+model-error-categories+` (`:authentication`, `:authorization`, `:invalid-request`, `:unsupported-capability`, `:rate-limit`, `:quota-exceeded`, `:context-length`, `:provider-unavailable`, `:provider-timeout`, `:transport`, `:server-error`, `:content-filter`, `:cancelled`, `:parse-error`, `:internal`).
+- `model-capability-error`, `model-request-budget-error`, and routing failures signaled as `provider-invalid-request-error` belong to the `:invalid-request` family; `model-capability-error` maps to `:unsupported-capability` when raised by capability validation; the routing provider uses code `:no-eligible-target` when every route target is unavailable or lacks required features.
 - `invalid-provider-config`, `invalid-model-route`, `model-gateway-error`, `model-gateway-missing`, `provider-registry-missing`, `provider-adapter-error`, and `unknown-provider` are module-level LLM errors rather than canonical provider failure kinds. `model-gateway-missing` signals that a context convenience call has no installed model gateway; default construction is only available through the explicit `install-default-model-gateway` helper. In the control protocol these errors surface as `:failed` (or another explicit code if wrapped); profile loading converts provider setup failures to `invalid-headless-profile` (CLI exit `4`).
 - `security-manager-missing` is a module-level `ailh-security` error signaled when a security-sensitive pipeline, executor, execution service, or context lookup has no explicit security manager; it surfaces in the control protocol as `:failed`. Default managers are only constructed by explicit standalone helpers.
-- Provider error kinds are used for routing fallback decisions (`routing-provider` `:fallback-on` defaults include timeout, rate-limit, transient, response, unexpected, authentication, unknown-provider) and for retry decisions (`call-with-retry`).
+- Provider error kinds and RFC categories are used for routing fallback decisions (`routing-provider` `:fallback-on` defaults include timeout, rate-limit, transient, response, unexpected, authentication, authorization, quota-exceeded, provider-unavailable, provider-timeout, server-error, transport, content-filter, parse-error, internal, and unknown-provider) and for retry decisions (`call-with-retry`). Fallback rebuilds requests while preserving RFC request fields (message IR, tools, tool-choice, response-format, sampling, limits, modalities, metadata, extensions).
 
 ## 6. Provider HTTP mapping and retry policy
 
 `map-provider-status` maps provider HTTP status codes to canonical conditions:
 
-| HTTP status | Provider kind | Condition class | Retryable |
-| --- | --- | --- | --- |
-| `408`, `504` | `:timeout` | `PROVIDER-TIMEOUT-ERROR` | yes |
-| `429` | `:rate-limit` | `PROVIDER-RATE-LIMIT-ERROR` | yes |
-| Other `5xx` | `:transient` | `PROVIDER-TRANSIENT-ERROR` | yes |
-| `401`, `403` | `:authentication` | `PROVIDER-AUTHENTICATION-ERROR` | no |
-| `413` | `:context-overflow` | `PROVIDER-CONTEXT-OVERFLOW-ERROR` | no |
-| Other `4xx` | `:invalid-request` | `PROVIDER-INVALID-REQUEST-ERROR` | no |
-| Remaining statuses | `:generic` | `PROVIDER-ERROR` | no |
+| HTTP status | Provider kind | Condition class | RFC category | Retryable |
+| --- | --- | --- | --- | --- |
+| `408`, `504` | `:timeout` | `PROVIDER-TIMEOUT-ERROR` | `:provider-timeout` | yes |
+| `429` | `:rate-limit` | `PROVIDER-RATE-LIMIT-ERROR` | `:rate-limit` | yes |
+| `402` | `:quota-exceeded` | `PROVIDER-QUOTA-EXCEEDED-ERROR` | `:quota-exceeded` | yes |
+| `502`, `503`, `529` | `:provider-unavailable` | `PROVIDER-UNAVAILABLE-ERROR` | `:provider-unavailable` | yes |
+| Other `5xx` | `:server-error` | `PROVIDER-SERVER-ERROR` | `:server-error` | yes |
+| `401` | `:authentication` | `PROVIDER-AUTHENTICATION-ERROR` | `:authentication` | no |
+| `403` | `:authorization` | `PROVIDER-AUTHORIZATION-ERROR` | `:authorization` | no |
+| `413` | `:context-overflow` | `PROVIDER-CONTEXT-OVERFLOW-ERROR` | `:context-length` | no |
+| Other `4xx` | `:invalid-request` | `PROVIDER-INVALID-REQUEST-ERROR` | `:invalid-request` | no |
+| Remaining statuses | `:generic` | `PROVIDER-ERROR` | `:internal` | no |
 
-When no explicit `:code` is supplied, HTTP mapping uses `:http-<status>` (for example `:http-429`). OpenAI-compatible and DeepSeek adapters additionally inspect provider error payloads to classify rate-limit, authentication, transient, invalid-request, context-overflow, or response errors, and sanitize provider text before constructing conditions.
+When no explicit `:code` is supplied, HTTP mapping uses `:http-<status>` (for example `:http-429`). OpenAI-compatible and DeepSeek adapters additionally inspect provider error payloads to classify rate-limit, authentication, transient, invalid-request, context-overflow, or response/parse errors, sanitize provider text before constructing conditions, and map provider finish reasons to the canonical RFC-0006 finish reasons while preserving the original provider reason in `:extensions` (`:provider-finish-reason`).
 
 Retry behavior (`call-with-retry`):
 
-- `retryable-error-p` is true only for `provider-timeout-error`, `provider-rate-limit-error`, and `provider-transient-error`.
-- The default `retry-policy` has `:max-attempts 3`, `:base-delay 0.1` seconds, `:max-delay 5.0` seconds, and `:multiplier 2.0`; delay after failed attempt `n` is `min(max-delay, base-delay * multiplier^(n-1))`.
-- For rate-limit errors, a non-negative `retry-after` extends the delay to `max(policy-delay, retry-after)`.
+- `retryable-error-p` is true for timeout, rate-limit, transient/availability, server, and transport failures (including `provider-timeout-error`, `provider-rate-limit-error`, `provider-quota-exceeded-error` via rate-limit inheritance, `provider-transient-error`, `provider-unavailable-error`, `provider-server-error`, and `provider-transport-error`).
+- The default `retry-policy` has `:max-attempts 3`, `:base-delay 0.1` seconds, `:max-delay 5.0` seconds, `:multiplier 2.0`, `:jitter :none`, no `:retryable-errors` filter, and `:respect-retry-after t`; delay after failed attempt `n` is `min(max-delay, base-delay * multiplier^(n-1))`, optionally combined with `:full` or `:equal` jitter.
+- For rate-limit errors, a non-negative `retry-after` extends the delay to `max(policy-delay, retry-after)` when `:respect-retry-after` is true.
+- `:retryable-errors`, when supplied, restricts retry to matching RFC categories or provider error kinds.
 - Non-provider errors thrown inside the operation are wrapped as `:unexpected` with code `:unexpected`; each attempt can be bounded by `call-with-timeout` (timeout maps to `:timeout` with code `:timeout`).
-- Retries stop when `retryable-error-p` is false or the attempt budget is exhausted; the last condition is re-signaled.
+- Retries stop when the condition is not retryable under the policy or the attempt budget is exhausted; the last condition is re-signaled.
 
 ## 7. JSON-RPC, ACP, and SDK mapping
 

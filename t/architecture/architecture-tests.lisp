@@ -266,11 +266,14 @@
   (dolist (kind '(:deepseek-messages :openai :openai-chat))
     (signals invalid-provider-config
       (make-provider-from-config (list :kind kind))))
+  (is (eq :length
+          (stream-finish-finish-reason
+           (make-stream-finish :finish-reason :length))))
   (signals invalid-stream-event
-    (make-stream-finish :finish-reason :length))
+    (make-stream-finish :finish-reason :max-tokens))
   (let ((model-source (%m29-read-file "src/llm/model.lisp"))
         (config-source (%m29-read-file "src/llm/providers/config.lisp")))
-    (is (not (search ":length" model-source)))
+    (is (not (search "stream-v2" model-source)))
     (is (not (search ":deepseek-messages" config-source)))
     (is (not (search ":openai-chat" config-source)))))
 
