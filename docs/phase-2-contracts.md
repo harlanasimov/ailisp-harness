@@ -6,7 +6,7 @@
 | Status | Accepted design contract |
 | Scope | RFC-0006, RFC-0007, RFC-0009, RFC-0010, RFC-0012, RFC-0015, RFC-0021, RFC-0022, RFC-0028, RFC-0030 |
 | Normative kernel/runtime contracts | RFC-0002, RFC-0003, RFC-0004, RFC-0005, RFC-0008 |
-| Implementation status | Design frozen; M37 implements RFC-0007/0009/0010 (Run Manager, Agent Runtime/Context, Session/Workspace/Task/Artifact); M38A implements RFC-0015 persistence substrate (Refactored); M38 implements RFC-0023 identity/trust substrate (Refactored for the 0.6.0 identity/trust scope; governance remains RFC-0024); remaining Phase 2 implementation is tracked by roadmap milestones M37–M48 |
+| Implementation status | Design frozen; M37 implements RFC-0007/0009/0010 (Run Manager, Agent Runtime/Context, Session/Workspace/Task/Artifact); M38A implements RFC-0015 persistence substrate (Refactored); M38 implements RFC-0023 identity/trust substrate (Refactored for the 0.6.0 identity/trust scope; governance remains RFC-0024); post-0.6.0 packages implement RFC-0011/0012/0013/0014/0021/0022 at Refactored status; remaining Phase 2 implementation is tracked by roadmap milestones M37–M48 |
 
 ## 1. Purpose and Contract Rules
 
@@ -1252,7 +1252,7 @@ RFC-0006 model gateway/Effect/event/accounting boundary by M37A (Refactored in
 0.5.0; non-blocking multimodal conversion/media-limit hardening is tracked in
 the RFC-0006 gap matrix), the RFC-0015 persistence substrate by M38A
 (Refactored), and RFC-0023 identity/trust by M38 (Refactored for the 0.6.0
-identity/trust scope; RFC-0024 governance remains). Release `0.6.0`
+identity/trust scope; RFC-0024 governance remains). Release `0.7.0`
 synchronizes `VERSION`, release notes, README, architecture, and contract
 inventories with these implementations; M48A and M48 implement RFC-0021
 workflow/tool/skill adaptation (`:workflow-service`, `:tool-provider-registry`,

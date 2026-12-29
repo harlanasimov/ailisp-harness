@@ -89,8 +89,13 @@ shared SQL substrate, replaceable PostgreSQL/SQLite providers, owning-domain
 codecs/snapshots, and durable outbox delivery), with RFC-0015 Refactored; M38
 implements the RFC-0023 identity/trust substrate (`ailh-identity` and
 fail-closed `ailh-security` integration), Refactored for the 0.6.0 identity/
-trust scope. The 0.6.0 release gate synchronizes `VERSION`, release notes,
-README, architecture, and service/event/contract inventories. RFC-0006's
+trust scope. Post-0.6.0 work packages deliver RFC-0011 multi-agent
+orchestration, RFC-0012 execution/isolation boundaries, RFC-0013 memory and
+knowledge, RFC-0014 Lisp-native DSL and definition versioning, RFC-0021
+workflow planning/durable execution, and RFC-0022 skills/tool discovery/
+marketplace at Refactored status. The 0.7.0 release gate synchronizes
+`VERSION`, release notes, changelog, README, architecture, roadmap, and
+service/event/contract inventories. RFC-0006's
 message/stream/response/error/capability contracts are aligned per
 the [RFC-0006 gap matrix](rfc-0006-gap-matrix.md); the gateway Effect boundary,
 advanced routing, and remaining Phase 2 contracts stay tracked in

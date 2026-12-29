@@ -4,6 +4,48 @@ All notable changes to AILisp Harness are documented in this file. The project
 uses Semantic Versioning and is licensed under AGPL-3.0-only. Detailed release
 notes live in [docs/release-notes.md](docs/release-notes.md).
 
+## [0.7.0]
+
+### Highlights
+
+- **RFC-0014 Lisp-native DSL and definition versioning (M41):** added the L3
+  `ailh-dsl` module with declarative definition macros for agents, tools,
+  workflows, policies, plugins, memory, execution profiles, models, teams, and
+  runtime profiles; compile-time validation and expansion introspection; a
+  unified versioned registry facade over `ailh-definition-registry`; dependency
+  constraint/cycle/graph resolution; atomic activation/switch/rollback with
+  audit trail and structured restarts; immutable definition snapshots via
+  `ailh-persistence`; owning-domain adapters, Security Manager policy
+  integration, and REPL introspection.
+- **RFC-0012 execution and isolation boundaries (M45A):** Execution Service
+  and separate backend registry, target request/result/session/state-machine
+  contracts, profiles/quotas/idempotency, isolation-session provider protocol,
+  `:execution/submit` Effect handling, and adapter migration without adapter
+  authorization or `ailh-tools` dependency.
+- **RFC-0011 multi-agent orchestration (M44A):** message routing/delivery,
+  task plans/assignments, coordination plans/runs over Run Manager, scheduler
+  policies, supervisor health/restarts, hierarchical budgets, capability
+  delegation, tenant-isolated selection, durable codecs/projections, and
+  declarative group DSL.
+- **RFC-0013 memory and knowledge (M40):** `ailh-memory` models/scopes/ACLs/
+  provenance/lifecycle, guarded writes and policy-gated reads, hybrid
+  retrieval, token-bounded untrusted context projection, knowledge graph,
+  consolidation, durable protocol stores, DSL macros, and optional
+  `:core/memory` plugin.
+- **RFC-0021 workflow planning and durable execution (M48A):** unified
+  definitions/versions/state machines, deterministic planning/validation/risk/
+  compile/revisions, durable activities/checkpoints/recovery,
+  approvals/timers/signals, retries/budgets/compensation, Task adaptation,
+  declarative DSL, and safe output parsers.
+- **RFC-0022 skills, tool discovery, and marketplace (M48):** versioned
+  skill/tool/provider registries and lifecycle, capability bundles/graphs/locks,
+  declarative DSLs, local/private marketplace signing/trust/revocation,
+  guarded package lifecycle, and `:tool-provider-registry` service contract.
+- **Release convergence:** synchronized `VERSION` 0.7.0, release notes,
+  changelog, README, architecture, service/event/contract inventories,
+  package dependencies, roadmap, and documentation; full quality gate passes
+  with zero compiler warnings.
+
 ## [0.6.0]
 
 ### Highlights

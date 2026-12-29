@@ -7,7 +7,7 @@ wrapper around an LLM API.
 
 ## Current status
 
-Version `0.6.0` (see [CHANGELOG.md](CHANGELOG.md) and
+Version `0.7.0` (see [CHANGELOG.md](CHANGELOG.md) and
 [Release notes](docs/release-notes.md)). The runtime uses the All-Plugin
 architecture: a capability-free bootstrap host composes layered profiles into a
 service-driven plugin tree, and built-in core plugins and extension plugins
@@ -19,24 +19,29 @@ connect through versioned kernel service contracts. See
 This is an early-version personal Agent platform focused on session-level chat.
 Context is a core plugin service, while Session is the sole business persistence
 core: durable messages, turns, tool calls, trace/history, recovery,
-projections, fork/export/replay, and fixtures. Cross-session memory, long-term
-project management, and personal knowledge bases are intentionally deferred to
-later RFCs (for example RFC-0013).
+projections, fork/export/replay, and fixtures. Cross-session memory and
+knowledge (RFC-0013) and the Lisp-native definition DSL (RFC-0014) are provided
+by the L2 `ailh-memory` and L3 `ailh-dsl` modules alongside the session core.
 
 The frozen kernel/plugin/service/event/composition baseline (RFC-0002–RFC-0005
 and RFC-0008), RFC-0006 Model Gateway/provider protocol, the
 RFC-0007/0009/0010 Run Manager, Agent Runtime/Context, and
-Session/Workspace/Task/Artifact domains, the RFC-0015 persistence substrate
-(memory/file/PostgreSQL/SQLite providers, domain codecs/snapshots, and durable
-outbox delivery), and the RFC-0023 identity/authorization/trust substrate
-(0.6.0 identity/trust scope) are Refactored. RFC-0011/0021/0022 remain partial,
-with baseline or planned later RFCs tracked by completion status in the
-[Roadmap](docs/roadmap.md).
+Session/Workspace/Task/Artifact domains, RFC-0011 multi-agent orchestration,
+RFC-0012 execution backend/isolation boundaries, RFC-0013 memory and
+knowledge, RFC-0014 Lisp-native DSL and definition versioning, RFC-0015
+persistence substrate (memory/file/PostgreSQL/SQLite providers, domain
+codecs/snapshots, and durable outbox delivery), RFC-0021 workflow planning and
+durable execution, RFC-0022 skills/tool discovery/marketplace, and the
+RFC-0023 identity/authorization/trust substrate (0.6.0 identity/trust scope)
+are Refactored. Remaining RFCs and hardening scope are tracked by completion
+status in the [Roadmap](docs/roadmap.md).
 
 ## Highlights
 
 - **Lisp-native runtime:** CLOS generic functions, conditions/restarts, macros,
-  ASDF systems, and REPL-first development.
+  ASDF systems, REPL-first development, and the RFC-0014 declarative definition
+  DSL (`ailh-dsl`) with compile-time validation, versioned registry,
+  dependency resolution, activation/rollback, and immutable snapshots.
 - **Small plugin kernel:** manifests and lifecycle, dependencies, scopes,
   effects/services, typed events, layered configuration, and transactional
   start/stop/replace.
@@ -94,7 +99,7 @@ Run the CLI wrapper:
 
 `version` prints the product version from `VERSION` and the Git commit ID
 injected by the wrapper/build scripts (`git describe --tags --always --dirty`),
-for example `ailisp-harness 0.6.0 (commit 65af6fd)`.
+for example `ailisp-harness 0.7.0 (commit d7dda7c)`.
 
 Create `profile-deepseek.sexp` (never put API keys in a profile):
 

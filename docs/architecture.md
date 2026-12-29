@@ -6,8 +6,8 @@ boundaries, service contracts, and subsystem responsibilities. Design
 proposals and protocol specifications live in the [RFC index](rfcs/README.md)
 and [RFC glossary](rfcs/glossary.md); usage and profile syntax live in the
 [User guide](user-guide.md) and [Configuration](configuration.md). This
-architecture reference is synchronized with release `0.6.0` (M38A persistence
-substrate and M38 identity/trust scope).
+architecture reference is synchronized with release `0.7.0` (post-0.6.0
+RFC-0011/RFC-0012/RFC-0013/RFC-0014/RFC-0021/RFC-0022 refactor convergence).
 
 Related references:
 

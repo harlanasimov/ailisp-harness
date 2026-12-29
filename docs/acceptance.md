@@ -67,11 +67,16 @@ end-to-end acceptance suite:
   references, policy callback composition without a second authorization path,
   fail-closed tenant/revocation/kill-switch/handoff checks, append-only
   security audit logs/traces, and identity acceptance tests.
+- `:ailh-dsl` (`t/dsl/rfc0014-tests.lisp`) — RFC-0014 declarative macros,
+  compile-time validation and expansion introspection, unified registry
+  versioning/namespace isolation, dependency constraints/cycles/graph,
+  activation/switch/rollback/audit, immutable definition snapshots,
+  policy/Security Manager integration, restarts, and security boundaries.
 - Release gate (`./scripts/check.sh`) — zero-warning compilation, full FiveAM
   suite, Emacs checks, CLI smoke checks, documentation consistency, contract
   matrix/service catalog checks, all-plugin boundaries, benchmark invariants,
   coverage floor, and reproducible release archive/executable checks for
-  `VERSION` 0.6.0.
+  `VERSION` 0.7.0.
 
 The secondary-development example matrix (`examples/mini-app`, `mini-agent`,
 `mini-harness`, `mini-harness-profile`, `plugins/hello`, and `profiles/`) is

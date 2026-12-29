@@ -1,5 +1,68 @@
 # Release Notes
 
+## 0.7.0
+
+### Highlights
+
+- **Lisp-native DSL and definition versioning (RFC-0014, M41):** new L3
+  `ailh-dsl` module provides `define-agent`, `define-tool`, `define-workflow`,
+  `define-policy`, `define-plugin`, `define-memory-*`,
+  `define-execution-profile`, `define-model`, `define-team`,
+  `define-runtime-profile`, and `define-definition` macros that expand to
+  public CLOS/registry APIs without evaluating user code. It adds compile-time
+  validation and expansion introspection (`macroexpand-definition`,
+  `show-definition-expansion`, `inspect-definition`, `describe-definition`,
+  `show-definition-source`), a unified versioned registry facade over
+  `ailh-definition-registry`, namespace-isolated lookups, dependency
+  constraint/missing/cycle/graph resolution, atomic activation/switching/
+  rollback/audit with structured restarts, immutable definition snapshots via
+  `ailh-persistence`, owning-domain adapters, Security Manager policy callbacks
+  without authorization bypass, and RFC-0012/RFC-0023 boundary guards.
+- **Execution backend and isolation boundaries (RFC-0012, M45A):** converged
+  `ailh-execution-core` and `ailh-execution-adapters` with a separate
+  execution-backend registry, target request/result/session/state-machine
+  models, profiles/quotas/idempotency, isolation-session provider contract,
+  `:execution/submit` Effect handler, fail-closed backend selection and
+  cleanup, and adapter isolation boundaries without adapter authorization or
+  `ailh-tools` imports.
+- **Multi-agent orchestration (RFC-0011, M44A):** expanded
+  `ailh-orchestration` over `:run-manager`, `:task-service`, security/tenant
+  checks, and persistence with message routing/delivery/ordering/retry/dead
+  letters, task plans/assignments/resource requirements, coordination
+  plans/runs, scheduler deadline/capability/resource policies, supervisor
+  restarts/backoff/stuck detection/health, hierarchical budgets, capability
+  delegation, tenant-isolated selection, durable codecs/projections, and
+  declarative group DSL.
+- **Memory and knowledge (RFC-0013, M40):** `ailh-memory` delivers memory
+  records, scopes/ACLs/provenance/lifecycle/versioning/dedupe/retention,
+  guarded writes and policy-gated reads through `ailh-security`,
+  keyword/exact/episodic/semantic/hybrid-RRF/graph retrieval, token-bounded
+  untrusted context projection, knowledge graph traversal, summaries/fact
+  extraction/conflict handling/consolidation, durable repository/vector
+  protocols, event/definition/persistence registration, DSL macros, and
+  optional `:core/memory` plugin bundle.
+- **Workflow planning and durable execution (RFC-0021, M48A):**
+  `ailh-workflow` provides definitions/versions/state machines, deterministic
+  planning/validation/risk/compile/revisions, durable activity dispatch and
+  checkpoints/recovery, approvals/timers/signals, retries/budgets/
+  compensation, Task adaptation, declarative DSL, and safe output parsers.
+- **Skills, tool discovery, and marketplace (RFC-0022, M48):** versioned
+  skill/tool/provider models, registries and lifecycle, metadata/context/
+  hybrid discovery, capability bundles/graphs/locks, declarative DSLs,
+  local/private marketplace trust/signing/integrity/revocation, guarded
+  package install/update/uninstall, and `:tool-provider-registry` contract.
+- **Release convergence:** `VERSION`, release notes, changelog, README,
+  architecture, service/event/contract inventories, package dependencies,
+  developer/acceptance/performance documentation, and roadmap are synchronized
+  to `0.7.0`; `./scripts/check.sh` passes with zero compiler warnings.
+
+This release follows the pre-1.0 direct-breaking-change policy: superseded
+APIs, services, and compatibility shims were removed rather than retained.
+Remaining refactor scope is tracked in the [Roadmap](roadmap.md).
+
+See the [User guide](user-guide.md), [Architecture](architecture.md),
+[CHANGELOG](../CHANGELOG.md), and [Error codes](error-codes.md).
+
 ## 0.6.0
 
 ### Highlights

@@ -44,22 +44,22 @@ than a separate persistent business model. The runtime composes capabilities
 from built-in core plugins and extension plugins through layered profiles,
 versioned service contracts, and the capability-free bootstrap host.
 
-Version `0.6.0` delivers milestones M38A and M38 (identity/trust scope):
+Version `0.7.0` delivers milestones M40, M41, M44A, M45A, M48, and M48A,
+converging the post-0.6.0 RFC refactor work packages at **Refactored**
+status: M40 (RFC-0013 memory and knowledge), M41 (RFC-0014 Lisp-native DSL and
+definition versioning), M44A (RFC-0011 multi-agent orchestration), M45A
+(RFC-0012 execution backend/isolation boundary), M48A (RFC-0021 workflow,
+planning, and durable execution), and M48 (RFC-0022 skills, tool discovery,
+and marketplace). The remaining refactor scope is RFC-0001 (Partial) plus
+RFC-0016–RFC-0020 and RFC-0024–RFC-0030 (Baseline/Planned); the
+implementation audit and dependency-ordered plan for that scope are recorded
+below.
+Version `0.6.0` delivered milestones M38A and M38 (identity/trust scope):
 RFC-0015 persistence substrate convergence (memory/file/PostgreSQL/SQLite
 providers, owning-domain codecs, durable outbox, and storage-only recovery
 primitives) and the RFC-0023 identity/authorization/trust substrate
 (`ailh-identity`, fail-closed security integration, tenant isolation,
 delegation/trust/federation, and append-only security audit) are Refactored.
-In addition, the following post-0.6.0 RFC refactor work packages are already
-implemented on `main` at **Refactored** status and await the next release
-convergence gate: M45A (RFC-0012 execution backend/security boundary), M44A
-(RFC-0011 multi-agent orchestration), M40 (RFC-0013 memory and knowledge),
-M41 (RFC-0014 Lisp-native DSL and definition versioning), M48A (RFC-0021
-workflow, planning, and durable execution), and M48 (RFC-0022 skills, tool
-discovery, and marketplace). The remaining refactor scope is RFC-0001
-(Partial) plus RFC-0016–RFC-0020 and RFC-0024–RFC-0030 (Baseline/Planned);
-the implementation audit and dependency-ordered plan for that scope are
-recorded below.
 The 0.5.0/M37A release delivered RFC-0006 Model Gateway/provider protocol and
 RFC-0007/0009 Agent Runtime convergence. The pre-refactor `0.4.0` baseline
 (milestones M0–M35) contained the plugin
@@ -230,8 +230,7 @@ policy above.
 | --- | --- | --- | --- | --- |
 | 0.5.0 | M37A (delivered) | RFC-0006, RFC-0007/0009 follow-up | Remove legacy agent compatibility surface; align model gateway, middleware, routing, circuit breaker, retry/idempotency, access policy, redaction, and accounting; register `:model/complete`/`:model/stream-open` Effect handlers; model events/usage/cost persistence; Anthropic/Gemini adapters and offline provider contract tests; 0.5.0 exit gate | M37 |
 | 0.6.0 | M38A (delivered), M38 (identity part delivered), C release gate (delivered) | RFC-0015, RFC-0023 | Persistence service protocol convergence with PostgreSQL/SQLite providers (RFC-0015 Refactored); `ailh-identity` identity/principal/agent/workload/credential-reference/tenant/delegation/trust/federation substrate with protected services, validated security inputs/policy callbacks, tenant-scoped durable record store/codecs, config schema/event descriptors, fail-closed tenant/revocation/kill-switch/handoff security checks, append-only security audit logs/traces, acceptance tests, RFC-0023 Refactored (0.6.0 identity/trust scope), and 0.6.0 release convergence (VERSION/release notes/docs/contracts synchronized; superseded APIs removed) | M37A |
-| implemented on `main` (pending release gate) | M45A, M44A, M40, M48A, M48 | RFC-0012, RFC-0011, RFC-0013, RFC-0021, RFC-0022 | Execution service/backend-registry split + isolation sessions + `:execution/submit` Effect (RFC-0012 Refactored); in-process orchestration over Run Manager/Task service (RFC-0011 Refactored); `ailh-memory` L2 memory/knowledge (RFC-0013 Refactored); durable workflow/activity Effects and planning (RFC-0021 Refactored); skills/tool-provider/marketplace (RFC-0022 Refactored) | M37A, M38A, M38 identity |
-| 0.7.0 | M41 (implemented on `main`) + post-0.6.0 release convergence | RFC-0014, RFC-0006 follow-up | Release convergence (VERSION/release notes/CHANGELOG/README/architecture/contracts) for the post-0.6.0 Refactored work packages, including the delivered M41 `ailh-dsl` L3 unified definitions/macros/expansion/validation/versioning/activation work package; RFC-0014 Refactored | post-0.6.0 work packages, M37A, M38A, M38 identity |
+| 0.7.0 (delivered) | M40, M41, M44A, M45A, M48, M48A + release convergence | RFC-0011, RFC-0012, RFC-0013, RFC-0014, RFC-0021, RFC-0022 | Execution service/backend-registry split + isolation sessions + `:execution/submit` Effect (RFC-0012 Refactored); in-process orchestration over Run Manager/Task service (RFC-0011 Refactored); `ailh-memory` L2 memory/knowledge (RFC-0013 Refactored); `ailh-dsl` L3 unified definitions/macros/expansion/validation/versioning/activation (RFC-0014 Refactored); durable workflow/activity Effects and planning (RFC-0021 Refactored); skills/tool-provider/marketplace (RFC-0022 Refactored); 0.7.0 release convergence (`VERSION`/release notes/changelog/README/architecture/contracts synchronized) | M37A, M38A, M38 identity |
 | 0.8.0 | M38 governance → M39 → M42A | RFC-0024, RFC-0029, RFC-0025 | `ailh-governance` L2 risk/behavior boundary/oversight/approval/policy lifecycle/production/emergency control; `ailh-capability` L2 derived catalog/query/resolution; `ailh-image` L3 Image Manager/live programming/structured introspection | M41, M38 identity, M45A, M38A; M39/M42A after M38 governance |
 | 0.9.0 | M44 → M42B/M42C/M43/M45B | RFC-0028, RFC-0026, RFC-0016, RFC-0027, RFC-0030 | Recovery checkpoint scope/undo/journal/plans/Effects; governed Change/ChangeSet validation/deployment/recovery; development-session/REPL modes and governance; recursive inference runtime; production isolation levels 0–4/providers/containment | M38 governance, M41, M42A, M39, M44, M45A |
 | 0.10.0 | M46A → M47 → M46B + hardening | RFC-0017, RFC-0018, RFC-0020, RFC-0006/0013/0021 follow-ups | Evaluation/quality/replay; deployment/operations/HA/worker/lease coordination; testing/simulation/fault/reliability DSL; multimodal/provider/memory-adapter/distributed-worker hardening | M44, M42C, M42A, M45B, M38 governance, M39 |
@@ -239,13 +238,12 @@ policy above.
 
 The 0.5.0/M37A work package, the 0.6.0/M38A persistence substrate exit gate,
 the 0.6.0/M38 RFC-0023 identity/trust substrate including B3 security checks
-and the B4 exit gate, and the 0.6.0 version/release exit gate (C) are delivered
-(RFC-0015 Refactored; RFC-0023 Refactored for the 0.6.0 identity/trust scope;
-M38 governance work targets 0.8.0). The post-0.6.0 work packages listed above
-are implemented and Refactored on `main` but are not yet part of a tagged
-release; the 0.7.0 release gate must bump `VERSION`, run release convergence,
-and synchronize release notes, changelog, README, architecture, contract/
-service/event inventories, and documentation.
+and the B4 exit gate, the 0.6.0 version/release exit gate (C), and the 0.7.0
+release gate (M40/M41/M44A/M45A/M48/M48A) are delivered (RFC-0011/0012/0013/
+0014/0021/0022 Refactored; RFC-0015 Refactored; RFC-0023 Refactored for the
+0.6.0 identity/trust scope; M38 governance work targets 0.8.0). `VERSION` is
+`0.7.0`; release notes, changelog, README, architecture, contract/service/event
+inventories, and documentation are synchronized.
 Each task must add or update the owning package boundary, service contract
 catalog, event descriptors, configuration schema, tests, and documentation.
 Breaking changes do not keep legacy compatibility shims before 1.0; replace
@@ -257,7 +255,7 @@ The RFC `Depends On` headers and the [Future RFC Module Map](future-module-map.m
 require the following order. Tasks within a step may proceed in parallel only
 when their RFC headers do not list one another as direct dependencies.
 
-1. **M41 / RFC-0014 (0.7.0, delivered on `main`):** `ailh-dsl` over the
+1. **M41 / RFC-0014 (0.7.0, delivered):** `ailh-dsl` over the
    existing definition registry and owning-domain registration APIs;
    prerequisite for every later definition/DSL-dependent capability.
 2. **M38 governance / RFC-0024 (0.8.0):** `ailh-governance` after M41;
@@ -597,7 +595,7 @@ Dependencies: M38 (identity/governance) and M38A. Target release: 0.8.0.
 ### M40 — Memory and knowledge (refactored)
 
 Dependencies: M44A (RFC-0011), M38A, M38 (identity). Target release: delivered
-post-0.6.0 (pending 0.7.0 release gate). PostgreSQL/pgvector and external
+post-0.6.0 (0.7.0). PostgreSQL/pgvector and external
 embedding/graph provider adapters remain follow-up hardening.
 
 - [x] Add `ailh-memory` at L2: working/episodic/semantic/procedural memory
@@ -619,7 +617,7 @@ embedding/graph provider adapters remain follow-up hardening.
 ### M41 — Lisp-native DSL and definition versioning (refactored)
 
 Dependencies: M37A, M38A, M38 (identity), M45A (execution/isolation). Target
-release: 0.7.0. Delivered on `main` (pending 0.7.0 release gate).
+release: 0.7.0. Delivered in 0.7.0.
 
 - [x] Versioned definition descriptors/registry and declarative configuration
   schema/validation foundation.
@@ -649,6 +647,10 @@ release: 0.7.0. Delivered on `main` (pending 0.7.0 release gate).
 - [x] **Exit gate:** RFC-0014 becomes Refactored with macro expansion/error/
   versioning/audit tests passing and boundary guards forbidding capability
   imports of `ailh-dsl`.
+- [x] **0.7.0 version and release exit gate:** `VERSION` is `0.7.0`; release
+  notes, changelog, README, architecture, contract/service/event inventories,
+  package dependencies, and documentation are synchronized; full quality gate
+  passes.
 - Owner/interface/dependency boundaries: [Future RFC Module Map](future-module-map.md).
 
 ### M42 — Lisp image, live programming, and self-modification (baseline)
@@ -767,7 +769,7 @@ release: 0.9.0.
 ### M44A — Multi-agent orchestration convergence (RFC-0011) (refactored)
 
 Dependencies: M38A, M38 (identity), M44 (recovery), M37A (Run Manager). Target
-release: delivered post-0.6.0 (pending 0.7.0 release gate); recovery integration
+release: delivered post-0.6.0 in 0.7.0; recovery integration
 will be revalidated when M44 lands.
 
 - [x] Refactor `ailh-orchestration` baseline modules to the target contracts:
@@ -800,7 +802,7 @@ will be revalidated when M44 lands.
 ### M45 — Production runtime isolation and security boundaries (M45A refactored; M45B baseline)
 
 Dependencies: M37A, M38A, M38 (identity/governance), M44 (for M45B). Target
-release: M45A delivered post-0.6.0 (pending 0.7.0 release gate); M45B targets
+release: M45A delivered post-0.6.0 in 0.7.0; M45B targets
 0.9.0.
 
 - [x] Security manager, execution profiles/backends, quota/isolation plans,
@@ -924,8 +926,8 @@ Dependencies: M38A, M42A (image), M42C (dev env), M44 (recovery), M46A
 ### M48A — Workflow, planning, and durable execution convergence (RFC-0021) (refactored)
 
 Dependencies: M44A (RFC-0011), M41 (RFC-0014), M38A, M44 (recovery), M46A
-(RFC-0017). Target release: delivered post-0.6.0 (pending 0.7.0 release
-gate). Must precede M48 marketplace convergence; multi-worker/workbench/
+(RFC-0017). Target release: delivered post-0.6.0 in 0.7.0.
+Must precede M48 marketplace convergence; multi-worker/workbench/
 simulation integration remains with RFC-0018/0019/0020.
 
 - [x] Converge `ailh-workflow`/`ailh-orchestration` to the Phase 2 contracts:
@@ -946,7 +948,7 @@ simulation integration remains with RFC-0018/0019/0020.
 
 Dependencies: M38 (identity/governance), M39 (capability discovery), M41,
 M45B (isolation), M48A (workflow), RFC-0015 persistence. Target release:
-delivered post-0.6.0 (pending 0.7.0 release gate); integration follow-ups with
+delivered post-0.6.0 in 0.7.0; integration follow-ups with
 M39/M41/M45B/M38 governance are tracked below.
 
 - [x] Skills definitions/catalogs/selection/lazy loading, guarded tool
