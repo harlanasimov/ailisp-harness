@@ -7,8 +7,9 @@ changes.
 
 ## Development setup
 
-- Primary implementation: SBCL (tested with 2.6.11), ASDF, and Quicklisp with
-  FiveAM for tests.
+- Primary implementation: SBCL (tested with 2.6.11), ASDF, and Qlot-managed
+  project dependencies (Clingon and FiveAM). Run `qlot install` before building,
+  testing, or running the CLI.
 - Load systems from the repository root with `asdf:load-asd`; do not install or
   modify global Quicklisp, SBCL, or Emacs configuration for project work.
 - Keep changes focused on one bounded feature or fix and read existing modules,
@@ -49,6 +50,7 @@ Run the smallest relevant check while iterating, then the full quality gate
 before submitting:
 
 ```sh
+qlot install
 ./scripts/run-tests.sh
 ./scripts/check-docs.sh
 ./scripts/check.sh

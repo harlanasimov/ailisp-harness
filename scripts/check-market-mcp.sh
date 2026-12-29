@@ -109,5 +109,5 @@ if [ -n "$call_tool" ]; then
   printf 'NOTE: executing one MCP tool through the guarded tool pipeline; your MCP server may use network/API quota.\n' >&2
 fi
 
-exec "$sbcl_bin" --noinform --script "$helper" \
+exec qlot exec "$sbcl_bin" --noinform --script "$helper" \
   "$profile" "$server" "$call_tool" "$arguments"

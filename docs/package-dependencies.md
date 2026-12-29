@@ -103,7 +103,8 @@ The architecture tests enforce four rule families:
 3. **UI/internal-state boundary:** `ailh-cli` cannot import capability
    packages or `ailh-management`.
 4. **UI/public-facade boundary:** UI packages (currently `ailh-cli`) may
-   import only `ailh-services` and `ailh-protocols`; direct edges to
+   import only `ailh-services` and `ailh-protocols`, plus the reviewed external
+   `clingon` dependency for command-line parsing; direct edges to
    `ailh-control`, kernel/foundation, capability, management, or product
    packages are rejected.
 

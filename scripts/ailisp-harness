@@ -15,7 +15,7 @@ if [ -z "$commit_id" ]; then
   commit_id="unknown"
 fi
 export AILISP_HARNESS_GIT_COMMIT="$commit_id"
-exec sbcl --noinform --non-interactive \
+exec qlot exec sbcl --noinform --non-interactive \
   --eval '(require :asdf)' \
   --eval "(asdf:load-asd (truename \"$root/ailh.asd\"))" \
   --eval '(let ((*standard-output* *error-output*)) (asdf:load-system "ailh-cli"))' \

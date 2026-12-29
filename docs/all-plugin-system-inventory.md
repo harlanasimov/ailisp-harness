@@ -69,7 +69,7 @@ Production packages are grouped by runtime role. Every package declares one
 | L3 Host and application | `ailh-services` | `src/services/`, `ailh-services.asd` | Canonical profile loading, runtime assembly/config, host composition and health facades, attachments, and application service facades |
 | L3 Host and application | `ailh-protocols` | `src/protocols/`, `ailh-protocols.asd` | Control wire/JSON-RPC 2.0 codecs, SDK/ACP stdio servers, and control adapters over public application services |
 | L3 Host and application | `ailh-control` | `src/control/`, `ailh-control.asd` | Control host/plane/client/transport/inspect/human-command operations and event handling |
-| L4 Experience | `ailh-cli` | `src/cli/`, `ailh-cli.asd` | Headless CLI, TUI/REPL, command routing, reports, and mode entrypoints through the bootstrap host |
+| L4 Experience | `ailh-cli` | `src/cli/`, `ailh-cli.asd` | Headless CLI with Clingon command tree and option parsing, TUI/REPL, command routing, reports, and mode entrypoints through the bootstrap host |
 | Reference/extension | `ailh-plugin-hello` | `examples/plugins/hello/`, `ailh-plugin-hello.asd` | Reference external plugin (`:hello`) demonstrating `plugin.sexp`, lifecycle, service/context contribution, events, health, and cleanup |
 
 ## 2. Plugin composition inventory

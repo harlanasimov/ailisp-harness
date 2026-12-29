@@ -198,7 +198,7 @@ contracts, not direct package wiring.
 | L3 Host and application | `ailh-services` | `src/services/`, `ailh-services.asd` | Headless profile and canonical profile-file loading, runtime configuration/assembly, host-owned Runtime instance assembly/close facades, host composition and health/diagnostics facades, attachments, and application service facades |
 | L3 Host and application | `ailh-protocols` | `src/protocols/`, `ailh-protocols.asd` | Control wire/JSON-RPC 2.0 codecs, SDK/ACP stdio servers, and control adapters over public application services |
 | L3 Host and application | `ailh-control` | `src/control/`, `ailh-control.asd` | Control host/plane/client/transport/inspect/human-command operations and event handling |
-| L4 Experience | `ailh-cli` | `src/cli/`, `ailh-cli.asd` | Headless CLI, TUI/REPL, command routing, reports, and mode entrypoints through the bootstrap host |
+| L4 Experience | `ailh-cli` | `src/cli/`, `ailh-cli.asd` | Headless CLI with Clingon command tree and option parsing, TUI/REPL, command routing, reports, and mode entrypoints through the bootstrap host |
 | Reference/extension | `ailh-plugin-hello` | `examples/plugins/hello/`, `ailh-plugin-hello.asd` | Reference external plugin (`:hello`) demonstrating `plugin.sexp`, lifecycle, service/context contribution, events, health, and cleanup |
 
 ### Dependency direction
@@ -229,7 +229,9 @@ contracts, not direct package wiring.
    core-plugin factory.
 7. `ailh-management`, `ailh-services`, `ailh-protocols`, and `ailh-control`
    depend only on public application/service APIs. CLI and host modes resolve
-   services through the bootstrap host rather than reaching into internals.
+   services through the bootstrap host rather than reaching into internals; the
+   CLI additionally depends only on the external Clingon library for
+   command-line parsing.
 8. `ailh-agent-protocol` remains a stable protocol surface for consumers and
    does not depend on concrete agent implementation packages.
 

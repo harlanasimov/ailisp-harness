@@ -2,7 +2,13 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-output="$(sbcl --noinform --non-interactive \
+# Compile third-party qlot dependencies outside the zero-warning project gate.
+qlot exec sbcl --noinform --non-interactive \
+  --eval '(require :asdf)' \
+  --eval '(progn (asdf:load-system "clingon") (asdf:load-system "fiveam"))' \
+  >/dev/null 2>&1 || true
+
+output="$(qlot exec sbcl --noinform --non-interactive \
   --eval '(require :asdf)' \
   --eval '(asdf:load-asd (truename "ailh.asd"))' \
   --eval '(asdf:load-asd (truename "ailh-tests.asd"))' \

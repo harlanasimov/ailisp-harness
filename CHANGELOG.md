@@ -4,6 +4,15 @@ All notable changes to AILisp Harness are documented in this file. The project
 uses Semantic Versioning and is licensed under AGPL-3.0-only. Detailed release
 notes live in [docs/release-notes.md](docs/release-notes.md).
 
+## [Unreleased]
+
+### Changed
+
+- Switched dependency management to Qlot (`qlfile`/`qlfile.lock`) and migrated
+  `src/cli` command-line parsing, dispatch, and generated help output to
+  Clingon while preserving existing CLI options, exit codes, and handler
+  behavior.
+
 ## [0.7.0]
 
 ### Highlights

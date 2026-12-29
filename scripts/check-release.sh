@@ -59,7 +59,7 @@ if printf '%s\n' "$version_output" | grep -q 'release M'; then
   exit 1
 fi
 help_output="$("$executable" help)"
-printf '%s\n' "$help_output" | grep -q "Usage:"
+printf '%s\n' "$help_output" | grep -q "USAGE:"
 errors_output="$("$executable" errors)"
 printf '%s\n' "$errors_output" | grep -q "INVALID-REQUEST"
 capabilities_output="$("$executable" capabilities)"

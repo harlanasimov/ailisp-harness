@@ -1,5 +1,31 @@
 (defpackage #:ailh-cli
   (:use #:cl)
+  (:import-from #:clingon
+                #:command
+                #:command-arguments
+                #:command-full-path
+                #:command-lineage
+                #:command-options
+                #:exit-error
+                #:exit-error-code
+                #:make-option
+                #:missing-option-argument
+                #:missing-option-argument-item
+                #:option-derive-error
+                #:option-derive-error-reason
+                #:option-is-set-p
+                #:option-key
+                #:option-long-name
+                #:option-short-name
+                #:option-value
+                #:parse-command-line
+                #:print-usage
+                #:print-version
+                #:treat-as-argument
+                #:unknown-command
+                #:unknown-command-name
+                #:unknown-option
+                #:unknown-option-name)
   (:import-from #:ailh-services
                 #:service-error-kind
                 #:service-unknown-session

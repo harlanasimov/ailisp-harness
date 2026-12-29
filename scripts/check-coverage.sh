@@ -12,7 +12,7 @@ export XDG_STATE_HOME="$runtime_tmp/state"
 export XDG_CACHE_HOME="$cache_root"
 minimum="${AILISP_HARNESS_COVERAGE_MIN:-40}"
 rm -f coverage/lcov.info coverage/summary.txt
-sbcl --noinform --non-interactive --load scripts/coverage-run.lisp >/tmp/ailisp-harness-coverage-tests.out 2>/tmp/ailisp-harness-coverage-tests.err || {
+qlot exec sbcl --noinform --non-interactive --load scripts/coverage-run.lisp >/tmp/ailisp-harness-coverage-tests.out 2>/tmp/ailisp-harness-coverage-tests.err || {
   cat /tmp/ailisp-harness-coverage-tests.out >&2
   cat /tmp/ailisp-harness-coverage-tests.err >&2
   exit 1

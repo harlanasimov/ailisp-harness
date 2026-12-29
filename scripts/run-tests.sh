@@ -10,7 +10,7 @@ export XDG_CONFIG_HOME="$runtime_tmp/config"
 export XDG_DATA_HOME="$runtime_tmp/data"
 export XDG_STATE_HOME="$runtime_tmp/state"
 export XDG_CACHE_HOME="$cache_root"
-sbcl --noinform --non-interactive \
+qlot exec sbcl --noinform --non-interactive \
   --eval '(require :asdf)' \
   --eval '(asdf:load-asd (truename "ailh.asd"))' \
   --eval '(asdf:load-asd (truename "ailh-tests.asd"))' \

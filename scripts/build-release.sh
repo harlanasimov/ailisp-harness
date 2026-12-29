@@ -21,19 +21,31 @@ else
   git_dirty="t"
 fi
 command -v sbcl >/dev/null 2>&1 || { echo "ERROR: sbcl is required for release metadata." >&2; exit 1; }
-if ! lisp_info="$(sbcl --noinform --non-interactive \
+command -v qlot >/dev/null 2>&1 || { echo "ERROR: qlot is required for release metadata." >&2; exit 1; }
+if ! lisp_info="$(qlot exec sbcl --noinform --non-interactive \
   --eval '(require :asdf)' \
-  --eval '(let ((fiveam (asdf:find-system "fiveam" nil))) (format t "~A~C~A~C~A~C~A~%" (lisp-implementation-type) #\Tab (lisp-implementation-version) #\Tab (asdf:asdf-version) #\Tab (if fiveam (or (asdf:component-version fiveam) "unknown") "missing")))' 2>/dev/null | tail -n 1)"; then
+  --eval '(let ((fiveam (asdf:find-system "fiveam" nil))
+                (clingon (asdf:find-system "clingon" nil)))
+            (format t "~A~C~A~C~A~C~A~C~A~%"
+                    (lisp-implementation-type) #\Tab
+                    (lisp-implementation-version) #\Tab
+                    (asdf:asdf-version) #\Tab
+                    (if fiveam (or (asdf:component-version fiveam) "unknown") "missing") #\Tab
+                    (if clingon (or (asdf:component-version clingon) "unknown") "missing")))' 2>/dev/null | tail -n 1)"; then
   echo "ERROR: failed to query SBCL/ASDF release metadata." >&2
   exit 1
 fi
-IFS=$'\t' read -r lisp_implementation lisp_version asdf_version fiveam_version <<<"$lisp_info"
+IFS=$'\t' read -r lisp_implementation lisp_version asdf_version fiveam_version clingon_version <<<"$lisp_info"
 if [ -z "$lisp_implementation" ] || [ -z "$lisp_version" ] || [ -z "$asdf_version" ]; then
   echo "ERROR: incomplete SBCL/ASDF release metadata." >&2
   exit 1
 fi
 if [ -z "$fiveam_version" ] || [ "$fiveam_version" = "missing" ]; then
-  echo "ERROR: FiveAM dependency version is required for release metadata (install Quicklisp/FiveAM)." >&2
+  echo "ERROR: FiveAM dependency version is required for release metadata (run qlot install)." >&2
+  exit 1
+fi
+if [ -z "$clingon_version" ] || [ "$clingon_version" = "missing" ]; then
+  echo "ERROR: Clingon dependency version is required for release metadata (run qlot install)." >&2
   exit 1
 fi
 target_platform="$(uname -s 2>/dev/null | tr '[:upper:]' '[:lower:]')-$(uname -m 2>/dev/null)"
@@ -64,7 +76,7 @@ done <<<"$files"
   printf ' :lisp-implementation "%s"\n' "$lisp_implementation"
   printf ' :lisp-version "%s"\n' "$lisp_version"
   printf ' :asdf-version "%s"\n' "$asdf_version"
-  printf ' :dependencies (("fiveam" "%s"))\n' "$fiveam_version"
+  printf ' :dependencies (("fiveam" "%s") ("clingon" "%s"))\n' "$fiveam_version" "$clingon_version"
   printf ' :build-configuration (:mode "source-archive" :script "scripts/build-release.sh" :entry-system "ailh" :exclude (".vscode/" "build/" "coverage/"))\n'
   printf ' :target-platform "%s"\n' "$target_platform"
   printf ' :files ('

@@ -13,14 +13,17 @@ Main dependencies:
 
 - SBCL (the verified environment uses SBCL 2.6.11);
 - ASDF (usually provided with SBCL);
-- Quicklisp + FiveAM for tests;
+- Qlot (tested with 1.8.7) for project-local Quicklisp dependencies: Clingon
+  for CLI parsing and FiveAM for tests;
 - Git, `curl`; documentation, Emacs, release, and coverage checks may use
   additional tools.
 
-Load the main system from the repository root:
+Install project dependencies once, then load the main system from the
+repository root:
 
 ```sh
-sbcl --noinform --non-interactive \
+qlot install
+qlot exec sbcl --noinform --non-interactive \
   --eval '(require :asdf)' \
   --eval '(asdf:load-asd (truename "ailh.asd"))' \
   --eval '(asdf:load-asd (truename "ailh-tests.asd"))' \
@@ -55,7 +58,10 @@ Git commit ID from `git describe --tags --always --dirty`.
 
 - `src/<component>/`: Common Lisp implementation organized by kernel, LLM,
   agent, session, tools, persistence, orchestration, and other capability
-  domains.
+  domains. `src/cli/` defines the Clingon command tree in
+  `command-tree.lisp`, shared option specifications/validation in
+  `options.lisp`, parsing in `parser.lisp`, and table-driven dispatch,
+  handlers, and renderers.
 - `t/`: module-organized FiveAM tests (`support/`, module directories,
   `conformance/`, `property/`, `portability/`, `stress/`) plus deterministic
   fixtures.
@@ -688,7 +694,7 @@ arbitrary exported symbols or package nicknames.
 Targeted test invocation example:
 
 ```sh
-sbcl --noinform --non-interactive \
+qlot exec sbcl --noinform --non-interactive \
   --eval '(require :asdf)' \
   --eval '(asdf:load-asd (truename "ailh.asd"))' \
   --eval '(asdf:load-asd (truename "ailh-tests.asd"))' \

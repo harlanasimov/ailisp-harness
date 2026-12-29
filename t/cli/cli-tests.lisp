@@ -50,7 +50,7 @@
   (multiple-value-bind (code output error)
       (cli-run '("help"))
     (is (zerop code))
-    (is (search "Usage:" output))
+    (is (search "USAGE:" output))
     (is (not (search "--session-id" output)))
     (is (string= "" error)))
   (multiple-value-bind (code output)
@@ -593,3 +593,41 @@
         (declare (ignore output))
         (is (= ailh-cli:+exit-config+ code))
         (is (search "Unknown profile key" error))))))
+
+(test cli-clingon-option-parsing-and-subcommand-guards
+  (cli-with-temp-dir (directory)
+    (let* ((session-dir (merge-pathnames "sessions/" directory))
+           (profile (merge-pathnames "profile.sexp" directory))
+           (profile-file (namestring profile)))
+      (cli-write-profile
+       profile
+       (list :id "clingon-parse"
+             :session-directory (namestring session-dir)
+             :start-plugins t
+             :max-turns 3))
+      ;; Long options accept --key=value and repeatable values merge across
+      ;; parent command and subcommand parsing levels.
+      (multiple-value-bind (code output error)
+          (cli-run (list (format nil "--profile=~A" profile-file)
+                         "--metadata" "owner=team"
+                         "sessions" "create" "split-options"
+                         "--metadata" "stage=review"
+                         "--title" "Split Options"))
+        (is (zerop code) "split-option create failed: ~A" error)
+        (is (search "team" output))
+        (is (search "review" output))
+        (is (search "Split Options" output)))
+      (multiple-value-bind (code output error)
+          (cli-run (list "--profile" profile-file
+                         "sessions" "create" "repeated-options"
+                         "--metadata" "alpha=one"
+                         "--metadata" "beta=two"))
+        (is (zerop code) "repeated-option create failed: ~A" error)
+        (is (search "one" output))
+        (is (search "two" output)))
+      ;; Near-miss subcommands produce the existing deterministic usage error.
+      (multiple-value-bind (code output error)
+          (cli-run (list "--profile" profile-file "sessions" "lis"))
+        (declare (ignore output))
+        (is (= ailh-cli:+exit-usage+ code))
+        (is (search "Unknown sessions subcommand lis" error))))))

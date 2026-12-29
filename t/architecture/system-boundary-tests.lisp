@@ -7,6 +7,10 @@
 
 (defparameter *system-boundary-package-name-exceptions* nil)
 
+(defparameter *system-boundary-allowed-external-dependencies*
+  '("clingon")
+  "External ASDF systems approved as direct dependencies of project systems.")
+
 (defun %system-boundary-module-systems ()
   (sort (remove-if
          (lambda (name)
@@ -174,12 +178,23 @@
                 (is (string= expected (first packages))
                     "system ~A must own package ~A" system expected))))))
     (dolist (system systems)
-      (let ((derived (%system-boundary-derived-dependencies system owners))
-            (declared (sort (%direct-system-dependencies system) #'string<)))
+      (let* ((derived (%system-boundary-derived-dependencies system owners))
+             (declared (sort (%direct-system-dependencies system) #'string<))
+             (project-declared
+               (remove-if-not (lambda (dependency)
+                                (member dependency systems :test #'string=))
+                              declared))
+             (external-declared
+               (set-difference declared project-declared :test #'string=)))
         (setf (gethash system graph) derived)
-        (is (equal derived declared)
+        (is (equal derived project-declared)
             "system ~A direct dependencies ~S must equal package dependency set ~S"
-            system declared derived)))
+            system project-declared derived)
+        (is (subsetp external-declared
+                     *system-boundary-allowed-external-dependencies*
+                     :test #'string=)
+            "system ~A has unapproved external dependencies ~S"
+            system external-declared)))
     (is (not (%system-boundary-cycle-p graph))
         "ASDF production system dependency graph must be acyclic")
     (is (null (gethash "ailh-platform" graph)))

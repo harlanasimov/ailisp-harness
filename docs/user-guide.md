@@ -3,9 +3,10 @@
 A practical guide to the CLI, profiles, workflows, Lisp API, control protocol,
 and limitations of AILisp Harness.
 
-> Runtime: SBCL, ASDF, and `curl`. Tests use Quicklisp + FiveAM; the Emacs
-> interface is optional. Repository scripts do not modify global Emacs, SBCL,
-> or Quicklisp configuration.
+> Runtime: SBCL, ASDF, and `curl`. Dependencies are managed by Qlot, the CLI is
+> parsed with Clingon, and tests use FiveAM; the Emacs interface is optional.
+> Repository scripts do not modify global Emacs, SBCL, or Quicklisp
+> configuration. Run `qlot install` once before using the scripts.
 
 ## Product positioning and architecture
 
@@ -493,6 +494,7 @@ transport bridge and never loads control internals directly. See
 ## 7. Testing and release
 
 ```sh
+qlot install                     # install project-local dependencies
 ./scripts/check.sh               # full quality gate
 ./scripts/run-tests.sh           # FiveAM suites
 ./scripts/check-acceptance.sh    # offline end-to-end acceptance

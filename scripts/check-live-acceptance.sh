@@ -209,7 +209,7 @@ export AILISP_HARNESS_LIVE_PRICE_OUTPUT_PER_MILLION="$price_output"
 export AILISP_HARNESS_LIVE_PRICE_CURRENCY="$price_currency"
 
 preflight_file="$tmp_dir/preflight.txt"
-if ! "$sbcl_bin" --noinform --script "$verify_script" inspect \
+if ! qlot exec "$sbcl_bin" --noinform --script "$verify_script" inspect \
     "$profile" "$provider" "$require_mcp" >"$preflight_file"; then
   warn "ERROR: live acceptance preflight failed (fix the profile/credentials above)."
   exit 1
@@ -321,13 +321,13 @@ fi
 verify_status=0
 if [ -n "$markdown_out" ]; then
   set +e
-  "$sbcl_bin" --noinform --script "$verify_script" verify \
+  qlot exec "$sbcl_bin" --noinform --script "$verify_script" verify \
     "$profile" "$session_id" "$events_file" "$require_mcp" "$markdown_out"
   verify_status=$?
   set -e
 else
   set +e
-  "$sbcl_bin" --noinform --script "$verify_script" verify \
+  qlot exec "$sbcl_bin" --noinform --script "$verify_script" verify \
     "$profile" "$session_id" "$events_file" "$require_mcp"
   verify_status=$?
   set -e

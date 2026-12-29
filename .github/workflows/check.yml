@@ -16,22 +16,17 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y sbcl emacs-nox curl git coreutils tar gzip
-      - name: Install Quicklisp and FiveAM
+      - name: Install Qlot and project dependencies
         run: |
-          curl -fsSL https://beta.quicklisp.org/quicklisp.lisp -o /tmp/quicklisp.lisp
-          sbcl --noinform --non-interactive --load /tmp/quicklisp.lisp \
-            --eval '(quicklisp-quickstart:install)' \
-            --eval '(ql:quickload :fiveam :silent t)'
-          cat >> "$HOME/.sbclrc" <<'EOF'
-          #-quicklisp
-          (let ((quicklisp-init (merge-pathnames "quicklisp/setup.lisp"
-                                                 (user-homedir-pathname))))
-            (when (probe-file quicklisp-init)
-              (load quicklisp-init)))
-          EOF
+          curl -fsSL https://qlot.tech/installer | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.local/bin:$PATH"
+          qlot install
       - name: Verify toolchain
         run: |
-          sbcl --noinform --non-interactive --eval '(format t "SBCL ~A~%" (lisp-implementation-version))' --eval '(ql:quickload :fiveam :silent t)' --eval '(format t "FiveAM loaded~%")'
+          qlot check
+          sbcl --noinform --non-interactive --eval '(format t "SBCL ~A~%" (lisp-implementation-version))'
+          qlot exec sbcl --noinform --non-interactive --eval '(require :asdf)' --eval '(asdf:load-system "fiveam")' --eval '(format t "FiveAM loaded~%")'
           emacs --version | head -n 1
           curl --version | head -n 1
       - name: Run quality gate

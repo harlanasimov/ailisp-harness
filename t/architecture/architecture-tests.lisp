@@ -1439,8 +1439,8 @@
          (forbidden-state '("*control-host*" "*control-plane*"
                             "*runtime-context*" "control-host-register-human-command"
                             "control-host-dispatch-human-command")))
-    (is (subsetp cli-deps '("ailh-services" "ailh-protocols") :test #'string=)
-        "CLI may depend only on public application services and protocols: ~S"
+    (is (subsetp cli-deps '("ailh-services" "ailh-protocols" "clingon") :test #'string=)
+        "CLI may depend only on public application services, protocols, and clingon: ~S"
         cli-deps)
     (is (member "ailh-services" cli-deps :test #'string=))
     (is (member "ailh-protocols" cli-deps :test #'string=))
@@ -2214,8 +2214,8 @@
     (is (search "protocol-clear-bootstrap-host" protocol-adapter))
     (is (search "#:protocol-install-bootstrap-host" protocol-package))
     (is (search "#:protocol-clear-bootstrap-host" protocol-package))
-    (is (search "(string= command \"inspect\")" cli))
-    (is (search "inspect [plugin-tree" cli))
+    (is (search "(cons \"inspect\"" cli))
+    (is (search ":inspect/plugin-tree" cli))
     (is (search "bootstrap-host-active-composition" services-diagnostics))
     (is (search "composition-profile-dump" services-diagnostics))
     (is (search "application-service-bootstrap-host" services-management))

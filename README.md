@@ -60,8 +60,8 @@ status in the [Roadmap](docs/roadmap.md).
 - **Durable sessions and interfaces:** file-backed event sessions with
   projection/recovery/fork/export/replay, replaceable memory/file/PostgreSQL/
   SQLite persistence providers with owning-domain codecs and durable outbox
-  delivery, CLI/TUI, Emacs interface, control protocol, ACP/SDK adapters,
-  diagnostics, and OTLP export.
+  delivery, CLI/TUI (Clingon-based command and option parsing), Emacs
+  interface, control protocol, ACP/SDK adapters, diagnostics, and OTLP export.
 - **Identity and trust substrate:** `ailh-identity` principals, agent/workload
   identities, credential references, tenant isolation, delegation/trust/
   federation, and fail-closed `ailh-security` policy integration with
@@ -71,20 +71,23 @@ status in the [Roadmap](docs/roadmap.md).
 
 - [SBCL](https://www.sbcl.org/) (tested with 2.6.11)
 - ASDF (bundled with SBCL; tested with 3.3.1)
-- [Quicklisp](https://www.quicklisp.org/beta/) for FiveAM (tested with 1.4.3)
+- [Qlot](https://github.com/fukamachi/qlot) (tested with 1.8.7) for
+  project-local Quicklisp dependencies (Clingon CLI parser and FiveAM tests)
 - Git, `curl` (default `/usr/bin/curl`), `shasum` or `sha256sum`
 - Optional: GNU `tar` (`gtar`), Emacs (byte-compile/ERT checks), and macOS
   `security` (Keychain helper used by the market-data wrapper example)
 
-The system is loaded directly from this repository's `.asd` files; it is not
-installed into Quicklisp's local projects.
+Dependencies are declared in [qlfile](qlfile), locked in
+[qlfile.lock](qlfile.lock), and installed under `.qlot/` by `qlot install`.
+Systems are loaded directly from this repository's `.asd` files.
 
 ## Quick start
 
-Load the core kernel system:
+Install dependencies and load the product system:
 
 ```sh
-sbcl --noinform --non-interactive \
+qlot install
+qlot exec sbcl --noinform --non-interactive \
   --eval '(require :asdf)' \
   --eval '(asdf:load-asd (truename "ailh.asd"))' \
   --eval '(asdf:load-system "ailh")'
