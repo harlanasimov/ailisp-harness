@@ -58,9 +58,15 @@ if printf '%s\n' "$version_output" | grep -q 'release M'; then
   echo "ERROR: executable version output still reports a milestone release." >&2
   exit 1
 fi
-"$executable" help | grep -q "Usage:"
-"$executable" errors | grep -q "INVALID-REQUEST"
-"$executable" capabilities | grep -q "PROTOCOL-VERSION"
-"$executable" sessions create release-smoke --session-dir "$tmp/sessions" | grep -q "release-smoke"
-"$executable" sessions list --session-dir "$tmp/sessions" | grep -q "release-smoke"
+help_output="$("$executable" help)"
+printf '%s\n' "$help_output" | grep -q "Usage:"
+errors_output="$("$executable" errors)"
+printf '%s\n' "$errors_output" | grep -q "INVALID-REQUEST"
+capabilities_output="$("$executable" capabilities)"
+printf '%s\n' "$capabilities_output" | grep -q "PROTOCOL-VERSION"
+session_create_output="$("$executable" sessions create release-smoke \
+  --session-dir "$tmp/sessions")"
+printf '%s\n' "$session_create_output" | grep -q "release-smoke"
+session_list_output="$("$executable" sessions list --session-dir "$tmp/sessions")"
+printf '%s\n' "$session_list_output" | grep -q "release-smoke"
 echo "Release checks passed: reproducible archive digest $digest_a; executable smoke tests passed."
