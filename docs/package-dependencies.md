@@ -16,6 +16,15 @@ The script is offline and deterministic. It scans `src/` only; test packages
 and the isolated example plugin are outside the production graph. An optional
 project root can be supplied for fixture and seeded-cycle tests.
 
+## Diagram
+
+The layered production package dependency graph is stored in
+[docs/images/package-dependency-graph.svg](images/package-dependency-graph.svg).
+Packages are arranged bottom-up from L0 (no dependencies) to L13, with arrows
+from the dependent package to the package it depends on.
+
+![Production package dependency graph](images/package-dependency-graph.svg)
+
 ## Current baseline
 
 ```text
