@@ -85,14 +85,14 @@
                  "ailh-session" "ailh-skills" "ailh-tools" "ailh-task" "ailh-memory" "ailh-workspace"
                  "ailh-workflow")
     (:application "ailh-application" "ailh-boot" "ailh-control"
-                  "ailh-management"
+                  "ailh-dsl" "ailh-management"
                   "ailh-protocols" "ailh-services")
     (:ui "ailh-cli")
     (:product "ailh-product")))
 
 (defparameter *capability-forbidden-targets*
   '("ailh-application" "ailh-boot" "ailh-control" "ailh-services"
-    "ailh-protocols" "ailh-management" "ailh-cli"
+    "ailh-protocols" "ailh-management" "ailh-cli" "ailh-dsl"
     "ailh-product"))
 
 (defparameter *concrete-adapter-packages*

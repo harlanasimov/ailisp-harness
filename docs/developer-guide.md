@@ -147,9 +147,9 @@ ailh-platform
              ailh-observability, ailh-example, ...)
               -> provider/integration plugins (ailh-llm-providers, :provider/*,
                  :core/mcp, :core/lsp, ailh-plugin-hello)
-                  -> host/application layers (ailh-boot, ailh-application,
-                     ailh-management, ailh-services, ailh-protocols,
-                     ailh-control)
+                  -> host/application layers (ailh-boot, ailh-dsl,
+                     ailh-application, ailh-management, ailh-services,
+                     ailh-protocols, ailh-control)
                       -> ailh-cli and host-launched modes
 ```
 
@@ -238,8 +238,8 @@ Every production package is owned by an ASDF system and assigned to a layer:
   `ailh-orchestration`, `ailh-orchestration-runtime-protocol`,
   `ailh-orchestration-runtime`, `ailh-workflow`, `ailh-skills`,
   `ailh-integrations`, `ailh-observability`, `ailh-example`.
-- L3 Host/application/control: `ailh-boot` (`src/boot/`),
-  `ailh-management` (`src/management/`), `ailh-application`
+- L3 Host/application/control: `ailh-dsl` (`src/dsl/`), `ailh-boot`
+  (`src/boot/`), `ailh-management` (`src/management/`), `ailh-application`
   (`src/application/`), `ailh-services` (`src/services/`), `ailh-protocols`
   (`src/protocols/`), `ailh-control` (`src/control/`). `ailh-runtime` was
   deleted in R5; runtime assembly, profile files, and health live in
@@ -419,10 +419,11 @@ Existing shared contracts are the attachment points for future modules:
   AILH-SECURITY policy manager, revocation-epoch/cache-key and kill-switch
   cascades, handoff security authorization, trace data, append-only security
   audit logs, and durable identity/credential/tenant/trust/delegation record
-  stores and persistence codecs; future owners are
+  stores and persistence codecs; RFC-0013 memory (`ailh-memory`) and
+  RFC-0014 Lisp-native DSL (`ailh-dsl`) are implemented; future owners are
   `ailh-governance`,
-  `ailh-capability`, `ailh-memory`, `ailh-inference`,
-  `ailh-isolation`, `ailh-dsl`, `ailh-image`, `ailh-change`, `ailh-operations`,
+  `ailh-capability`, `ailh-inference`,
+  `ailh-isolation`, `ailh-image`, `ailh-change`, `ailh-operations`,
   `ailh-evaluation`, `ailh-devtools`, and `ailh-testing` as mapped in the
   [Future RFC Module Map](future-module-map.md).
 - Future RFC modules and owner modules are mapped in the
@@ -649,6 +650,11 @@ Determine the owning layer before editing:
   `ailh-workflow`, `ailh-skills`.
 - Integrations/observability: `ailh-integrations`, `ailh-observability`,
   `ailh-telemetry`.
+- DSL authoring/introspection: `ailh-dsl`; RFC-0014 regression coverage lives
+  in `t/dsl/rfc0014-tests.lisp` (`:ailh-dsl`) for macro expansion/validation,
+  registry versioning and namespace isolation, dependency resolution,
+  atomic activation/rollback/audit, immutable snapshots, policy/security
+  integration, and security boundaries.
 - Core plugin module example: `ailh-example` (`src/example/`,
   `:core/example` in the opt-in `:core-example` bundle) is a minimal
   in-repository core plugin module following

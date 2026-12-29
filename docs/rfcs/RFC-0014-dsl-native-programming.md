@@ -5,7 +5,7 @@
 | RFC | 0014 |
 | Title | Agent DSL and Lisp-Native Programming Model |
 | Status | Draft |
-| Implementation | Baseline |
+| Implementation | Refactored |
 | Category | DSL / Programming Model |
 | Version | 0.1.0 |
 | Depends On | RFC-0003, RFC-0004, RFC-0005, RFC-0006, RFC-0007, RFC-0008, RFC-0009, RFC-0012, RFC-0015, RFC-0023 |
@@ -2312,6 +2312,47 @@ RFC-0014 ultimately establishes:
 18. Developers must be able to inspect, debug, and modify the Harness through the REPL.
 
 **Final architectural positioning: AILisp Harness is not merely an Agent Framework written in Common Lisp, but a Lisp-native Agent Runtime with Common Lisp as its native control language, CLOS as its runtime object system, macros as its declarative programming interface, and the REPL as its interactive development environment.**
+
+---
+
+## 30.1 Implementation status (M41, Refactored)
+
+**M41 implementation status:** RFC-0014 is **Refactored** in the L3 `ailh-dsl`
+module (`src/dsl/`, `ailh-dsl.asd`). The module provides declarative
+`define-agent`, `define-tool`, `define-workflow`, `define-policy`,
+`define-plugin`, `define-memory-scope`, `define-memory-policy`,
+`define-memory-processor`, `define-memory-retrieval`,
+`define-memory-consolidation`, `define-execution-profile`, `define-model`,
+`define-team`, `define-runtime-profile`, and `define-definition` macros that
+expand to public `make-definition`/CLOS/registry APIs without evaluating user
+code or creating a parallel object model/store.
+
+Implemented acceptance scope:
+
+- immutable CLOS definitions with definite versions, validation, conditions,
+  and safe-data/secret checks;
+- compile-time syntax/structural validation, macro expansion inspection
+  (`macroexpand-definition`, `show-definition-expansion`, `inspect-definition`,
+  `describe-definition`, `show-definition-source`, `explain-definition-error`);
+- unified versioned registry facade delegating identity/version descriptors to
+  `ailh-definition-registry`, with namespace isolation, dependency resolution
+  (version constraints, missing/cycle/incompatible errors), and dependency
+  graph reporting;
+- atomic activation/switching, deactivation, rollback, audit trail, immutable
+  definition snapshots via `ailh-persistence`, and structured restarts
+  (`retry-expansion`, `retry-compilation`, `abort-definition`,
+  `restore-previous-version`, `defer-activation`);
+- owning-domain adapters for agent/tool/workflow/policy/memory/execution
+  profiles, plus declarative payloads for plugins/models/teams/runtime
+  profiles; policy definitions compile to RFC-0023 Security Manager policy
+  callbacks and never bypass authorization or RFC-0012 execution isolation;
+- boundary guards forbid capability modules from importing `ailh-dsl`, and
+  RFC-0025 live-programming activation/rollback lifecycle remains owned by
+  RFC-0025 change APIs.
+
+Acceptance coverage lives in `t/dsl/rfc0014-tests.lisp` (`:ailh-dsl`), with
+synchronized architecture, developer, system-inventory, package-dependency,
+and roadmap documentation.
 
 ---
 

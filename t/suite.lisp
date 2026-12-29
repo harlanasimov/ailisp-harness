@@ -596,3 +596,7 @@ Return true when all tests pass."
 (def-suite :ailh-runtime-host-composition
   :in :ailh
   :description "Host composition, service resolution, and runtime composition tests.")
+
+(def-suite :ailh-dsl
+  :in :ailh
+  :description "RFC-0014 Lisp-native definition DSL, unified versioned registry, dependency resolution, activation, snapshots, and introspection tests.")

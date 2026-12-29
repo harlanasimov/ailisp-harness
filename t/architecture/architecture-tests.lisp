@@ -1284,7 +1284,7 @@
   (let* ((canonical '("ailh" "ailh-platform" "ailh-kernel" "ailh-foundation" "ailh-llm"
                       "ailh-llm-providers" "ailh-content"
                       "ailh-security" "ailh-identity" "ailh-memory" "ailh-execution-core" "ailh-tools" "ailh-execution-adapters"
-                      "ailh-builtins" "ailh-agent-protocol" "ailh-agent-codec" "ailh-agent-runtime"
+                      "ailh-dsl" "ailh-builtins" "ailh-agent-protocol" "ailh-agent-codec" "ailh-agent-runtime"
                       "ailh-context" "ailh-context-bridge" "ailh-persistence"
                       "ailh-persistence-sql" "ailh-persistence-sqlite"
                       "ailh-persistence-postgres" "ailh-recovery"

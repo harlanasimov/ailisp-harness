@@ -47,7 +47,7 @@ service-provider domains rather than hardwired runtime modules.
 | RFC-0011 | [RFC-0011](./RFC-0011-orchestration-coordination.md) | Multi-Agent Orchestration and Coordination | Draft | Refactored |
 | RFC-0012 | [RFC-0012](./RFC-0012-execution-isolation.md) | Execution Backend and Security Isolation | Accepted | Refactored |
 | RFC-0013 | [RFC-0013](./RFC-0013-memory-knowledge.md) | Memory Architecture and Knowledge Management | Draft | Refactored |
-| RFC-0014 | [RFC-0014](./RFC-0014-dsl-native-programming.md) | Agent DSL and Lisp-Native Programming Model | Draft | Baseline |
+| RFC-0014 | [RFC-0014](./RFC-0014-dsl-native-programming.md) | Agent DSL and Lisp-Native Programming Model | Draft | Refactored |
 | RFC-0015 | [RFC-0015](./RFC-0015-persistence-event-recovery.md) | Persistence and Event Sourcing Substrate | Accepted | Refactored |
 | RFC-0016 | [RFC-0016](./RFC-0016-lisp-image-lifecycle.md) | Development Environment and REPL Integration | Draft | Baseline |
 | RFC-0017 | [RFC-0017](./RFC-0017-observability-tracing-evaluation-quality.md) | Observability, Tracing, Evaluation and Agent Quality | Draft | Baseline |

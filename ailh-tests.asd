@@ -149,6 +149,10 @@
     :serial t
     :components ((:file "rfc0013-tests")
                  (:file "memory-core-plugin-tests")))
+   (:module "dsl"
+    :pathname "dsl"
+    :serial t
+    :components ((:file "rfc0014-tests")))
    (:module "workflow"
     :pathname "workflow"
     :serial t

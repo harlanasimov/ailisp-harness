@@ -62,6 +62,7 @@ Production packages are grouped by runtime role. Every package declares one
 | L2 Capability domain | `ailh-integrations` | `src/integrations/`, `ailh-integrations.asd` | MCP/LSP protocol-backed integrations, server isolation/health, scoped tools/instructions; `:core/mcp`, `:core/lsp` |
 | L2 Capability domain | `ailh-observability` | `src/observability/`, `ailh-observability.asd` | Event/span/metric bridge, OTLP exporters, provenance/cost hooks, future evaluation/quality seams; `:core/observability` |
 | L2 Capability domain | `ailh-example` | `src/example/`, `ailh-example.asd` | Minimal built-in core plugin module template example (item model/validation, adapter protocol/runtime, `:core/example` providing `:example/service`, opt-in `:core-example` bundle) |
+| L3 Host and application | `ailh-dsl` | `src/dsl/`, `ailh-dsl.asd` | RFC-0014 Lisp-native declarative DSL: macro expansion/validation, unified versioned definition registry facade, dependency resolution, atomic activation/rollback/audit, immutable definition snapshots, owning-domain adapters (agent/tool/workflow/policy/memory/execution/profile/model/team/runtime), and REPL introspection; authoring layer only; tests `t/dsl/rfc0014-tests.lisp` (`:ailh-dsl`) |
 | L3 Host and application | `ailh-boot` | `src/boot/`, `ailh-boot.asd` | Capability-free bootstrap host, built-in core catalog, RFC-0005 Composition Manager, plugin-tree activation, protected services, diagnostics, mode launch |
 | L3 Host and application | `ailh-management` | `src/management/`, `ailh-management.asd` | Narrow plugin-store management descriptors and conditions |
 | L3 Host and application | `ailh-application` | `src/application/`, `ailh-application.asd` | Host-facing application services over profiles, sessions, diagnostics, management, orchestration, and recovery |
@@ -131,6 +132,11 @@ protected metadata.
   `t/session/persistence-domain-wiring-tests.lisp` — RFC-0015 provider
   protocol, migration/concurrency/recovery-boundary, domain codec/snapshot,
   and durable outbox delivery contracts.
+- `t/dsl/rfc0014-tests.lisp` — RFC-0014 declarative definition macros,
+  expansion/validation/introspection, unified registry versioning and
+  namespace isolation, dependency constraints/cycles/graph, atomic
+  activation/switch/rollback/audit, immutable snapshots, policy/Security
+  Manager integration, and DSL security boundaries.
 - `t/identity/identity-tests.lisp`,
   `t/identity/identity-security-persistence-tests.lisp`,
   `t/identity/identity-b3-security-tests.lisp`, and

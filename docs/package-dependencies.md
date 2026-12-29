@@ -20,7 +20,7 @@ project root can be supplied for fixture and seeded-cycle tests.
 
 ```text
 <!-- generated-package-dependencies:start -->
-Package dependency graph: 47 packages, 254 edges
+Package dependency graph: 48 packages, 264 edges
   ailh-agent-codec -> ailh-agent-runtime, ailh-event-catalog, ailh-ir, ailh-kernel, ailh-llm
   ailh-agent-protocol -> ailh-kernel
   ailh-agent-runtime -> ailh-agent-protocol, ailh-definition-registry, ailh-event-catalog, ailh-ir, ailh-kernel, ailh-llm, ailh-persistence, ailh-platform, ailh-security, ailh-telemetry, ailh-tools, ailh-transport
@@ -34,6 +34,7 @@ Package dependency graph: 47 packages, 254 edges
   ailh-context-bridge -> ailh-agent-protocol, ailh-agent-runtime, ailh-content, ailh-context, ailh-kernel, ailh-llm
   ailh-control -> ailh-agent-protocol, ailh-agent-runtime, ailh-event-catalog, ailh-ir, ailh-kernel, ailh-llm, ailh-orchestration-runtime-protocol, ailh-platform, ailh-session, ailh-tools
   ailh-definition-registry -> ailh-kernel, ailh-platform
+  ailh-dsl -> ailh-agent-runtime, ailh-definition-registry, ailh-execution-core, ailh-ir, ailh-kernel, ailh-memory, ailh-persistence, ailh-platform, ailh-security, ailh-workflow
   ailh-event-catalog -> ailh-kernel
   ailh-example -> ailh-kernel
   ailh-execution-adapters -> ailh-config, ailh-execution-core, ailh-kernel, ailh-platform, ailh-security, ailh-telemetry
@@ -74,7 +75,7 @@ Cycles: none
 
 The architecture tests enforce the no-cycle guard on every run and use seeded
 cycle fixtures to prove that the guard fails when a cycle is introduced. The
-current graph has 46 packages, 240 edges, and zero cycles.
+current graph has 48 packages, 264 edges, and zero cycles.
 
 ## Dependency rules
 

@@ -31,6 +31,7 @@
     "ailh-boot"
     "ailh-cli"
     "ailh-control"
+    "ailh-dsl"
     "ailh-management"
     "ailh-protocols"
     "ailh-services")

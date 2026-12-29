@@ -54,11 +54,12 @@ In addition, the following post-0.6.0 RFC refactor work packages are already
 implemented on `main` at **Refactored** status and await the next release
 convergence gate: M45A (RFC-0012 execution backend/security boundary), M44A
 (RFC-0011 multi-agent orchestration), M40 (RFC-0013 memory and knowledge),
-M48A (RFC-0021 workflow, planning, and durable execution), and M48 (RFC-0022
-skills, tool discovery, and marketplace). The remaining refactor scope is
-RFC-0001 (Partial) plus RFC-0014, RFC-0016–RFC-0020, and RFC-0024–RFC-0030
-(Baseline/Planned); the implementation audit and dependency-ordered plan for
-that scope are recorded below.
+M41 (RFC-0014 Lisp-native DSL and definition versioning), M48A (RFC-0021
+workflow, planning, and durable execution), and M48 (RFC-0022 skills, tool
+discovery, and marketplace). The remaining refactor scope is RFC-0001
+(Partial) plus RFC-0016–RFC-0020 and RFC-0024–RFC-0030 (Baseline/Planned);
+the implementation audit and dependency-ordered plan for that scope are
+recorded below.
 The 0.5.0/M37A release delivered RFC-0006 Model Gateway/provider protocol and
 RFC-0007/0009 Agent Runtime convergence. The pre-refactor `0.4.0` baseline
 (milestones M0–M35) contained the plugin
@@ -96,7 +97,7 @@ target module map and status definition are recorded in
 | RFC-0011 | Multi-agent orchestration | Refactored | M44A extends `ailh-orchestration` over `:run-manager`, `:task-service`/RFC-0010 tasks, security/tenant decisions, and persistence: task plans/resource requirements/assignment API, message routing/delivery/ack/retry/dead-letter/order/dedup with durable events, coordination plan/run API and restarts, Run Manager executor, scheduler deadline/capability/resource policies and per-agent limits, supervisor restart/backoff/stuck/health policies, hierarchical budget dimensions, capability delegation and tenant-isolated fail-closed selection, descriptor/registry APIs, declarative group DSL, and orchestration export/facade budgets; verified by `:ailh-rfc0011`, `:ailh-orchestration*`, and architecture suites; distributed remote worker transport remains future evolution |
 | RFC-0012 | Execution backend and security isolation | Refactored | M45A converges the Execution Service and separate execution-backend-registry, target request/result/session/state-machine models, profiles/quotas/idempotency, `:execution/submit` Effect handler, fail-closed backend selection, execution/isolation event descriptors, and adapter migration to isolation sessions and execution-context boundaries without `ailh-tools` dependency or adapter authorization; concrete container/remote transports and production OS isolation providers remain M45B/RFC-0030 |
 | RFC-0013 | Memory and knowledge | Refactored | M40 implements `ailh-memory` at L2: memory record taxonomy (working/episodic/semantic/procedural/relational/artifact), scopes/ACLs/provenance/lifecycle/versioning/dedupe/retention/expiry, guarded writes and policy-gated reads through `ailh-security`, keyword/exact/episodic/semantic/hybrid-RRF/graph retrieval with explainable features and temporal filters, token-bounded untrusted context projection, knowledge graph entities/relations/bounded traversal, summaries/fact extraction/conflict handling/consolidation strategies, DSL macros, configuration schema, event/definition descriptors, persistence codecs, durable repository snapshot store, replaceable vector/embedding protocols, and opt-in `:core/memory`/`:memory-service` plugin bundle `:core-memory`; verified by `:ailh-memory`, architecture, service-contract, and all-plugin suites; PostgreSQL/pgvector and external embedding/graph providers remain future adapters |
-| RFC-0014 | Lisp-native DSL and definition versioning | Baseline | `ailh-definition-registry` descriptors/status/versioning and `ailh-config` schema validation exist; per-domain macros (`define-agent`, `define-agent-policy`, `define-tool`, `define-workflow`, `define-plugin`, `define-memory-*`, `define-skill*`, `define-tool-provider`, `define-capability-bundle`, `define-agent-group`, `define-bundle`, `define-profile`) expand in their owning modules; `ailh-dsl` at L3, unified `define-policy`/`define-execution-profile`/`define-model`/`define-team`/`define-runtime-profile`, expansion introspection, compile-time validation, dependency graph/versioning, and activation/audit helpers remain |
+| RFC-0014 | Lisp-native DSL and definition versioning | Refactored | M41 implements `ailh-dsl` at L3: declarative macros for agent/tool/workflow/policy/plugin/memory/execution-profile/model/team/runtime-profile, compile-time validation and expansion introspection, unified versioned registry facade over `ailh-definition-registry`, dependency constraints/cycle/graph resolution, atomic activation/switch/deactivation/rollback and audit trail, immutable definition snapshots via `ailh-persistence`, domain adapters/security policy callbacks, structured restarts, and capability-import boundary guards; verified by `:ailh-dsl`, architecture, compliance, and all-plugin suites; RFC-0025 live-programming change lifecycle remains outside RFC-0014 |
 | RFC-0015 | Persistence and event sourcing substrate | Refactored | Persistence substrate implemented with memory/file/SQLite/PostgreSQL providers: repositories/state/event/checkpoint-payload/definition-snapshot stores, transactional outbox/inbox, durable outbox dispatcher, idempotency, lease/reconciliation records, schema/migration support, domain codec/snapshot wiring, and reusable provider conformance/migration/concurrency/recovery contract tests; no capability module imports database drivers; service/event/contract inventories and docs synchronized; execution recovery semantics are owned by RFC-0028 |
 | RFC-0016 | Development environment and REPL integration | Baseline | CLI chat/TUI streaming REPL, control protocol, session replay/export/fork, and Emacs interfaces exist; development-session APIs, development/staging/production mode policies, bounded/cancelable/audited evaluation, remote REPL governance, compile/load delegation, and workbench integration remain; Image/Live Programming lifecycle is owned by RFC-0025 |
 | RFC-0017 | Observability, tracing, evaluation, quality | Baseline | Telemetry, spans/metrics/logs, provenance/cost records, OTLP exporters, session-event bridge exist; evaluation datasets/evaluators/scoring/regression/quality gates remain |
@@ -129,7 +130,7 @@ before its prerequisite task in the dependency-ordered plan below.
 | RFC | Existing code evidence | Missing scope | Target owner |
 | --- | --- | --- | --- |
 | 0001 | R5 converged host/application layers: `ailh-runtime` deleted into `ailh-services`, narrow `ailh-management`, composition-only bootstrap host, canonical profiles, and CLI/control/ACP/SDK/Emacs adaptation | Final convergence after every future RFC-owned domain is Refactored; synchronized architecture/contract/documentation acceptance | Cross-cutting |
-| 0014 | `ailh-definition-registry` descriptors/status/version registry; `ailh-config` schema validation; per-domain macros in `src/agent/dsl.lisp`, `src/tools/dsl.lisp`, `src/workflow/workflow-dsl.lisp`, `src/memory/dsl.lisp`, `src/skills/skill-dsl.lisp`, `src/orchestration/group-dsl.lisp`, `src/kernel/manifest.lisp`, `src/boot/composition-model.lisp` | `ailh-dsl` L3 package; `define-policy`, `define-execution-profile`, `define-model`, `define-team`, `define-runtime-profile`; unified macro expansion pipeline/introspection (`macroexpand-definition`, `show-definition-expansion`, `inspect-definition`, `show-definition-source`); compile-time validation, dependency graph/cycle checks, immutable version snapshots, activation/atomic switch/rollback/audit helpers; boundary guard forbidding capability imports of `ailh-dsl` | `ailh-dsl` (L3) |
+| 0014 | Implemented in M41 (`ailh-dsl` L3): unified definition model, declarative macros, compile-time validation/expansion introspection, unified versioned registry facade, dependency resolution, atomic activation/rollback/audit, immutable snapshots, domain adapters, and restarts (`t/dsl/rfc0014-tests.lisp`) | None remaining for RFC-0014 acceptance; RFC-0025 owns live-programming change activation/rollback integration | `ailh-dsl` (L3) |
 | 0016 | `src/cli/interactive.lisp` and `src/cli/cli.lisp` chat/TUI streaming REPL; control protocol; session replay/export/fork; Emacs interfaces; no development-session APIs | Development/staging/production mode policies; development-session lifecycle/context/scope; bounded, cancelable, authorized, audited evaluation; compile/load workflow delegation to RFC-0008/0014/0025; remote REPL disabled by default in production; Kernel-mutation fail-closed; Scope/Fiber cleanup; CLI/control/workbench integration and tests | Development workflow in `ailh-devtools`/CLI/control (no new image module) |
 | 0017 | `ailh-telemetry` context/spans/metrics/logs/collector; `ailh-observability` session-event bridge, OTLP exporters, provenance/cost records; model usage/cost aggregation; session replay/export | `ailh-evaluation` L3 datasets/evaluation definitions/versions/evaluations/runs/results; evaluators (rule/schema/unit/integration/reference/model/human/statistical/security); quality dimensions/composite score; LLM-as-judge traceability; offline evaluation/golden tests/regression detection; online sampling/human feedback/review queue; authorized trace query/access control and unified query interface; trace replay modes (inspection/deterministic/model/counterfactual) with side-effect protection; separate tool/execution cost accounting; event/definition/persistence descriptors | `ailh-evaluation` (L3) |
 | 0018 | Host-owned Runtime instance lifecycle (`ailh-boot`/`ailh-services`), `ailh-persistence` runtime lease/epoch/fencing records, `ailh-recovery` manager/scanners, health/readiness reports, graceful close, schema migration registry, PostgreSQL/SQLite providers, execution container/remote boundaries | `ailh-operations` L3 deployment/upgrade/backup/restore/rolling/blue-green/verification/rollback; worker registry/heartbeat/drain/reconciliation/compatibility; scheduler-recovery coordination; leased/epoch-coordinated ownership and HA failover/split-brain prevention; capacity/backpressure/SLO; disaster recovery/RTO/RPO/drills/runbooks; secret rotation; reproducible image build/manifest/hash and startup schema compatibility; backup/restore testing; operations authorization/audit; production REPL policy; quality-regression deployment gates | `ailh-operations` (L3) |
@@ -145,7 +146,8 @@ before its prerequisite task in the dependency-ordered plan below.
 
 ### Cross-cutting audit findings
 
-- No `ailh-governance`, `ailh-capability`, `ailh-dsl`, `ailh-image`,
+- `ailh-dsl` is implemented (M41, RFC-0014 Refactored). No `ailh-governance`,
+  `ailh-capability`, `ailh-image`,
   `ailh-change`, `ailh-inference`, `ailh-isolation`, `ailh-operations`,
   `ailh-evaluation`, `ailh-devtools`, or `ailh-testing` directory/ASDF system
   exists yet; only the extension seams listed above exist in current modules.
@@ -166,10 +168,10 @@ before its prerequisite task in the dependency-ordered plan below.
   `:l0`–`:l5`, while RFC-0030 and the Phase 2 isolation-provider contract use
   production levels 0–4. The RFC-0012 execution levels must remain intact;
   M45B must define the explicit mapping and fail-closed validation.
-- DSL macros are currently per-domain and module-local. RFC-0014 requires the
-  unified `ailh-dsl` L3 authoring layer without reversing dependency direction:
-  capability modules never import `ailh-dsl`, and direct CLOS/generic-function
-  APIs remain first-class.
+- The RFC-0014 DSL gap is closed by M41: `ailh-dsl` provides the unified L3
+  authoring layer while preserving one-way dependency direction (capability
+  modules never import `ailh-dsl`), and direct CLOS/generic-function APIs
+  remain first-class.
 - All remaining work follows the pre-1.0 direct breaking-change policy: delete
   superseded APIs/services/events in the same change, add no compatibility
   shims, and keep the Kernel capability-free with no Runtime Manager, lease,
@@ -229,7 +231,7 @@ policy above.
 | 0.5.0 | M37A (delivered) | RFC-0006, RFC-0007/0009 follow-up | Remove legacy agent compatibility surface; align model gateway, middleware, routing, circuit breaker, retry/idempotency, access policy, redaction, and accounting; register `:model/complete`/`:model/stream-open` Effect handlers; model events/usage/cost persistence; Anthropic/Gemini adapters and offline provider contract tests; 0.5.0 exit gate | M37 |
 | 0.6.0 | M38A (delivered), M38 (identity part delivered), C release gate (delivered) | RFC-0015, RFC-0023 | Persistence service protocol convergence with PostgreSQL/SQLite providers (RFC-0015 Refactored); `ailh-identity` identity/principal/agent/workload/credential-reference/tenant/delegation/trust/federation substrate with protected services, validated security inputs/policy callbacks, tenant-scoped durable record store/codecs, config schema/event descriptors, fail-closed tenant/revocation/kill-switch/handoff security checks, append-only security audit logs/traces, acceptance tests, RFC-0023 Refactored (0.6.0 identity/trust scope), and 0.6.0 release convergence (VERSION/release notes/docs/contracts synchronized; superseded APIs removed) | M37A |
 | implemented on `main` (pending release gate) | M45A, M44A, M40, M48A, M48 | RFC-0012, RFC-0011, RFC-0013, RFC-0021, RFC-0022 | Execution service/backend-registry split + isolation sessions + `:execution/submit` Effect (RFC-0012 Refactored); in-process orchestration over Run Manager/Task service (RFC-0011 Refactored); `ailh-memory` L2 memory/knowledge (RFC-0013 Refactored); durable workflow/activity Effects and planning (RFC-0021 Refactored); skills/tool-provider/marketplace (RFC-0022 Refactored) | M37A, M38A, M38 identity |
-| 0.7.0 | M41 + post-0.6.0 release convergence | RFC-0014, RFC-0006 follow-up | Release convergence (VERSION/release notes/CHANGELOG/README/architecture/contracts) for the post-0.6.0 Refactored work packages; add `ailh-dsl` L3 unified definitions/macros/expansion/validation/versioning/activation; RFC-0014 Refactored | post-0.6.0 work packages, M37A, M38A, M38 identity |
+| 0.7.0 | M41 (implemented on `main`) + post-0.6.0 release convergence | RFC-0014, RFC-0006 follow-up | Release convergence (VERSION/release notes/CHANGELOG/README/architecture/contracts) for the post-0.6.0 Refactored work packages, including the delivered M41 `ailh-dsl` L3 unified definitions/macros/expansion/validation/versioning/activation work package; RFC-0014 Refactored | post-0.6.0 work packages, M37A, M38A, M38 identity |
 | 0.8.0 | M38 governance → M39 → M42A | RFC-0024, RFC-0029, RFC-0025 | `ailh-governance` L2 risk/behavior boundary/oversight/approval/policy lifecycle/production/emergency control; `ailh-capability` L2 derived catalog/query/resolution; `ailh-image` L3 Image Manager/live programming/structured introspection | M41, M38 identity, M45A, M38A; M39/M42A after M38 governance |
 | 0.9.0 | M44 → M42B/M42C/M43/M45B | RFC-0028, RFC-0026, RFC-0016, RFC-0027, RFC-0030 | Recovery checkpoint scope/undo/journal/plans/Effects; governed Change/ChangeSet validation/deployment/recovery; development-session/REPL modes and governance; recursive inference runtime; production isolation levels 0–4/providers/containment | M38 governance, M41, M42A, M39, M44, M45A |
 | 0.10.0 | M46A → M47 → M46B + hardening | RFC-0017, RFC-0018, RFC-0020, RFC-0006/0013/0021 follow-ups | Evaluation/quality/replay; deployment/operations/HA/worker/lease coordination; testing/simulation/fault/reliability DSL; multimodal/provider/memory-adapter/distributed-worker hardening | M44, M42C, M42A, M45B, M38 governance, M39 |
@@ -255,9 +257,9 @@ The RFC `Depends On` headers and the [Future RFC Module Map](future-module-map.m
 require the following order. Tasks within a step may proceed in parallel only
 when their RFC headers do not list one another as direct dependencies.
 
-1. **M41 / RFC-0014 (0.7.0):** `ailh-dsl` over the existing definition
-   registry and owning-domain registration APIs; prerequisite for every later
-   definition/DSL-dependent capability.
+1. **M41 / RFC-0014 (0.7.0, delivered on `main`):** `ailh-dsl` over the
+   existing definition registry and owning-domain registration APIs;
+   prerequisite for every later definition/DSL-dependent capability.
 2. **M38 governance / RFC-0024 (0.8.0):** `ailh-governance` after M41;
    attaches only through `ailh-security` governance/approval hooks, audit
    sinks, and workflow durable approvals; never expands authorization.
@@ -614,36 +616,37 @@ embedding/graph provider adapters remain follow-up hardening.
   service-contract, and all-plugin compliance suites.
 - Owner/interface/dependency boundaries: [Future RFC Module Map](future-module-map.md).
 
-### M41 — Lisp-native DSL and definition versioning (baseline)
+### M41 — Lisp-native DSL and definition versioning (refactored)
 
 Dependencies: M37A, M38A, M38 (identity), M45A (execution/isolation). Target
-release: 0.7.0.
+release: 0.7.0. Delivered on `main` (pending 0.7.0 release gate).
 
 - [x] Versioned definition descriptors/registry and declarative configuration
   schema/validation foundation.
-- [ ] Add `ailh-dsl` at L3 with the unified definition API
+- [x] Add `ailh-dsl` at L3 with the unified definition API
   (`make-definition`/`register-definition`/`find-definition`/
   `validate-definition`/`compile-definition`/`activate-definition`/
   `deactivate-definition`/`rollback-definition`/`list-definitions`) and
   declarative macros for agents, tools, workflows, policies, memory,
   execution profiles, models, teams, plugins, and runtime profiles that expand
   to public CLOS/registry APIs rather than a parallel object/store.
-- [ ] Implement the macro expansion pipeline: compile-time syntax/structural/
+- [x] Implement the macro expansion pipeline: compile-time syntax/structural/
   dependency/semantic validation, expansion introspection
   (`macroexpand-definition`, `show-definition-expansion`, `inspect-definition`,
   `describe-definition`, `show-definition-source`), definition dependency
-  graph/cycle/missing-dependency resolution, immutable definition versions/
-  snapshots, and activation/audit/rollback helpers delegating live activation/
-  rollback to RFC-0025.
-- [ ] Fill DSL coverage gaps (`define-policy`, `define-execution-profile`,
+  graph/cycle/missing-dependency resolution, immutable definition
+  versions/snapshots, activation/audit/rollback helpers, and structured
+  conditions/restarts, with RFC-0025 remaining the owner of live-programming
+  activation/rollback change APIs.
+- [x] Fill DSL coverage gaps (`define-policy`, `define-execution-profile`,
   `define-model`, `define-team`, `define-runtime-profile`); direct CLOS/
   generic-function APIs remain first-class; no parallel definition store or
   reverse dependency from capability modules.
-- [ ] Add RFC-0014 tests for macro expansion/conditions/restarts, validation
+- [x] Add RFC-0014 tests for macro expansion/conditions/restarts, validation
   failures, versioning/atomic switching, security (no authorization bypass via
   DSL updates), and boundary guards forbidding capability imports of
-  `ailh-dsl`.
-- [ ] **Exit gate:** RFC-0014 becomes Refactored with macro expansion/error/
+  `ailh-dsl` (`t/dsl/rfc0014-tests.lisp`, `:ailh-dsl`).
+- [x] **Exit gate:** RFC-0014 becomes Refactored with macro expansion/error/
   versioning/audit tests passing and boundary guards forbidding capability
   imports of `ailh-dsl`.
 - Owner/interface/dependency boundaries: [Future RFC Module Map](future-module-map.md).
