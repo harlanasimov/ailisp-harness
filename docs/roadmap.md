@@ -94,7 +94,7 @@ target module map and status definition are recorded in
 | RFC-0018 | Deployment, operations and HA | Baseline | Host-owned Runtime instance lifecycle, runtime lease/epoch fencing, recovery manager, health/readiness reports, shutdown/recovery exist; deployment/upgrade/backup/restore, operations-coordinated lease/worker registry/scheduler recovery and HA failover remain; no Kernel Runtime Manager or lease/scheduler primitives |
 | RFC-0019 | Developer experience and workbench | Baseline | CLI/TUI, control protocol, ACP/SDK, Emacs, diagnostics, inspect/replay tools exist; workbench read models and consoles remain |
 | RFC-0020 | Testing, simulation and reliability | Baseline | Deterministic offline suites, recorded-provider fixtures, fault-injection/security/stress/property/portability tests exist; reusable `ailh-testing` simulation DSL and scenario contracts remain |
-| RFC-0021 | Workflow, planning and durable execution | Partial | K11 parallel workflow activities run in managed Kernel Fibers with ordered results; baseline `ailh-workflow`/`ailh-orchestration` covers sequential/versioned DAG workflows, workflow versions, durable events/projections, approvals, timers/signals, retries/compensation, and recovery; Phase 2 `:workflow-service`/`:workflow/activity-dispatch` Effect contracts, `:task-service` adaptation, and parser limitation convergence remain (M48A) |
+| RFC-0021 | Workflow, planning and durable execution | Refactored | K11 parallel workflow activities run in managed Kernel Fibers with ordered results; `ailh-workflow` implements unified definitions/versions/state machines, deterministic planning/validation/risk/compile/revisions, `:workflow-service` plus `:workflow-registry` v1.0 services, guarded `:workflow/activity-dispatch` Effect handler, idempotent durable activities/checkpoints/recovery, approvals/timers/signals, retries/budgets/compensation, Task adaptation, declarative DSL, safe output parsers, and workflow event contracts/projections (M48A); multi-worker/workbench/simulation integration remains with RFC-0018/0019/0020 |
 | RFC-0022 | Skills, tool discovery and marketplace | Partial | K10 routes guarded tool execution through the Kernel `:tool/execute` Effect pipeline when an executor has an Effect pipeline; baseline `ailh-skills`/`ailh-tools`/`ailh-builtins`/`ailh-integrations` provides skills catalog/selection/lazy loading, guarded tool registry/pipeline, built-ins, and MCP/LSP; Phase 2 service/effect adaptation, generic capability discovery via RFC-0029, runtime composition via RFC-0005, and external marketplace distribution/signing/trust remain (M48) |
 | RFC-0023 | Identity, authorization and trust | Refactored | RFC-0023 is **Refactored** for the 0.6.0 identity/trust scope (M38 exit gate): security principal/request/policy decision/capability delegation/revocation/audit pipeline including Allow/Deny/Approval/Indeterminate and capability audience, append-only hash-chained security audit log and redacted trace data, `ailh-identity` identity/principal/agent/run/workload/credential-reference/tenant/delegation/trust/federation substrate with validated security inputs, policy callback composition without a second authorization path, tenant ownership/repository filtering, revocation epoch/cache key/kill-switch cascades, agent handoff authorization, durable identity record store/codecs, `:core/identity` protected services/config schema/event descriptors, and acceptance/B3 security tests; RFC-0024 governance/policy-lifecycle and Phase 6 workbench policy-simulation/delegation-graph items remain with RFC-0024/M44/M46C |
 | RFC-0024 | Governance, oversight and policy lifecycle | Baseline | Governance/approval hooks, risk level, decision audit, durable workflow approvals exist; policy lifecycle/simulation/rollback, dual approval, oversight sessions, emergency control remain |
@@ -666,21 +666,21 @@ Dependencies: M38A, M42A (image), M42C (dev env), M44 (recovery), M46A
   passing; host composition modules never import `ailh-operations` (no cycle).
 - Owner/interface/dependency boundaries: [Future RFC Module Map](future-module-map.md).
 
-### M48A — Workflow, planning, and durable execution convergence (RFC-0021) (partial)
+### M48A — Workflow, planning, and durable execution convergence (RFC-0021) (refactored)
 
 Dependencies: M44A (RFC-0011), M41 (RFC-0014), M38A, M44 (recovery), M46A
 (RFC-0017). Target release: 0.10.0. Must precede M48 marketplace convergence.
 
-- [ ] Converge `ailh-workflow`/`ailh-orchestration` to the Phase 2 contracts:
+- [x] Converge `ailh-workflow`/`ailh-orchestration` to the Phase 2 contracts:
   `:workflow-service`/`:workflow-registry` service ownership, durable
   workflow instance/step/activity state, versioned DAG definitions,
   `:workflow/activity-dispatch` Effect handler, Task creation/updates through
   `:task-service`, and event/projection persistence through RFC-0015.
-- [ ] Implement approvals, timers/signals, bounded retries/compensation,
+- [x] Implement approvals, timers/signals, bounded retries/compensation,
   cancellation, recovery/resume with idempotency and reconciliation, workflow
-  definition/plan/activity/approval/compensation DSL integration through
-  `ailh-dsl`, and remove the custom-Lisp output-parser limitation.
-- [ ] **Exit gate:** RFC-0021 becomes Refactored with durable execution,
+  definition/plan/activity/approval/compensation DSL macros in `ailh-workflow`,
+  and safe declarative output parsers replacing the custom-Lisp-only limitation.
+- [x] **Exit gate:** RFC-0021 is Refactored with durable execution,
   activity-effect, approval, compensation, long-running, and recovery tests
   passing; workflow activity dispatch never bypasses Effect/governance.
 - Owner/interface/dependency boundaries: [Future RFC Module Map](future-module-map.md).

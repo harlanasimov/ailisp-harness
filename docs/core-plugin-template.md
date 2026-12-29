@@ -164,10 +164,14 @@ Runs, or other domain internals.
 ### 1.6 Workflow, orchestration, scheduler, and subagent plugins
 
 `ailh-workflow` owns `:core/workflow`: the plugin reuses or creates a
-`workflow-registry`, safely loads configured `workflow.sexp` descriptor
-directories under `*read-eval* nil` with bounded size and trailing-data
-rejection, publishes `:workflow-registry` with context
-`:ailh-workflow/registry`, and reports workflow ids/count in diagnostics.
+`workflow-registry` and `workflow-service`, safely loads configured
+`workflow.sexp` descriptor directories under `*read-eval* nil` with bounded
+size and trailing-data rejection, publishes `:workflow-registry` and
+`:workflow-service` with context `:ailh-workflow/registry`, installs the
+guarded `:workflow/activity-dispatch` Effect handler when a Kernel Effect
+pipeline is available, optionally resolves `:task-service`,
+`:security-manager`, `:security-pipeline`, and `:skill-registry`, and reports
+workflow/service diagnostics and health.
 `ailh-orchestration` owns `:core/orchestration-scheduler` (validated
 `:max-concurrent`/`:policy`, context `:ailh-orchestration/scheduler`) and
 `:core/subagent-manager` (validated `:max-active-subagents`/`:max-depth`,

@@ -163,7 +163,7 @@ functions for tests and replacement registries):
 | `ailh-task` | `:task/created`, `:task/ready`, `:task/started`, `:task/completed`, `:task/failed`, `:task/cancelled`, `:task/blocked` | `task-state` |
 | `ailh-content` | `:artifact/created`, `:artifact/available`, `:artifact/superseded`, `:artifact/archived`, `:artifact/deleted` | `artifact-state` |
 | `ailh-orchestration` | orchestration coordination/blackboard/handoff/plan events | `orchestration-agent-descriptor` |
-| `ailh-workflow` | `:workflow`, `:workflow-version` | `orchestration-workflow-version` |
+| `ailh-workflow` | `:workflow`, `:workflow-version` | `orchestration-workflow-version`, `workflow-instance`, `workflow-checkpoint` |
 | `ailh-security` | `:security/policy`, `:security/approval` | `security-audit-record` |
 | `ailh-identity` | `:identity/*`, `:principal/*`, `:tenant/*`, `:delegation/*`, `:trust/*`, `:federation/*` | `identity-record`, `principal-record`, `credential-record`, `tenant-record`, `delegation-record`, `trust-record`, `trust-evidence`, `trust-policy`, `federation-record`, `identity-mapping` |
 

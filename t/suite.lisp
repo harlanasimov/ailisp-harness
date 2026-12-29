@@ -183,6 +183,10 @@
   :in :ailh-session
   :description "Durable session handles, recovery, migrations, queries, forks, and fixtures tests.")
 
+(def-suite :ailh-workflow
+  :in :ailh
+  :description "RFC-0021 workflow definitions, planning, durable execution, approvals, waits, and recovery tests.")
+
 (def-suite :ailh-orchestration
   :in :ailh
   :description "Skills, workflows, and subagent orchestration tests.")

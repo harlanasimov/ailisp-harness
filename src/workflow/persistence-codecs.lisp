@@ -24,6 +24,28 @@
                    :definition-kind :workflow
                    :description "Workflow version normalized data")
    :replace t)
+  (register-persistence-snapshot-codec
+   registry
+   :source-reference "workflow-instance"
+   :version 1
+   :encoder #'workflow-instance-data
+   :decoder #'workflow-instance-from-data
+   :owner :workflow
+   :metadata (list :category :instance-snapshot
+                   :definition-kind :workflow-instance
+                   :description "Workflow instance durable state")
+   :replace t)
+  (register-persistence-snapshot-codec
+   registry
+   :source-reference "workflow-checkpoint"
+   :version 1
+   :encoder #'workflow-checkpoint-data
+   :decoder #'workflow-checkpoint-from-data
+   :owner :workflow
+   :metadata (list :category :checkpoint-snapshot
+                   :definition-kind :workflow-checkpoint
+                   :description "Workflow checkpoint metadata")
+   :replace t)
   (dolist (event-type '(:workflow :workflow-version))
     (register-persistence-event-codec
      registry

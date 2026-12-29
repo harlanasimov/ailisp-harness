@@ -20,7 +20,7 @@ Related documents:
 | `protocol` | `ailh-orchestration` core | `budget.lisp`, `message.lisp`, `message-delivery.lisp`, `handoff.lisp`, `capability-delegation.lisp`, `agent-result.lisp`, `result-conflicts.lisp`, `result-aggregation.lisp`, `shared-artifact.lisp`, `blackboard.lisp`, `blackboard-projection.lisp`, `persistence-codecs.lisp`, protocol/shared conditions in `conditions.lisp` |
 | `task/registry` | `ailh-orchestration` core | `task.lisp`, `task-projection.lisp`, `task-store.lisp`, `task-store-actions.lisp`, `planning.lisp`, `task-planning.lisp`, `task-api.lisp`, `agent-registry.lisp`, `registry-api.lisp`, `run-execution.lisp`, task/planning/job/descriptor conditions in `conditions.lisp` |
 | `coordination` | `ailh-orchestration` core | `coordinator.lisp`, `coordinator-selection.lisp`, `coordinator-dispatch.lisp`, `scheduler.lisp`, `supervisor.lisp`, `restarts.lisp`, `group-member.lisp`, `group.lisp`, `group-dsl.lisp`, `group-registry.lisp`, `group-projection.lisp`, `coordination-strategy.lisp`, `coordination-strategy-selection.lisp`, `coordination-strategy-dispatch.lisp`, `coordination-strategies.lisp`, `coordination-strategies-review.lisp`, `coordination-strategies-blackboard.lisp`, `coordination-strategies-dynamic.lisp`, `coordination-run.lisp`, `coordination-run-api.lisp`, `selection.lisp`, `budget-feedback.lisp`, coordination/group/selection conditions |
-| `workflow` | `ailh-workflow` | `src/workflow/` (`workflow-definition.lisp`, `workflow-run.lisp`, `workflow-version-definition.lisp`, `workflow-version-events.lisp`, `workflow-version-activity.lisp`, `workflow-version-run.lisp`, `persistence-codecs.lisp`, workflow conditions, and support) |
+| `workflow` | `ailh-workflow` | `src/workflow/` (legacy workflow definitions/runs, versioned DAG definitions and execution, RFC-0021 planning/state/DSL/service/Effect dispatch/approvals/waits/durable recovery files, persistence codecs, conditions, and support) |
 | `skills` | `ailh-skills` | `src/skills/` (`skill.lisp`, `skill-catalog.lisp`, skill conditions, and local support) |
 | `subagent` | `ailh-orchestration` | `subagent.lisp`, `subagent-provider.lisp`, `subagent-runtime.lisp`, `subagent-local-provider.lisp`, `subagent-handles.lisp`, subagent conditions |
 | `product-runtime` | `ailh-orchestration-runtime` | `src/orchestration-runtime/` (`runtime.lisp`, `projection.lisp`, `planning-tools.lisp`, `subagent-tools.lisp`, `workflow-tools.lisp`, `job-task-tools.lisp`, `tools.lisp`, `support.lisp`, plus internal task/job tool builders) |
@@ -32,7 +32,7 @@ Related documents:
 | Package or module | Current exports | Approved target budget |
 | --- | ---: | ---: |
 | `ailh-orchestration` | 688 | 688 |
-| `ailh-workflow` | 105 | 105 |
+| `ailh-workflow` | 635 | 635 |
 | `ailh-skills` | 58 | 58 |
 
 <!-- r401-package-budgets:end -->
@@ -42,7 +42,7 @@ task/registry (184), coordination (169), and retained subagent (91) facades.
 The core-only orchestration facade without subagent is 597 exports. The
 `ailh-orchestration-runtime` package owns the 37-symbol product-runtime
 mapping group; five model-tool builders are internal to it. The
-`ailh-workflow` package owns the 105-symbol workflow facade; three internal
+`ailh-workflow` package owns the 635-symbol workflow facade; three internal
 durable-event/payload helpers remain internal. The `ailh-skills` package owns
 the 58-symbol skills facade.
 
@@ -241,34 +241,191 @@ validate-coordination-plan
 
 ### workflow
 
-Current unique exports: 108
+Current unique exports: 638
 
 ```text
-+workflow-registry-service-contract-version+ duplicate-workflow duplicate-workflow-id
-duplicate-workflow-step duplicate-workflow-step-id duplicate-workflow-version invalid-workflow
-invalid-workflow-activity invalid-workflow-execution invalid-workflow-step invalid-workflow-template
-make-workflow make-workflow-activity make-workflow-registry make-workflow-registry-core-plugin
-make-workflow-step make-workflow-version make-workflow-version-registry project-workflow-run
-project-workflow-runs project-workflow-version-run project-workflow-version-runs
-render-workflow-prompt resume-workflow resume-workflow-version run-workflow run-workflow-version
-workflow workflow-activity workflow-activity-cycle workflow-activity-result-activity-id
-workflow-activity-result-attempts workflow-activity-result-output workflow-activity-result-status
-workflow-approval-denied workflow-approval-denied-reason workflow-cancelled workflow-description
-workflow-error workflow-extension-events workflow-find-step workflow-id workflow-max-turns
-workflow-metadata workflow-registry workflow-registry-core-plugin workflow-registry-find
-workflow-registry-ids workflow-registry-register workflow-registry-remove
-workflow-registry-workflows workflow-run-result workflow-run-result-condition
++approval-decisions+ +approval-statuses+ +human-task-statuses+ +plan-risk-levels+
++plan-statuses+ +signal-statuses+ +timer-statuses+ +workflow-activity-dispatch-effect-type+
++workflow-activity-statuses+ +workflow-backoff-kinds+ +workflow-event-types+
++workflow-output-parser-types+ +workflow-reconciliation-results+
++workflow-registry-service-contract-version+ +workflow-service-contract-version+
++workflow-state-transition-table+ +workflow-states+ +workflow-step-kinds+
++workflow-step-state-transition-table+ +workflow-step-states+ +workflow-step-terminal-states+
++workflow-terminal-states+ acquire-workflow-step-lease activate-plan-revision activity-attempt
+activity-completed-at activity-external-reference activity-id activity-idempotency-key
+activity-input-reference activity-metadata activity-record-data activity-result-reference
+activity-started-at activity-status activity-step-id activity-type activity-workflow-id
+approval-action-hash approval-action-parameters approval-action-summary
+approval-approver-policy approval-capability-scope approval-decided-at approval-decided-by
+approval-decision approval-decision-p approval-decision-reason approval-definition-version
+approval-expires-at approval-id approval-manager approval-manager-event-log
+approval-manager-find approval-manager-id approval-manager-requests approval-metadata
+approval-principal-id approval-request approval-request-binding-matches-p approval-request-data
+approval-request-expired-p approval-request-from-data approval-requested-by approval-status
+approval-status-p approval-step-id approval-target-resource approval-workflow-id approve-plan
+approve-request assess-plan-risk budget-current-usage budget-max-concurrency
+budget-max-duration budget-max-model-cost budget-max-model-tokens budget-max-tool-calls
+cancel-workflow-timer charge-workflow-budget check-workflow-budget checkpoint-created-at
+checkpoint-definition-hash checkpoint-event-position checkpoint-id checkpoint-metadata
+checkpoint-sequence checkpoint-state-reference checkpoint-workflow-id
+classify-workflow-recovery compile-plan compile-workflow-definition
+compute-approval-action-hash create-approval-request create-workflow-checkpoint define-activity
+define-approval-policy define-compensation define-plan define-workflow deliver-workflow-signal
+deterministic-planner duplicate-workflow duplicate-workflow-id duplicate-workflow-step
+duplicate-workflow-step-id duplicate-workflow-version execution-plan execution-plan-from-data
+expire-approval extract-constraints fire-due-workflow-timers generate-candidate-plans
+human-task human-task-assignment human-task-created-at human-task-due-date
+human-task-escalation-policy human-task-id human-task-input-schema human-task-metadata
+human-task-output-schema human-task-priority human-task-result human-task-status
+human-task-step-id human-task-updated-at human-task-workflow-id inspect-activity-status
+install-workflow-activity-effect-handler interpret-goal invalid-workflow
+invalid-workflow-activity invalid-workflow-execution invalid-workflow-step
+invalid-workflow-template make-approval-manager make-approval-request
+make-deterministic-planner make-execution-plan make-human-task make-plan-approval-manager
+make-plan-compiler make-plan-optimizer make-plan-revision make-plan-validator make-retry-policy
+make-workflow make-workflow-activity make-workflow-activity-dispatch-effect
+make-workflow-activity-record make-workflow-budget make-workflow-checkpoint
+make-workflow-definition make-workflow-instance make-workflow-registry
+make-workflow-registry-core-plugin make-workflow-service make-workflow-signal
+make-workflow-signal-service make-workflow-step make-workflow-step-definition
+make-workflow-step-lease make-workflow-step-lease-store make-workflow-timer
+make-workflow-timer-service make-workflow-version make-workflow-version-registry
+normalize-workflow-output-parser optimize-plan optimizer-id parse-workflow-output
+plan-approval-manager plan-approval-manager-id plan-assumptions plan-compiler plan-compiler-id
+plan-constraints plan-data plan-dependencies plan-estimated-cost plan-estimated-duration
+plan-goal plan-id plan-metadata plan-optimizer plan-revision plan-revision-base
+plan-revision-data plan-revision-id plan-revision-plan plan-revision-status
+plan-revision-summary plan-revision-validation plan-revision-workflow-id plan-risk-assessment
+plan-status plan-steps plan-validator plan-version planner-id planner-steps planner-templates
+process-workflow-signal project-workflow project-workflow-instance project-workflow-instances
+project-workflow-run project-workflow-runs project-workflow-version-run
+project-workflow-version-runs reconcile-activity reconcile-workflow recover-workflow
+register-workflow-activity-handler register-workflow-event-contracts reject-request
+release-workflow-step-lease render-workflow-prompt renew-workflow-step-lease
+restore-workflow-checkpoint resume-workflow resume-workflow-version retry-activity
+retry-backoff retry-deadline retry-delay-for-attempt retry-errors retry-initial-delay
+retry-jitter retry-max-attempts retry-max-delay retry-policy retry-policy-data
+retry-policy-from-data retry-policy-metadata retryable-error-p revise-workflow-plan
+run-workflow run-workflow-version schedule-workflow-timer signal-id signal-idempotency-key
+signal-name signal-payload signal-received-at signal-service-event-log signal-source
+signal-status signal-workflow-id step-definition-agent step-definition-approval-expires-at
+step-definition-approval-id step-definition-compensation step-definition-condition
+step-definition-dependencies step-definition-due-at step-definition-handler step-definition-id
+step-definition-idempotency step-definition-input-mapping step-definition-kind
+step-definition-max-attempts step-definition-max-iterations step-definition-max-turns
+step-definition-metadata step-definition-name step-definition-output
+step-definition-output-parser step-definition-output-schema step-definition-retry-delay
+step-definition-retry-if step-definition-retry-policy step-definition-run-after-skip-p
+step-definition-signal-id step-definition-skill-id step-definition-subworkflow-id
+step-definition-timeout step-definition-timeout-policy step-definition-tool-id
+step-definition-until step-instance-attempt step-instance-completed-at
+step-instance-definition-step-id step-instance-error step-instance-execution-reference
+step-instance-id step-instance-idempotency-key step-instance-input step-instance-metadata
+step-instance-output step-instance-resume-at step-instance-started-at
+step-instance-state-version step-instance-status step-instance-waiting-for
+step-instance-waiting-kind step-instance-workflow-id submit-workflow-activity-effect
+terminate-activity timer-created-at timer-due-at timer-fired-at timer-id timer-idempotency-key
+timer-service-event-log timer-status timer-step-id timer-workflow-id transition-human-task
+uninstall-workflow-activity-effect-handler valid-approval-transition-p
+valid-workflow-state-transition-p valid-workflow-step-state-transition-p validate-approval
+validate-plan validate-plan-revision validate-workflow-step-lease validator-id workflow
+workflow-activity workflow-activity-agent workflow-activity-approval-expires-at
+workflow-activity-approval-id workflow-activity-compensation workflow-activity-condition
+workflow-activity-cycle workflow-activity-depends-on workflow-activity-description
+workflow-activity-dispatch-effect-handler workflow-activity-dispatch-service
+workflow-activity-due-at workflow-activity-handler workflow-activity-id
+workflow-activity-idempotency-key workflow-activity-indeterminate
+workflow-activity-indeterminate-activity-id workflow-activity-indeterminate-idempotency-key
+workflow-activity-indeterminate-reason workflow-activity-indeterminate-workflow-id
+workflow-activity-invalid workflow-activity-invalid-reason workflow-activity-kind
+workflow-activity-max-attempts workflow-activity-max-iterations workflow-activity-max-turns
+workflow-activity-metadata workflow-activity-output workflow-activity-output-parser
+workflow-activity-prompt workflow-activity-record workflow-activity-result-activity-id
+workflow-activity-result-attempts workflow-activity-result-output
+workflow-activity-result-status workflow-activity-retry-delay workflow-activity-retry-if
+workflow-activity-retry-policy workflow-activity-run-after-skip-p workflow-activity-signal-id
+workflow-activity-skill-id workflow-activity-subworkflow-id workflow-activity-timeout
+workflow-activity-tool-id workflow-activity-until workflow-approval-denied
+workflow-approval-denied-reason workflow-approval-expired workflow-approval-expired-approval-id
+workflow-approval-expired-expires-at workflow-approval-expired-reason
+workflow-approval-expired-workflow-id workflow-budget workflow-budget-data
+workflow-budget-exceeded workflow-budget-exceeded-p workflow-budget-exceeded-reason
+workflow-budget-exceeded-workflow-id workflow-budget-from-spec workflow-cancel
+workflow-cancelled workflow-checkpoint workflow-checkpoint-data workflow-checkpoint-from-data
+workflow-classify-recovery workflow-compensate workflow-compensation-failed
+workflow-compensation-failed-activity-id workflow-compensation-failed-reason
+workflow-compensation-failed-workflow-id workflow-compile workflow-completed-at
+workflow-condition-text workflow-correlation-id workflow-create-instance workflow-created-at
+workflow-current-state workflow-deadline workflow-deadline-exceeded
+workflow-deadline-exceeded-deadline workflow-deadline-exceeded-now
+workflow-deadline-exceeded-reason workflow-deadline-exceeded-workflow-id workflow-definition
+workflow-definition-budget workflow-definition-data workflow-definition-deadline
+workflow-definition-dependencies workflow-definition-description workflow-definition-hash
+workflow-definition-id workflow-definition-id-of workflow-definition-input-schema
+workflow-definition-invalid workflow-definition-max-parallel workflow-definition-max-turns
+workflow-definition-metadata workflow-definition-name workflow-definition-output-schema
+workflow-definition-parallel-p workflow-definition-policies workflow-definition-steps
+workflow-definition-timeout workflow-definition-version workflow-delegation-chain
+workflow-dependency-cycle workflow-description workflow-dispatch-step workflow-error
+workflow-execute-activity workflow-execution-principal workflow-find-definition
+workflow-find-step workflow-id workflow-idempotency-key workflow-initiating-principal
+workflow-input workflow-instance workflow-instance-data workflow-instance-definition
+workflow-instance-from-data workflow-instance-id workflow-instance-key-string
+workflow-instance-result workflow-lease-lost workflow-lease-lost-owner
+workflow-lease-lost-reason workflow-lease-lost-step-id workflow-lease-lost-workflow-id
+workflow-max-turns workflow-metadata workflow-output workflow-output-parser-spec
+workflow-output-parser-spec-p workflow-pause workflow-plan-invalid
+workflow-plan-invalid-plan-id workflow-plan-invalid-reason workflow-reconcile workflow-recover
+workflow-recovery-failed workflow-recovery-failed-reason workflow-recovery-failed-workflow-id
+workflow-register-definition workflow-registry workflow-registry-core-plugin
+workflow-registry-find workflow-registry-ids workflow-registry-register
+workflow-registry-remove workflow-registry-workflows workflow-require-manual-intervention
+workflow-resume workflow-resume-at workflow-run-result workflow-run-result-condition
 workflow-run-result-final-output workflow-run-result-run-id workflow-run-result-step-results
 workflow-run-result-stop-reason workflow-run-result-structured-outputs
-workflow-run-result-workflow-id workflow-step workflow-step-count workflow-step-description
-workflow-step-id workflow-step-max-turns workflow-step-metadata workflow-step-prompt
-workflow-step-result workflow-step-result-agent-run-result workflow-step-result-condition
-workflow-step-result-index workflow-step-result-output workflow-step-result-prompt
-workflow-step-result-status workflow-step-result-step-id workflow-step-result-structured-output
-workflow-step-skill-id workflow-steps workflow-version workflow-version-activity
-workflow-version-approval-decision workflow-version-content-hash workflow-version-data
-workflow-version-decide workflow-version-extension-events workflow-version-find
-workflow-version-from-data workflow-version-mismatch workflow-version-pin workflow-version-register
+workflow-run-result-workflow-id workflow-schedule-ready-steps workflow-security-denied
+workflow-security-denied-reason workflow-security-denied-step-id
+workflow-security-denied-workflow-id workflow-service workflow-service-activity-effect-handler
+workflow-service-activity-handler workflow-service-activity-handlers
+workflow-service-activity-record workflow-service-activity-records
+workflow-service-agent-factory workflow-service-append-event workflow-service-approval-hook
+workflow-service-approval-manager workflow-service-checkpoint workflow-service-checkpoints
+workflow-service-compiler workflow-service-effect-pipeline workflow-service-event-log
+workflow-service-event-sink workflow-service-execute-effect-activity workflow-service-health
+workflow-service-id workflow-service-instance workflow-service-instances
+workflow-service-legacy-registry workflow-service-optimizer workflow-service-planner
+workflow-service-reconciler workflow-service-report workflow-service-security-manager
+workflow-service-security-pipeline workflow-service-signal-service
+workflow-service-skill-registry workflow-service-step-leases workflow-service-task-service
+workflow-service-timer-service workflow-service-validator workflow-service-version-registry
+workflow-signal workflow-signal-find workflow-signal-invalid workflow-signal-invalid-reason
+workflow-signal-invalid-signal-id workflow-signal-invalid-workflow-id workflow-signal-service
+workflow-signals workflow-start workflow-started-at workflow-state-conflict
+workflow-state-conflict-actual-version workflow-state-conflict-expected-version
+workflow-state-conflict-from workflow-state-conflict-reason workflow-state-conflict-to
+workflow-state-conflict-workflow-id workflow-state-p workflow-state-version workflow-status
+workflow-step workflow-step-count workflow-step-definition workflow-step-definition-data
+workflow-step-description workflow-step-failed workflow-step-failed-reason
+workflow-step-failed-step-id workflow-step-failed-workflow-id workflow-step-id
+workflow-step-instance workflow-step-instance-data workflow-step-instance-from-data
+workflow-step-instance-id workflow-step-instances workflow-step-lease workflow-step-lease-epoch
+workflow-step-lease-expires-at workflow-step-lease-fencing-token
+workflow-step-lease-heartbeat-at workflow-step-lease-owner workflow-step-lease-step-id
+workflow-step-lease-store workflow-step-lease-valid-p workflow-step-lease-workflow-id
+workflow-step-max-turns workflow-step-metadata workflow-step-prompt workflow-step-result
+workflow-step-result-agent-run-result workflow-step-result-condition workflow-step-result-index
+workflow-step-result-output workflow-step-result-prompt workflow-step-result-status
+workflow-step-result-step-id workflow-step-result-structured-output workflow-step-skill-id
+workflow-step-state-p workflow-step-terminal-state-p workflow-steps workflow-tenant-id
+workflow-terminal-state-p workflow-timer workflow-timer-find workflow-timer-service
+workflow-timers workflow-transition-state workflow-transition-step-state workflow-version
+workflow-version-activities workflow-version-activity workflow-version-activity-count
+workflow-version-approval-decision workflow-version-budget workflow-version-content-hash
+workflow-version-data workflow-version-deadline workflow-version-decide
+workflow-version-description workflow-version-find workflow-version-from-data
+workflow-version-id workflow-version-max-parallel workflow-version-max-turns
+workflow-version-metadata workflow-version-mismatch workflow-version-of
+workflow-version-parallel-p workflow-version-pin workflow-version-register
 workflow-version-registry workflow-version-registry-ids workflow-version-registry-remove
 workflow-version-registry-versions workflow-version-run-result-activity-results
 workflow-version-run-result-compensation-results workflow-version-run-result-definition-hash
@@ -276,8 +433,9 @@ workflow-version-run-result-final-output workflow-version-run-result-outputs
 workflow-version-run-result-resume-at workflow-version-run-result-stop-reason
 workflow-version-run-result-structured-outputs workflow-version-run-result-version
 workflow-version-run-result-waiting-for workflow-version-run-result-waiting-kind
-workflow-version-run-result-workflow-id workflow-version-signal workflow-version-signal-payload
-workflow-version-valid-p
+workflow-version-run-result-workflow-id workflow-version-signal workflow-version-timeout
+workflow-version-valid-p workflow-version-version workflow-waiting-for workflow-waiting-kind
+workflow-extension-events workflow-version-extension-events workflow-version-signal-payload
 ```
 
 ### skills
@@ -576,33 +734,191 @@ validate-coordination-plan
 
 ### workflow
 
-Target facade budget: 105
+Target facade budget: 635
 
 ```text
-+workflow-registry-service-contract-version+ duplicate-workflow duplicate-workflow-id
-duplicate-workflow-step duplicate-workflow-step-id duplicate-workflow-version invalid-workflow
-invalid-workflow-activity invalid-workflow-execution invalid-workflow-step invalid-workflow-template
-make-workflow make-workflow-activity make-workflow-registry make-workflow-registry-core-plugin
-make-workflow-step make-workflow-version make-workflow-version-registry project-workflow-run
-project-workflow-runs project-workflow-version-run project-workflow-version-runs
-render-workflow-prompt resume-workflow resume-workflow-version run-workflow run-workflow-version
-workflow workflow-activity workflow-activity-cycle workflow-activity-result-activity-id
-workflow-activity-result-attempts workflow-activity-result-output workflow-activity-result-status
-workflow-approval-denied workflow-approval-denied-reason workflow-cancelled workflow-description
-workflow-error workflow-find-step workflow-id workflow-max-turns workflow-metadata workflow-registry
-workflow-registry-core-plugin workflow-registry-find workflow-registry-ids
-workflow-registry-register workflow-registry-remove workflow-registry-workflows workflow-run-result
-workflow-run-result-condition workflow-run-result-final-output workflow-run-result-run-id
-workflow-run-result-step-results workflow-run-result-stop-reason
-workflow-run-result-structured-outputs workflow-run-result-workflow-id workflow-step
-workflow-step-count workflow-step-description workflow-step-id workflow-step-max-turns
-workflow-step-metadata workflow-step-prompt workflow-step-result
++approval-decisions+ +approval-statuses+ +human-task-statuses+ +plan-risk-levels+
++plan-statuses+ +signal-statuses+ +timer-statuses+ +workflow-activity-dispatch-effect-type+
++workflow-activity-statuses+ +workflow-backoff-kinds+ +workflow-event-types+
++workflow-output-parser-types+ +workflow-reconciliation-results+
++workflow-registry-service-contract-version+ +workflow-service-contract-version+
++workflow-state-transition-table+ +workflow-states+ +workflow-step-kinds+
++workflow-step-state-transition-table+ +workflow-step-states+ +workflow-step-terminal-states+
++workflow-terminal-states+ acquire-workflow-step-lease activate-plan-revision activity-attempt
+activity-completed-at activity-external-reference activity-id activity-idempotency-key
+activity-input-reference activity-metadata activity-record-data activity-result-reference
+activity-started-at activity-status activity-step-id activity-type activity-workflow-id
+approval-action-hash approval-action-parameters approval-action-summary
+approval-approver-policy approval-capability-scope approval-decided-at approval-decided-by
+approval-decision approval-decision-p approval-decision-reason approval-definition-version
+approval-expires-at approval-id approval-manager approval-manager-event-log
+approval-manager-find approval-manager-id approval-manager-requests approval-metadata
+approval-principal-id approval-request approval-request-binding-matches-p approval-request-data
+approval-request-expired-p approval-request-from-data approval-requested-by approval-status
+approval-status-p approval-step-id approval-target-resource approval-workflow-id approve-plan
+approve-request assess-plan-risk budget-current-usage budget-max-concurrency
+budget-max-duration budget-max-model-cost budget-max-model-tokens budget-max-tool-calls
+cancel-workflow-timer charge-workflow-budget check-workflow-budget checkpoint-created-at
+checkpoint-definition-hash checkpoint-event-position checkpoint-id checkpoint-metadata
+checkpoint-sequence checkpoint-state-reference checkpoint-workflow-id
+classify-workflow-recovery compile-plan compile-workflow-definition
+compute-approval-action-hash create-approval-request create-workflow-checkpoint define-activity
+define-approval-policy define-compensation define-plan define-workflow deliver-workflow-signal
+deterministic-planner duplicate-workflow duplicate-workflow-id duplicate-workflow-step
+duplicate-workflow-step-id duplicate-workflow-version execution-plan execution-plan-from-data
+expire-approval extract-constraints fire-due-workflow-timers generate-candidate-plans
+human-task human-task-assignment human-task-created-at human-task-due-date
+human-task-escalation-policy human-task-id human-task-input-schema human-task-metadata
+human-task-output-schema human-task-priority human-task-result human-task-status
+human-task-step-id human-task-updated-at human-task-workflow-id inspect-activity-status
+install-workflow-activity-effect-handler interpret-goal invalid-workflow
+invalid-workflow-activity invalid-workflow-execution invalid-workflow-step
+invalid-workflow-template make-approval-manager make-approval-request
+make-deterministic-planner make-execution-plan make-human-task make-plan-approval-manager
+make-plan-compiler make-plan-optimizer make-plan-revision make-plan-validator make-retry-policy
+make-workflow make-workflow-activity make-workflow-activity-dispatch-effect
+make-workflow-activity-record make-workflow-budget make-workflow-checkpoint
+make-workflow-definition make-workflow-instance make-workflow-registry
+make-workflow-registry-core-plugin make-workflow-service make-workflow-signal
+make-workflow-signal-service make-workflow-step make-workflow-step-definition
+make-workflow-step-lease make-workflow-step-lease-store make-workflow-timer
+make-workflow-timer-service make-workflow-version make-workflow-version-registry
+normalize-workflow-output-parser optimize-plan optimizer-id parse-workflow-output
+plan-approval-manager plan-approval-manager-id plan-assumptions plan-compiler plan-compiler-id
+plan-constraints plan-data plan-dependencies plan-estimated-cost plan-estimated-duration
+plan-goal plan-id plan-metadata plan-optimizer plan-revision plan-revision-base
+plan-revision-data plan-revision-id plan-revision-plan plan-revision-status
+plan-revision-summary plan-revision-validation plan-revision-workflow-id plan-risk-assessment
+plan-status plan-steps plan-validator plan-version planner-id planner-steps planner-templates
+process-workflow-signal project-workflow project-workflow-instance project-workflow-instances
+project-workflow-run project-workflow-runs project-workflow-version-run
+project-workflow-version-runs reconcile-activity reconcile-workflow recover-workflow
+register-workflow-activity-handler register-workflow-event-contracts reject-request
+release-workflow-step-lease render-workflow-prompt renew-workflow-step-lease
+restore-workflow-checkpoint resume-workflow resume-workflow-version retry-activity
+retry-backoff retry-deadline retry-delay-for-attempt retry-errors retry-initial-delay
+retry-jitter retry-max-attempts retry-max-delay retry-policy retry-policy-data
+retry-policy-from-data retry-policy-metadata retryable-error-p revise-workflow-plan
+run-workflow run-workflow-version schedule-workflow-timer signal-id signal-idempotency-key
+signal-name signal-payload signal-received-at signal-service-event-log signal-source
+signal-status signal-workflow-id step-definition-agent step-definition-approval-expires-at
+step-definition-approval-id step-definition-compensation step-definition-condition
+step-definition-dependencies step-definition-due-at step-definition-handler step-definition-id
+step-definition-idempotency step-definition-input-mapping step-definition-kind
+step-definition-max-attempts step-definition-max-iterations step-definition-max-turns
+step-definition-metadata step-definition-name step-definition-output
+step-definition-output-parser step-definition-output-schema step-definition-retry-delay
+step-definition-retry-if step-definition-retry-policy step-definition-run-after-skip-p
+step-definition-signal-id step-definition-skill-id step-definition-subworkflow-id
+step-definition-timeout step-definition-timeout-policy step-definition-tool-id
+step-definition-until step-instance-attempt step-instance-completed-at
+step-instance-definition-step-id step-instance-error step-instance-execution-reference
+step-instance-id step-instance-idempotency-key step-instance-input step-instance-metadata
+step-instance-output step-instance-resume-at step-instance-started-at
+step-instance-state-version step-instance-status step-instance-waiting-for
+step-instance-waiting-kind step-instance-workflow-id submit-workflow-activity-effect
+terminate-activity timer-created-at timer-due-at timer-fired-at timer-id timer-idempotency-key
+timer-service-event-log timer-status timer-step-id timer-workflow-id transition-human-task
+uninstall-workflow-activity-effect-handler valid-approval-transition-p
+valid-workflow-state-transition-p valid-workflow-step-state-transition-p validate-approval
+validate-plan validate-plan-revision validate-workflow-step-lease validator-id workflow
+workflow-activity workflow-activity-agent workflow-activity-approval-expires-at
+workflow-activity-approval-id workflow-activity-compensation workflow-activity-condition
+workflow-activity-cycle workflow-activity-depends-on workflow-activity-description
+workflow-activity-dispatch-effect-handler workflow-activity-dispatch-service
+workflow-activity-due-at workflow-activity-handler workflow-activity-id
+workflow-activity-idempotency-key workflow-activity-indeterminate
+workflow-activity-indeterminate-activity-id workflow-activity-indeterminate-idempotency-key
+workflow-activity-indeterminate-reason workflow-activity-indeterminate-workflow-id
+workflow-activity-invalid workflow-activity-invalid-reason workflow-activity-kind
+workflow-activity-max-attempts workflow-activity-max-iterations workflow-activity-max-turns
+workflow-activity-metadata workflow-activity-output workflow-activity-output-parser
+workflow-activity-prompt workflow-activity-record workflow-activity-result-activity-id
+workflow-activity-result-attempts workflow-activity-result-output
+workflow-activity-result-status workflow-activity-retry-delay workflow-activity-retry-if
+workflow-activity-retry-policy workflow-activity-run-after-skip-p workflow-activity-signal-id
+workflow-activity-skill-id workflow-activity-subworkflow-id workflow-activity-timeout
+workflow-activity-tool-id workflow-activity-until workflow-approval-denied
+workflow-approval-denied-reason workflow-approval-expired workflow-approval-expired-approval-id
+workflow-approval-expired-expires-at workflow-approval-expired-reason
+workflow-approval-expired-workflow-id workflow-budget workflow-budget-data
+workflow-budget-exceeded workflow-budget-exceeded-p workflow-budget-exceeded-reason
+workflow-budget-exceeded-workflow-id workflow-budget-from-spec workflow-cancel
+workflow-cancelled workflow-checkpoint workflow-checkpoint-data workflow-checkpoint-from-data
+workflow-classify-recovery workflow-compensate workflow-compensation-failed
+workflow-compensation-failed-activity-id workflow-compensation-failed-reason
+workflow-compensation-failed-workflow-id workflow-compile workflow-completed-at
+workflow-condition-text workflow-correlation-id workflow-create-instance workflow-created-at
+workflow-current-state workflow-deadline workflow-deadline-exceeded
+workflow-deadline-exceeded-deadline workflow-deadline-exceeded-now
+workflow-deadline-exceeded-reason workflow-deadline-exceeded-workflow-id workflow-definition
+workflow-definition-budget workflow-definition-data workflow-definition-deadline
+workflow-definition-dependencies workflow-definition-description workflow-definition-hash
+workflow-definition-id workflow-definition-id-of workflow-definition-input-schema
+workflow-definition-invalid workflow-definition-max-parallel workflow-definition-max-turns
+workflow-definition-metadata workflow-definition-name workflow-definition-output-schema
+workflow-definition-parallel-p workflow-definition-policies workflow-definition-steps
+workflow-definition-timeout workflow-definition-version workflow-delegation-chain
+workflow-dependency-cycle workflow-description workflow-dispatch-step workflow-error
+workflow-execute-activity workflow-execution-principal workflow-find-definition
+workflow-find-step workflow-id workflow-idempotency-key workflow-initiating-principal
+workflow-input workflow-instance workflow-instance-data workflow-instance-definition
+workflow-instance-from-data workflow-instance-id workflow-instance-key-string
+workflow-instance-result workflow-lease-lost workflow-lease-lost-owner
+workflow-lease-lost-reason workflow-lease-lost-step-id workflow-lease-lost-workflow-id
+workflow-max-turns workflow-metadata workflow-output workflow-output-parser-spec
+workflow-output-parser-spec-p workflow-pause workflow-plan-invalid
+workflow-plan-invalid-plan-id workflow-plan-invalid-reason workflow-reconcile workflow-recover
+workflow-recovery-failed workflow-recovery-failed-reason workflow-recovery-failed-workflow-id
+workflow-register-definition workflow-registry workflow-registry-core-plugin
+workflow-registry-find workflow-registry-ids workflow-registry-register
+workflow-registry-remove workflow-registry-workflows workflow-require-manual-intervention
+workflow-resume workflow-resume-at workflow-run-result workflow-run-result-condition
+workflow-run-result-final-output workflow-run-result-run-id workflow-run-result-step-results
+workflow-run-result-stop-reason workflow-run-result-structured-outputs
+workflow-run-result-workflow-id workflow-schedule-ready-steps workflow-security-denied
+workflow-security-denied-reason workflow-security-denied-step-id
+workflow-security-denied-workflow-id workflow-service workflow-service-activity-effect-handler
+workflow-service-activity-handler workflow-service-activity-handlers
+workflow-service-activity-record workflow-service-activity-records
+workflow-service-agent-factory workflow-service-append-event workflow-service-approval-hook
+workflow-service-approval-manager workflow-service-checkpoint workflow-service-checkpoints
+workflow-service-compiler workflow-service-effect-pipeline workflow-service-event-log
+workflow-service-event-sink workflow-service-execute-effect-activity workflow-service-health
+workflow-service-id workflow-service-instance workflow-service-instances
+workflow-service-legacy-registry workflow-service-optimizer workflow-service-planner
+workflow-service-reconciler workflow-service-report workflow-service-security-manager
+workflow-service-security-pipeline workflow-service-signal-service
+workflow-service-skill-registry workflow-service-step-leases workflow-service-task-service
+workflow-service-timer-service workflow-service-validator workflow-service-version-registry
+workflow-signal workflow-signal-find workflow-signal-invalid workflow-signal-invalid-reason
+workflow-signal-invalid-signal-id workflow-signal-invalid-workflow-id workflow-signal-service
+workflow-signals workflow-start workflow-started-at workflow-state-conflict
+workflow-state-conflict-actual-version workflow-state-conflict-expected-version
+workflow-state-conflict-from workflow-state-conflict-reason workflow-state-conflict-to
+workflow-state-conflict-workflow-id workflow-state-p workflow-state-version workflow-status
+workflow-step workflow-step-count workflow-step-definition workflow-step-definition-data
+workflow-step-description workflow-step-failed workflow-step-failed-reason
+workflow-step-failed-step-id workflow-step-failed-workflow-id workflow-step-id
+workflow-step-instance workflow-step-instance-data workflow-step-instance-from-data
+workflow-step-instance-id workflow-step-instances workflow-step-lease workflow-step-lease-epoch
+workflow-step-lease-expires-at workflow-step-lease-fencing-token
+workflow-step-lease-heartbeat-at workflow-step-lease-owner workflow-step-lease-step-id
+workflow-step-lease-store workflow-step-lease-valid-p workflow-step-lease-workflow-id
+workflow-step-max-turns workflow-step-metadata workflow-step-prompt workflow-step-result
 workflow-step-result-agent-run-result workflow-step-result-condition workflow-step-result-index
 workflow-step-result-output workflow-step-result-prompt workflow-step-result-status
 workflow-step-result-step-id workflow-step-result-structured-output workflow-step-skill-id
-workflow-steps workflow-version workflow-version-activity workflow-version-approval-decision
-workflow-version-content-hash workflow-version-data workflow-version-decide workflow-version-find
-workflow-version-from-data workflow-version-mismatch workflow-version-pin workflow-version-register
+workflow-step-state-p workflow-step-terminal-state-p workflow-steps workflow-tenant-id
+workflow-terminal-state-p workflow-timer workflow-timer-find workflow-timer-service
+workflow-timers workflow-transition-state workflow-transition-step-state workflow-version
+workflow-version-activities workflow-version-activity workflow-version-activity-count
+workflow-version-approval-decision workflow-version-budget workflow-version-content-hash
+workflow-version-data workflow-version-deadline workflow-version-decide
+workflow-version-description workflow-version-find workflow-version-from-data
+workflow-version-id workflow-version-max-parallel workflow-version-max-turns
+workflow-version-metadata workflow-version-mismatch workflow-version-of
+workflow-version-parallel-p workflow-version-pin workflow-version-register
 workflow-version-registry workflow-version-registry-ids workflow-version-registry-remove
 workflow-version-registry-versions workflow-version-run-result-activity-results
 workflow-version-run-result-compensation-results workflow-version-run-result-definition-hash
@@ -610,7 +926,8 @@ workflow-version-run-result-final-output workflow-version-run-result-outputs
 workflow-version-run-result-resume-at workflow-version-run-result-stop-reason
 workflow-version-run-result-structured-outputs workflow-version-run-result-version
 workflow-version-run-result-waiting-for workflow-version-run-result-waiting-kind
-workflow-version-run-result-workflow-id workflow-version-signal workflow-version-valid-p
+workflow-version-run-result-workflow-id workflow-version-signal workflow-version-timeout
+workflow-version-valid-p workflow-version-version workflow-waiting-for workflow-waiting-kind
 ```
 
 ### skills
@@ -700,7 +1017,7 @@ subagent-tool-registry subagent-wait unknown-managed-subagent unknown-subagent-p
 - `src/orchestration/package.lisp`, `src/workflow/package.lisp`, and
   `src/skills/package.lisp` have no duplicate `:export` entries,
   orchestration matches its approved 688-symbol facade, workflow matches its
-  approved 105-symbol facade, and skills matches its approved 58-symbol
+  approved 635-symbol facade, and skills matches its approved 58-symbol
   facade;
 - every approved facade symbol is a member of its group mapping, every group
   budget matches its facade list, and every target package budget matches the

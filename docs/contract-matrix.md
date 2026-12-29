@@ -10,12 +10,12 @@ Regenerate with `./scripts/contract-matrix.sh --write`; verify with `--check`.
 
 | Metric | Value |
 | --- | ---: |
-| Inventory contracts | 67 |
-| Core-catalog contract entries | 62 |
+| Inventory contracts | 68 |
+| Core-catalog contract entries | 63 |
 | Protected contracts | 28 |
-| Event descriptors | 125 |
+| Event descriptors | 154 |
 | Key events | 83 |
-| Schema-bearing descriptors | 108 |
+| Schema-bearing descriptors | 137 |
 | Generated issues | 0 |
 
 ## 2. Service contract matrix
@@ -81,6 +81,7 @@ Regenerate with `./scripts/contract-matrix.sh --write`; verify with `--check`.
 | `:skill-registry` | `1.0` | `:active` | `:core-service` | no | `:core/skills` | — | — | `ailh-skills` / `ailh-skills` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | `ailh-orchestration-runtime`, `ailh-services`, `ailh-workflow` |
 | `:skill-catalog` | `1.0` | `:active` | `:core-service` | no | `:core/skills` | — | — | `ailh-skills` / `ailh-skills` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | `ailh-orchestration-runtime` |
 | `:workflow-registry` | `1.0` | `:active` | `:core-service` | no | `:core/workflow` | — | — | `ailh-workflow` / `ailh-workflow` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | `ailh-orchestration-runtime`, `ailh-services` |
+| `:workflow-service` | `1.0` | `:active` | `:core-service` | no | `:core/workflow` | — | `:task-service`, `:security-manager`, `:security-pipeline`, `:skill-registry` | `ailh-workflow` / `ailh-workflow` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound`, `:workflow/created`, `:workflow/ready`, `:workflow/started`, `:workflow/waiting`, `:workflow/paused`, `:workflow/resumed`, `:workflow/step-scheduled`, `:workflow/step-started`, `:workflow/step-completed`, `:workflow/step-failed`, `:workflow/step-retry-wait`, `:workflow/step-indeterminate`, `:workflow/completed`, `:workflow/failed`, `:workflow/cancelled`, `:workflow/compensating`, `:workflow/compensated`, `:workflow/manual-intervention-required`, `:workflow/timer-fired`, `:workflow/signal-received`, `:workflow/approval-requested`, `:workflow/approval-decided`, `:workflow/plan-revised`, `:workflow/compensation-started`, `:workflow/compensation-completed`, `:workflow/recovery-started`, `:workflow/recovery-completed`, `:workflow/checkpoint-created`, `:workflow/activity-dispatched` | `ailh-orchestration-runtime`, `ailh-services` |
 | `:orchestration-scheduler` | `1.0` | `:active` | `:core-service` | no | `:core/orchestration-scheduler` | — | — | `ailh-orchestration` / `ailh-orchestration` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | — |
 | `:subagent-manager` | `1.0` | `:active` | `:core-service` | no | `:core/subagent-manager` | `:agent-loop` | `:session-persistence` | `ailh-orchestration` / `ailh-orchestration` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | `ailh-orchestration-runtime`, `ailh-services` |
 | `:orchestration-runtime` | `1.0` | `:active` | `:core-service` | no | `:core/orchestration` | `:tool-registry`, `:tool-executor`, `:skill-registry`, `:skill-catalog`, `:workflow-registry`, `:subagent-manager` | `:session-persistence` | `ailh-orchestration-runtime-protocol` / `ailh-orchestration-runtime-protocol` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | `ailh-application`, `ailh-control`, `ailh-services` |
@@ -222,6 +223,35 @@ Dispatch modes declared: `:cascade`, `:emit`.
 | `:tool/started` | 1 | `:runtime-event` | `:agent-runtime` | yes | `:emit` | yes | — | schema + dispatch mode + payload |
 | `:turn-end` | 1 | `:session-event` | `:agent` | no | — | — | encode/decode | descriptor presence |
 | `:turn-start` | 1 | `:session-event` | `:agent` | no | — | — | encode/decode | descriptor presence |
+| `:workflow/activity-dispatched` | 1 | `:workflow-event` | `:workflow` | no | `:emit` | yes | — | payload schema |
+| `:workflow/approval-decided` | 1 | `:workflow-event` | `:workflow` | no | `:emit` | yes | — | payload schema |
+| `:workflow/approval-requested` | 1 | `:workflow-event` | `:workflow` | no | `:emit` | yes | — | payload schema |
+| `:workflow/cancelled` | 1 | `:workflow-event` | `:workflow` | no | `:emit` | yes | — | payload schema |
+| `:workflow/checkpoint-created` | 1 | `:workflow-event` | `:workflow` | no | `:emit` | yes | — | payload schema |
+| `:workflow/compensated` | 1 | `:workflow-event` | `:workflow` | no | `:emit` | yes | — | payload schema |
+| `:workflow/compensating` | 1 | `:workflow-event` | `:workflow` | no | `:emit` | yes | — | payload schema |
+| `:workflow/compensation-completed` | 1 | `:workflow-event` | `:workflow` | no | `:emit` | yes | — | payload schema |
+| `:workflow/compensation-started` | 1 | `:workflow-event` | `:workflow` | no | `:emit` | yes | — | payload schema |
+| `:workflow/completed` | 1 | `:workflow-event` | `:workflow` | no | `:emit` | yes | — | payload schema |
+| `:workflow/created` | 1 | `:workflow-event` | `:workflow` | no | `:emit` | yes | — | payload schema |
+| `:workflow/failed` | 1 | `:workflow-event` | `:workflow` | no | `:emit` | yes | — | payload schema |
+| `:workflow/manual-intervention-required` | 1 | `:workflow-event` | `:workflow` | no | `:emit` | yes | — | payload schema |
+| `:workflow/paused` | 1 | `:workflow-event` | `:workflow` | no | `:emit` | yes | — | payload schema |
+| `:workflow/plan-revised` | 1 | `:workflow-event` | `:workflow` | no | `:emit` | yes | — | payload schema |
+| `:workflow/ready` | 1 | `:workflow-event` | `:workflow` | no | `:emit` | yes | — | payload schema |
+| `:workflow/recovery-completed` | 1 | `:workflow-event` | `:workflow` | no | `:emit` | yes | — | payload schema |
+| `:workflow/recovery-started` | 1 | `:workflow-event` | `:workflow` | no | `:emit` | yes | — | payload schema |
+| `:workflow/resumed` | 1 | `:workflow-event` | `:workflow` | no | `:emit` | yes | — | payload schema |
+| `:workflow/signal-received` | 1 | `:workflow-event` | `:workflow` | no | `:emit` | yes | — | payload schema |
+| `:workflow/started` | 1 | `:workflow-event` | `:workflow` | no | `:emit` | yes | — | payload schema |
+| `:workflow/step-completed` | 1 | `:workflow-event` | `:workflow` | no | `:emit` | yes | — | payload schema |
+| `:workflow/step-failed` | 1 | `:workflow-event` | `:workflow` | no | `:emit` | yes | — | payload schema |
+| `:workflow/step-indeterminate` | 1 | `:workflow-event` | `:workflow` | no | `:emit` | yes | — | payload schema |
+| `:workflow/step-retry-wait` | 1 | `:workflow-event` | `:workflow` | no | `:emit` | yes | — | payload schema |
+| `:workflow/step-scheduled` | 1 | `:workflow-event` | `:workflow` | no | `:emit` | yes | — | payload schema |
+| `:workflow/step-started` | 1 | `:workflow-event` | `:workflow` | no | `:emit` | yes | — | payload schema |
+| `:workflow/timer-fired` | 1 | `:workflow-event` | `:workflow` | no | `:emit` | yes | — | payload schema |
+| `:workflow/waiting` | 1 | `:workflow-event` | `:workflow` | no | `:emit` | yes | — | payload schema |
 | `:workspace/activated` | 1 | `:runtime-event` | `:agent-runtime` | yes | `:emit` | yes | — | schema + dispatch mode + payload |
 | `:workspace/archived` | 1 | `:runtime-event` | `:agent-runtime` | yes | `:emit` | yes | — | schema + dispatch mode + payload |
 | `:workspace/created` | 1 | `:runtime-event` | `:agent-runtime` | yes | `:emit` | yes | — | schema + dispatch mode + payload |

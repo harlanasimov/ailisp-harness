@@ -5,7 +5,7 @@
 | RFC | 0021 |
 | Title | Agent Workflow, Planning and Durable Execution |
 | Status | Draft |
-| Implementation | Partial |
+| Implementation | Refactored |
 | Category | Workflow / Planning / Execution |
 | Version | 0.1.0 |
 | Depends On | RFC-0005, RFC-0007, RFC-0008, RFC-0009, RFC-0010, RFC-0011, RFC-0014, RFC-0015, RFC-0017, RFC-0023, RFC-0028 |
@@ -3424,6 +3424,56 @@ Implement:
 - Operational Runbooks.
 
 Goal: support production-grade long-running tasks.
+
+### 28.1 Implementation Status (RFC-0021 Refactored)
+
+RFC-0021 is **Refactored** for the Phase 2 workflow, planning, and durable
+execution scope (M48A):
+
+- `ailh-workflow` implements the unified `workflow-definition`/
+  `workflow-step-definition`, immutable `workflow-version`, `workflow-instance`/
+  `workflow-step-instance` state machines (`:created :validating :ready
+  :running :waiting :paused :compensating :completed :failed :cancelled
+  :timed-out :compensated :manual-intervention-required`), dependency/cycle
+  validation, and a deterministic planning protocol
+  (`interpret-goal`/`extract-constraints`/`generate-candidate-plans`/
+  `validate-plan`/`assess-plan-risk`/`optimize-plan`/`approve-plan`/
+  `compile-plan` and immutable plan revisions).
+- The `:core/workflow` plugin now provides both `:workflow-registry` and
+  `:workflow-service` v1.0, publishes the guarded `:workflow/activity-dispatch`
+  Kernel Effect handler, optionally resolves `:task-service`,
+  `:security-manager`, `:security-pipeline`, and `:skill-registry`, and
+  unregisters the handler on stop. Workflow events have RFC-0021 contracts and
+  projections through RFC-0015 sessions.
+- Durable activity dispatch records idempotency keys, attempts, result/
+  external references, and indeterminate outcomes; retries use bounded
+  `retry-policy` backoff, budgets enforce token/cost/tool/duration/concurrency
+  limits, and Task adaptation creates/starts/completes/fails/cancels Tasks
+  through `:task-service` without duplicating Task state ownership.
+- Approvals bind workflow/step, immutable action parameters/hash, target
+  resource, principal, capability scope, definition version, and expiry;
+  timers and signals persist through wait services with idempotent delivery and
+  payload validation; checkpoints capture workflow/activity snapshots and
+  recovery classifies/reconciles indeterminate activities and revalidates
+  security before resuming.
+- Declarative DSL macros (`define-workflow`, `define-plan`, `define-activity`,
+  `define-approval-policy`, `define-compensation`) validate clauses at macro
+  expansion and emit public CLOS/plist values. Output parsing supports safe
+  declarative modes (`:text`, `:json`, `:json-object`, `:json-array`,
+  `:sexp`, `:lines`, `:integer`, `:number`, `:boolean`, `:keyword`) and custom
+  function parsers without evaluating arbitrary output code.
+
+Acceptance evidence: `t/workflow/rfc0021-tests.lisp` (`:ailh-workflow`) covers
+DSL/definition/version/serialization, state transitions, output parsers, retry
+and budget policies, planning/risk/compile/approval, service lifecycle and
+events, idempotent activity execution, Effect policy denial, Task adaptation,
+approval binding/expiry/human tasks, timers/signals/lease fencing, checkpoints,
+recovery classification, and plan revisions; existing
+`:ailh-m35`, `:ailh-orchestration-conformance`, `:ailh-orchestration-plugins`,
+`:ailh-architecture`, and `:ailh-all-plugin-compliance` suites pass. Remaining
+RFC-0021 integration items are owned by RFC-0018/0019/0020 (multi-worker
+scheduling/failover, Workbench Graph/Recovery consoles, and simulation/fault
+injection) and keep the baseline single-node durable workflow service.
 
 ---
 

@@ -186,7 +186,7 @@ contracts, not direct package wiring.
 | L2 Capability domain | `ailh-orchestration` | `src/orchestration/`, `ailh-orchestration.asd` | Task DAG/planning/jobs, coordination strategies, managed/fork subagents, orchestration records; `:core/orchestration-scheduler`, `:core/subagent-manager` |
 | L2 Capability domain | `ailh-orchestration-runtime-protocol` | `src/orchestration-runtime-protocol/`, `ailh-orchestration-runtime-protocol.asd` | Stable `:orchestration-runtime` service protocol and generic-function interface consumed by host/application layers |
 | L2 Capability domain | `ailh-orchestration-runtime` | `src/orchestration-runtime/`, `ailh-orchestration-runtime.asd` | Core orchestration runtime implementation, product tools, workflow/subagent actions, and `:core/orchestration` plugin |
-| L2 Capability domain | `ailh-workflow` | `src/workflow/`, `ailh-workflow.asd` | Sequential and versioned DAG workflows, durable events/projections, approvals, timers/signals, retries/compensation; `:core/workflow` |
+| L2 Capability domain | `ailh-workflow` | `src/workflow/`, `ailh-workflow.asd` | RFC-0021 workflow definitions/versions/state machines, deterministic planning/validation/risk/compile/revisions, durable service/activity Effect dispatch, approvals/timers/signals, leases/checkpoints/recovery, retries/budgets/compensation, Task adaptation, declarative DSL and safe output parsers; `:core/workflow` provides `:workflow-registry` and `:workflow-service` |
 | L2 Capability domain | `ailh-skills` | `src/skills/`, `ailh-skills.asd` | Skill definitions/registries, deterministic selection, `skill.sexp` loading, layered catalogs, lazy loader binding; `:core/skills` |
 | L2 Capability domain | `ailh-integrations` | `src/integrations/`, `ailh-integrations.asd` | MCP/LSP protocol-backed integrations, server isolation/health, scoped tools/instructions; `:core/mcp`, `:core/lsp` |
 | L2 Capability domain | `ailh-observability` | `src/observability/`, `ailh-observability.asd` | Event/span/metric bridge, OTLP exporters, provenance/cost hooks, future evaluation/quality seams; `:core/observability` |
@@ -918,7 +918,11 @@ flow through the Event System with redacted audit/usage/cost payloads,
 observability aggregation, and persistence/outbox codecs. Multimodal
 conversion metadata/media-fetch limits remain pending; the remaining Phase 2
 contracts (execution/isolation, persistence/recovery, workflow/tool/skill
-adaptation) are tracked in [Roadmap](roadmap.md) M37–M48.
+adaptation) are tracked in [Roadmap](roadmap.md) M37–M48. M48A completes the
+RFC-0021 workflow/planning/durable-execution convergence: `:workflow-service`
+v1.0 and the guarded `:workflow/activity-dispatch` Effect boundary are served
+by `:core/workflow`, with planning/state/recovery/approval/wait/DSL/parser
+contracts and focused `:ailh-workflow` tests.
 
 ### Kernel execution model (R1)
 
@@ -1204,8 +1208,12 @@ outcomes enter reconciliation rather than speculative re-execution.
 `ailh-skills` owns skill definitions/registries, deterministic selection,
 `skill.sexp` loading, layered catalogs, prompt rendering, and lazy tool
 binding through `:core/skills`. `ailh-workflow` owns sequential and versioned
-DAG workflows, durable state/events/projections, approvals, timers/signals,
-retries, compensation, and recovery through `:core/workflow`.
+DAG workflows, unified RFC-0021 definitions/state machines, deterministic
+planning and plan revisions, durable service/activity `:workflow/activity-dispatch`
+Effect dispatch, approvals, timers/signals, retries/budgets/compensation,
+leases/checkpoints/recovery, Task adaptation, declarative DSL, safe output
+parsers, and durable state/events/projections through `:core/workflow`, which
+provides `:workflow-registry` and `:workflow-service`.
 `ailh-orchestration` owns task DAGs, task plans/assignments/resource
 requirements, message protocol/routing/delivery/ordering/dead-letter/retry/
 deduplication, coordination plan/run API and strategies, supervisor

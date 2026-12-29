@@ -24,14 +24,7 @@
   (:documentation "One sequential agent-backed step in a workflow definition."))
 
 (defun %normalize-workflow-output-parser (parser)
-  (cond
-    ((null parser) nil)
-    ((functionp parser) parser)
-    ((and (symbolp parser) (fboundp parser)) (symbol-function parser))
-    (t
-     (error 'invalid-workflow-step
-            :reason (format nil "Output parser must be NIL, a function, or fbound symbol, got ~S."
-                            parser)))))
+  (normalize-workflow-output-parser parser))
 
 (defun make-workflow-step (&key id (description "") prompt skill-id max-turns metadata
                                  output-parser)
@@ -117,9 +110,10 @@
   (check-type workflow workflow)
   (copy-list (%workflow-steps workflow)))
 
-(defun workflow-metadata (workflow)
-  "Return a fresh copy of WORKFLOW's metadata plist."
-  (check-type workflow workflow)
+(defgeneric workflow-metadata (object)
+  (:documentation "Return a fresh copy of OBJECT's metadata plist."))
+
+(defmethod workflow-metadata ((workflow workflow))
   (copy-list (%workflow-metadata workflow)))
 
 (defun workflow-find-step (workflow step-id)

@@ -3,7 +3,8 @@
 ;;; Versioned workflow activity graph definitions
 
 (defparameter +workflow-activity-kinds+
-  '(:agent :handler :timer :signal :approval))
+  '(:agent :handler :function :transform :tool :subworkflow :loop
+    :timer :signal :external-event :approval :human-task :compensation))
 
 (defclass workflow-activity ()
   ((id :initarg :id :reader workflow-activity-id)
@@ -29,10 +30,40 @@
    (due-at :initarg :due-at :initform nil :reader workflow-activity-due-at)
    (signal-id :initarg :signal-id :initform nil :reader workflow-activity-signal-id)
    (approval-id :initarg :approval-id :initform nil :reader workflow-activity-approval-id)
+   (approval-expires-at :initarg :approval-expires-at :initform nil
+                        :reader workflow-activity-approval-expires-at)
    (run-after-skip-p :initarg :run-after-skip-p :initform nil
                      :reader workflow-activity-run-after-skip-p)
-   (output :initarg :output :initform nil :reader workflow-activity-output))
-  (:documentation "One node in a versioned DAG workflow definition."))
+   (output :initarg :output :initform nil :reader workflow-activity-output)
+   (retry-policy :initarg :retry-policy :initform nil
+                 :reader workflow-activity-retry-policy)
+   (max-iterations :initarg :max-iterations :initform nil
+                   :reader workflow-activity-max-iterations)
+   (until :initarg :until :initform nil :reader %workflow-activity-until)
+   (subworkflow-id :initarg :subworkflow-id :initform nil
+                   :reader workflow-activity-subworkflow-id)
+   (tool-id :initarg :tool-id :initform nil :reader workflow-activity-tool-id)
+   (agent :initarg :agent :initform nil :reader workflow-activity-agent)
+   (idempotency-key :initarg :idempotency-key :initform nil
+                    :reader %workflow-activity-idempotency-key)
+   (runtime-workflow-id :initarg :runtime-workflow-id :initform nil
+                        :reader %workflow-activity-runtime-workflow-id)
+   (runtime-step-id :initarg :runtime-step-id :initform nil
+                    :reader %workflow-activity-runtime-step-id)
+   (attempt :initarg :attempt :initform 0 :reader %workflow-activity-attempt)
+   (activity-status :initarg :activity-status :initform nil
+                    :reader %workflow-activity-status)
+   (input-reference :initarg :input-reference :initform nil
+                    :reader %workflow-activity-input-reference)
+   (result-reference :initarg :result-reference :initform nil
+                     :reader %workflow-activity-result-reference)
+   (external-reference :initarg :external-reference :initform nil
+                       :reader %workflow-activity-external-reference)
+   (started-at :initarg :started-at :initform nil
+               :reader %workflow-activity-started-at)
+   (completed-at :initarg :completed-at :initform nil
+                 :reader %workflow-activity-completed-at))
+  (:documentation "One node in a versioned DAG workflow definition, and the durable activity representation."))
 
 (defun %activity-invalid (reason)
   (error 'invalid-workflow-activity :reason reason))
@@ -45,9 +76,15 @@
 (defun make-workflow-activity (&key id (description "") (kind :agent) prompt
                                     handler depends-on condition
                                     (max-attempts 1) (retry-delay 0)
-                                    retry-if timeout compensation skill-id
-                                    max-turns output-parser metadata due-at
-                                    signal-id approval-id run-after-skip-p output)
+                                    retry-if retry-policy timeout compensation
+                                    skill-id max-turns output-parser metadata
+                                    due-at signal-id approval-id
+                                    approval-expires-at run-after-skip-p output
+                                    max-iterations until subworkflow-id tool-id
+                                    agent idempotency-key runtime-workflow-id
+                                    runtime-step-id (attempt 0) activity-status
+                                    input-reference result-reference
+                                    external-reference started-at completed-at)
   "Create and validate a WORKFLOW-ACTIVITY."
   (flet ((invalid (reason) (%activity-invalid reason)))
     (unless (and id (symbolp id))
@@ -97,17 +134,70 @@
                 (%orchestration-non-empty-string-p approval-id))
       (invalid (format nil "Approval id must be NIL, a symbol, or non-empty string, got ~S."
                        approval-id)))
+    (when (and approval-expires-at
+               (not (and (realp approval-expires-at) (>= approval-expires-at 0))))
+      (invalid (format nil "Approval expiry must be NIL or a non-negative real, got ~S."
+                       approval-expires-at)))
     (unless (or (null output) (stringp output))
       (invalid (format nil "Activity output must be NIL or a string, got ~S." output)))
+    (when (and max-iterations
+               (not (and (integerp max-iterations) (plusp max-iterations))))
+      (invalid (format nil "Loop max iterations must be NIL or a positive integer, got ~S."
+                       max-iterations)))
+    (when (and subworkflow-id
+               (not (or (symbolp subworkflow-id)
+                        (%orchestration-non-empty-string-p subworkflow-id))))
+      (invalid (format nil "Subworkflow id must be NIL, a symbol, or non-empty string, got ~S."
+                       subworkflow-id)))
+    (when (and tool-id
+               (not (or (symbolp tool-id)
+                        (%orchestration-non-empty-string-p tool-id))))
+      (invalid (format nil "Tool id must be NIL, a symbol, or non-empty string, got ~S."
+                       tool-id)))
+    (when (and agent
+               (not (or (symbolp agent)
+                        (%orchestration-non-empty-string-p agent))))
+      (invalid (format nil "Activity agent must be NIL, a symbol, or non-empty string, got ~S."
+                       agent)))
+    (unless (and (integerp attempt) (>= attempt 0))
+      (invalid (format nil "Activity attempt must be a non-negative integer, got ~S."
+                       attempt)))
     (let ((normalized-handler (%activity-callable handler "Activity handler"))
           (normalized-condition (%activity-callable condition "Activity condition"))
           (normalized-retry-if (%activity-callable retry-if "Activity retry-if"))
+          (normalized-until (%activity-callable until "Activity until"))
+          (normalized-retry-policy
+            (cond
+              ((null retry-policy) nil)
+              ((typep retry-policy 'retry-policy) retry-policy)
+              ((%plist-p retry-policy) (retry-policy-from-data retry-policy))
+              (t (invalid (format nil "Activity retry policy must be NIL, RETRY-POLICY, or plist, got ~S."
+                                  retry-policy)))))
           (normalized-compensation
             (%activity-callable compensation "Activity compensation"))
           (normalized-parser
             (%normalize-workflow-output-parser output-parser)))
-      (when (and (eq kind :handler) (null normalized-handler))
-        (invalid "Handler activities require a callable :HANDLER."))
+      (when (and (member kind '(:handler :function :transform :compensation)
+                         :test #'eq)
+                 (null normalized-handler))
+        (invalid (format nil "~A activities require a callable :HANDLER." kind)))
+      (when (and (eq kind :loop)
+                 (null normalized-handler)
+                 (or (null prompt) (not (stringp prompt))))
+        (invalid "Loop activities require a callable :HANDLER or string :PROMPT."))
+      (when (and (eq kind :tool)
+                 (null normalized-handler)
+                 (null tool-id))
+        (invalid "Tool activities require a callable :HANDLER or a :TOOL-ID."))
+      (when (and (eq kind :subworkflow)
+                 (null normalized-handler)
+                 (null subworkflow-id))
+        (invalid "Subworkflow activities require a :SUBWORKFLOW-ID or :HANDLER."))
+      (when (and (member kind '(:signal :external-event) :test #'eq)
+                 (null signal-id))
+        (invalid "Signal activities require :SIGNAL-ID."))
+      (when (and (eq kind :timer) (null due-at))
+        (invalid "Timer activities require :DUE-AT."))
       (make-instance 'workflow-activity
                      :id id
                      :description description
@@ -119,6 +209,7 @@
                      :max-attempts max-attempts
                      :retry-delay retry-delay
                      :retry-if normalized-retry-if
+                     :retry-policy normalized-retry-policy
                      :timeout timeout
                      :compensation normalized-compensation
                      :skill-id skill-id
@@ -131,8 +222,24 @@
                      :due-at due-at
                      :signal-id signal-id
                      :approval-id approval-id
+                     :approval-expires-at approval-expires-at
                      :run-after-skip-p (and run-after-skip-p t)
-                     :output output))))
+                     :output output
+                     :max-iterations max-iterations
+                     :until normalized-until
+                     :subworkflow-id subworkflow-id
+                     :tool-id tool-id
+                     :agent agent
+                     :idempotency-key idempotency-key
+                     :runtime-workflow-id runtime-workflow-id
+                     :runtime-step-id runtime-step-id
+                     :attempt attempt
+                     :activity-status activity-status
+                     :input-reference input-reference
+                     :result-reference result-reference
+                     :external-reference external-reference
+                     :started-at started-at
+                     :completed-at completed-at))))
 
 (defun workflow-activity-handler (activity)
   "Return ACTIVITY's handler function."
@@ -169,6 +276,40 @@
   (check-type activity workflow-activity)
   (%copy-data (%workflow-activity-metadata activity)))
 
+(defun workflow-activity-until (activity)
+  "Return ACTIVITY's loop termination predicate function."
+  (check-type activity workflow-activity)
+  (%workflow-activity-until activity))
+
+(defun workflow-idempotency-key (workflow-id step-id &optional logical-operation-id)
+  "Return the stable logical idempotency key for WORKFLOW-ID and STEP-ID.
+
+The key excludes attempt numbers so retries reuse the same logical operation."
+  (let ((logical (or logical-operation-id step-id)))
+    (format nil "~A:~A:~A"
+            (workflow-instance-key-string workflow-id)
+            (workflow-instance-key-string step-id)
+            (workflow-instance-key-string logical))))
+
+(defun workflow-instance-key-string (value)
+  (cond
+    ((stringp value) (copy-seq value))
+    ((symbolp value) (symbol-name value))
+    (t (princ-to-string value))))
+
+(defun workflow-activity-idempotency-key (activity &key workflow-id step-id logical-operation-id)
+  "Return ACTIVITY's explicit or derived logical idempotency key."
+  (check-type activity workflow-activity)
+  (or (%workflow-activity-idempotency-key activity)
+      (let ((effective-workflow-id (or workflow-id
+                                       (%workflow-activity-runtime-workflow-id activity)))
+            (effective-step-id (or step-id
+                                   (%workflow-activity-runtime-step-id activity)
+                                   (workflow-activity-id activity))))
+        (and effective-workflow-id
+             (workflow-idempotency-key effective-workflow-id effective-step-id
+                                       logical-operation-id)))))
+
 (defun %activity-canonical-data (activity)
   (list :id (workflow-activity-id activity)
         :description (workflow-activity-description activity)
@@ -180,17 +321,28 @@
         :max-attempts (workflow-activity-max-attempts activity)
         :retry-delay (workflow-activity-retry-delay activity)
         :retry-if-p (not (null (%workflow-activity-retry-if activity)))
+        :retry-policy (and (workflow-activity-retry-policy activity)
+                           (retry-policy-data (workflow-activity-retry-policy activity)))
         :timeout (workflow-activity-timeout activity)
         :compensation-p (not (null (%workflow-activity-compensation activity)))
         :skill-id (workflow-activity-skill-id activity)
         :max-turns (workflow-activity-max-turns activity)
         :output-parser-p (not (null (%workflow-activity-output-parser activity)))
+        :output-parser (workflow-output-parser-spec
+                        (%workflow-activity-output-parser activity))
         :metadata (%copy-data (%workflow-activity-metadata activity))
         :due-at (workflow-activity-due-at activity)
         :signal-id (workflow-activity-signal-id activity)
         :approval-id (workflow-activity-approval-id activity)
+        :approval-expires-at (workflow-activity-approval-expires-at activity)
         :run-after-skip-p (workflow-activity-run-after-skip-p activity)
-        :output (workflow-activity-output activity)))
+        :output (workflow-activity-output activity)
+        :max-iterations (workflow-activity-max-iterations activity)
+        :until-p (not (null (%workflow-activity-until activity)))
+        :subworkflow-id (workflow-activity-subworkflow-id activity)
+        :tool-id (workflow-activity-tool-id activity)
+        :agent (workflow-activity-agent activity)
+        :idempotency-key (%workflow-activity-idempotency-key activity)))
 
 (defclass workflow-version ()
   ((id :initarg :id :reader workflow-version-id)
@@ -203,6 +355,9 @@
    (parallel-p :initarg :parallel-p :initform nil :reader workflow-version-parallel-p)
    (max-parallel :initarg :max-parallel :initform 1
                  :reader workflow-version-max-parallel)
+   (timeout :initarg :timeout :initform nil :reader workflow-version-timeout)
+   (deadline :initarg :deadline :initform nil :reader workflow-version-deadline)
+   (budget :initarg :budget :initform nil :reader workflow-version-budget)
    (content-hash :initarg :content-hash :initform nil
                  :reader workflow-version-content-hash))
   (:documentation "Immutable, versioned DAG workflow definition with pinned content hash."))
@@ -242,7 +397,10 @@
         :metadata (workflow-version-metadata workflow-version)
         :max-turns (workflow-version-max-turns workflow-version)
         :parallel-p (workflow-version-parallel-p workflow-version)
-        :max-parallel (workflow-version-max-parallel workflow-version)))
+        :max-parallel (workflow-version-max-parallel workflow-version)
+        :timeout (workflow-version-timeout workflow-version)
+        :deadline (workflow-version-deadline workflow-version)
+        :budget (workflow-budget-data (workflow-version-budget workflow-version))))
 
 (defmethod initialize-instance :after ((workflow-version workflow-version) &key)
   (let ((id (workflow-version-id workflow-version))
@@ -274,6 +432,16 @@
       (%workflow-version-invalid
        (format nil "Workflow version max parallel must be a positive integer, got ~S."
                max-parallel)))
+    (let ((timeout (workflow-version-timeout workflow-version))
+          (deadline (workflow-version-deadline workflow-version)))
+      (when (and timeout (not (and (realp timeout) (plusp timeout))))
+        (%workflow-version-invalid
+         (format nil "Workflow version timeout must be NIL or a positive real, got ~S."
+                 timeout)))
+      (when (and deadline (not (and (realp deadline) (>= deadline 0))))
+        (%workflow-version-invalid
+         (format nil "Workflow version deadline must be NIL or a non-negative real, got ~S."
+                 deadline))))
     (let ((seen '())
           (by-id (make-hash-table :test #'eq)))
       (dolist (activity activities)
@@ -311,7 +479,8 @@
 
 (defun make-workflow-version (&key id (version "1.0.0") (description "")
                                    activities metadata max-turns
-                                   parallel-p (max-parallel 1))
+                                   parallel-p (max-parallel 1) timeout deadline
+                                   budget)
   "Create an immutable, versioned workflow activity graph."
   (make-instance 'workflow-version
                  :id id
@@ -321,7 +490,11 @@
                  :metadata metadata
                  :max-turns max-turns
                  :parallel-p (and parallel-p t)
-                 :max-parallel max-parallel))
+                 :max-parallel max-parallel
+                 :timeout timeout
+                 :deadline deadline
+                 :budget (workflow-budget-from-spec budget
+                                                     :id :workflow-budget)))
 
 (defun workflow-version-activities (workflow-version)
   "Return a fresh list of WORKFLOW-VERSION's activities."
@@ -385,6 +558,7 @@
                  :retry-delay (getf item :retry-delay 0)
                  :retry-if (or (getf item :retry-if nil)
                                (and (getf item :retry-if-p nil) (placeholder)))
+                 :retry-policy (getf item :retry-policy nil)
                  :timeout (getf item :timeout nil)
                  :compensation (or (getf item :compensation nil)
                                    (and (getf item :compensation-p nil)
@@ -398,8 +572,16 @@
                  :due-at (getf item :due-at nil)
                  :signal-id (getf item :signal-id nil)
                  :approval-id (getf item :approval-id nil)
+                 :approval-expires-at (getf item :approval-expires-at nil)
                  :run-after-skip-p (getf item :run-after-skip-p nil)
-                 :output (getf item :output nil)))
+                 :output (getf item :output nil)
+                 :max-iterations (getf item :max-iterations nil)
+                 :until (or (getf item :until nil)
+                            (and (getf item :until-p nil) (placeholder)))
+                 :subworkflow-id (getf item :subworkflow-id nil)
+                 :tool-id (getf item :tool-id nil)
+                 :agent (getf item :agent nil)
+                 :idempotency-key (getf item :idempotency-key nil)))
               (getf data :activities))))
       (let* ((workflow-version
                (make-workflow-version
@@ -410,7 +592,10 @@
                 :metadata (getf data :metadata nil)
                 :max-turns (getf data :max-turns nil)
                 :parallel-p (getf data :parallel-p nil)
-                :max-parallel (getf data :max-parallel 1)))
+                :max-parallel (getf data :max-parallel 1)
+                :timeout (getf data :timeout nil)
+                :deadline (getf data :deadline nil)
+                :budget (getf data :budget nil)))
              (expected (getf data :content-hash)))
         (when (and expected
                    (not (string= expected

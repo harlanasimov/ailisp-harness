@@ -5,6 +5,9 @@
 (defparameter +workflow-registry-service-contract-version+ "1.0"
   "Contract version for the :WORKFLOW-REGISTRY service.")
 
+(defparameter +workflow-service-contract-version+ "1.0"
+  "Contract version for the :WORKFLOW-SERVICE service.")
+
 (defparameter +workflow-plugin-max-descriptor-bytes+ (* 1024 1024)
   "Maximum size in bytes accepted for one workflow.sexp descriptor.")
 
@@ -179,7 +182,13 @@
   ((registry :initarg :registry :initform nil
              :accessor workflow-registry-plugin-registry)
    (created-p :initform nil
-              :accessor %workflow-registry-plugin-created-p))
+              :accessor %workflow-registry-plugin-created-p)
+   (service :initarg :service :initform nil
+            :accessor workflow-registry-plugin-service)
+   (effect-pipeline :initform nil
+                    :accessor %workflow-registry-plugin-effect-pipeline)
+   (effect-handler :initform nil
+                   :accessor %workflow-registry-plugin-effect-handler))
   (:documentation "Core plugin providing the :WORKFLOW-REGISTRY service.
 
 The plugin reuses an injected or already-published WORKFLOW-REGISTRY, safely
@@ -192,21 +201,32 @@ scope-owned cleanup, and reports descriptor counts in diagnostics."))
                           :type '(or null list)
                           :default nil)))
 
+(defun %workflow-plugin-optional-service (context service-id)
+  (handler-case
+      (multiple-value-bind (value found-p)
+          (context-resolve-service context service-id)
+        (and found-p value))
+    (error () nil)))
+
 (defun make-workflow-registry-core-plugin
     (&key (id :core/workflow) (version +ailisp-harness-version+)
-          registry
+          registry service
           (workflow-directories nil workflow-directories-supplied-p))
-  "Create the built-in core workflow registry plugin."
+  "Create the built-in core workflow registry and service plugin."
   (when (and registry (not (typep registry 'workflow-registry)))
     (%workflow-plugin-invalid
      (format nil "Workflow registry plugin requires a WORKFLOW-REGISTRY, got ~S."
              registry)))
+  (when (and service (not (typep service 'workflow-service)))
+    (%workflow-plugin-invalid
+     (format nil "Workflow plugin requires a WORKFLOW-SERVICE, got ~S." service)))
   (make-instance 'workflow-registry-core-plugin
                  :id id
-                 :name "Core workflow registry plugin"
+                 :name "Core workflow registry and service plugin"
                  :version version
                  :kernel-min-version +ailisp-harness-version+
                  :registry registry
+                 :service service
                  :config
                  (when workflow-directories-supplied-p
                    (list :workflow-directories
@@ -214,7 +234,10 @@ scope-owned cleanup, and reports descriptor counts in diagnostics."))
                  :provided-services
                  (list (list :id :workflow-registry
                              :version
-                             +workflow-registry-service-contract-version+))))
+                             +workflow-registry-service-contract-version+)
+                       (list :id :workflow-service
+                             :version
+                             +workflow-service-contract-version+))))
 
 (defmethod plugin-initialize ((plugin workflow-registry-core-plugin) context)
   (declare (ignore plugin context))
@@ -230,56 +253,114 @@ scope-owned cleanup, and reports descriptor counts in diagnostics."))
        (format nil "Workflow registry plugin requires a WORKFLOW-REGISTRY, got ~S."
                registry)))
     (%workflow-plugin-load-registry directories registry)
-    (setf (workflow-registry-plugin-registry plugin) registry
-          (%workflow-registry-plugin-created-p plugin) t)
-    (plugin-provide-service :workflow-registry
-                            :value registry
-                            :scope :singleton
-                            :contract-version
-                            +workflow-registry-service-contract-version+)
-    (diagnostics-emit context :info
-                      (format nil "Workflow registry core plugin ~S started."
-                              (plugin-id plugin))
-                      :data (list :plugin-id (plugin-id plugin)
-                                  :service-id :workflow-registry
-                                  :workflow-count
-                                  (length (workflow-registry-ids registry))
-                                  :workflow-ids
-                                  (mapcar (lambda (id)
-                                            (intern (string-upcase
-                                                     (symbol-name id))
-                                                    :keyword))
-                                          (workflow-registry-ids registry))
-                                  :directories
-                                  (mapcar (lambda (directory)
-                                            (if (stringp directory)
-                                                directory
-                                                (namestring directory)))
-                                          directories)))
-    plugin))
-
-(defmethod plugin-stop ((plugin workflow-registry-core-plugin) context)
-  (let ((registry (workflow-registry-plugin-registry plugin)))
-    (when registry
+    (let* ((kernel (and (typep context 'context) (context-kernel context)))
+           (pipeline (or (and kernel
+                              (ailh-kernel:kernel-effect-pipeline kernel))
+                         nil))
+           (task-service (%workflow-plugin-optional-service context :task-service))
+           (security-manager (%workflow-plugin-optional-service context :security-manager))
+           (security-pipeline (%workflow-plugin-optional-service context :security-pipeline))
+           (skill-registry (%workflow-plugin-optional-service context :skill-registry))
+           (service
+             (or (workflow-registry-plugin-service plugin)
+                 (make-workflow-service
+                  :legacy-registry registry
+                  :event-log (getf (handler-case (context-metadata context)
+                                     (error () nil)) :workflow-event-log)
+                  :task-service (and (typep task-service 'task-service)
+                                     task-service)
+                  :security-manager (and (typep security-manager 'security-manager)
+                                         security-manager)
+                  :security-pipeline (and (typep security-pipeline
+                                                 'security-pipeline-service)
+                                          security-pipeline)
+                  :skill-registry (and (typep skill-registry 'skill-registry)
+                                       skill-registry)
+                  :effect-pipeline pipeline))))
+      (setf (workflow-registry-plugin-registry plugin) registry
+            (workflow-registry-plugin-service plugin) service
+            (%workflow-registry-plugin-created-p plugin) t)
+      (plugin-provide-service :workflow-registry
+                              :value registry
+                              :scope :singleton
+                              :contract-version
+                              +workflow-registry-service-contract-version+)
+      (plugin-provide-service :workflow-service
+                              :value service
+                              :scope :singleton
+                              :contract-version
+                              +workflow-service-contract-version+)
+      (when (typep (workflow-service-effect-pipeline service) 'effect-pipeline)
+        (setf (%workflow-registry-plugin-effect-pipeline plugin)
+              (workflow-service-effect-pipeline service)
+              (%workflow-registry-plugin-effect-handler plugin)
+              (install-workflow-activity-effect-handler
+               (workflow-service-effect-pipeline service)
+               service
+               :owner (plugin-id plugin))))
       (diagnostics-emit context :info
-                        (format nil "Workflow registry core plugin ~S stopped."
+                        (format nil "Workflow core plugin ~S started."
                                 (plugin-id plugin))
                         :data (list :plugin-id (plugin-id plugin)
-                                    :service-id :workflow-registry)))
+                                    :service-id :workflow-registry
+                                    :service-ids '(:workflow-registry :workflow-service)
+                                    :workflow-count
+                                    (length (workflow-registry-ids registry))
+                                    :workflow-ids
+                                    (mapcar (lambda (id)
+                                              (intern (string-upcase
+                                                       (symbol-name id))
+                                                      :keyword))
+                                            (workflow-registry-ids registry))
+                                    :directories
+                                    (mapcar (lambda (directory)
+                                              (if (stringp directory)
+                                                  directory
+                                                  (namestring directory)))
+                                            directories))))
+    plugin))
+
+(defun %workflow-plugin-uninstall-effect-handler (plugin)
+  (let ((pipeline (%workflow-registry-plugin-effect-pipeline plugin))
+        (handler (%workflow-registry-plugin-effect-handler plugin)))
+    (when (and pipeline handler)
+      (uninstall-workflow-activity-effect-handler pipeline handler))
+    (setf (%workflow-registry-plugin-effect-pipeline plugin) nil
+          (%workflow-registry-plugin-effect-handler plugin) nil))
+  plugin)
+
+(defmethod plugin-stop ((plugin workflow-registry-core-plugin) context)
+  (let ((registry (workflow-registry-plugin-registry plugin))
+        (service (workflow-registry-plugin-service plugin)))
+    (when (or registry service)
+      (diagnostics-emit context :info
+                        (format nil "Workflow core plugin ~S stopped."
+                                (plugin-id plugin))
+                        :data (list :plugin-id (plugin-id plugin)
+                                    :service-id :workflow-registry
+                                    :service-ids '(:workflow-registry :workflow-service))))
+    (%workflow-plugin-uninstall-effect-handler plugin)
     (setf (workflow-registry-plugin-registry plugin) nil
+          (workflow-registry-plugin-service plugin) nil
           (%workflow-registry-plugin-created-p plugin) nil)
     plugin))
 
 (defmethod plugin-unload ((plugin workflow-registry-core-plugin) context)
   (declare (ignore context))
+  (%workflow-plugin-uninstall-effect-handler plugin)
   (setf (workflow-registry-plugin-registry plugin) nil
+        (workflow-registry-plugin-service plugin) nil
         (%workflow-registry-plugin-created-p plugin) nil)
   plugin)
 
 (defmethod plugin-health ((plugin workflow-registry-core-plugin) context)
-  (let ((registry (workflow-registry-plugin-registry plugin)))
+  (let ((registry (workflow-registry-plugin-registry plugin))
+        (service (workflow-registry-plugin-service plugin)))
     (if (and registry
              (typep registry 'workflow-registry)
-             (eq (context-resolve-service context :workflow-registry) registry))
+             (eq (context-resolve-service context :workflow-registry) registry)
+             service
+             (typep service 'workflow-service)
+             (eq (context-resolve-service context :workflow-service) service))
         :healthy
         :degraded)))

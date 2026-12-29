@@ -89,7 +89,8 @@
                  (ailh-kernel:plugin-descriptor-system workflow)))
     (is (string= "AILH-WORKFLOW:MAKE-WORKFLOW-REGISTRY-CORE-PLUGIN"
                  (ailh-kernel:plugin-descriptor-factory workflow)))
-    (is (equal '((:id :workflow-registry :version "1.0"))
+    (is (equal '((:id :workflow-registry :version "1.0")
+                 (:id :workflow-service :version "1.0"))
                (ailh-kernel:plugin-descriptor-provided-services workflow)))
     (is (string= "ailh-orchestration"
                  (ailh-kernel:plugin-descriptor-system scheduler)))
@@ -237,6 +238,9 @@
                     (workflow-registry
                       (ailh-kernel:service-registry-resolve
                        services :workflow-registry))
+                    (workflow-service
+                      (ailh-kernel:service-registry-resolve
+                       services :workflow-service))
                     (scheduler
                       (ailh-kernel:service-registry-resolve
                        services :orchestration-scheduler))
@@ -267,6 +271,9 @@
                        (context-resolve-service context :workflow-registry)))
                (is (not (null (ailh-workflow:workflow-registry-find
                                workflow-registry :orchestration-flow))))
+               (is (typep workflow-service 'ailh-workflow:workflow-service))
+               (is (eq workflow-service
+                       (context-resolve-service context :workflow-service)))
                (is (typep scheduler
                           'ailh-orchestration:orchestration-scheduler))
                (is (eq scheduler

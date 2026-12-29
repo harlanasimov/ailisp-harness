@@ -555,6 +555,25 @@
    (:kernel/service-available :kernel/service-unavailable :kernel/service-rebound)
    :protected nil :permissions nil :notes
    "Workflow registry and durable workflow engine definition service served by the built-in :core/workflow plugin.")
+  (:id :workflow-service :contract-version "1.0" :status :active :kind :core-service
+   :category nil :owner-system "ailh-workflow" :interface-system "ailh-workflow"
+   :implementation-systems nil :provider-plugin :core/workflow :required-services nil
+   :optional-services
+   (:task-service :security-manager :security-pipeline :skill-registry) :consumer-systems
+   ("ailh-orchestration-runtime" "ailh-services") :composition-systems nil :events
+   (:kernel/service-available :kernel/service-unavailable :kernel/service-rebound
+    :workflow/created :workflow/ready :workflow/started :workflow/waiting
+    :workflow/paused :workflow/resumed :workflow/step-scheduled :workflow/step-started
+    :workflow/step-completed :workflow/step-failed :workflow/step-retry-wait
+    :workflow/step-indeterminate :workflow/completed :workflow/failed :workflow/cancelled
+    :workflow/compensating :workflow/compensated :workflow/manual-intervention-required
+    :workflow/timer-fired :workflow/signal-received :workflow/approval-requested
+    :workflow/approval-decided :workflow/plan-revised :workflow/compensation-started
+    :workflow/compensation-completed :workflow/recovery-started
+    :workflow/recovery-completed :workflow/checkpoint-created
+    :workflow/activity-dispatched)
+   :protected nil :permissions nil :notes
+   "Durable workflow orchestration service served by the built-in :core/workflow plugin; owns planning, state machines, activity Effect dispatch, approvals, timers, signals, checkpoints, recovery, and task adaptation.")
   (:id :orchestration-scheduler :contract-version "1.0" :status :active :kind
    :core-service :category nil :owner-system "ailh-orchestration" :interface-system
    "ailh-orchestration" :implementation-systems nil :provider-plugin

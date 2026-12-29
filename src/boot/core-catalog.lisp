@@ -456,7 +456,8 @@ the :BUILT-IN source type."
                :runtime-config-bindings
                '((:config-key :workflow-directories
                   :source :workflow-directories))
-               :provided-services '((:id :workflow-registry :version "1.0")))
+               :provided-services '((:id :workflow-registry :version "1.0")
+                                       (:id :workflow-service :version "1.0")))
      (manifest :core/orchestration-scheduler
                "AILH-ORCHESTRATION:MAKE-ORCHESTRATION-SCHEDULER-CORE-PLUGIN"
                "Built-in core orchestration scheduler plugin."

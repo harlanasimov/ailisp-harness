@@ -22,6 +22,8 @@
                       :reader workflow-activity-result-structured-output)
    (condition :initarg :condition :initform nil
               :reader workflow-activity-result-condition)
+   (condition-text :initarg :condition-text :initform nil
+                   :reader workflow-activity-result-condition-text)
    (agent-run-result :initarg :agent-run-result :initform nil
                      :reader workflow-activity-result-agent-run-result)
    (waiting-kind :initarg :waiting-kind :initform nil
@@ -93,11 +95,21 @@
                 (setf (cdr entry)
                       (list :approved-p (and (getf data :approved-p) t)
                             :reason (getf data :reason)
-                            :correlation-id (getf data :correlation-id)))
+                            :correlation-id (getf data :correlation-id)
+                            :action-hash (getf data :action-hash)
+                            :definition-version (getf data :definition-version)
+                            :resource (getf data :resource)
+                            :principal (getf data :principal)
+                            :decided-by (getf data :decided-by)))
                 (push (cons activity-id
                             (list :approved-p (and (getf data :approved-p) t)
                                   :reason (getf data :reason)
-                                  :correlation-id (getf data :correlation-id)))
+                                  :correlation-id (getf data :correlation-id)
+                                  :action-hash (getf data :action-hash)
+                                  :definition-version (getf data :definition-version)
+                                  :resource (getf data :resource)
+                                  :principal (getf data :principal)
+                                  :decided-by (getf data :decided-by)))
                       decisions))))))
     decisions))
 
@@ -127,7 +139,9 @@
     (and entry (%copy-data (cdr entry)))))
 
 (defun workflow-version-decide (target run-id activity-id approved-p
-                                &key reason correlation-id)
+                                &key reason correlation-id action-hash
+                                  definition-version resource principal
+                                  decided-by credential expires-at)
   "Append a durable approval decision for RUN-ID/ACTIVITY-ID."
   (unless (or (typep target 'session-log) (typep target 'session-handle))
     (error 'invalid-orchestration-target
@@ -147,6 +161,9 @@
              (not (%orchestration-non-empty-string-p correlation-id)))
     (error 'invalid-workflow-execution
            :reason "Workflow-version decision correlation-id must be NIL or a non-empty string."))
+  (when (and expires-at (not (and (realp expires-at) (>= expires-at 0))))
+    (error 'invalid-workflow-execution
+           :reason "Workflow-version decision expires-at must be NIL or a non-negative real."))
   (%wv-append target
               (list :action :approval-decided
                     :run-id run-id
@@ -157,9 +174,17 @@
                     :correlation-id
                     (or correlation-id
                         (format nil "workflow-decision-~A-~A"
-                                run-id activity-id)))))
+                                run-id activity-id))
+                    :action-hash action-hash
+                    :definition-version definition-version
+                    :resource resource
+                    :principal (or principal decided-by)
+                    :decided-by decided-by
+                    :credential credential
+                    :expires-at expires-at)))
 
-(defun workflow-version-signal (target run-id signal-id payload)
+(defun workflow-version-signal (target run-id signal-id payload
+                                &key source idempotency-key)
   "Append a durable signal delivery for RUN-ID/SIGNAL-ID with safe PAYLOAD."
   (unless (or (typep target 'session-log) (typep target 'session-handle))
     (error 'invalid-orchestration-target
@@ -175,10 +200,25 @@
   (unless (%safe-data-p payload)
     (error 'invalid-workflow-execution
            :reason "Workflow-version signal payload must contain only safe Lisp data."))
+  (when (and idempotency-key
+             (not (or (%orchestration-non-empty-string-p idempotency-key)
+                      (and idempotency-key (symbolp idempotency-key)))))
+    (error 'invalid-workflow-execution
+           :reason "Workflow-version signal idempotency-key must be NIL, a symbol, or non-empty string."))
+  (when idempotency-key
+    (dolist (event (workflow-version-extension-events target :run-id run-id))
+      (let ((data (%copy-extension-data event)))
+        (when (and (eq (getf data :action) :signal-delivered)
+                   (eq (getf data :signal-id) signal-id)
+                   (equal (getf data :idempotency-key) idempotency-key))
+          (return-from workflow-version-signal (getf data :payload))))))
   (%wv-append target
               (list :action :signal-delivered
                     :run-id run-id
                     :signal-id signal-id
+                    :source source
+                    :idempotency-key idempotency-key
+                    :received-at (platform-monotonic-seconds)
                     :payload (%copy-data payload))))
 
 ;;; Projection

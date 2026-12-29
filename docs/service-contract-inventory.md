@@ -139,6 +139,7 @@ Dependencies are service IDs.
 | `:skill-registry` | `1.0` active | `ailh-skills` / `ailh-skills` | `:core/skills` / — | — / — | No | `ailh-orchestration-runtime`, `ailh-services`, `ailh-workflow` (`C`) |
 | `:skill-catalog` | `1.0` active | `ailh-skills` / `ailh-skills` | `:core/skills` / — | — / — | No | `ailh-orchestration-runtime` (`C`) |
 | `:workflow-registry` | `1.0` active | `ailh-workflow` / `ailh-workflow` | `:core/workflow` / — | — / — | No | `ailh-orchestration-runtime`, `ailh-services` (`C`) |
+| `:workflow-service` | `1.0` active | `ailh-workflow` / `ailh-workflow` | `:core/workflow` / — | — / `:task-service`, `:security-manager`, `:security-pipeline`, `:skill-registry` | No | `ailh-orchestration-runtime`, `ailh-services` (`C`) |
 | `:orchestration-scheduler` | `1.0` active | `ailh-orchestration` / `ailh-orchestration` | `:core/orchestration-scheduler` / — | — / — | No | provider-only replacement contract |
 | `:subagent-manager` | `1.0` active | `ailh-orchestration` / `ailh-orchestration` | `:core/subagent-manager` / — | `:agent-loop` / `:session-persistence` | No | `ailh-orchestration-runtime`, `ailh-services` (`C`) |
 | `:orchestration-runtime` | `1.0` active | `ailh-orchestration-runtime-protocol` / `ailh-orchestration-runtime-protocol` | `:core/orchestration` / `ailh-orchestration-runtime` | `:tool-registry`, `:tool-executor`, `:skill-registry`, `:skill-catalog`, `:workflow-registry`, `:subagent-manager` / `:session-persistence` | No | `ailh-application`, `ailh-control`, `ailh-services` (`C`) |
@@ -219,7 +220,7 @@ profile/patch rules (`:disabled t`, `:replace t`); for example
 
 <!-- generated-service-contract-summary:start -->
 The core catalog contains 57 built-in descriptors and the service contract
-inventory contains 67 contracts (67 active, 0 reserved, 0 planned), including
+inventory contains 68 contracts (68 active, 0 reserved, 0 planned), including
 28 protected contracts. The table above and these counts are generated from
 the canonical service contract source catalog and the built-in core catalog by
 `scripts/contract-matrix.sh --write`. The generated machine-readable artifact is

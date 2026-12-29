@@ -87,6 +87,7 @@
                    :output (getf result :output)
                    :structured-output (getf result :structured-output)
                    :condition (getf result :condition)
+                   :condition-text (getf result :condition-text)
                    :agent-run-result (getf result :agent-run-result)
                    :waiting-kind (getf result :waiting-kind)
                    :waiting-for (getf result :waiting-for))))
@@ -150,6 +151,23 @@
               (workflow-version-id workflow-version)
               (workflow-version-version workflow-version))))
 
+(defun %wv-coerce-workflow-version (value)
+  (cond
+    ((typep value 'workflow-version) value)
+    ((typep value 'workflow-definition)
+     (compile-workflow-definition value))
+    ((typep value 'execution-plan)
+     (compile-plan (make-plan-compiler) value))
+    (t
+     (error 'invalid-workflow-execution
+            :reason (format nil "Expected a WORKFLOW-VERSION, WORKFLOW-DEFINITION, or EXECUTION-PLAN, got ~S."
+                            value)))))
+
+(defun %wv-check-budget (budget &key now)
+  (if (typep budget 'workflow-budget)
+      (check-workflow-budget budget :now now)
+      (check-budget budget :now now)))
+
 (defun %wv-validate-common (workflow-version input event-log run-id
                                            cancellation-token approval-hook now)
   (check-type workflow-version workflow-version)
@@ -194,7 +212,9 @@
                                          event-log run-id cancellation-token
                                          approval-hook security-manager
                                          security-pipeline principal
-                                         now budget resume-state)
+                                         now budget resume-state
+                                         activity-dispatcher workflow-registry
+                                         task-service task-context)
   (let* ((approval (%wv-normalize-hook approval-hook))
          (effective-now (or now (platform-monotonic-seconds)))
          (activities (workflow-version-activities workflow-version))
@@ -207,6 +227,10 @@
                             (%wv-signal-values event-log run-id)
                             '()))
          (input (if resume-state (or (getf resume-state :input) input) input))
+         (workflow-deadline
+           (or (workflow-version-deadline workflow-version)
+               (and (workflow-version-timeout workflow-version)
+                    (+ effective-now (workflow-version-timeout workflow-version)))))
          (parallel-limit (if (workflow-version-parallel-p workflow-version)
                              (workflow-version-max-parallel workflow-version)
                              1)))
@@ -233,8 +257,21 @@
             (%wv-finish-failure workflow-version results-map completion-order
                                 event-log run-id input effective-now
                                 :cancelled :cancelled text condition))))
+      (let ((current-now (if now now (platform-monotonic-seconds))))
+        (when (and workflow-deadline (>= current-now workflow-deadline))
+          (let ((condition
+                  (make-condition 'workflow-deadline-exceeded
+                                  :workflow-id (workflow-version-id workflow-version)
+                                  :deadline workflow-deadline
+                                  :now current-now
+                                  :reason "Workflow deadline exceeded.")))
+            (return-from %wv-execute
+              (%wv-finish-failure workflow-version results-map completion-order
+                                  event-log run-id input current-now
+                                  :timed-out :failed
+                                  (princ-to-string condition) condition)))))
       (when budget
-        (handler-case (check-budget budget :now effective-now)
+        (handler-case (%wv-check-budget budget :now effective-now)
           (orchestration-budget-exceeded (condition)
             (return-from %wv-execute
               (%wv-finish-failure workflow-version results-map completion-order
@@ -412,7 +449,12 @@
                                    agent-factory approval security-manager
                                    principal approval-decisions
                                    signal-values effective-now budget
-                                   cancellation-token security-pipeline))))
+                                   cancellation-token security-pipeline
+                                   :activity-dispatcher activity-dispatcher
+                                   :workflow-registry workflow-registry
+                                   :event-log event-log
+                                   :task-service task-service
+                                   :task-context task-context))))
                             rendered))
                          (outcomes
                            (if (and (> parallel-limit 1)
@@ -435,6 +477,7 @@
                                          :prompt (getf outcome :prompt)
                                          :output nil
                                          :structured-output nil
+                                         :condition (getf outcome :condition)
                                          :condition-text nil
                                          :waiting-kind (getf outcome :waiting-kind)
                                          :waiting-for (getf outcome :waiting-for)
@@ -482,6 +525,7 @@
                                          :prompt (getf outcome :prompt)
                                          :output nil
                                          :structured-output nil
+                                         :condition (getf outcome :condition)
                                          :condition-text (getf outcome :condition-text)
                                          :waiting-kind nil
                                          :waiting-for nil)))
@@ -494,7 +538,7 @@
                                 :budget-exceeded :failed
                                 (or (getf outcome :condition-text)
                                     "Orchestration budget exceeded.")
-                                nil))))
+                                (getf outcome :condition)))))
                           ((eq status :approval-denied)
                            (let ((result
                                    (list :activity-id (getf outcome :activity-id)
@@ -505,6 +549,7 @@
                                          :prompt (getf outcome :prompt)
                                          :output nil
                                          :structured-output nil
+                                         :condition (getf outcome :condition)
                                          :condition-text (getf outcome :condition-text)
                                          :waiting-kind nil
                                          :waiting-for nil)))
@@ -517,7 +562,7 @@
                                 :approval-denied :approval-denied
                                 (or (getf outcome :condition-text)
                                     "Approval denied.")
-                                nil))))
+                                (getf outcome :condition)))))
                           ((eq status :cancelled)
                            (let ((result
                                    (list :activity-id (getf outcome :activity-id)
@@ -528,6 +573,7 @@
                                          :prompt (getf outcome :prompt)
                                          :output nil
                                          :structured-output nil
+                                         :condition (getf outcome :condition)
                                          :condition-text (getf outcome :condition-text)
                                          :waiting-kind nil
                                          :waiting-for nil)))
@@ -540,7 +586,7 @@
                                 :cancelled :cancelled
                                 (or (getf outcome :condition-text)
                                     "Workflow cancelled.")
-                                nil))))
+                                (getf outcome :condition)))))
                           ((eq status :completed)
                            (let ((result
                                    (list :activity-id (getf outcome :activity-id)
@@ -552,6 +598,7 @@
                                          :output (getf outcome :output)
                                          :structured-output
                                          (getf outcome :structured-output)
+                                         :condition nil
                                          :condition-text nil
                                          :agent-run-result
                                          (getf outcome :agent-run-result)
@@ -562,6 +609,98 @@
                              (setf completion-order
                                    (append completion-order
                                            (list (getf outcome :activity-id))))))
+                          ((eq status :indeterminate)
+                           (let* ((condition
+                                    (or (getf outcome :condition)
+                                        (make-condition
+                                         'workflow-activity-indeterminate
+                                         :workflow-id (workflow-version-id workflow-version)
+                                         :activity-id (getf outcome :activity-id)
+                                         :reason (or (getf outcome :condition-text)
+                                                     "Activity outcome is indeterminate."))))
+                                  (result
+                                    (list :activity-id (getf outcome :activity-id)
+                                          :index (getf outcome :index)
+                                          :kind (getf outcome :kind)
+                                          :status :indeterminate
+                                          :attempts (getf outcome :attempts)
+                                          :prompt (getf outcome :prompt)
+                                          :output nil
+                                          :structured-output nil
+                                          :condition condition
+                                          :condition-text (or (getf outcome :condition-text)
+                                                              (princ-to-string condition))
+                                          :waiting-kind nil
+                                          :waiting-for nil)))
+                             (%wv-add-result results-map workflow-version event-log
+                                             run-id result)
+                             (return-from %wv-execute
+                               (%wv-finish-failure
+                                workflow-version results-map completion-order
+                                event-log run-id input effective-now
+                                :indeterminate :failed
+                                (getf result :condition-text) condition))))
+                          ((eq status :denied)
+                           (let* ((condition
+                                    (or (getf outcome :condition)
+                                        (make-condition
+                                         'workflow-security-denied
+                                         :workflow-id (workflow-version-id workflow-version)
+                                         :step-id (getf outcome :activity-id)
+                                         :reason (or (getf outcome :condition-text)
+                                                     "Workflow activity denied."))))
+                                  (result
+                                    (list :activity-id (getf outcome :activity-id)
+                                          :index (getf outcome :index)
+                                          :kind (getf outcome :kind)
+                                          :status :denied
+                                          :attempts (getf outcome :attempts)
+                                          :prompt (getf outcome :prompt)
+                                          :output nil
+                                          :structured-output nil
+                                          :condition condition
+                                          :condition-text (or (getf outcome :condition-text)
+                                                              (princ-to-string condition))
+                                          :waiting-kind nil
+                                          :waiting-for nil)))
+                             (%wv-add-result results-map workflow-version event-log
+                                             run-id result)
+                             (return-from %wv-execute
+                               (%wv-finish-failure
+                                workflow-version results-map completion-order
+                                event-log run-id input effective-now
+                                :security-denied :failed
+                                (getf result :condition-text) condition))))
+                          ((eq status :timed-out)
+                           (let* ((condition
+                                    (or (getf outcome :condition)
+                                        (make-condition
+                                         'workflow-deadline-exceeded
+                                         :workflow-id (workflow-version-id workflow-version)
+                                         :reason (or (getf outcome :condition-text)
+                                                     "Workflow activity timed out."))))
+                                  (result
+                                    (list :activity-id (getf outcome :activity-id)
+                                          :index (getf outcome :index)
+                                          :kind (getf outcome :kind)
+                                          :status :timed-out
+                                          :attempts (getf outcome :attempts)
+                                          :prompt (getf outcome :prompt)
+                                          :output nil
+                                          :structured-output nil
+                                          :condition condition
+                                          :condition-text (or (getf outcome :condition-text)
+                                                              (princ-to-string condition))
+                                          :waiting-kind nil
+                                          :waiting-for nil)))
+                             (%wv-add-result results-map workflow-version event-log
+                                             run-id result)
+                             (return-from %wv-execute
+                               (%wv-finish-failure
+                                workflow-version results-map completion-order
+                                event-log run-id input effective-now
+                                :timed-out :failed
+                                (getf result :condition-text) condition))))
                           (t
                            (let ((result
                                    (list :activity-id (getf outcome :activity-id)
@@ -572,6 +711,7 @@
                                          :prompt (getf outcome :prompt)
                                          :output nil
                                          :structured-output nil
+                                         :condition (getf outcome :condition)
                                          :condition-text (getf outcome :condition-text)
                                          :waiting-kind nil
                                          :waiting-for nil)))
@@ -584,14 +724,16 @@
                                 :failed :failed
                                 (or (getf outcome :condition-text)
                                     "Activity failed.")
-                                nil)))))))))))))))))
+                                (getf outcome :condition))))))))))))))))))
 
 (defun run-workflow-version (workflow-version
                              &key (input "") agent-factory skill-registry event-log
                                   run-id cancellation-token approval-hook
                                   security-manager security-pipeline principal
-                                  now budget)
+                                  now budget activity-dispatcher workflow-registry
+                                  task-service task-context)
   "Execute a versioned DAG workflow and return a WORKFLOW-VERSION-RUN-RESULT."
+  (setf workflow-version (%wv-coerce-workflow-version workflow-version))
   (let ((effective-run-id (or run-id (%wv-next-run-id workflow-version event-log))))
     (%wv-validate-common workflow-version input event-log effective-run-id
                          cancellation-token approval-hook now)
@@ -624,18 +766,23 @@
                  :principal principal
                  :now now
                  :budget budget
-                 :resume-state nil)))
+                 :resume-state nil
+                 :activity-dispatcher activity-dispatcher
+                 :workflow-registry workflow-registry
+                 :task-service task-service
+                 :task-context task-context)))
 
 (defun resume-workflow-version (workflow-version
                                 &key run-id event-log agent-factory skill-registry
                                      cancellation-token approval-hook
                                      security-manager security-pipeline principal
-                                     now budget)
+                                     now budget activity-dispatcher workflow-registry
+                                     task-service task-context)
   "Resume a durable versioned workflow run after waiting, failure, or cancellation.
 
 The workflow version and content hash must match the pinned definition recorded
 when the run started."
-  (check-type workflow-version workflow-version)
+  (setf workflow-version (%wv-coerce-workflow-version workflow-version))
   (unless event-log
     (error 'invalid-workflow-execution
            :reason "RESUME-WORKFLOW-VERSION requires :EVENT-LOG."))
@@ -673,4 +820,8 @@ when the run started."
                  :principal principal
                  :now now
                  :budget budget
-                 :resume-state state)))
+                 :resume-state state
+                 :activity-dispatcher activity-dispatcher
+                 :workflow-registry workflow-registry
+                 :task-service task-service
+                 :task-context task-context)))

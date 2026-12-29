@@ -1037,3 +1037,51 @@ repository roundtrip; `t/memory/memory-core-plugin-tests.lisp` covers
 `:core/memory` catalog/config/service/health; architecture, service-contract,
 all-plugin boundary/compliance, and baseline documentation synchronization
 suites pass with RFC-0013 marked Refactored.
+
+## D63 — Implement RFC-0021 workflow, planning, and durable execution in `ailh-workflow`
+
+**Decision:** Implement the RFC-0021 Phase 2 workflow contracts inside the
+existing `ailh-workflow` L2 capability system. `:core/workflow` provides both
+`:workflow-registry` and `:workflow-service` v1.0, publishes workflow event
+contracts/projections, installs a guarded `:workflow/activity-dispatch` Kernel
+Effect handler when a pipeline is available, and optionally resolves
+`:task-service`, `:security-manager`, `:security-pipeline`, and
+`:skill-registry` rather than constructing concrete providers. Model the
+workflow definition/step definition -> immutable `workflow-version`, workflow
+instance/step-instance transition tables, deterministic planning protocol
+(goal interpretation, constraints, candidate plans, validation, risk,
+optimization, approval, compilation, immutable revisions), durable activity
+records/idempotency/indeterminate reconciliation, approval binding/expiry,
+persistent timers/signals, step leases/checkpoints/recovery classification,
+bounded retry policies/workflow budgets, Task adaptation, declarative DSL
+macros, and safe declarative output parsers.
+
+**Rationale:** Workflow state, planning, and durable execution are a distinct
+capability from RFC-0011 scheduling/coordination and RFC-0010 Task state.
+Keeping them in `ailh-workflow` preserves one-way dependency flow (no
+dependency on `ailh-orchestration`), keeps `ailh-task` as the Task state
+authority, and routes side effects through the Kernel Effect pipeline so
+policy/authorization/audit cannot be bypassed. Idempotency keys and explicit
+indeterminate records preserve at-least-once activity dispatch without
+claiming impossible exactly-once external guarantees; approvals bind immutable
+action hashes/parameters/resource/principal/version; checkpoint recovery
+revalidates security before restore/resume. Declarative output parsers use
+safe readers with `*read-eval* nil`, trailing-data rejection, and bounds
+rather than evaluating model output; DSL macros expand at compile/load time to
+public constructors/plists without hidden global state. The `:workflow-service`
+contract and `:workflow/activity-dispatch` Effect are additive to the core
+`:core/workflow` plugin and remain compatible with the existing
+`:workflow-registry` API and legacy workflow execution.
+
+**Verification:** `t/workflow/rfc0021-tests.lisp` (`:ailh-workflow`) covers DSL
+definitions/plans/activities/approval/compensation policies, version
+compilation/hashes, state transitions/conflicts, safe output parsers,
+retry/backoff/budgets, planning/validation/risk/optimizer/compiler/plan
+revisions, workflow service lifecycle/events/idempotency, Effect denial and
+Task adaptation, approval binding/expiry/human tasks, timers/signals/lease
+fencing, checkpoints, and recovery classification; `:ailh-m35`,
+`:ailh-orchestration-conformance`, `:ailh-orchestration-plugins`,
+`:ailh-architecture`, and `:ailh-all-plugin-compliance` validate legacy
+compatibility, export budgets, service contracts, and plugin boundaries.
+Multi-worker scheduling, workbench exploration, and simulation/fault-injection
+remain with RFC-0018/0019/0020.
