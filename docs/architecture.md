@@ -306,14 +306,14 @@ modules are created only when their RFC phase starts.
 | `ailh-isolation` | L2 | New | Runtime isolation (RFC-0030) | Isolation levels 0–4, trust profiles, OS sandbox/process/container/VM providers |
 | `ailh-execution-core` | L2 | Retain | Execution protocol (RFC-0012) | Execution service/backends/profiles/quotas; depends on `ailh-isolation` contracts |
 | `ailh-execution-adapters` | L2 provider | Retain | Execution backends (RFC-0012) | Terminal/browser/computer/worktree/local backends; consumes execution-context/isolation-session protocol and never depends on `ailh-tools` or evaluates authorization |
-| `ailh-tools` | L2 | Retain | Tool pipeline (RFC-0012/0022) | Tool registry/executor/guarded pipeline; all invocations route through Effect pipeline |
+| `ailh-tools` | L2 | Retain | Tool pipeline (RFC-0012/0022) | Versioned tool registry, provider/binding registry (`:tool-provider-registry`), discovery, DSL, and guarded executor pipeline; all invocations route through Effect pipeline |
 | `ailh-builtins` | L2 | Retain | Built-in tools (RFC-0022) | Filesystem/search/shell/web/interaction tools |
 | `ailh-integrations` | L2 | Retain | MCP/LSP (RFC-0022) | Protocol-backed integrations and scoped contributions |
 | `ailh-orchestration` | L2 | Retain | Orchestration (RFC-0011) | Task scheduling/coordination; consumes `ailh-task`; no dependency on `ailh-workflow` |
 | `ailh-orchestration-runtime-protocol` | L2 protocol | Retain | Orchestration protocol | Stable service interface for host/application consumers |
 | `ailh-orchestration-runtime` | L2 | Retain | Orchestration product runtime | Implements the orchestration runtime plugin and product tools |
 | `ailh-workflow` | L2 | Retain (decouple) | Workflow (RFC-0021) | Durable workflows/activities; consumes `ailh-task`; must not depend on `ailh-orchestration` |
-| `ailh-skills` | L2 | Retain | Skills (RFC-0022) | Skill definitions/catalog/selection; marketplace attaches through identity/governance/capability protocols |
+| `ailh-skills` | L2 | Retain | Skills (RFC-0022) | Versioned skill definitions/lifecycle/catalog/discovery/selection/bounded contexts, capability bundles/graphs/locks, declarative DSL, local/private marketplace publisher trust/signing/revocation/quality metadata, guarded package install/update/uninstall, persistence/event/artifact hooks |
 | `ailh-observability` | L2 | Retain | Observability (RFC-0017) | Telemetry bridges, provenance/cost hooks, OTLP export |
 | `ailh-example` | L2 | New | Core plugin template example | Minimal built-in core plugin module demonstrating protocol/model/conditions/validation/runtime/adapter boundaries and `:core/example` |
 | `ailh-memory` | L2 | New | Memory (RFC-0013) | Implemented memory models/scopes/provenance/lifecycle, policy-gated writes/reads, hybrid retrieval, token-bounded untrusted context projection, knowledge graph, consolidation, DSL, durable repository/vector protocols; opt-in `:core/memory`/`:core-memory` plugin exposing `:memory-service` |
@@ -922,7 +922,14 @@ adaptation) are tracked in [Roadmap](roadmap.md) M37–M48. M48A completes the
 RFC-0021 workflow/planning/durable-execution convergence: `:workflow-service`
 v1.0 and the guarded `:workflow/activity-dispatch` Effect boundary are served
 by `:core/workflow`, with planning/state/recovery/approval/wait/DSL/parser
-contracts and focused `:ailh-workflow` tests.
+contracts and focused `:ailh-workflow` tests. M48 completes the RFC-0022
+skills/tool discovery/marketplace convergence: `:tool-provider-registry` is
+provided by `:core/tool-registry`, `ailh-skills` implements versioned skill
+lifecycle/discovery/selection/contexts, capability composition/locks, DSL,
+marketplace publisher trust/HMAC-SHA256 signing/integrity/revocation/quality
+metadata, and guarded package install/update/uninstall with fail-closed
+authorization/approval and no package code execution; focused
+`:ailh-tools`/`:ailh-orchestration` RFC-0022 tests cover the contracts.
 
 ### Kernel execution model (R1)
 

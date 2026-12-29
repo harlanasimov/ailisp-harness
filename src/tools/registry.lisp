@@ -3,6 +3,8 @@
 (defclass tool-registry ()
   ((definitions :initform (make-hash-table :test #'eq)
                 :reader %tool-registry-definitions)
+   (versions :initform (make-hash-table :test #'equal)
+             :reader %tool-registry-versions)
    (order :initform '()
           :accessor %tool-registry-order)
    (scope :initarg :scope
@@ -11,7 +13,8 @@
   (:documentation "Registry of TOOL-DEFINITION metadata keyed by tool id.
 
 The registry is descriptive only; it does not execute tools. An optional
-scope layers :TOOL contributions over local definitions."))
+scope layers :TOOL contributions over local definitions. Multiple versions of
+a tool may be registered and selected with TOOL-REGISTRY-FIND :VERSION."))
 
 (defun tool-registry-scope (registry)
   "Return REGISTRY's attached SCOPE, or NIL."
@@ -63,65 +66,237 @@ SCOPE, when supplied, layers :TOOL contributions over local definitions."
              id (tool-definition-id value)))
     (t nil)))
 
-(defun tool-registry-register (registry definition &key scope replace)
-  "Register DEFINITION in REGISTRY and return DEFINITION.
+(defun %tool-version-key (tool-id version)
+  (cons tool-id version))
+
+(defun %tool-version-components (version)
+  (let ((parts '())
+        (start 0))
+    (loop for index from 0 below (length version)
+          when (char= (char version index) #\.)
+            do (progn
+                 (push (parse-integer (subseq version start index)
+                                      :junk-allowed t)
+                       parts)
+                 (setf start (1+ index))))
+    (push (parse-integer (subseq version start) :junk-allowed t) parts)
+    (nreverse parts)))
+
+(defun %tool-version-greater-or-equal-p (left right)
+  (let* ((left-parts (%tool-version-components left))
+         (right-parts (%tool-version-components right))
+         (count (max (length left-parts) (length right-parts))))
+    (dotimes (index count t)
+      (let ((l (or (nth index left-parts) 0))
+            (r (or (nth index right-parts) 0)))
+        (cond ((> l r) (return-from %tool-version-greater-or-equal-p t))
+              ((< l r) (return-from %tool-version-greater-or-equal-p nil)))))))
+
+(defgeneric tool-registry-register (registry definition &key scope replace provider context)
+  (:documentation "Register DEFINITION in REGISTRY and return DEFINITION.
 
 With :SCOPE supplied, register a reversible :TOOL contribution in that scope
 and return its EFFECT instead; :REPLACE controls replacement of an existing
 same-id contribution. Local registrations made while a resource owner is active
 attach a reversible removal resource to that owner. Signals DUPLICATE-TOOL when
-a local id is already registered."
-  (check-type registry tool-registry)
-  (check-type definition tool-definition)
+the same tool id and version is already registered. Multiple versions of one
+tool id may coexist and are selected with TOOL-REGISTRY-FIND :VERSION."))
+
+(defmethod tool-registry-register
+    ((registry tool-registry) (definition tool-definition)
+     &key scope replace provider (context nil context-supplied-p))
+  (declare (ignore provider context context-supplied-p))
   (if scope
       (progn
         (check-type scope scope)
         (scope-register scope :tool (tool-definition-id definition) definition
                         :replace replace))
-      (let ((id (tool-definition-id definition)))
-        (when (nth-value 1 (gethash id (%tool-registry-definitions registry)))
+      (let* ((id (tool-definition-id definition))
+             (version (tool-definition-version definition))
+             (version-key (%tool-version-key id version))
+             (existing (gethash id (%tool-registry-definitions registry))))
+        (when (nth-value 1 (gethash version-key (%tool-registry-versions registry)))
           (error 'duplicate-tool :tool-id id))
-        (setf (gethash id (%tool-registry-definitions registry)) definition)
-        (setf (%tool-registry-order registry)
-              (append (%tool-registry-order registry) (list definition)))
+        (when existing
+          (when (and (eq version (tool-definition-version existing))
+                     (eq id (tool-definition-id existing)))
+            (error 'duplicate-tool :tool-id id)))
+        (setf (gethash version-key (%tool-registry-versions registry)) definition)
+        (when (or (null existing)
+                  (%tool-version-greater-or-equal-p
+                   version (tool-definition-version existing)))
+          (setf (gethash id (%tool-registry-definitions registry)) definition)
+          (if existing
+              (setf (%tool-registry-order registry)
+                    (mapcar (lambda (item)
+                              (if (eq item existing) definition item))
+                            (%tool-registry-order registry)))
+              (setf (%tool-registry-order registry)
+                    (append (%tool-registry-order registry) (list definition)))))
         (when (current-resource-owner)
           (own-resource-in-current-owner
            (make-scope-resource
             (lambda ()
-              (when (eq (gethash id (%tool-registry-definitions registry))
+              (when (eq (gethash version-key (%tool-registry-versions registry))
                         definition)
-                (remhash id (%tool-registry-definitions registry))
-                (setf (%tool-registry-order registry)
-                      (remove definition (%tool-registry-order registry)
-                              :test #'eq))))
-            :description (format nil "tool definition ~S" id))))
+                (remhash version-key (%tool-registry-versions registry))
+                (when (eq (gethash id (%tool-registry-definitions registry))
+                          definition)
+                  (remhash id (%tool-registry-definitions registry))
+                  (setf (%tool-registry-order registry)
+                        (remove definition (%tool-registry-order registry)
+                                :test #'eq)))))
+            :description (format nil "tool definition ~S ~A" id version))))
         definition)))
 
-(defun tool-registry-find (registry tool-id)
-  "Return the definition for TOOL-ID in REGISTRY, or NIL.
+(defgeneric tool-registry-find (registry tool-id &key version context)
+  (:documentation "Return the definition for TOOL-ID in REGISTRY, or NIL.
 
-Scoped :TOOL contributions override local definitions."
+Scoped :TOOL contributions override local definitions. When :VERSION is
+supplied, return the matching registered version."))
+
+(defmethod tool-registry-find
+    ((registry tool-registry) tool-id &key version (context nil context-supplied-p))
+  (declare (ignore context context-supplied-p))
+  (if version
+      (gethash (%tool-version-key tool-id version)
+               (%tool-registry-versions registry))
+      (let ((scope (tool-registry-scope registry)))
+        (if (and scope (not (scope-disposed-p scope)))
+            (multiple-value-bind (value found-p)
+                (scope-find scope :tool tool-id)
+              (if found-p
+                  (%scoped-tool-definition value tool-id)
+                  (gethash tool-id (%tool-registry-definitions registry))))
+            (gethash tool-id (%tool-registry-definitions registry))))))
+
+(defun %parse-find-options (arguments)
+  (cond ((null arguments) (values nil nil))
+        ((and (= (length arguments) 1)
+              (listp (first arguments))
+              (handler-case (evenp (length (first arguments)))
+                (type-error () nil)))
+         (values (getf (first arguments) :version)
+                 (getf (first arguments) :context)))
+        ((and (= (length arguments) 1)
+              (or (stringp (first arguments)) (null (first arguments))))
+         (values (first arguments) nil))
+        ((handler-case (evenp (length arguments)) (type-error () nil))
+         (values (getf arguments :version) (getf arguments :context)))
+        (t (values (first arguments) (second arguments)))))
+
+(defgeneric find-tool (registry tool-id &rest arguments)
+  (:documentation "Alias generic for TOOL-REGISTRY-FIND used by RFC-0022 callers."))
+
+(defmethod find-tool ((registry tool-registry) tool-id &rest arguments)
+  (multiple-value-bind (version context) (%parse-find-options arguments)
+    (tool-registry-find registry tool-id :version version :context context)))
+
+(defgeneric register-tool (registry tool &key provider context)
+  (:documentation "Alias generic for TOOL-REGISTRY-REGISTER used by RFC-0022 callers."))
+
+(defmethod register-tool ((registry tool-registry) tool &key provider context)
+  (tool-registry-register registry tool :provider provider :context context))
+
+(defgeneric unregister-tool (registry tool-id &optional version context)
+  (:documentation "Unregister TOOL-ID (or VERSION) from REGISTRY."))
+
+(defmethod unregister-tool ((registry tool-registry) tool-id
+                            &optional version context)
+  (declare (ignore context))
+  (tool-registry-remove registry tool-id :version version))
+
+(defgeneric list-tools (registry &rest arguments)
+  (:documentation "List tools in REGISTRY with optional RFC filters."))
+
+(defmethod list-tools ((registry tool-registry) &rest arguments)
+  (let* ((filters
+           (cond ((null arguments) nil)
+                 ((and (= (length arguments) 1)
+                       (or (null (first arguments))
+                           (and (listp (first arguments))
+                                (handler-case (evenp (length (first arguments)))
+                                  (type-error () nil)))))
+                  (first arguments))
+                 ((handler-case (evenp (length arguments)) (type-error () nil))
+                  arguments)
+                 (t (error 'invalid-tool-definition
+                           :reason (format nil "Invalid tool list filters ~S."
+                                           arguments)))))
+         (capability (or (getf filters :capability)
+                         (getf filters :capabilities)))
+         (side-effect (or (getf filters :side-effect)
+                          (getf filters :side-effect-class))))
+    (tool-registry-list registry :capability capability
+                                :side-effect side-effect
+                                :context (getf filters :context))))
+
+(defun tool-registry-versions-for (registry tool-id)
+  "Return all registered versions of TOOL-ID in deterministic version order."
   (check-type registry tool-registry)
-  (let ((scope (tool-registry-scope registry)))
-    (if (and scope (not (scope-disposed-p scope)))
-        (multiple-value-bind (value found-p)
-            (scope-find scope :tool tool-id)
-          (if found-p
-              (%scoped-tool-definition value tool-id)
-              (gethash tool-id (%tool-registry-definitions registry))))
-        (gethash tool-id (%tool-registry-definitions registry)))))
+  (let ((definitions '()))
+    (maphash (lambda (key definition)
+               (when (eq (car key) tool-id)
+                 (push definition definitions)))
+             (%tool-registry-versions registry))
+    (sort definitions #'string< :key #'tool-definition-version)))
 
-(defun tool-registry-remove (registry tool-id)
+(defun tool-registry-all-definitions (registry)
+  "Return all registered tool definitions including non-primary versions."
+  (check-type registry tool-registry)
+  (let ((seen (make-hash-table :test #'equal))
+        (result '()))
+    (dolist (definition (tool-registry-definitions registry))
+      (let ((key (cons (tool-definition-id definition)
+                       (tool-definition-version definition))))
+        (unless (gethash key seen)
+          (setf (gethash key seen) t)
+          (push definition result))))
+    (maphash (lambda (key definition)
+               (unless (gethash key seen)
+                 (setf (gethash key seen) t)
+                 (push definition result)))
+             (%tool-registry-versions registry))
+    (sort result (lambda (left right)
+                   (let ((left-name (symbol-name (tool-definition-id left)))
+                         (right-name (symbol-name (tool-definition-id right))))
+                     (if (string= left-name right-name)
+                         (string< (tool-definition-version left)
+                                  (tool-definition-version right))
+                         (string< left-name right-name)))))))
+
+(defun tool-registry-remove (registry tool-id &key version)
   "Remove TOOL-ID from REGISTRY's local definitions.
 
-Return true when a definition was removed, NIL otherwise."
+With :VERSION, remove only that version and promote the highest remaining
+version as primary. Return true when a definition was removed, NIL otherwise."
   (check-type registry tool-registry)
-  (let ((definition (gethash tool-id (%tool-registry-definitions registry))))
-    (when definition
-      (remhash tool-id (%tool-registry-definitions registry))
-      (setf (%tool-registry-order registry)
-            (remove definition (%tool-registry-order registry) :test #'eq))
-      t)))
+  (if version
+      (let ((key (%tool-version-key tool-id version)))
+        (when (nth-value 1 (gethash key (%tool-registry-versions registry)))
+          (remhash key (%tool-registry-versions registry))
+          (let* ((remaining (tool-registry-versions-for registry tool-id))
+                 (primary (gethash tool-id (%tool-registry-definitions registry))))
+            (when (and primary (string= version (tool-definition-version primary)))
+              (when remaining
+                (setf (gethash tool-id (%tool-registry-definitions registry))
+                      (car (last remaining)))
+                (setf (%tool-registry-order registry)
+                      (mapcar (lambda (item)
+                                (if (eq item primary) (car (last remaining)) item))
+                              (%tool-registry-order registry)))))
+            t)))
+      (let ((definition (gethash tool-id (%tool-registry-definitions registry))))
+        (when definition
+          (remhash tool-id (%tool-registry-definitions registry))
+          (maphash (lambda (key value)
+                     (declare (ignore value))
+                     (when (eq (car key) tool-id)
+                       (remhash key (%tool-registry-versions registry))))
+                   (%tool-registry-versions registry))
+          (setf (%tool-registry-order registry)
+                (remove definition (%tool-registry-order registry) :test #'eq))
+          t))))
 
 (defun %merge-tool-definitions-with-scope (registry)
   (let ((definitions (copy-list (%tool-registry-order registry)))
@@ -171,3 +346,21 @@ behavior."))
 (defun tool-registry-ids (registry)
   "Return REGISTRY's effective tool ids in deterministic order."
   (mapcar #'tool-definition-id (tool-registry-definitions registry)))
+
+(defgeneric tool-registry-list (registry &key capability side-effect context)
+  (:documentation "List tool definitions filtered by capability and side-effect class."))
+
+(defmethod tool-registry-list ((registry tool-registry)
+                               &key capability side-effect
+                                 (context nil context-supplied-p))
+  (declare (ignore context-supplied-p context))
+  (remove-if-not
+   (lambda (definition)
+     (and (or (null capability)
+              (member capability
+                      (tool-definition-required-capabilities definition)
+                      :test #'eq))
+          (or (null side-effect)
+              (eq side-effect
+                  (tool-definition-side-effect-class definition)))))
+   (tool-registry-all-definitions registry)))

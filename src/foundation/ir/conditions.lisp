@@ -20,10 +20,15 @@
                      (invalid-tool-parameter-reason condition))))
   (:documentation "Signaled when a tool parameter declaration is invalid."))
 
-(define-condition invalid-tool-definition (tool-error)
+(define-condition tool-definition-invalid (tool-error)
   ((reason :initarg :reason
+           :reader tool-definition-invalid-reason
            :reader invalid-tool-definition-reason))
   (:report (lambda (condition stream)
              (format stream "Invalid tool definition: ~A"
-                     (invalid-tool-definition-reason condition))))
+                     (tool-definition-invalid-reason condition))))
   (:documentation "Signaled when a tool definition is malformed."))
+
+(define-condition invalid-tool-definition (tool-definition-invalid)
+  ()
+  (:documentation "Historical subtype of TOOL-DEFINITION-INVALID."))

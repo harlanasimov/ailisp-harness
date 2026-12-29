@@ -113,6 +113,7 @@ Dependencies are service IDs.
 | `:browser-adapter` | `1.0` active | `ailh-execution-adapters` / `ailh-execution-adapters` | `:provider/browser-adapter` / — | — / — | Yes (`:execution`) | provider-only replacement contract |
 | `:computer-use-adapter` | `1.0` active | `ailh-execution-adapters` / `ailh-execution-adapters` | `:provider/computer-use-adapter` / — | — / — | Yes (`:execution`) | provider-only replacement contract |
 | `:tool-registry` | `1.0` active | `ailh-tools` / `ailh-tools` | `:core/tool-registry` / — | — / — | No | `ailh-agent-runtime`, `ailh-builtins`, `ailh-control`, `ailh-integrations`, `ailh-orchestration`, `ailh-orchestration-runtime`, `ailh-services`, `ailh-skills` (`C`) |
+| `:tool-provider-registry` | `1.0` active | `ailh-tools` / `ailh-tools` | `:core/tool-registry` / — | — / — | No | `ailh-skills` (`C`) |
 | `:tool-executor` | `1.0` active | `ailh-tools` / `ailh-tools` | `:core/tool-executor` / — | `:tool-registry`, `:security-manager`, `:security-pipeline`, `:execution-service` / `:tool-approval-provider`, `:question-provider` | No | `ailh-agent-runtime`, `ailh-builtins`, `ailh-control`, `ailh-integrations`, `ailh-orchestration`, `ailh-orchestration-runtime`, `ailh-services`, `ailh-skills` (`C`) |
 | `:tool-approval-provider` | `1.0` active | `ailh-tools` / `ailh-tools` | `:provider/tool-approval-provider` / — | — / — | No | provider-only replacement contract |
 | `:question-provider` | `1.0` active | `ailh-tools` / `ailh-tools` | `:provider/question-provider` / — | — / — | No | provider-only replacement contract |
@@ -220,7 +221,7 @@ profile/patch rules (`:disabled t`, `:replace t`); for example
 
 <!-- generated-service-contract-summary:start -->
 The core catalog contains 57 built-in descriptors and the service contract
-inventory contains 68 contracts (68 active, 0 reserved, 0 planned), including
+inventory contains 69 contracts (69 active, 0 reserved, 0 planned), including
 28 protected contracts. The table above and these counts are generated from
 the canonical service contract source catalog and the built-in core catalog by
 `scripts/contract-matrix.sh --write`. The generated machine-readable artifact is

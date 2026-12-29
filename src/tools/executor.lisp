@@ -471,3 +471,14 @@ runtime calls to this mutator."
      (error 'invalid-tool-pipeline
             :reason (format nil "Unknown executor metric ~S." metric))))
   nil)
+
+(defgeneric tool-executor-execute (executor tool-call &key context)
+  (:documentation "Execute TOOL-CALL through the guarded executor with CONTEXT."))
+
+(defmethod tool-executor-execute ((executor tool-executor) tool-call
+                                 &key context)
+  (execute-tool-call
+   executor tool-call
+   (if (typep context 'tool-execution-context)
+       context
+       (make-tool-execution-context :context context))))

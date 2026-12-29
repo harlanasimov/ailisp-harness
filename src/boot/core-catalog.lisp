@@ -334,7 +334,8 @@ the :BUILT-IN source type."
                "AILH-TOOLS:MAKE-TOOL-REGISTRY-CORE-PLUGIN"
                "Built-in core scope-aware tool registry plugin."
                :system "ailh-tools"
-               :provided-services '((:id :tool-registry :version "1.0")))
+               :provided-services '((:id :tool-registry :version "1.0")
+                                    (:id :tool-provider-registry :version "1.0")))
      (manifest :provider/tool-approval-provider
                "AILH-TOOLS:MAKE-TOOL-APPROVAL-PROVIDER-PLUGIN"
                "Built-in fail-closed optional tool approval provider plugin."

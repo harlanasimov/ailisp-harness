@@ -96,7 +96,8 @@
     :serial t
     :components ((:file "tools-tests")
                  (:file "tools-security-tests")
-                 (:file "tools-pipeline-tests")))
+                 (:file "tools-pipeline-tests")
+                 (:file "rfc0022-tests")))
    (:module "builtins"
     :pathname "builtins"
     :serial t
@@ -157,6 +158,7 @@
     :serial t
     :components ((:file "orchestration-tests")
                  (:file "orchestration-m15-tests")
+                 (:file "rfc0022-tests")
                  (:file "m23-tests")
                  (:file "m35-tests")
                  (:file "rfc0011-tests")))

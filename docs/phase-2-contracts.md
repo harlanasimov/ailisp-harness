@@ -1254,9 +1254,11 @@ the RFC-0006 gap matrix), the RFC-0015 persistence substrate by M38A
 (Refactored), and RFC-0023 identity/trust by M38 (Refactored for the 0.6.0
 identity/trust scope; RFC-0024 governance remains). Release `0.6.0`
 synchronizes `VERSION`, release notes, README, architecture, and contract
-inventories with these implementations; execution/isolation,
-RFC-0028 recovery/undo, and workflow/tool/skill adaptation remain pending as
-tracked in the roadmap and
+inventories with these implementations; M48A and M48 implement RFC-0021
+workflow/tool/skill adaptation (`:workflow-service`, `:tool-provider-registry`,
+versioned skill/tool definitions, discovery/selection, capability composition,
+marketplace signing/trust, and guarded package lifecycle); execution/isolation
+and RFC-0028 recovery/undo remain pending as tracked in the roadmap and
 [RFC refactor status](roadmap.md#rfc-refactor-status). Each contract work
 package must add offline contract tests for:
 

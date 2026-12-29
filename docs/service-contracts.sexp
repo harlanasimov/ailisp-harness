@@ -308,6 +308,14 @@
    (:kernel/service-available :kernel/service-unavailable :kernel/service-rebound)
    :protected nil :permissions nil :notes
    "Scope-aware tool definition registry served by :core/tool-registry with kernel root-scope :TOOL contributions.")
+  (:id :tool-provider-registry :contract-version "1.0" :status :active :kind
+   :core-service :category nil :owner-system "ailh-tools" :interface-system "ailh-tools"
+   :implementation-systems nil :provider-plugin :core/tool-registry :required-services
+   nil :optional-services nil :consumer-systems ("ailh-skills") :composition-systems nil
+   :events
+   (:kernel/service-available :kernel/service-unavailable :kernel/service-rebound)
+   :protected nil :permissions nil :notes
+   "Tool provider and binding registry served by :core/tool-registry for RFC-0022 discovery and deterministic failover selection; bindings never bypass guarded execution.")
   (:id :tool-executor :contract-version "1.0" :status :active :kind :core-service
    :category nil :owner-system "ailh-tools" :interface-system "ailh-tools"
    :implementation-systems nil :provider-plugin :core/tool-executor :required-services

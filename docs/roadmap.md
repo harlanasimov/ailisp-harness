@@ -95,7 +95,7 @@ target module map and status definition are recorded in
 | RFC-0019 | Developer experience and workbench | Baseline | CLI/TUI, control protocol, ACP/SDK, Emacs, diagnostics, inspect/replay tools exist; workbench read models and consoles remain |
 | RFC-0020 | Testing, simulation and reliability | Baseline | Deterministic offline suites, recorded-provider fixtures, fault-injection/security/stress/property/portability tests exist; reusable `ailh-testing` simulation DSL and scenario contracts remain |
 | RFC-0021 | Workflow, planning and durable execution | Refactored | K11 parallel workflow activities run in managed Kernel Fibers with ordered results; `ailh-workflow` implements unified definitions/versions/state machines, deterministic planning/validation/risk/compile/revisions, `:workflow-service` plus `:workflow-registry` v1.0 services, guarded `:workflow/activity-dispatch` Effect handler, idempotent durable activities/checkpoints/recovery, approvals/timers/signals, retries/budgets/compensation, Task adaptation, declarative DSL, safe output parsers, and workflow event contracts/projections (M48A); multi-worker/workbench/simulation integration remains with RFC-0018/0019/0020 |
-| RFC-0022 | Skills, tool discovery and marketplace | Partial | K10 routes guarded tool execution through the Kernel `:tool/execute` Effect pipeline when an executor has an Effect pipeline; baseline `ailh-skills`/`ailh-tools`/`ailh-builtins`/`ailh-integrations` provides skills catalog/selection/lazy loading, guarded tool registry/pipeline, built-ins, and MCP/LSP; Phase 2 service/effect adaptation, generic capability discovery via RFC-0029, runtime composition via RFC-0005, and external marketplace distribution/signing/trust remain (M48) |
+| RFC-0022 | Skills, tool discovery and marketplace | Refactored | Implemented Agent-facing skill/tool/provider domain models, versioned registries and lifecycle, metadata/contextual/hybrid skill discovery and bounded marked skill contexts, tool provider/binding/discovery APIs, capability bundles/graphs/locks, declarative skill/tool/provider/bundle/package DSL, local/private marketplace with publisher trust/HMAC-SHA256 signing/integrity/revocation/quality metadata, guarded package install/update/uninstall with fail-closed authorization and approval, artifact/persistence/event codec hooks, and `:tool-provider-registry` service contract (M48); generic capability discovery remains RFC-0029 and runtime composition remains RFC-0005/0008 |
 | RFC-0023 | Identity, authorization and trust | Refactored | RFC-0023 is **Refactored** for the 0.6.0 identity/trust scope (M38 exit gate): security principal/request/policy decision/capability delegation/revocation/audit pipeline including Allow/Deny/Approval/Indeterminate and capability audience, append-only hash-chained security audit log and redacted trace data, `ailh-identity` identity/principal/agent/run/workload/credential-reference/tenant/delegation/trust/federation substrate with validated security inputs, policy callback composition without a second authorization path, tenant ownership/repository filtering, revocation epoch/cache key/kill-switch cascades, agent handoff authorization, durable identity record store/codecs, `:core/identity` protected services/config schema/event descriptors, and acceptance/B3 security tests; RFC-0024 governance/policy-lifecycle and Phase 6 workbench policy-simulation/delegation-graph items remain with RFC-0024/M44/M46C |
 | RFC-0024 | Governance, oversight and policy lifecycle | Baseline | Governance/approval hooks, risk level, decision audit, durable workflow approvals exist; policy lifecycle/simulation/rollback, dual approval, oversight sessions, emergency control remain |
 | RFC-0025 | Lisp image, live programming and introspection | Baseline | Sole normative owner for image/live-programming/introspection: kernel introspection, definition registry, plugin upgrade/rollback, REPL/CLI integration exist; Image Manager, image lifecycle/compatibility, definition management and controlled redefinition APIs remain |
@@ -685,7 +685,7 @@ Dependencies: M44A (RFC-0011), M41 (RFC-0014), M38A, M44 (recovery), M46A
   passing; workflow activity dispatch never bypasses Effect/governance.
 - Owner/interface/dependency boundaries: [Future RFC Module Map](future-module-map.md).
 
-### M48 — Skills, tool discovery, and capability marketplace (baseline)
+### M48 — Skills, tool discovery, and capability marketplace (refactored)
 
 Dependencies: M38 (identity/governance), M39 (capability discovery), M41,
 M45B (isolation), M48A (workflow), RFC-0015 persistence. Target release:
@@ -693,15 +693,15 @@ M45B (isolation), M48A (workflow), RFC-0015 persistence. Target release:
 
 - [x] Skills definitions/catalogs/selection/lazy loading, guarded tool
   registry/pipeline, built-in tools, MCP/LSP integrations.
-- [ ] Converge `ailh-skills`/`ailh-tools`/`ailh-builtins`/`ailh-integrations`
+- [x] Converge `ailh-skills`/`ailh-tools`/`ailh-builtins`/`ailh-integrations`
   to Phase 2 service/effect contracts: `:skill-registry`/`:skill-catalog`,
   `:tool-registry`/`:tool-provider-registry`/`:tool-executor`, workflow-created
   Tasks, artifact-backed outputs, and guarded pipeline preserved.
-- [ ] Add marketplace distribution/install/update metadata, package
+- [x] Add marketplace distribution/install/update metadata, package
   signing/trust verification, and `ailh-identity`/`ailh-governance`/artifact/
   persistence integration for external skill/tool packages; generic capability
   discovery remains RFC-0029 and runtime composition remains RFC-0005/0008.
-- [ ] **Exit gate:** RFC-0022 becomes Refactored with marketplace metadata/
+- [x] **Exit gate:** RFC-0022 becomes Refactored with marketplace metadata/
   signing/trust, guarded-execution, unauthorized-install denial, and OS
   isolation tests passing; no external package executes outside the execution
   boundary.

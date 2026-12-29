@@ -1085,3 +1085,56 @@ fencing, checkpoints, and recovery classification; `:ailh-m35`,
 compatibility, export budgets, service contracts, and plugin boundaries.
 Multi-worker scheduling, workbench exploration, and simulation/fault-injection
 remain with RFC-0018/0019/0020.
+
+## D64 — Implement RFC-0022 skills, tool discovery, and marketplace in existing domain modules
+
+**Decision:** Implement the RFC-0022 Phase 2 contracts inside `ailh-tools` and
+`ailh-skills` instead of adding new systems. `ailh-tools` owns versioned
+`tool-definition` metadata, the `:tool-provider-registry` domain registry
+(provided by `:core/tool-registry`), provider/binding models, discovery
+requests/results, capability-aware selection/failover, the declarative
+`define-tool`/`define-tool-provider` DSL, and RFC condition names while
+retaining `tool-registry`/`tool-executor` and the guarded `:tool/execute`
+pipeline unchanged. `ailh-skills` owns versioned immutable skill definitions
+and lifecycle transitions, generic registry/catalog/discovery/selection/
+bounded marked context APIs, agent-facing capability bundles/graphs/immutable
+dependency locks, local/private marketplace publisher trust, HMAC-SHA256
+manifest/content-bound signatures with injected external verifiers, integrity
+and revocation checks, quality metadata, guarded package
+install/update/uninstall with fail-closed authorization/approval hooks,
+declarative DSLs, persistence snapshot/event codecs, and event contracts.
+
+**Rationale:** RFC-0022 is the Agent-facing domain model over existing
+registries and must not create a second service registry, generic capability
+catalog (RFC-0029), runtime composition manager (RFC-0005), plugin lifecycle
+(RFC-0008), or authorization path (RFC-0023). Adding the provider registry to
+the existing `:core/tool-registry` plugin keeps service ownership and scoped
+registry lifecycle coherent. Embedded package declarations are parsed with
+`*read-eval* nil`, bounded sizes, trailing-data rejection, and path/symlink
+escape checks; executable packages never execute on install and require
+explicit approval plus RFC-0012 isolation for execution. Signing uses a
+dependency-free SHA-256/HMAC-SHA256 implementation bound to both manifest and
+content hashes, with a fail-closed injected verifier seam for external
+Ed25519/signature providers and publisher key rotation/revocation metadata.
+`ailh-skills` depends on `ailh-content` artifact creation, `ailh-persistence`
+codecs/snapshots, `ailh-security` policy/approval hook types, `ailh-platform`
+time, and `ailh-event-catalog` contracts through public APIs only; package
+installations retain historical records while uninstall checks active
+dependents and references.
+
+**Verification:** `t/tools/rfc0022-tests.lisp` (`:ailh-tools`) and
+`t/orchestration/rfc0022-tests.lisp` (`:ailh-orchestration`) cover tool/skill
+models, DSL normalization, versioned registries and lifecycle, provider health
+and failover, discovery/selection/no-compatible-capability status, bounded
+marked untrusted skill contexts, capability graph/cycle/conflict/permission
+expansion/lock determinism, package manifests/path traversal/integrity,
+signature/marketplace trust/revocation/quality metadata, unauthorized and
+unapproved executable package denial, package artifact/event hooks, update and
+dependency-conflict uninstall behavior, persistence roundtrips, and data
+normalization; `:ailh-architecture`, `:ailh-all-plugin-compliance`,
+`:ailh-boot`, `:ailh-tools-integration-plugins`, `:ailh-core-plugins`, and
+`:ailh-orchestration` suites plus contract-matrix generation validate service
+contracts, export budgets, package dependencies, and documentation sync.
+Generic runtime capability catalog/query/resolution remains RFC-0029, runtime
+composition/activation remains RFC-0005/0008, and external marketplace network
+transport/Ed25519 key distribution remain deployment/integration extensions.

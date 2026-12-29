@@ -21,7 +21,7 @@ Related documents:
 | `task/registry` | `ailh-orchestration` core | `task.lisp`, `task-projection.lisp`, `task-store.lisp`, `task-store-actions.lisp`, `planning.lisp`, `task-planning.lisp`, `task-api.lisp`, `agent-registry.lisp`, `registry-api.lisp`, `run-execution.lisp`, task/planning/job/descriptor conditions in `conditions.lisp` |
 | `coordination` | `ailh-orchestration` core | `coordinator.lisp`, `coordinator-selection.lisp`, `coordinator-dispatch.lisp`, `scheduler.lisp`, `supervisor.lisp`, `restarts.lisp`, `group-member.lisp`, `group.lisp`, `group-dsl.lisp`, `group-registry.lisp`, `group-projection.lisp`, `coordination-strategy.lisp`, `coordination-strategy-selection.lisp`, `coordination-strategy-dispatch.lisp`, `coordination-strategies.lisp`, `coordination-strategies-review.lisp`, `coordination-strategies-blackboard.lisp`, `coordination-strategies-dynamic.lisp`, `coordination-run.lisp`, `coordination-run-api.lisp`, `selection.lisp`, `budget-feedback.lisp`, coordination/group/selection conditions |
 | `workflow` | `ailh-workflow` | `src/workflow/` (legacy workflow definitions/runs, versioned DAG definitions and execution, RFC-0021 planning/state/DSL/service/Effect dispatch/approvals/waits/durable recovery files, persistence codecs, conditions, and support) |
-| `skills` | `ailh-skills` | `src/skills/` (`skill.lisp`, `skill-catalog.lisp`, skill conditions, and local support) |
+| `skills` | `ailh-skills` | `src/skills/` (`skill.lisp`, `skill-catalog.lisp`, `skill-discovery.lisp`, `capability.lisp`, `skill-package.lisp`, `marketplace.lisp`, `package-manager.lisp`, `skill-dsl.lisp`, persistence/event contracts, conditions, and local support) |
 | `subagent` | `ailh-orchestration` | `subagent.lisp`, `subagent-provider.lisp`, `subagent-runtime.lisp`, `subagent-local-provider.lisp`, `subagent-handles.lisp`, subagent conditions |
 | `product-runtime` | `ailh-orchestration-runtime` | `src/orchestration-runtime/` (`runtime.lisp`, `projection.lisp`, `planning-tools.lisp`, `subagent-tools.lisp`, `workflow-tools.lisp`, `job-task-tools.lisp`, `tools.lisp`, `support.lisp`, plus internal task/job tool builders) |
 
@@ -33,7 +33,7 @@ Related documents:
 | --- | ---: | ---: |
 | `ailh-orchestration` | 688 | 688 |
 | `ailh-workflow` | 635 | 635 |
-| `ailh-skills` | 58 | 58 |
+| `ailh-skills` | 480 | 480 |
 
 <!-- r401-package-budgets:end -->
 
@@ -44,7 +44,8 @@ The core-only orchestration facade without subagent is 597 exports. The
 mapping group; five model-tool builders are internal to it. The
 `ailh-workflow` package owns the 635-symbol workflow facade; three internal
 durable-event/payload helpers remain internal. The `ailh-skills` package owns
-the 58-symbol skills facade.
+the 480-symbol skills facade covering the RFC-0022 skill, discovery, capability
+composition, package, marketplace, and DSL APIs.
 
 ## 3. Export ownership mapping
 
@@ -440,23 +441,154 @@ workflow-extension-events workflow-version-extension-events workflow-version-sig
 
 ### skills
 
-Current unique exports: 63
+Current unique exports: 485
 
 ```text
-context-skill-catalog context-skill-registry discover-skill-files duplicate-skill duplicate-skill-id
-inject-skill-catalog install-skill-catalog install-skill-loader install-skill-registry invalid-skill
-invalid-skill-descriptor invalid-skill-layer invalid-skill-selection
-invalidate-skill-catalog-visibility load-skill-file load-skill-registry make-skill
-make-skill-catalog make-skill-layer make-skill-registry render-skill-catalog render-skill-prompt
-resolve-skill select-skill select-skills skill skill-catalog skill-catalog-add-layer
-skill-catalog-find skill-catalog-for-scope skill-catalog-ids skill-catalog-injected-p
-skill-catalog-layer-of skill-catalog-layers skill-catalog-registry skill-catalog-reload
-skill-catalog-remove-layer skill-catalog-revision skill-catalog-skills skill-description skill-error
-skill-id skill-instructions skill-keywords skill-layer skill-layer-directory skill-layer-name
-skill-layer-priority skill-load-error skill-loader-tool-definition skill-metadata skill-name
-skill-registry skill-registry-attach-scope skill-registry-find skill-registry-ids
-skill-registry-missing skill-registry-register skill-registry-remove skill-registry-scope
-skill-registry-skills unknown-skill unknown-skill-id
++installation-statuses+ +marketplace-trust-levels+ +skill-default-instruction-budget+
++skill-discovery-modes+ +skill-event-types+ +skill-package-manifest-version+
++skill-package-max-file-bytes+ +skill-package-max-files+ +skill-package-max-total-bytes+
++skill-statuses+ activate-package activate-skill assess-package-security build-capability-bundle
+bundle-capability-requirements bundle-constraints bundle-dependencies bundle-description
+bundle-id bundle-metadata bundle-name bundle-skills bundle-tools bundle-version bundle-workflows
+capability-authorization-denied capability-authorization-denied-capability
+capability-authorization-denied-reason capability-bundle capability-bundle-data
+capability-bundle-from-data capability-composition capability-composition-bundles
+capability-composition-constraints capability-composition-dependencies
+capability-composition-dependency-lock capability-composition-graph capability-composition-id
+capability-composition-invalid capability-composition-invalid-reason
+capability-composition-metadata capability-composition-requirements
+capability-composition-skills capability-composition-tools capability-composition-workflows
+capability-dependency-conflict capability-dependency-conflict-id
+capability-dependency-conflict-reason capability-dependency-lock capability-dependency-lock-data
+capability-dependency-lock-from-data capability-discovery-failed
+capability-discovery-failed-reason capability-error capability-graph capability-graph-add-edge
+capability-graph-add-node capability-graph-circular-p capability-graph-data
+capability-graph-edge-from capability-graph-edge-kind capability-graph-edge-to
+capability-graph-edges capability-graph-node-id capability-graph-node-kind
+capability-graph-node-metadata capability-graph-node-version capability-graph-nodes
+capability-lock-bundle-id capability-lock-bundle-version capability-lock-created-at
+capability-lock-entries capability-lock-hash capability-lock-metadata capability-lock-version
+capability-permission-expansion capability-permission-expansion-id
+capability-permission-expansion-reason capability-publisher capability-requirement
+capability-requirement-capabilities capability-requirement-data capability-requirement-from-data
+capability-requirement-id capability-requirement-kind capability-requirement-metadata
+capability-requirement-permissions capability-requirement-required-p
+capability-requirement-unsatisfied capability-requirement-unsatisfied-id
+capability-requirement-unsatisfied-reason capability-requirement-version-constraint
+capability-version-unavailable capability-version-unavailable-id
+capability-version-unavailable-reason coerce-skill-discovery-request
+coerce-skill-selection-request compose-capabilities constant-time-string-equal-p
+context-skill-catalog context-skill-registry deactivate-skill define-capability-bundle
+define-discovery-policy define-skill define-skill-package discover-capability-bundles
+discover-package discover-skill-files discover-skills download-package duplicate-skill
+duplicate-skill-id evaluate-skill-fit find-marketplace-package find-publisher find-skill
+hmac-sha256-hex inject-skill-catalog install-package install-skill-catalog install-skill-loader
+install-skill-registry installation-activated-at installation-artifact-reference
+installation-content-hash installation-dependency-lock installation-id installation-installed-at
+installation-metadata installation-package-id installation-skills installation-status
+installation-tools installation-version invalid-capability-bundle
+invalid-capability-bundle-reason invalid-skill invalid-skill-descriptor invalid-skill-layer
+invalid-skill-package invalid-skill-package-reason invalid-skill-selection
+invalidate-skill-catalog-visibility list-installations list-publishers list-skills
+load-marketplace-directory load-skill-file load-skill-package-directory load-skill-registry
+make-capability-bundle make-capability-bundle-from-form make-capability-composition
+make-capability-dependency-lock make-capability-graph make-capability-publisher
+make-capability-requirement make-marketplace make-package-dependency-lock
+make-package-installation make-package-quality-report make-skill make-skill-catalog
+make-skill-discovery-request make-skill-from-form make-skill-layer make-skill-package
+make-skill-package-manifest make-skill-package-manifest-from-form make-skill-package-signature
+make-skill-packager make-skill-registry make-skill-selection-request marketplace
+marketplace-directory marketplace-entries marketplace-entry-metadata marketplace-entry-package
+marketplace-entry-package-id marketplace-entry-publisher-id marketplace-entry-quality-report
+marketplace-entry-revocation-reason marketplace-entry-revoked-p marketplace-entry-trust-level
+marketplace-entry-version marketplace-kind marketplace-metadata marketplace-name
+marketplace-package-entry marketplace-package-revoked-p package-authorization-denied
+package-authorization-denied-id package-authorization-denied-reason package-dependency-conflict
+package-dependency-conflict-dependency-id package-dependency-conflict-id
+package-dependency-conflict-reason package-dependency-lock package-dependency-lock-created-at
+package-dependency-lock-data package-dependency-lock-entries package-dependency-lock-from-data
+package-dependency-lock-hash package-dependency-lock-metadata package-dependency-lock-root-id
+package-dependency-lock-root-version package-incompatible package-incompatible-id
+package-incompatible-reason package-installation package-installation-data
+package-installation-from-data package-integrity-failed package-integrity-failed-id
+package-integrity-failed-reason package-manifest-compatibility package-manifest-contents
+package-manifest-data package-manifest-dependencies package-manifest-dependency-entries
+package-manifest-description package-manifest-from-data package-manifest-hash
+package-manifest-id package-manifest-license package-manifest-metadata package-manifest-name
+package-manifest-publisher-id package-manifest-publisher-name package-manifest-security
+package-manifest-skills package-manifest-tests package-manifest-tools package-manifest-type
+package-manifest-version package-manifest-version-string package-manifest-workflows
+package-not-found package-not-found-id package-not-found-version package-quality-report
+package-revoked package-revoked-id package-revoked-reason package-signature-algorithm
+package-signature-content-hash package-signature-data package-signature-from-data
+package-signature-invalid package-signature-invalid-id package-signature-invalid-reason
+package-signature-key-id package-signature-manifest-hash package-signature-metadata
+package-signature-signed-at package-signature-value package-signing-payload package-status
+publish-package publisher-id publisher-key-record publisher-keys publisher-metadata
+publisher-name publisher-status publisher-trust-level quality-report-findings
+quality-report-metadata quality-report-package-id quality-report-review-status
+quality-report-score quality-report-test-status quality-report-version register-publisher
+register-skill register-skill-event-contracts register-skill-persistence-codecs
+render-skill-catalog render-skill-context render-skill-prompt resolve-capability-dependencies
+resolve-package-dependencies resolve-skill resolve-skill-requirements revoke-package
+revoke-publisher revoke-skill search-marketplace select-skill select-skills sha256-hex
+sign-skill-package skill skill-catalog skill-catalog-add-layer skill-catalog-find
+skill-catalog-for-scope skill-catalog-ids skill-catalog-injected-p skill-catalog-layer-of
+skill-catalog-layers skill-catalog-load skill-catalog-registry skill-catalog-reload
+skill-catalog-remove-layer skill-catalog-revision skill-catalog-select skill-catalog-skills
+skill-categories skill-category skill-constraints skill-content-hash skill-context
+skill-context-bounded-p skill-context-build skill-context-constraints skill-context-instructions
+skill-context-integrity skill-context-metadata skill-context-name skill-context-provenance
+skill-context-skill-id skill-context-source skill-context-source-marker skill-context-tools
+skill-context-truncated-p skill-context-untrusted-p skill-context-version
+skill-context-workflows skill-definition skill-definition-invalid
+skill-definition-invalid-reason skill-dependencies skill-dependency-unresolved
+skill-dependency-unresolved-id skill-dependency-unresolved-reason skill-description
+skill-discovery-request skill-discovery-request-discovery-mode
+skill-discovery-request-include-inactive-p skill-discovery-request-include-incompatible-p
+skill-error skill-failure-handling skill-from-data skill-id skill-incompatible
+skill-incompatible-id skill-incompatible-reason skill-input-schema skill-instructions
+skill-keywords skill-layer skill-layer-directory skill-layer-name skill-layer-priority
+skill-load-error skill-loader-tool-definition skill-metadata skill-name skill-not-active
+skill-not-active-id skill-not-active-reason skill-not-active-status skill-not-found
+skill-not-found-id skill-output-schema skill-package skill-package-artifact-reference
+skill-package-content-hash skill-package-data skill-package-error
+skill-package-expected-content-hash skill-package-file skill-package-files
+skill-package-from-data skill-package-id skill-package-integrity-valid-p skill-package-manifest
+skill-package-manifest-hash skill-package-metadata skill-package-publisher-id
+skill-package-revocation-reason skill-package-revoked-p skill-package-signature
+skill-package-source skill-package-trust-level skill-package-version skill-packager
+skill-packager-approval-hook skill-packager-artifact-owner skill-packager-artifact-service
+skill-packager-authorization-hook skill-packager-catalog skill-packager-event-sink
+skill-packager-install skill-packager-marketplace skill-packager-metadata skill-packager-policy
+skill-packager-registry skill-packager-security-pipeline skill-packager-tool-provider-registry
+skill-packager-tool-registry skill-packager-uninstall skill-provenance skill-quality-criteria
+skill-registry skill-registry-all-skills skill-registry-attach-scope skill-registry-find
+skill-registry-ids skill-registry-missing skill-registry-register skill-registry-remove
+skill-registry-scope skill-registry-skills skill-registry-versions-for skill-requirements
+skill-requirements-unmet skill-requirements-unmet-id skill-requirements-unmet-reason
+skill-security-requirements skill-selection-request skill-selection-request-allow-non-active-p
+skill-selection-request-available-capabilities skill-selection-request-available-tools
+skill-selection-request-available-workflows skill-selection-request-capabilities
+skill-selection-request-category skill-selection-request-max-instructions-chars
+skill-selection-request-max-results skill-selection-request-metadata
+skill-selection-request-mode skill-selection-request-policy skill-selection-request-query
+skill-selection-request-required-tools skill-selection-request-required-workflows
+skill-selection-request-runtime-version skill-selection-request-tags skill-selection-result
+skill-selection-result-compatible-p skill-selection-result-metadata
+skill-selection-result-missing-capabilities skill-selection-result-missing-tools
+skill-selection-result-missing-workflows skill-selection-result-plist
+skill-selection-result-provenance skill-selection-result-reasons
+skill-selection-result-required-capabilities skill-selection-result-required-tools
+skill-selection-result-required-workflows skill-selection-result-requirements-met-p
+skill-selection-result-score skill-selection-result-skill skill-selection-result-skill-id
+skill-selection-result-version skill-status skill-status-reason skill-tags skill-to-data
+skill-tool-references skill-version skill-version-conflict skill-version-conflict-id
+skill-workflow-references transition-skill-status uninstall-package unknown-skill
+unknown-skill-id unregister-skill update-package valid-skill-status-p valid-skill-transition-p
+valid-version-string-p validate-capability-composition validate-skill-compatibility
+verify-package verify-package-integrity verify-package-signature verify-skill-package-integrity
+version-compare version-equal-p version-greater-or-equal-p version-greater-p version-satisfies-p
 ```
 
 ### subagent
@@ -932,21 +1064,153 @@ workflow-version-valid-p workflow-version-version workflow-waiting-for workflow-
 
 ### skills
 
-Target facade budget: 58
+Target facade budget: 480
 
 ```text
-context-skill-catalog context-skill-registry discover-skill-files duplicate-skill duplicate-skill-id
-inject-skill-catalog install-skill-catalog install-skill-loader install-skill-registry invalid-skill
-invalid-skill-descriptor invalid-skill-layer invalid-skill-selection load-skill-file
-load-skill-registry make-skill make-skill-catalog make-skill-layer make-skill-registry
-render-skill-catalog render-skill-prompt resolve-skill select-skill select-skills skill
-skill-catalog skill-catalog-find skill-catalog-for-scope skill-catalog-ids skill-catalog-layers
-skill-catalog-registry skill-catalog-reload skill-catalog-revision skill-catalog-skills
-skill-description skill-error skill-id skill-instructions skill-keywords skill-layer
-skill-layer-directory skill-layer-name skill-layer-priority skill-load-error
-skill-loader-tool-definition skill-metadata skill-name skill-registry skill-registry-attach-scope
-skill-registry-find skill-registry-ids skill-registry-missing skill-registry-register
-skill-registry-remove skill-registry-scope skill-registry-skills unknown-skill unknown-skill-id
++installation-statuses+ +marketplace-trust-levels+ +skill-default-instruction-budget+
++skill-discovery-modes+ +skill-event-types+ +skill-package-manifest-version+
++skill-package-max-file-bytes+ +skill-package-max-files+ +skill-package-max-total-bytes+
++skill-statuses+ activate-package activate-skill assess-package-security build-capability-bundle
+bundle-capability-requirements bundle-constraints bundle-dependencies bundle-description
+bundle-id bundle-metadata bundle-name bundle-skills bundle-tools bundle-version bundle-workflows
+capability-authorization-denied capability-authorization-denied-capability
+capability-authorization-denied-reason capability-bundle capability-bundle-data
+capability-bundle-from-data capability-composition capability-composition-bundles
+capability-composition-constraints capability-composition-dependencies
+capability-composition-dependency-lock capability-composition-graph capability-composition-id
+capability-composition-invalid capability-composition-invalid-reason
+capability-composition-metadata capability-composition-requirements
+capability-composition-skills capability-composition-tools capability-composition-workflows
+capability-dependency-conflict capability-dependency-conflict-id
+capability-dependency-conflict-reason capability-dependency-lock capability-dependency-lock-data
+capability-dependency-lock-from-data capability-discovery-failed
+capability-discovery-failed-reason capability-error capability-graph capability-graph-add-edge
+capability-graph-add-node capability-graph-circular-p capability-graph-data
+capability-graph-edge-from capability-graph-edge-kind capability-graph-edge-to
+capability-graph-edges capability-graph-node-id capability-graph-node-kind
+capability-graph-node-metadata capability-graph-node-version capability-graph-nodes
+capability-lock-bundle-id capability-lock-bundle-version capability-lock-created-at
+capability-lock-entries capability-lock-hash capability-lock-metadata capability-lock-version
+capability-permission-expansion capability-permission-expansion-id
+capability-permission-expansion-reason capability-publisher capability-requirement
+capability-requirement-capabilities capability-requirement-data capability-requirement-from-data
+capability-requirement-id capability-requirement-kind capability-requirement-metadata
+capability-requirement-permissions capability-requirement-required-p
+capability-requirement-unsatisfied capability-requirement-unsatisfied-id
+capability-requirement-unsatisfied-reason capability-requirement-version-constraint
+capability-version-unavailable capability-version-unavailable-id
+capability-version-unavailable-reason coerce-skill-discovery-request
+coerce-skill-selection-request compose-capabilities constant-time-string-equal-p
+context-skill-catalog context-skill-registry deactivate-skill define-capability-bundle
+define-discovery-policy define-skill define-skill-package discover-capability-bundles
+discover-package discover-skill-files discover-skills download-package duplicate-skill
+duplicate-skill-id evaluate-skill-fit find-marketplace-package find-publisher find-skill
+hmac-sha256-hex inject-skill-catalog install-package install-skill-catalog install-skill-loader
+install-skill-registry installation-activated-at installation-artifact-reference
+installation-content-hash installation-dependency-lock installation-id installation-installed-at
+installation-metadata installation-package-id installation-skills installation-status
+installation-tools installation-version invalid-capability-bundle
+invalid-capability-bundle-reason invalid-skill invalid-skill-descriptor invalid-skill-layer
+invalid-skill-package invalid-skill-package-reason invalid-skill-selection list-installations
+list-publishers list-skills load-marketplace-directory load-skill-file
+load-skill-package-directory load-skill-registry make-capability-bundle
+make-capability-bundle-from-form make-capability-composition make-capability-dependency-lock
+make-capability-graph make-capability-publisher make-capability-requirement make-marketplace
+make-package-dependency-lock make-package-installation make-package-quality-report make-skill
+make-skill-catalog make-skill-discovery-request make-skill-from-form make-skill-layer
+make-skill-package make-skill-package-manifest make-skill-package-manifest-from-form
+make-skill-package-signature make-skill-packager make-skill-registry
+make-skill-selection-request marketplace marketplace-directory marketplace-entries
+marketplace-entry-metadata marketplace-entry-package marketplace-entry-package-id
+marketplace-entry-publisher-id marketplace-entry-quality-report
+marketplace-entry-revocation-reason marketplace-entry-revoked-p marketplace-entry-trust-level
+marketplace-entry-version marketplace-kind marketplace-metadata marketplace-name
+marketplace-package-entry marketplace-package-revoked-p package-authorization-denied
+package-authorization-denied-id package-authorization-denied-reason package-dependency-conflict
+package-dependency-conflict-dependency-id package-dependency-conflict-id
+package-dependency-conflict-reason package-dependency-lock package-dependency-lock-created-at
+package-dependency-lock-data package-dependency-lock-entries package-dependency-lock-from-data
+package-dependency-lock-hash package-dependency-lock-metadata package-dependency-lock-root-id
+package-dependency-lock-root-version package-incompatible package-incompatible-id
+package-incompatible-reason package-installation package-installation-data
+package-installation-from-data package-integrity-failed package-integrity-failed-id
+package-integrity-failed-reason package-manifest-compatibility package-manifest-contents
+package-manifest-data package-manifest-dependencies package-manifest-dependency-entries
+package-manifest-description package-manifest-from-data package-manifest-hash
+package-manifest-id package-manifest-license package-manifest-metadata package-manifest-name
+package-manifest-publisher-id package-manifest-publisher-name package-manifest-security
+package-manifest-skills package-manifest-tests package-manifest-tools package-manifest-type
+package-manifest-version package-manifest-version-string package-manifest-workflows
+package-not-found package-not-found-id package-not-found-version package-quality-report
+package-revoked package-revoked-id package-revoked-reason package-signature-algorithm
+package-signature-content-hash package-signature-data package-signature-from-data
+package-signature-invalid package-signature-invalid-id package-signature-invalid-reason
+package-signature-key-id package-signature-manifest-hash package-signature-metadata
+package-signature-signed-at package-signature-value package-signing-payload package-status
+publish-package publisher-id publisher-key-record publisher-keys publisher-metadata
+publisher-name publisher-status publisher-trust-level quality-report-findings
+quality-report-metadata quality-report-package-id quality-report-review-status
+quality-report-score quality-report-test-status quality-report-version register-publisher
+register-skill register-skill-event-contracts register-skill-persistence-codecs
+render-skill-catalog render-skill-context render-skill-prompt resolve-capability-dependencies
+resolve-package-dependencies resolve-skill resolve-skill-requirements revoke-package
+revoke-publisher revoke-skill search-marketplace select-skill select-skills sha256-hex
+sign-skill-package skill skill-catalog skill-catalog-find skill-catalog-for-scope
+skill-catalog-ids skill-catalog-layers skill-catalog-load skill-catalog-registry
+skill-catalog-reload skill-catalog-revision skill-catalog-select skill-catalog-skills
+skill-categories skill-category skill-constraints skill-content-hash skill-context
+skill-context-bounded-p skill-context-build skill-context-constraints skill-context-instructions
+skill-context-integrity skill-context-metadata skill-context-name skill-context-provenance
+skill-context-skill-id skill-context-source skill-context-source-marker skill-context-tools
+skill-context-truncated-p skill-context-untrusted-p skill-context-version
+skill-context-workflows skill-definition skill-definition-invalid
+skill-definition-invalid-reason skill-dependencies skill-dependency-unresolved
+skill-dependency-unresolved-id skill-dependency-unresolved-reason skill-description
+skill-discovery-request skill-discovery-request-discovery-mode
+skill-discovery-request-include-inactive-p skill-discovery-request-include-incompatible-p
+skill-error skill-failure-handling skill-from-data skill-id skill-incompatible
+skill-incompatible-id skill-incompatible-reason skill-input-schema skill-instructions
+skill-keywords skill-layer skill-layer-directory skill-layer-name skill-layer-priority
+skill-load-error skill-loader-tool-definition skill-metadata skill-name skill-not-active
+skill-not-active-id skill-not-active-reason skill-not-active-status skill-not-found
+skill-not-found-id skill-output-schema skill-package skill-package-artifact-reference
+skill-package-content-hash skill-package-data skill-package-error
+skill-package-expected-content-hash skill-package-file skill-package-files
+skill-package-from-data skill-package-id skill-package-integrity-valid-p skill-package-manifest
+skill-package-manifest-hash skill-package-metadata skill-package-publisher-id
+skill-package-revocation-reason skill-package-revoked-p skill-package-signature
+skill-package-source skill-package-trust-level skill-package-version skill-packager
+skill-packager-approval-hook skill-packager-artifact-owner skill-packager-artifact-service
+skill-packager-authorization-hook skill-packager-catalog skill-packager-event-sink
+skill-packager-install skill-packager-marketplace skill-packager-metadata skill-packager-policy
+skill-packager-registry skill-packager-security-pipeline skill-packager-tool-provider-registry
+skill-packager-tool-registry skill-packager-uninstall skill-provenance skill-quality-criteria
+skill-registry skill-registry-all-skills skill-registry-attach-scope skill-registry-find
+skill-registry-ids skill-registry-missing skill-registry-register skill-registry-remove
+skill-registry-scope skill-registry-skills skill-registry-versions-for skill-requirements
+skill-requirements-unmet skill-requirements-unmet-id skill-requirements-unmet-reason
+skill-security-requirements skill-selection-request skill-selection-request-allow-non-active-p
+skill-selection-request-available-capabilities skill-selection-request-available-tools
+skill-selection-request-available-workflows skill-selection-request-capabilities
+skill-selection-request-category skill-selection-request-max-instructions-chars
+skill-selection-request-max-results skill-selection-request-metadata
+skill-selection-request-mode skill-selection-request-policy skill-selection-request-query
+skill-selection-request-required-tools skill-selection-request-required-workflows
+skill-selection-request-runtime-version skill-selection-request-tags skill-selection-result
+skill-selection-result-compatible-p skill-selection-result-metadata
+skill-selection-result-missing-capabilities skill-selection-result-missing-tools
+skill-selection-result-missing-workflows skill-selection-result-plist
+skill-selection-result-provenance skill-selection-result-reasons
+skill-selection-result-required-capabilities skill-selection-result-required-tools
+skill-selection-result-required-workflows skill-selection-result-requirements-met-p
+skill-selection-result-score skill-selection-result-skill skill-selection-result-skill-id
+skill-selection-result-version skill-status skill-status-reason skill-tags skill-to-data
+skill-tool-references skill-version skill-version-conflict skill-version-conflict-id
+skill-workflow-references transition-skill-status uninstall-package unknown-skill
+unknown-skill-id unregister-skill update-package valid-skill-status-p valid-skill-transition-p
+valid-version-string-p validate-capability-composition validate-skill-compatibility
+verify-package verify-package-integrity verify-package-signature verify-skill-package-integrity
+version-compare version-equal-p version-greater-or-equal-p version-greater-p version-satisfies-p
 ```
 
 ### subagent

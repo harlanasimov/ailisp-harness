@@ -20,6 +20,8 @@ depend on the tool execution system.")
    #:invalid-tool-parameter-reason
    #:invalid-tool-definition
    #:invalid-tool-definition-reason
+   #:tool-definition-invalid
+   #:tool-definition-invalid-reason
    ;; Tool calls
    #:tool-call
    #:make-tool-call
@@ -46,4 +48,17 @@ depend on the tool execution system.")
    #:tool-definition-timeout
    #:tool-definition-host-mode
    #:tool-definition-concurrency-safety
-   #:tool-definition-side-effect-p))
+   #:tool-definition-side-effect-p
+   #:tool-definition-version
+   #:tool-definition-name
+   #:tool-definition-input-schema
+   #:tool-definition-output-schema
+   #:tool-definition-provider-id
+   #:tool-definition-operation
+   #:tool-definition-side-effect-class
+   #:tool-definition-idempotency
+   #:tool-definition-required-capabilities
+   #:tool-definition-security-profile
+   #:tool-definition-error-contract
+   #:tool-definition-tags
+   #:tool-definition-metadata))

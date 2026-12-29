@@ -34,13 +34,18 @@
                      (duplicate-tool-id condition))))
   (:documentation "Signaled when registering a tool definition whose id already exists."))
 
-(define-condition unknown-tool (tool-error)
+(define-condition tool-not-found (tool-error)
   ((tool-id :initarg :tool-id
+            :reader tool-not-found-tool-id
             :reader unknown-tool-id))
   (:report (lambda (condition stream)
              (format stream "No tool definition with id ~S is registered."
                      (unknown-tool-id condition))))
   (:documentation "Signaled when a tool id is not present in a registry or executor."))
+
+(define-condition unknown-tool (tool-not-found)
+  ()
+  (:documentation "Legacy subtype of TOOL-NOT-FOUND."))
 
 (define-condition duplicate-tool-handler (tool-error)
   ((tool-id :initarg :tool-id
@@ -288,3 +293,141 @@
                      (sandbox-denied-mode condition)
                      (sandbox-denied-reason condition))))
   (:documentation "Signaled when a sandbox policy forbids a required capability."))
+
+;;; RFC-0022 provider, binding, discovery, and capability conditions
+
+(define-condition tool-provider-error (tool-error)
+  ()
+  (:documentation "Base condition for RFC-0022 tool provider and binding errors."))
+
+(define-condition invalid-tool-provider (tool-provider-error)
+  ((reason :initarg :reason
+           :reader invalid-tool-provider-reason))
+  (:report (lambda (condition stream)
+             (format stream "Invalid tool provider: ~A"
+                     (invalid-tool-provider-reason condition)))))
+
+(define-condition duplicate-tool-provider (tool-provider-error)
+  ((provider-id :initarg :provider-id
+                :reader duplicate-tool-provider-id))
+  (:report (lambda (condition stream)
+             (format stream "A tool provider with id ~S is already registered."
+                     (duplicate-tool-provider-id condition)))))
+
+(define-condition unknown-tool-provider (tool-provider-error)
+  ((provider-id :initarg :provider-id
+                :reader unknown-tool-provider-id))
+  (:report (lambda (condition stream)
+             (format stream "No tool provider with id ~S is registered."
+                     (unknown-tool-provider-id condition)))))
+
+(define-condition invalid-tool-binding (tool-provider-error)
+  ((reason :initarg :reason
+           :reader invalid-tool-binding-reason))
+  (:report (lambda (condition stream)
+             (format stream "Invalid tool binding: ~A"
+                     (invalid-tool-binding-reason condition)))))
+
+(define-condition duplicate-tool-binding (tool-provider-error)
+  ((binding-id :initarg :binding-id
+               :reader duplicate-tool-binding-id))
+  (:report (lambda (condition stream)
+             (format stream "A tool binding with id ~S is already registered."
+                     (duplicate-tool-binding-id condition)))))
+
+(define-condition unknown-tool-binding (tool-provider-error)
+  ((binding-id :initarg :binding-id
+               :reader unknown-tool-binding-id))
+  (:report (lambda (condition stream)
+             (format stream "No tool binding with id ~S is registered."
+                     (unknown-tool-binding-id condition)))))
+
+(define-condition no-compatible-tool-provider (tool-provider-error)
+  ((tool-id :initarg :tool-id
+            :initform nil
+            :reader no-compatible-tool-provider-tool-id)
+   (reason :initarg :reason
+           :reader no-compatible-tool-provider-reason))
+  (:report (lambda (condition stream)
+             (format stream "No compatible tool provider~@[ for ~S~]: ~A"
+                     (no-compatible-tool-provider-tool-id condition)
+                     (no-compatible-tool-provider-reason condition)))))
+
+(define-condition invalid-tool-discovery-request (tool-provider-error)
+  ((reason :initarg :reason
+           :reader invalid-tool-discovery-request-reason))
+  (:report (lambda (condition stream)
+             (format stream "Invalid tool discovery request: ~A"
+                     (invalid-tool-discovery-request-reason condition)))))
+
+(define-condition invalid-tool-capability (tool-provider-error)
+  ((reason :initarg :reason
+           :reader invalid-tool-capability-reason))
+  (:report (lambda (condition stream)
+             (format stream "Invalid tool capability declaration: ~A"
+                     (invalid-tool-capability-reason condition)))))
+
+(define-condition no-compatible-capability (tool-provider-error)
+  ((capability :initarg :capability
+               :initform nil
+               :reader no-compatible-capability-id)
+   (reason :initarg :reason
+           :reader no-compatible-capability-reason))
+  (:report (lambda (condition stream)
+             (format stream "No compatible capability~@[ ~S~]: ~A"
+                     (no-compatible-capability-id condition)
+                     (no-compatible-capability-reason condition)))))
+
+(define-condition capability-authorization-denied (tool-provider-error)
+  ((capability :initarg :capability
+               :initform nil
+               :reader capability-authorization-denied-capability)
+   (reason :initarg :reason
+           :reader capability-authorization-denied-reason))
+  (:report (lambda (condition stream)
+             (format stream "Capability authorization denied~@[ for ~S~]: ~A"
+                     (capability-authorization-denied-capability condition)
+                     (capability-authorization-denied-reason condition)))))
+
+(define-condition tool-provider-unavailable (tool-provider-error)
+  ((provider-id :initarg :provider-id :initform nil
+                :reader tool-provider-unavailable-id)
+   (reason :initarg :reason :reader tool-provider-unavailable-reason))
+  (:report (lambda (condition stream)
+             (format stream "Tool provider ~S is unavailable: ~A"
+                     (tool-provider-unavailable-id condition)
+                     (tool-provider-unavailable-reason condition)))))
+
+(define-condition tool-contract-mismatch (tool-provider-error)
+  ((tool-id :initarg :tool-id :initform nil
+            :reader tool-contract-mismatch-tool-id)
+   (reason :initarg :reason :reader tool-contract-mismatch-reason))
+  (:report (lambda (condition stream)
+             (format stream "Tool contract mismatch~@[ for ~S~]: ~A"
+                     (tool-contract-mismatch-tool-id condition)
+                     (tool-contract-mismatch-reason condition)))))
+
+(define-condition capability-requirement-unsatisfied (tool-provider-error)
+  ((capability :initarg :capability :initform nil
+               :reader capability-requirement-unsatisfied-id)
+   (reason :initarg :reason
+           :reader capability-requirement-unsatisfied-reason))
+  (:report (lambda (condition stream)
+             (format stream "Capability requirement unsatisfied~@[ for ~S~]: ~A"
+                     (capability-requirement-unsatisfied-id condition)
+                     (capability-requirement-unsatisfied-reason condition)))))
+
+(define-condition capability-discovery-failed (tool-provider-error)
+  ((reason :initarg :reason :reader capability-discovery-failed-reason))
+  (:report (lambda (condition stream)
+             (format stream "Capability discovery failed: ~A"
+                     (capability-discovery-failed-reason condition)))))
+
+(define-condition capability-version-unavailable (tool-provider-error)
+  ((capability :initarg :capability :initform nil
+               :reader capability-version-unavailable-id)
+   (reason :initarg :reason :reader capability-version-unavailable-reason))
+  (:report (lambda (condition stream)
+             (format stream "Capability version unavailable~@[ for ~S~]: ~A"
+                     (capability-version-unavailable-id condition)
+                     (capability-version-unavailable-reason condition)))))

@@ -397,6 +397,8 @@
 
 (defun %tool-side-effecting-p (definition permission)
   (or (and definition (tool-definition-side-effect-p definition))
+      (and definition
+           (not (eq (tool-definition-side-effect-class definition) :read-only)))
       (and permission (member (tool-permission-risk-level permission)
                               '(:medium :high) :test #'eq))
       (and definition (eq (tool-definition-host-mode definition) :process))))

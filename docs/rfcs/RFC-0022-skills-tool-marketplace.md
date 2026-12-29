@@ -5,7 +5,7 @@
 | RFC | 0022 |
 | Title | Agent Skills, Tool Discovery and Capability Marketplace |
 | Status | Draft |
-| Implementation | Partial |
+| Implementation | Refactored |
 | Category | Skills / Tools / Marketplace |
 | Version | 0.2.0 |
 | Depends On | RFC-0003, RFC-0004, RFC-0005, RFC-0008, RFC-0009, RFC-0012, RFC-0014, RFC-0015, RFC-0021, RFC-0023, RFC-0029 |

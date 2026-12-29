@@ -95,7 +95,8 @@
                  (ailh-kernel:plugin-descriptor-system tool-registry)))
     (is (string= "AILH-TOOLS:MAKE-TOOL-REGISTRY-CORE-PLUGIN"
                  (ailh-kernel:plugin-descriptor-factory tool-registry)))
-    (is (equal '((:id :tool-registry :version "1.0"))
+    (is (equal '((:id :tool-registry :version "1.0")
+                 (:id :tool-provider-registry :version "1.0"))
                (ailh-kernel:plugin-descriptor-provided-services tool-registry)))
     (is (string= "ailh-tools"
                  (ailh-kernel:plugin-descriptor-system tool-executor)))

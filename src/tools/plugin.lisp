@@ -8,6 +8,9 @@
 (defparameter +tool-executor-service-contract-version+ "1.0"
   "Contract version for the :TOOL-EXECUTOR service.")
 
+(defparameter +tool-provider-registry-service-contract-version+ "1.0"
+  "Contract version for the :TOOL-PROVIDER-REGISTRY service.")
+
 (defun %tool-plugin-resolve-service (context service-id)
   (handler-case
       (plugin-resolve-service service-id :context context)
@@ -21,6 +24,8 @@
 (defclass tool-registry-core-plugin (plugin)
   ((registry :initarg :registry :initform nil
              :accessor tool-registry-plugin-registry)
+   (provider-registry :initarg :provider-registry :initform nil
+                      :accessor tool-registry-plugin-provider-registry)
    (attached-scope :initform nil
                    :accessor tool-registry-plugin-attached-scope))
   (:documentation "Core plugin providing the scope-aware :TOOL-REGISTRY service.
@@ -31,7 +36,7 @@ publishes the service with scope-owned cleanup."))
 
 (defun make-tool-registry-core-plugin
     (&key (id :core/tool-registry) (version +ailisp-harness-version+)
-          registry)
+          registry provider-registry)
   "Create the built-in core tool registry plugin."
   (make-instance 'tool-registry-core-plugin
                  :id id
@@ -39,10 +44,14 @@ publishes the service with scope-owned cleanup."))
                  :version version
                  :kernel-min-version +ailisp-harness-version+
                  :registry registry
+                 :provider-registry provider-registry
                  :provided-services
                  (list (list :id :tool-registry
                              :version
-                             +tool-registry-service-contract-version+))))
+                             +tool-registry-service-contract-version+)
+                       (list :id :tool-provider-registry
+                             :version
+                             +tool-provider-registry-service-contract-version+))))
 
 (defmethod plugin-initialize ((plugin tool-registry-core-plugin) context)
   (declare (ignore plugin context))
@@ -66,6 +75,20 @@ publishes the service with scope-owned cleanup."))
              (when (eq (tool-registry-scope registry) root)
                (setf (%tool-registry-scope-slot registry) nil)))
            :description "detach tool registry root scope"))))
+    (let ((provider-registry
+            (or (tool-registry-plugin-provider-registry plugin)
+                (make-tool-provider-registry))))
+      (unless (typep provider-registry 'tool-provider-registry)
+        (error 'invalid-tool-provider
+               :reason
+               (format nil "Tool registry plugin requires a TOOL-PROVIDER-REGISTRY, got ~S."
+                       provider-registry)))
+      (setf (tool-registry-plugin-provider-registry plugin) provider-registry)
+      (plugin-provide-service :tool-provider-registry
+                              :value provider-registry
+                              :scope :singleton
+                              :contract-version
+                              +tool-provider-registry-service-contract-version+))
     (setf (tool-registry-plugin-registry plugin) registry)
     (plugin-provide-service :tool-registry
                             :value registry
@@ -92,12 +115,14 @@ publishes the service with scope-owned cleanup."))
                         :data (list :plugin-id (plugin-id plugin)
                                     :service-id :tool-registry)))
     (setf (tool-registry-plugin-registry plugin) nil
+          (tool-registry-plugin-provider-registry plugin) nil
           (tool-registry-plugin-attached-scope plugin) nil)
     plugin))
 
 (defmethod plugin-unload ((plugin tool-registry-core-plugin) context)
   (declare (ignore context))
   (setf (tool-registry-plugin-registry plugin) nil
+        (tool-registry-plugin-provider-registry plugin) nil
         (tool-registry-plugin-attached-scope plugin) nil)
   plugin)
 

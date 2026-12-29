@@ -131,13 +131,53 @@ mapping non-nil symbol keys to values."))
                        :reader tool-definition-concurrency-safety)
    (side-effect-p :initarg :side-effect-p
                   :initform nil
-                  :reader tool-definition-side-effect-p))
+                  :reader tool-definition-side-effect-p)
+   (version :initarg :version
+            :initform "1.0.0"
+            :reader tool-definition-version)
+   (name :initarg :name
+         :initform nil
+         :reader tool-definition-name)
+   (input-schema :initarg :input-schema
+                 :initform nil
+                 :reader tool-definition-input-schema)
+   (output-schema :initarg :output-schema
+                  :initform nil
+                  :reader tool-definition-output-schema)
+   (provider-id :initarg :provider-id
+                :initform nil
+                :reader tool-definition-provider-id)
+   (operation :initarg :operation
+              :initform nil
+              :reader tool-definition-operation)
+   (side-effect-class :initarg :side-effect-class
+                      :initform nil
+                      :reader tool-definition-side-effect-class)
+   (idempotency :initarg :idempotency
+                :initform nil
+                :reader tool-definition-idempotency)
+   (required-capabilities :initarg :required-capabilities
+                          :initform nil
+                          :reader tool-definition-required-capabilities)
+   (security-profile :initarg :security-profile
+                     :initform nil
+                     :reader tool-definition-security-profile)
+   (error-contract :initarg :error-contract
+                   :initform nil
+                   :reader tool-definition-error-contract)
+   (tags :initarg :tags
+         :initform nil
+         :reader tool-definition-tags)
+   (metadata :initarg :metadata
+             :initform nil
+             :reader tool-definition-metadata))
   (:documentation "Provider-independent metadata describing a tool.
 
 A definition contains no executable code; execution is handled separately by a
 TOOL-EXECUTOR. Optional output schema/projector, timeout, host mode,
 concurrency safety, and side-effect classification remain descriptive metadata
-used by the execution pipeline."))
+used by the execution pipeline. Version, provider, schema, capability, error,
+and security metadata support RFC-0022 discovery and composition."))
 
 (defmethod initialize-instance :after ((definition tool-definition) &key)
   (flet ((invalid (reason)
@@ -178,7 +218,93 @@ used by the execution pipeline."))
                          concurrency)))
       (unless (member side-effect-p '(t nil))
         (invalid (format nil "Tool side-effect flag must be T or NIL, got ~S."
-                         side-effect-p))))
+                         side-effect-p)))
+      (let ((version (tool-definition-version definition))
+            (name (tool-definition-name definition))
+            (input-schema (tool-definition-input-schema definition))
+            (output-schema (tool-definition-output-schema definition))
+            (provider-id (tool-definition-provider-id definition))
+            (operation (tool-definition-operation definition))
+            (side-effect-class (tool-definition-side-effect-class definition))
+            (idempotency (tool-definition-idempotency definition))
+            (required-capabilities
+              (tool-definition-required-capabilities definition))
+            (security-profile (tool-definition-security-profile definition))
+            (error-contract (tool-definition-error-contract definition))
+            (tags (tool-definition-tags definition))
+            (metadata (tool-definition-metadata definition)))
+        (unless (and (stringp version) (plusp (length version)))
+          (invalid (format nil "Tool version must be a non-empty string, got ~S."
+                           version)))
+        (unless (or (null name) (and (stringp name) (plusp (length name))))
+          (invalid (format nil "Tool name must be NIL or a non-empty string, got ~S."
+                           name)))
+        (dolist (schema (list input-schema output-schema))
+          (unless (or (null schema) (listp schema) (symbolp schema))
+            (invalid (format nil "Tool schema must be NIL, a property list, or a schema symbol, got ~S."
+                             schema))))
+        (unless (or (null provider-id) (symbolp provider-id))
+          (invalid (format nil "Tool provider id must be NIL or a symbol, got ~S."
+                           provider-id)))
+        (unless (or (null operation) (symbolp operation))
+          (invalid (format nil "Tool operation must be NIL or a symbol, got ~S."
+                           operation)))
+        (unless (or (null side-effect-class)
+                    (member side-effect-class
+                            '(:read-only :local-write :external-write
+                              :financial :destructive :administrative
+                              :process :network :unknown)
+                            :test #'eq))
+          (invalid (format nil "Unsupported tool side-effect class ~S."
+                           side-effect-class)))
+        (unless (or (null idempotency)
+                    (member idempotency
+                            '(:idempotent :idempotency-key-supported
+                              :non-idempotent :conditional :unknown)
+                            :test #'eq))
+          (invalid (format nil "Unsupported tool idempotency class ~S."
+                           idempotency)))
+        (unless (and (listp required-capabilities)
+                     (every (lambda (capability) (and capability (symbolp capability)))
+                            required-capabilities))
+          (invalid "Tool required capabilities must be a list of non-nil symbols."))
+        (unless (and (listp security-profile)
+                     (handler-case (evenp (length security-profile))
+                       (type-error () nil)))
+          (invalid "Tool security profile must be a property list."))
+        (unless (and (listp error-contract)
+                     (handler-case (evenp (length error-contract))
+                       (type-error () nil)))
+          (invalid "Tool error contract must be a property list."))
+        (unless (and (listp tags)
+                     (every (lambda (tag) (and tag (symbolp tag))) tags))
+          (invalid "Tool tags must be a list of non-nil symbols."))
+        (unless (and (listp metadata)
+                     (handler-case (evenp (length metadata))
+                       (type-error () nil)))
+          (invalid "Tool metadata must be a property list."))
+        (setf (slot-value definition 'name)
+              (or name (symbol-name id))
+              (slot-value definition 'input-schema)
+              (copy-tree input-schema)
+              (slot-value definition 'output-schema)
+              (copy-tree output-schema)
+              (slot-value definition 'required-capabilities)
+              (copy-list required-capabilities)
+              (slot-value definition 'security-profile)
+              (copy-list security-profile)
+              (slot-value definition 'error-contract)
+              (copy-list error-contract)
+              (slot-value definition 'tags)
+              (copy-list tags)
+              (slot-value definition 'metadata)
+              (copy-list metadata)
+              (slot-value definition 'side-effect-class)
+              (or side-effect-class
+                  (if side-effect-p :external-write :read-only))
+              (slot-value definition 'idempotency)
+              (or idempotency
+                  (if side-effect-p :unknown :idempotent)))))
     (setf (slot-value definition 'parameters)
           (copy-list (tool-definition-parameters definition))
           (slot-value definition 'output-validator)
@@ -193,7 +319,12 @@ used by the execution pipeline."))
                                   content-projector timeout
                                   (host-mode :in-process)
                                   (concurrency-safety :exclusive)
-                                  (side-effect-p nil))
+                                  (side-effect-p nil)
+                                  (version "1.0.0") name
+                                  input-schema output-schema
+                                  provider-id operation side-effect-class
+                                  idempotency required-capabilities
+                                  security-profile error-contract tags metadata)
   "Create and validate a TOOL-DEFINITION."
   (make-instance 'tool-definition
                  :id id
@@ -205,7 +336,20 @@ used by the execution pipeline."))
                  :timeout timeout
                  :host-mode host-mode
                  :concurrency-safety concurrency-safety
-                 :side-effect-p side-effect-p))
+                 :side-effect-p side-effect-p
+                 :version version
+                 :name name
+                 :input-schema input-schema
+                 :output-schema output-schema
+                 :provider-id provider-id
+                 :operation operation
+                 :side-effect-class side-effect-class
+                 :idempotency idempotency
+                 :required-capabilities required-capabilities
+                 :security-profile security-profile
+                 :error-contract error-contract
+                 :tags tags
+                 :metadata metadata))
 
 (defun %tool-definition-content (definition)
   (list :id (tool-definition-id definition)
@@ -228,13 +372,29 @@ used by the execution pipeline."))
         :timeout (tool-definition-timeout definition)
         :host-mode (tool-definition-host-mode definition)
         :concurrency-safety (tool-definition-concurrency-safety definition)
-        :side-effect-p (tool-definition-side-effect-p definition)))
+        :side-effect-p (tool-definition-side-effect-p definition)
+        :version (tool-definition-version definition)
+        :name (tool-definition-name definition)
+        :input-schema (copy-tree (tool-definition-input-schema definition))
+        :output-schema (copy-tree (tool-definition-output-schema definition))
+        :provider-id (tool-definition-provider-id definition)
+        :operation (tool-definition-operation definition)
+        :side-effect-class (tool-definition-side-effect-class definition)
+        :idempotency (tool-definition-idempotency definition)
+        :required-capabilities
+        (copy-list (tool-definition-required-capabilities definition))
+        :security-profile (copy-list (tool-definition-security-profile definition))
+        :error-contract (copy-list (tool-definition-error-contract definition))
+        :tags (copy-list (tool-definition-tags definition))
+        :metadata (copy-list (tool-definition-metadata definition))))
 
 (defmethod definition-descriptor-of ((definition tool-definition))
   (make-definition-descriptor
    :id (tool-definition-id definition)
    :kind :tool
-   :version +definition-default-version+
+   :version (if (string= (tool-definition-version definition) "1.0.0")
+                +definition-default-version+
+                (tool-definition-version definition))
    :schema :tool-definition-v1
    :source :builtin
    :owner :tools

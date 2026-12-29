@@ -10,12 +10,12 @@ Regenerate with `./scripts/contract-matrix.sh --write`; verify with `--check`.
 
 | Metric | Value |
 | --- | ---: |
-| Inventory contracts | 68 |
-| Core-catalog contract entries | 63 |
+| Inventory contracts | 69 |
+| Core-catalog contract entries | 64 |
 | Protected contracts | 28 |
-| Event descriptors | 154 |
+| Event descriptors | 184 |
 | Key events | 83 |
-| Schema-bearing descriptors | 137 |
+| Schema-bearing descriptors | 167 |
 | Generated issues | 0 |
 
 ## 2. Service contract matrix
@@ -55,6 +55,7 @@ Regenerate with `./scripts/contract-matrix.sh --write`; verify with `--check`.
 | `:browser-adapter` | `1.0` | `:active` | `:core-service` | yes | `:provider/browser-adapter` | — | — | `ailh-execution-adapters` / `ailh-execution-adapters` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | — |
 | `:computer-use-adapter` | `1.0` | `:active` | `:core-service` | yes | `:provider/computer-use-adapter` | — | — | `ailh-execution-adapters` / `ailh-execution-adapters` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | — |
 | `:tool-registry` | `1.0` | `:active` | `:core-service` | no | `:core/tool-registry` | — | — | `ailh-tools` / `ailh-tools` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | `ailh-agent-runtime`, `ailh-builtins`, `ailh-control`, `ailh-integrations`, `ailh-orchestration`, `ailh-orchestration-runtime`, `ailh-services`, `ailh-skills` |
+| `:tool-provider-registry` | `1.0` | `:active` | `:core-service` | no | `:core/tool-registry` | — | — | `ailh-tools` / `ailh-tools` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | `ailh-skills` |
 | `:tool-executor` | `1.0` | `:active` | `:core-service` | no | `:core/tool-executor` | `:tool-registry`, `:security-manager`, `:security-pipeline`, `:execution-service` | `:tool-approval-provider`, `:question-provider` | `ailh-tools` / `ailh-tools` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | `ailh-agent-runtime`, `ailh-builtins`, `ailh-control`, `ailh-integrations`, `ailh-orchestration`, `ailh-orchestration-runtime`, `ailh-services`, `ailh-skills` |
 | `:tool-approval-provider` | `1.0` | `:active` | `:core-service` | no | `:provider/tool-approval-provider` | — | — | `ailh-tools` / `ailh-tools` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | — |
 | `:question-provider` | `1.0` | `:active` | `:core-service` | no | `:provider/question-provider` | — | — | `ailh-tools` / `ailh-tools` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | — |
@@ -124,9 +125,12 @@ Dispatch modes declared: `:cascade`, `:emit`.
 | `:authorization/denied` | 1 | `:security-event` | `:security` | no | `:emit` | yes | — | payload schema |
 | `:authorization/indeterminate` | 1 | `:security-event` | `:security` | no | `:emit` | yes | — | payload schema |
 | `:authorization/requested` | 1 | `:security-event` | `:security` | no | `:emit` | yes | — | payload schema |
+| `:capability-bundle/activated` | 1 | `:skill-tool-package-event` | `:skills` | no | `:emit` | yes | — | payload schema |
+| `:capability-bundle/created` | 1 | `:skill-tool-package-event` | `:skills` | no | `:emit` | yes | — | payload schema |
 | `:capability/denied` | 1 | `:security-event` | `:security` | no | `:emit` | yes | — | payload schema |
 | `:capability/issued` | 1 | `:security-event` | `:security` | no | `:emit` | yes | — | payload schema |
 | `:capability/revoked` | 1 | `:security-event` | `:security` | no | `:emit` | yes | — | payload schema |
+| `:capability/selection-completed` | 1 | `:skill-tool-package-event` | `:skills` | no | `:emit` | yes | — | payload schema |
 | `:capability/validated` | 1 | `:security-event` | `:security` | no | `:emit` | yes | — | payload schema |
 | `:closer` | 1 | `:session-event` | `:agent` | no | — | — | encode/decode | descriptor presence |
 | `:compaction` | 1 | `:session-event` | `:agent` | no | — | — | encode/decode | descriptor presence |
@@ -159,6 +163,14 @@ Dispatch modes declared: `:cascade`, `:emit`.
 | `:model/stream-cancelled` | 1 | `:runtime-event` | `:agent-runtime` | yes | `:emit` | yes | — | schema + dispatch mode + payload |
 | `:model/stream-completed` | 1 | `:runtime-event` | `:agent-runtime` | yes | `:emit` | yes | — | schema + dispatch mode + payload |
 | `:model/stream-started` | 1 | `:runtime-event` | `:agent-runtime` | yes | `:emit` | yes | — | schema + dispatch mode + payload |
+| `:package/activated` | 1 | `:skill-tool-package-event` | `:skills` | no | `:emit` | yes | — | payload schema |
+| `:package/discovered` | 1 | `:skill-tool-package-event` | `:skills` | no | `:emit` | yes | — | payload schema |
+| `:package/downloaded` | 1 | `:skill-tool-package-event` | `:skills` | no | `:emit` | yes | — | payload schema |
+| `:package/installed` | 1 | `:skill-tool-package-event` | `:skills` | no | `:emit` | yes | — | payload schema |
+| `:package/revoked` | 1 | `:skill-tool-package-event` | `:skills` | no | `:emit` | yes | — | payload schema |
+| `:package/uninstalled` | 1 | `:skill-tool-package-event` | `:skills` | no | `:emit` | yes | — | payload schema |
+| `:package/updated` | 1 | `:skill-tool-package-event` | `:skills` | no | `:emit` | yes | — | payload schema |
+| `:package/verified` | 1 | `:skill-tool-package-event` | `:skills` | no | `:emit` | yes | — | payload schema |
 | `:permission` | 1 | `:session-event` | `:agent` | yes | — | yes | encode/decode | schema + dispatch mode + payload |
 | `:plugin/activated` | 1 | `:kernel-event` | `:kernel` | yes | `:emit` | yes | — | schema + dispatch mode + payload |
 | `:plugin/activation-blocked` | 1 | `:kernel-event` | `:kernel` | yes | `:emit` | yes | — | schema + dispatch mode + payload |
@@ -202,6 +214,21 @@ Dispatch modes declared: `:cascade`, `:emit`.
 | `:session/closed` | 1 | `:runtime-event` | `:agent-runtime` | yes | `:emit` | yes | — | schema + dispatch mode + payload |
 | `:session/created` | 1 | `:runtime-event` | `:agent-runtime` | yes | `:emit` | yes | — | schema + dispatch mode + payload |
 | `:session/idle` | 1 | `:runtime-event` | `:agent-runtime` | yes | `:emit` | yes | — | schema + dispatch mode + payload |
+| `:skill/activated` | 1 | `:skill-tool-package-event` | `:skills` | no | `:emit` | yes | — | payload schema |
+| `:skill/context-built` | 1 | `:skill-tool-package-event` | `:skills` | no | `:emit` | yes | — | payload schema |
+| `:skill/deactivated` | 1 | `:skill-tool-package-event` | `:skills` | no | `:emit` | yes | — | payload schema |
+| `:skill/deprecated` | 1 | `:skill-tool-package-event` | `:skills` | no | `:emit` | yes | — | payload schema |
+| `:skill/discovery-completed` | 1 | `:skill-tool-package-event` | `:skills` | no | `:emit` | yes | — | payload schema |
+| `:skill/loaded` | 1 | `:skill-tool-package-event` | `:skills` | no | `:emit` | yes | — | payload schema |
+| `:skill/package-activated` | 1 | `:skill-tool-package-event` | `:skills` | no | `:emit` | yes | — | payload schema |
+| `:skill/package-installed` | 1 | `:skill-tool-package-event` | `:skills` | no | `:emit` | yes | — | payload schema |
+| `:skill/package-removed` | 1 | `:skill-tool-package-event` | `:skills` | no | `:emit` | yes | — | payload schema |
+| `:skill/package-revoked` | 1 | `:skill-tool-package-event` | `:skills` | no | `:emit` | yes | — | payload schema |
+| `:skill/package-updated` | 1 | `:skill-tool-package-event` | `:skills` | no | `:emit` | yes | — | payload schema |
+| `:skill/registered` | 1 | `:skill-tool-package-event` | `:skills` | no | `:emit` | yes | — | payload schema |
+| `:skill/rejected` | 1 | `:skill-tool-package-event` | `:skills` | no | `:emit` | yes | — | payload schema |
+| `:skill/revoked` | 1 | `:skill-tool-package-event` | `:skills` | no | `:emit` | yes | — | payload schema |
+| `:skill/selected` | 1 | `:skill-tool-package-event` | `:skills` | no | `:emit` | yes | — | payload schema |
 | `:step-end` | 1 | `:session-event` | `:agent` | no | — | — | encode/decode | descriptor presence |
 | `:step-start` | 1 | `:session-event` | `:agent` | no | — | — | encode/decode | descriptor presence |
 | `:task/blocked` | 1 | `:runtime-event` | `:agent-runtime` | yes | `:emit` | yes | — | schema + dispatch mode + payload |
@@ -218,7 +245,11 @@ Dispatch modes declared: `:cascade`, `:emit`.
 | `:tool-schema-snapshot` | 1 | `:session-event` | `:agent` | no | — | — | encode/decode | descriptor presence |
 | `:tool/approval-required` | 1 | `:runtime-event` | `:agent-runtime` | yes | `:emit` | yes | — | schema + dispatch mode + payload |
 | `:tool/completed` | 1 | `:runtime-event` | `:agent-runtime` | yes | `:emit` | yes | — | schema + dispatch mode + payload |
+| `:tool/discovery-completed` | 1 | `:skill-tool-package-event` | `:skills` | no | `:emit` | yes | — | payload schema |
 | `:tool/failed` | 1 | `:runtime-event` | `:agent-runtime` | yes | `:emit` | yes | — | schema + dispatch mode + payload |
+| `:tool/provider-bound` | 1 | `:skill-tool-package-event` | `:skills` | no | `:emit` | yes | — | payload schema |
+| `:tool/provider-registered` | 1 | `:skill-tool-package-event` | `:skills` | no | `:emit` | yes | — | payload schema |
+| `:tool/provider-unbound` | 1 | `:skill-tool-package-event` | `:skills` | no | `:emit` | yes | — | payload schema |
 | `:tool/question` | 1 | `:kernel-event` | `:tools` | yes | `:cascade` | yes | — | schema + dispatch mode + payload |
 | `:tool/started` | 1 | `:runtime-event` | `:agent-runtime` | yes | `:emit` | yes | — | schema + dispatch mode + payload |
 | `:turn-end` | 1 | `:session-event` | `:agent` | no | — | — | encode/decode | descriptor presence |
