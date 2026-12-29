@@ -33,37 +33,37 @@ service-provider domains rather than hardwired runtime modules.
 
 | RFC | Document | Topic | Status | Implementation |
 | --- | --- | --- | --- | --- |
-| RFC-0000 | [RFC-0000](./RFC-0000-lisp-engineering-standard.md) | Common Lisp engineering standard | Accepted | Refactored |
-| RFC-0001 | [RFC-0001](./RFC-0001-ailisp-harness-architecture.md) | AILisp Harness architecture and runtime specification | Accepted | Partial |
-| RFC-0002 | [RFC-0002](./RFC-0002-minimal-kernel-runtime.md) | Minimal Kernel and Runtime Architecture | Accepted | Refactored |
-| RFC-0003 | [RFC-0003](./RFC-0003-plugin-lifecycle.md) | Plugin Lifecycle, Context, Scope and Effects | Accepted | Refactored |
-| RFC-0004 | [RFC-0004](./RFC-0004-service-event.md) | Service Registry and Event System | Accepted | Refactored |
-| RFC-0005 | [RFC-0005](./RFC-0005-profiles-bundles.md) | Plugin Composition, Profiles and Bundles | Accepted | Refactored |
-| RFC-0006 | [RFC-0006](./RFC-0006-gateway-provider.md) | Model Gateway and Provider Protocol | Accepted | Refactored |
-| RFC-0007 | [RFC-0007](./RFC-0007-agent-runtime-lifecycle.md) | Agent Execution Runtime and Run Lifecycle | Accepted | Refactored |
-| RFC-0008 | [RFC-0008](./RFC-0008-plugin-lifecycle.md) | Plugin Packaging and Plugin Manager | Accepted | Refactored |
-| RFC-0009 | [RFC-0009](./RFC-0009-runtime-context.md) | Agent Runtime and Context Management | Accepted | Refactored |
-| RFC-0010 | [RFC-0010](./RFC-0010-session-workspace-task.md) | Session, Workspace, Task and Artifact Domain Model | Accepted | Refactored |
-| RFC-0011 | [RFC-0011](./RFC-0011-orchestration-coordination.md) | Multi-Agent Orchestration and Coordination | Draft | Refactored |
-| RFC-0012 | [RFC-0012](./RFC-0012-execution-isolation.md) | Execution Backend and Security Isolation | Accepted | Refactored |
-| RFC-0013 | [RFC-0013](./RFC-0013-memory-knowledge.md) | Memory Architecture and Knowledge Management | Draft | Refactored |
-| RFC-0014 | [RFC-0014](./RFC-0014-dsl-native-programming.md) | Agent DSL and Lisp-Native Programming Model | Draft | Refactored |
-| RFC-0015 | [RFC-0015](./RFC-0015-persistence-event-recovery.md) | Persistence and Event Sourcing Substrate | Accepted | Refactored |
-| RFC-0016 | [RFC-0016](./RFC-0016-lisp-image-lifecycle.md) | Development Environment and REPL Integration | Draft | Baseline |
-| RFC-0017 | [RFC-0017](./RFC-0017-observability-tracing-evaluation-quality.md) | Observability, Tracing, Evaluation and Agent Quality | Draft | Baseline |
-| RFC-0018 | [RFC-0018](./RFC-0018-deployment-operations-ha.md) | Deployment, Operations and High Availability | Draft | Baseline |
-| RFC-0019 | [RFC-0019](./RFC-0019-experience-debugging-workbench.md) | Developer Experience, Interactive Debugging and Agent Development Workbench | Draft | Baseline |
-| RFC-0020 | [RFC-0020](./RFC-0020-testing-simulation-reliability.md) | Agent Testing, Simulation and Reliability Engineering | Draft | Baseline |
-| RFC-0021 | [RFC-0021](./RFC-0021-workflow-planning-execution.md) | Agent Workflow, Planning and Durable Execution | Draft | Refactored |
-| RFC-0022 | [RFC-0022](./RFC-0022-skills-tool-marketplace.md) | Agent Skills, Tool Discovery and Capability Marketplace | Draft | Refactored |
-| RFC-0023 | [RFC-0023](./RFC-0023-identity-authorization-trust.md) | Agent Identity, Authorization and Trust Management | Accepted | Refactored |
-| RFC-0024 | [RFC-0024](./RFC-0024-governance-oversight-policy.md) | Agent Governance, Human Oversight and Policy Lifecycle Management | Draft | Baseline |
-| RFC-0025 | [RFC-0025](./RFC-0025-lisp-live-programming.md) | Lisp Image, Live Programming and Runtime Introspection | Proposed | Baseline |
-| RFC-0026 | [RFC-0026](./RFC-0026-self-modification.md) | Self-Modification, Code Validation and Recovery | Proposed | Planned |
-| RFC-0027 | [RFC-0027](./RFC-0027-RLM-recursive-runtime.md) | RLM and Recursive Inference Runtime | Proposed | Planned |
-| RFC-0028 | [RFC-0028](./RFC-0028-checkpoint-undo-recovery.md) | Execution Checkpoint, Undo and Recovery | Proposed | Baseline |
-| RFC-0029 | [RFC-0029](./RFC-0029-discovery-composition.md) | Generic Capability Catalog, Query and Provider Resolution | Proposed | Baseline |
-| RFC-0030 | [RFC-0030](./RFC-0030-runtime-isolation.md) | Production Runtime Isolation and Security Boundaries | Proposed | Baseline |
+| RFC-0000 | [RFC-0000](./RFC-0000.md) | Common Lisp engineering standard | Accepted | Refactored |
+| RFC-0001 | [RFC-0001](./RFC-0001.md) | AILisp Harness architecture and runtime specification | Accepted | Partial |
+| RFC-0002 | [RFC-0002](./RFC-0002.md) | Minimal Kernel and Runtime Architecture | Accepted | Refactored |
+| RFC-0003 | [RFC-0003](./RFC-0003.md) | Plugin Lifecycle, Context, Scope and Effects | Accepted | Refactored |
+| RFC-0004 | [RFC-0004](./RFC-0004.md) | Service Registry and Event System | Accepted | Refactored |
+| RFC-0005 | [RFC-0005](./RFC-0005.md) | Plugin Composition, Profiles and Bundles | Accepted | Refactored |
+| RFC-0006 | [RFC-0006](./RFC-0006.md) | Model Gateway and Provider Protocol | Accepted | Refactored |
+| RFC-0007 | [RFC-0007](./RFC-0007.md) | Agent Execution Runtime and Run Lifecycle | Accepted | Refactored |
+| RFC-0008 | [RFC-0008](./RFC-0008.md) | Plugin Packaging and Plugin Manager | Accepted | Refactored |
+| RFC-0009 | [RFC-0009](./RFC-0009.md) | Agent Runtime and Context Management | Accepted | Refactored |
+| RFC-0010 | [RFC-0010](./RFC-0010.md) | Session, Workspace, Task and Artifact Domain Model | Accepted | Refactored |
+| RFC-0011 | [RFC-0011](./RFC-0011.md) | Multi-Agent Orchestration and Coordination | Draft | Refactored |
+| RFC-0012 | [RFC-0012](./RFC-0012.md) | Execution Backend and Security Isolation | Accepted | Refactored |
+| RFC-0013 | [RFC-0013](./RFC-0013.md) | Memory Architecture and Knowledge Management | Draft | Refactored |
+| RFC-0014 | [RFC-0014](./RFC-0014.md) | Agent DSL and Lisp-Native Programming Model | Draft | Refactored |
+| RFC-0015 | [RFC-0015](./RFC-0015.md) | Persistence and Event Sourcing Substrate | Accepted | Refactored |
+| RFC-0016 | [RFC-0016](./RFC-0016.md) | Development Environment and REPL Integration | Draft | Baseline |
+| RFC-0017 | [RFC-0017](./RFC-0017.md) | Observability, Tracing, Evaluation and Agent Quality | Draft | Baseline |
+| RFC-0018 | [RFC-0018](./RFC-0018.md) | Deployment, Operations and High Availability | Draft | Baseline |
+| RFC-0019 | [RFC-0019](./RFC-0019.md) | Developer Experience, Interactive Debugging and Agent Development Workbench | Draft | Baseline |
+| RFC-0020 | [RFC-0020](./RFC-0020.md) | Agent Testing, Simulation and Reliability Engineering | Draft | Baseline |
+| RFC-0021 | [RFC-0021](./RFC-0021.md) | Agent Workflow, Planning and Durable Execution | Draft | Refactored |
+| RFC-0022 | [RFC-0022](./RFC-0022.md) | Agent Skills, Tool Discovery and Capability Marketplace | Draft | Refactored |
+| RFC-0023 | [RFC-0023](./RFC-0023.md) | Agent Identity, Authorization and Trust Management | Accepted | Refactored |
+| RFC-0024 | [RFC-0024](./RFC-0024.md) | Agent Governance, Human Oversight and Policy Lifecycle Management | Draft | Baseline |
+| RFC-0025 | [RFC-0025](./RFC-0025.md) | Lisp Image, Live Programming and Runtime Introspection | Proposed | Baseline |
+| RFC-0026 | [RFC-0026](./RFC-0026.md) | Self-Modification, Code Validation and Recovery | Proposed | Planned |
+| RFC-0027 | [RFC-0027](./RFC-0027.md) | RLM and Recursive Inference Runtime | Proposed | Planned |
+| RFC-0028 | [RFC-0028](./RFC-0028.md) | Execution Checkpoint, Undo and Recovery | Proposed | Baseline |
+| RFC-0029 | [RFC-0029](./RFC-0029.md) | Generic Capability Catalog, Query and Provider Resolution | Proposed | Baseline |
+| RFC-0030 | [RFC-0030](./RFC-0030.md) | Production Runtime Isolation and Security Boundaries | Proposed | Baseline |
 
 RFC-0006 acceptance evidence and non-blocking post-0.5.0 hardening follow-ups are tracked in the [RFC-0006 gap matrix](../rfc-0006-gap-matrix.md).
 
@@ -93,7 +93,7 @@ synchronization.
 
 ## Conventions
 
-- Canonical filename: `RFC-NNNN-topic.md`.
+- Canonical filename: `RFC-NNNN.md`.
 - RFC numbering follows architecture and implementation dependency order; insert new RFCs in dependency order with a documented migration when renumbering is required.
 - RFC `Depends On` headers list only the contract RFCs directly consumed by that RFC's normative interfaces; background, integration, or later references belong in relationship sections or `Related RFCs`, not in the dependency list.
 - RFC-0003 is the sole plugin lifecycle semantics authority; RFC-0008 owns packaging, manifest v2, Plugin Manager implementation, and lifecycle entry points that consume RFC-0003.

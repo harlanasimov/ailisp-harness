@@ -5,7 +5,7 @@ criteria and contract suites pass offline; this document also records
 non-blocking post-0.5.0 hardening follow-ups without changing the accepted
 contract. It records the alignment between `ailh-llm` /
 `ailh-llm-providers` and
-[RFC-0006 Model Gateway and Provider Protocol](./rfcs/RFC-0006-gateway-provider.md).
+[RFC-0006 Model Gateway and Provider Protocol](./rfcs/RFC-0006.md).
 It is maintained as the implementation ledger for M37A; the focused contract
 suite is `t/llm/rfc0006-contract-tests.lisp` (`:ailh-llm-contract`).
 

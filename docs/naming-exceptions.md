@@ -1,6 +1,6 @@
 # Naming Exceptions
 
-This document records explicit exceptions to [RFC-0000](rfcs/RFC-0000-lisp-engineering-standard.md)
+This document records explicit exceptions to [RFC-0000](rfcs/RFC-0000.md)
 under RFC-0000 section 21.1. Each exception states the affected rule, technical
 justification, scope, risks, alternatives considered, and approval record.
 

@@ -135,10 +135,13 @@
         #'string< :key #'namestring))
 
 (defun %r0-rfc-number (pathname)
-  (let* ((name (file-namestring pathname))
-         (number (parse-integer name :start 4 :end 8 :junk-allowed t)))
-    (or number
-        (error "RFC filename must start with RFC-NNNN-: ~A" name))))
+  (let* ((name (file-namestring pathname)))
+    (unless (and (= (length name) 11)
+                 (string= "RFC-" name :end2 4)
+                 (string= ".md" (subseq name 8))
+                 (every #'digit-char-p (subseq name 4 8)))
+      (error "RFC filename must be RFC-NNNN.md: ~A" name))
+    (parse-integer name :start 4 :end 8)))
 
 (defun %r0-rfc-header-lines (pathname)
   (with-open-file (stream pathname :direction :input :external-format :utf-8)
@@ -313,13 +316,13 @@
 
 (test rfc-kernel-immutability-boundary-is-enforced
   (let ((rfc-0025 (uiop:read-file-string
-                   (merge-pathnames "docs/rfcs/RFC-0025-lisp-live-programming.md"
+                   (merge-pathnames "docs/rfcs/RFC-0025.md"
                                     (asdf:system-source-directory "ailh"))))
         (rfc-0026 (uiop:read-file-string
-                   (merge-pathnames "docs/rfcs/RFC-0026-self-modification.md"
+                   (merge-pathnames "docs/rfcs/RFC-0026.md"
                                     (asdf:system-source-directory "ailh"))))
         (rfc-0030 (uiop:read-file-string
-                   (merge-pathnames "docs/rfcs/RFC-0030-runtime-isolation.md"
+                   (merge-pathnames "docs/rfcs/RFC-0030.md"
                                     (asdf:system-source-directory "ailh"))))
         (architecture (%r0-read-file "docs/architecture.md"))
         (decisions (%r0-read-file "docs/architecture-decisions.md")))
@@ -369,13 +372,13 @@
               file token))))))
 
 (test rfc-ownership-boundaries-are-single-source
-  (let ((rfc-0004 (%r0-read-file "docs/rfcs/RFC-0004-service-event.md"))
-        (rfc-0005 (%r0-read-file "docs/rfcs/RFC-0005-profiles-bundles.md"))
-        (rfc-0015 (%r0-read-file "docs/rfcs/RFC-0015-persistence-event-recovery.md"))
-        (rfc-0016 (%r0-read-file "docs/rfcs/RFC-0016-lisp-image-lifecycle.md"))
-        (rfc-0025 (%r0-read-file "docs/rfcs/RFC-0025-lisp-live-programming.md"))
-        (rfc-0028 (%r0-read-file "docs/rfcs/RFC-0028-checkpoint-undo-recovery.md"))
-        (rfc-0029 (%r0-read-file "docs/rfcs/RFC-0029-discovery-composition.md"))
+  (let ((rfc-0004 (%r0-read-file "docs/rfcs/RFC-0004.md"))
+        (rfc-0005 (%r0-read-file "docs/rfcs/RFC-0005.md"))
+        (rfc-0015 (%r0-read-file "docs/rfcs/RFC-0015.md"))
+        (rfc-0016 (%r0-read-file "docs/rfcs/RFC-0016.md"))
+        (rfc-0025 (%r0-read-file "docs/rfcs/RFC-0025.md"))
+        (rfc-0028 (%r0-read-file "docs/rfcs/RFC-0028.md"))
+        (rfc-0029 (%r0-read-file "docs/rfcs/RFC-0029.md"))
         (architecture (%r0-read-file "docs/architecture.md"))
         (decisions (%r0-read-file "docs/architecture-decisions.md"))
         (module-map (%r0-read-file "docs/future-module-map.md"))
@@ -444,8 +447,8 @@
                 roadmap))))
 
 (test rfc-capability-domain-and-catalog-ownership-are-separated
-  (let ((rfc-0022 (%r0-read-file "docs/rfcs/RFC-0022-skills-tool-marketplace.md"))
-        (rfc-0029 (%r0-read-file "docs/rfcs/RFC-0029-discovery-composition.md"))
+  (let ((rfc-0022 (%r0-read-file "docs/rfcs/RFC-0022.md"))
+        (rfc-0029 (%r0-read-file "docs/rfcs/RFC-0029.md"))
         (decisions (%r0-read-file "docs/architecture-decisions.md"))
         (glossary (%r0-read-file "docs/rfcs/glossary.md"))
         (module-map (%r0-read-file "docs/future-module-map.md")))
@@ -572,10 +575,10 @@
                          number)))))))
 
 (test plugin-lifecycle-authority-is-rfc-0003
-  (let ((rfc-0003 (%r0-collapsed-text (%r0-read-file "docs/rfcs/RFC-0003-plugin-lifecycle.md")))
-        (rfc-0008 (%r0-collapsed-text (%r0-read-file "docs/rfcs/RFC-0008-plugin-lifecycle.md")))
-        (rfc-0012 (%r0-collapsed-text (%r0-read-file "docs/rfcs/RFC-0012-execution-isolation.md")))
-        (rfc-0013 (%r0-collapsed-text (%r0-read-file "docs/rfcs/RFC-0013-memory-knowledge.md")))
+  (let ((rfc-0003 (%r0-collapsed-text (%r0-read-file "docs/rfcs/RFC-0003.md")))
+        (rfc-0008 (%r0-collapsed-text (%r0-read-file "docs/rfcs/RFC-0008.md")))
+        (rfc-0012 (%r0-collapsed-text (%r0-read-file "docs/rfcs/RFC-0012.md")))
+        (rfc-0013 (%r0-collapsed-text (%r0-read-file "docs/rfcs/RFC-0013.md")))
         (architecture (%r0-collapsed-text (%r0-read-file "docs/architecture.md")))
         (decisions (%r0-collapsed-text (%r0-read-file "docs/architecture-decisions.md")))
         (glossary (%r0-collapsed-text (%r0-read-file "docs/rfcs/glossary.md")))
@@ -635,12 +638,12 @@ Registered" rfc-0008))
                 architecture))))
 
 (test runtime-lifecycle-ownership-is-host-owned
-  (let ((rfc-0001 (%r0-read-file "docs/rfcs/RFC-0001-ailisp-harness-architecture.md"))
-        (rfc-0002 (%r0-read-file "docs/rfcs/RFC-0002-minimal-kernel-runtime.md"))
-        (rfc-0005 (%r0-read-file "docs/rfcs/RFC-0005-profiles-bundles.md"))
-        (rfc-0016 (%r0-read-file "docs/rfcs/RFC-0016-lisp-image-lifecycle.md"))
-        (rfc-0017 (%r0-read-file "docs/rfcs/RFC-0017-observability-tracing-evaluation-quality.md"))
-        (rfc-0018 (%r0-read-file "docs/rfcs/RFC-0018-deployment-operations-ha.md"))
+  (let ((rfc-0001 (%r0-read-file "docs/rfcs/RFC-0001.md"))
+        (rfc-0002 (%r0-read-file "docs/rfcs/RFC-0002.md"))
+        (rfc-0005 (%r0-read-file "docs/rfcs/RFC-0005.md"))
+        (rfc-0016 (%r0-read-file "docs/rfcs/RFC-0016.md"))
+        (rfc-0017 (%r0-read-file "docs/rfcs/RFC-0017.md"))
+        (rfc-0018 (%r0-read-file "docs/rfcs/RFC-0018.md"))
         (architecture (%r0-read-file "docs/architecture.md"))
         (decisions (%r0-read-file "docs/architecture-decisions.md"))
         (glossary (%r0-read-file "docs/rfcs/glossary.md"))
@@ -733,8 +736,8 @@ Registered" rfc-0008))
           #'string< :key #'namestring)))
 
 (test docs-use-canonical-profile-and-manifest-v2
-  (let ((rfc-0005 (%r0-read-file "docs/rfcs/RFC-0005-profiles-bundles.md"))
-        (rfc-0008 (%r0-read-file "docs/rfcs/RFC-0008-plugin-lifecycle.md"))
+  (let ((rfc-0005 (%r0-read-file "docs/rfcs/RFC-0005.md"))
+        (rfc-0008 (%r0-read-file "docs/rfcs/RFC-0008.md"))
         (rfc-readme (%r0-read-file "docs/rfcs/README.md"))
         (glossary (%r0-read-file "docs/rfcs/glossary.md")))
     (dolist (token '(":configuration" ":bundles" ":plugins" ":extends" ":patches" ":governance"))
@@ -755,8 +758,8 @@ Registered" rfc-0008))
           (is (not (search banned text))
               "Documentation ~A still uses legacy profile/plugin contract keyword ~A"
               (file-namestring path) banned))))
-    (dolist (relative '("docs/rfcs/RFC-0012-execution-isolation.md"
-                        "docs/rfcs/RFC-0013-memory-knowledge.md"))
+    (dolist (relative '("docs/rfcs/RFC-0012.md"
+                        "docs/rfcs/RFC-0013.md"))
       (let ((text (%r0-read-file relative)))
         (dolist (banned '("INSTALLED" "DISPOSED"))
           (is (not (search banned text))
@@ -764,9 +767,9 @@ Registered" rfc-0008))
               relative banned))))))
 
 (test rfc-plugin-lifecycle-and-agent-contracts-are-current
-  (let ((rfc-0011 (%r0-read-file "docs/rfcs/RFC-0011-orchestration-coordination.md"))
-        (rfc-0012 (%r0-read-file "docs/rfcs/RFC-0012-execution-isolation.md"))
-        (rfc-0013 (%r0-read-file "docs/rfcs/RFC-0013-memory-knowledge.md")))
+  (let ((rfc-0011 (%r0-read-file "docs/rfcs/RFC-0011.md"))
+        (rfc-0012 (%r0-read-file "docs/rfcs/RFC-0012.md"))
+        (rfc-0013 (%r0-read-file "docs/rfcs/RFC-0013.md")))
     (is (search "Plugin Lifecycle (RFC-0003):" rfc-0012))
     (dolist (state '("DISCOVERED" "REGISTERED" "RESOLVED" "INITIALIZED"
                      "ACTIVATED" "DEACTIVATING" "STOPPED" "UNLOADED"))
@@ -789,9 +792,9 @@ Registered" rfc-0008))
           "RFC ~A still references retired :core/agent-manager" (car entry)))))
 
 (test rfc-agent-api-contracts-use-definition-registry-and-run-manager
-  (let ((rfc-0014 (%r0-read-file "docs/rfcs/RFC-0014-dsl-native-programming.md"))
-        (rfc-0016 (%r0-read-file "docs/rfcs/RFC-0016-lisp-image-lifecycle.md"))
-        (rfc-0020 (%r0-read-file "docs/rfcs/RFC-0020-testing-simulation-reliability.md"))
+  (let ((rfc-0014 (%r0-read-file "docs/rfcs/RFC-0014.md"))
+        (rfc-0016 (%r0-read-file "docs/rfcs/RFC-0016.md"))
+        (rfc-0020 (%r0-read-file "docs/rfcs/RFC-0020.md"))
         (glossary (%r0-read-file "docs/rfcs/glossary.md")))
     (dolist (token '(":agent-registry" ":run-manager" ":agent-loop"
                      "register-agent-definition" "run-manager-create-run"))
@@ -850,8 +853,8 @@ Registered" rfc-0008))
             number deps)))))
 
 (test postgresql-is-default-replaceable-persistence-provider
-  (let ((rfc-0015 (%r0-read-file "docs/rfcs/RFC-0015-persistence-event-recovery.md"))
-        (rfc-0018 (%r0-read-file "docs/rfcs/RFC-0018-deployment-operations-ha.md"))
+  (let ((rfc-0015 (%r0-read-file "docs/rfcs/RFC-0015.md"))
+        (rfc-0018 (%r0-read-file "docs/rfcs/RFC-0018.md"))
         (architecture (%r0-read-file "docs/architecture.md"))
         (decisions (%r0-read-file "docs/architecture-decisions.md"))
         (backends (%r0-read-file "docs/persistence-backends.md"))
@@ -893,10 +896,10 @@ Registered" rfc-0008))
 
 
 (test rfc-security-ownership-is-rfc-0023
-  (let ((rfc-0012 (%r0-collapsed-text (%r0-read-file "docs/rfcs/RFC-0012-execution-isolation.md")))
-        (rfc-0023 (%r0-collapsed-text (%r0-read-file "docs/rfcs/RFC-0023-identity-authorization-trust.md")))
-        (rfc-0024 (%r0-collapsed-text (%r0-read-file "docs/rfcs/RFC-0024-governance-oversight-policy.md")))
-        (rfc-0030 (%r0-collapsed-text (%r0-read-file "docs/rfcs/RFC-0030-runtime-isolation.md")))
+  (let ((rfc-0012 (%r0-collapsed-text (%r0-read-file "docs/rfcs/RFC-0012.md")))
+        (rfc-0023 (%r0-collapsed-text (%r0-read-file "docs/rfcs/RFC-0023.md")))
+        (rfc-0024 (%r0-collapsed-text (%r0-read-file "docs/rfcs/RFC-0024.md")))
+        (rfc-0030 (%r0-collapsed-text (%r0-read-file "docs/rfcs/RFC-0030.md")))
         (architecture (%r0-collapsed-text (%r0-read-file "docs/architecture.md")))
         (decisions (%r0-collapsed-text (%r0-read-file "docs/architecture-decisions.md")))
         (glossary (%r0-collapsed-text (%r0-read-file "docs/rfcs/glossary.md"))))
@@ -926,13 +929,13 @@ Registered" rfc-0008))
             (car entry) banned)))))
 
 (test rfc-run-agent-task-ownership-and-terminology-are-current
-  (let ((rfc-0001 (%r0-collapsed-text (%r0-read-file "docs/rfcs/RFC-0001-ailisp-harness-architecture.md")))
-        (rfc-0007 (%r0-collapsed-text (%r0-read-file "docs/rfcs/RFC-0007-agent-runtime-lifecycle.md")))
-        (rfc-0009 (%r0-collapsed-text (%r0-read-file "docs/rfcs/RFC-0009-runtime-context.md")))
-        (rfc-0010 (%r0-collapsed-text (%r0-read-file "docs/rfcs/RFC-0010-session-workspace-task.md")))
-        (rfc-0011 (%r0-read-file "docs/rfcs/RFC-0011-orchestration-coordination.md"))
-        (rfc-0015 (%r0-read-file "docs/rfcs/RFC-0015-persistence-event-recovery.md"))
-        (rfc-0028 (%r0-read-file "docs/rfcs/RFC-0028-checkpoint-undo-recovery.md"))
+  (let ((rfc-0001 (%r0-collapsed-text (%r0-read-file "docs/rfcs/RFC-0001.md")))
+        (rfc-0007 (%r0-collapsed-text (%r0-read-file "docs/rfcs/RFC-0007.md")))
+        (rfc-0009 (%r0-collapsed-text (%r0-read-file "docs/rfcs/RFC-0009.md")))
+        (rfc-0010 (%r0-collapsed-text (%r0-read-file "docs/rfcs/RFC-0010.md")))
+        (rfc-0011 (%r0-read-file "docs/rfcs/RFC-0011.md"))
+        (rfc-0015 (%r0-read-file "docs/rfcs/RFC-0015.md"))
+        (rfc-0028 (%r0-read-file "docs/rfcs/RFC-0028.md"))
         (glossary (%r0-read-file "docs/rfcs/glossary.md")))
     (is (search "there is no separate mutable Agent Instance state" rfc-0001))
     (is (search ":run-manager" rfc-0007))
@@ -965,12 +968,12 @@ Registered" rfc-0008))
             (car entry) banned)))))
 
 (test rfc-ownership-boundaries-and-formats-are-converged
-  (let ((rfc-0002 (%r0-collapsed-text (%r0-read-file "docs/rfcs/RFC-0002-minimal-kernel-runtime.md")))
-        (rfc-0005 (%r0-collapsed-text (%r0-read-file "docs/rfcs/RFC-0005-profiles-bundles.md")))
-        (rfc-0014 (%r0-collapsed-text (%r0-read-file "docs/rfcs/RFC-0014-dsl-native-programming.md")))
-        (rfc-0015 (%r0-collapsed-text (%r0-read-file "docs/rfcs/RFC-0015-persistence-event-recovery.md")))
-        (rfc-0026 (%r0-collapsed-text (%r0-read-file "docs/rfcs/RFC-0026-self-modification.md")))
-        (rfc-0028 (%r0-collapsed-text (%r0-read-file "docs/rfcs/RFC-0028-checkpoint-undo-recovery.md")))
+  (let ((rfc-0002 (%r0-collapsed-text (%r0-read-file "docs/rfcs/RFC-0002.md")))
+        (rfc-0005 (%r0-collapsed-text (%r0-read-file "docs/rfcs/RFC-0005.md")))
+        (rfc-0014 (%r0-collapsed-text (%r0-read-file "docs/rfcs/RFC-0014.md")))
+        (rfc-0015 (%r0-collapsed-text (%r0-read-file "docs/rfcs/RFC-0015.md")))
+        (rfc-0026 (%r0-collapsed-text (%r0-read-file "docs/rfcs/RFC-0026.md")))
+        (rfc-0028 (%r0-collapsed-text (%r0-read-file "docs/rfcs/RFC-0028.md")))
         (glossary (%r0-collapsed-text (%r0-read-file "docs/rfcs/glossary.md")))
         (readme (%r0-collapsed-text (%r0-read-file "docs/rfcs/README.md"))))
     (is (search "Plugin Lifecycle (RFC-0003 Authority)" rfc-0002))

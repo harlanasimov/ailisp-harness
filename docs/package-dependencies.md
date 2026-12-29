@@ -141,4 +141,4 @@ composition dependency direction.
 - [Architecture](architecture.md) and [module ownership and dependency boundaries](architecture.md#3-module-ownership-and-dependency-boundaries)
 - [Developer Guide](developer-guide.md)
 - [Service Contract Inventory](service-contract-inventory.md)
-- [RFC-0000 Lisp engineering standard](rfcs/RFC-0000-lisp-engineering-standard.md)
+- [RFC-0000 Lisp engineering standard](rfcs/RFC-0000.md)

@@ -2312,7 +2312,7 @@
     (is (search "plugin-composition" error-docs))))
 
 (test persistence-rfc0015-exit-gate-status-and-synchronized-evidence
-  (let ((rfc-0015 (%m29-read-file "docs/rfcs/RFC-0015-persistence-event-recovery.md"))
+  (let ((rfc-0015 (%m29-read-file "docs/rfcs/RFC-0015.md"))
         (rfc-index (%m29-read-file "docs/rfcs/README.md"))
         (roadmap (%m29-read-file "docs/roadmap.md"))
         (backends (%m29-read-file "docs/persistence-backends.md"))
@@ -2322,7 +2322,7 @@
         (relational (%m29-read-file "t/session/persistence-relational-provider-tests.lisp")))
     (is (search "| Status | Accepted |" rfc-0015))
     (is (search "| Implementation | Refactored |" rfc-0015))
-    (is (search "| RFC-0015 | [RFC-0015](./RFC-0015-persistence-event-recovery.md) | Persistence and Event Sourcing Substrate | Accepted | Refactored |"
+    (is (search "| RFC-0015 | [RFC-0015](./RFC-0015.md) | Persistence and Event Sourcing Substrate | Accepted | Refactored |"
                 rfc-index))
     (is (search "| RFC-0015 | Persistence and event sourcing substrate | Refactored |"
                 roadmap))
@@ -2359,7 +2359,7 @@
           "relational provider suite must cover ~A" checker))))
 
 (test identity-rfc0023-exit-gate-status-and-synchronized-evidence
-  (let ((rfc-0023 (%m29-read-file "docs/rfcs/RFC-0023-identity-authorization-trust.md"))
+  (let ((rfc-0023 (%m29-read-file "docs/rfcs/RFC-0023.md"))
         (rfc-index (%m29-read-file "docs/rfcs/README.md"))
         (roadmap (%m29-read-file "docs/roadmap.md"))
         (architecture (%m29-read-file "docs/architecture.md"))
@@ -2377,7 +2377,7 @@
     (is (search "| Implementation | Refactored |" rfc-0023))
     (is (search "**0.6.0 implementation status (identity/trust scope):**" rfc-0023))
     (is (search "**0.6.0 identity/trust exit gate:**" rfc-0023))
-    (is (search "| RFC-0023 | [RFC-0023](./RFC-0023-identity-authorization-trust.md) | Agent Identity, Authorization and Trust Management | Accepted | Refactored |"
+    (is (search "| RFC-0023 | [RFC-0023](./RFC-0023.md) | Agent Identity, Authorization and Trust Management | Accepted | Refactored |"
                 rfc-index))
     (is (search "| RFC-0023 | Identity, authorization and trust | Refactored |"
                 roadmap))

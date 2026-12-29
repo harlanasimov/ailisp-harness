@@ -2,7 +2,7 @@
 
 Thanks for contributing to AILisp Harness. Please read
 [README.md](README.md), [docs/developer-guide.md](docs/developer-guide.md),
-and [RFC-0000](docs/rfcs/RFC-0000-lisp-engineering-standard.md) before making
+and [RFC-0000](docs/rfcs/RFC-0000.md) before making
 changes.
 
 ## Development setup
