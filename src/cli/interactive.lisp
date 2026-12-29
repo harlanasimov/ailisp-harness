@@ -27,6 +27,7 @@
    (streaming-p :initarg :streaming-p :initform nil :reader cli-renderer-streaming-p)
    (interactive-p :initarg :interactive-p :initform nil :reader cli-renderer-interactive-p)
    (tty-p :initarg :tty-p :initform nil :reader cli-renderer-tty-p)
+   (ansi-p :initarg :ansi-p :initform nil :reader cli-renderer-ansi-p)
    (status-p :initarg :status-p :initform nil :reader cli-renderer-status-p)
    (tool-cards-p :initarg :tool-cards-p :initform nil :reader cli-renderer-tool-cards-p)
    (on-event :initarg :on-event :initform nil :reader cli-renderer-on-event)
@@ -39,6 +40,42 @@
 
 (defun cli-renderer-streamed-text (renderer)
   (get-output-stream-string (%cli-renderer-streamed-stream renderer)))
+
+(defun %cli-debug-status-kind-p (kind)
+  (member kind '(:usage :status :step :turn :orchestration :compact
+                 :diagnostic :debug :event)
+          :test #'eq))
+
+(defun %cli-status-stream-class (kind)
+  (if (%cli-debug-status-kind-p kind) :debug :live))
+
+(defun %cli-stream-prefix (stream-class)
+  (if (eq stream-class :debug) "[debug]" "[live]"))
+
+(defun %cli-prefix-status-text (stream-class text)
+  (format nil "~A ~A" (%cli-stream-prefix stream-class) (or text "")))
+
+(defun %cli-ansi-wrap (renderer code text)
+  (if (cli-renderer-ansi-p renderer)
+      (format nil "~C[~Am~A~C[0m" #\Escape code text #\Escape)
+      text))
+
+(defun %cli-status-ansi-code (stream-class kind)
+  (if (eq stream-class :debug)
+      "2;90"
+      (case kind
+        ((:error :cancel :cancelled :tool.denied :tool.failed) "1;31")
+        (:warning "1;33")
+        ((:approval :question) "1;35")
+        ((:tool :tool.requested :tool.started :tool.finished) "1;32")
+        ((:assistant :user) "36")
+        (t "1;36"))))
+
+(defun %cli-style-status-line (renderer stream-class kind text)
+  (%cli-ansi-wrap renderer (%cli-status-ansi-code stream-class kind) text))
+
+(defun %cli-style-assistant-text (renderer text)
+  (%cli-ansi-wrap renderer "36" text))
 
 (defgeneric cli-ui-write-text (renderer text)
   (:documentation "Display streamed assistant text TEXT."))
@@ -71,14 +108,19 @@
     (setf (cli-renderer-saw-text-p renderer) t)
     (write-string text (%cli-renderer-streamed-stream renderer))
     (when (cli-renderer-streaming-p renderer)
-      (%ui-write-text (cli-renderer-output renderer) text))))
+      (%ui-write-text (cli-renderer-output renderer)
+                      (%cli-style-assistant-text renderer text)))))
 
 (defmethod cli-ui-write-line ((renderer cli-event-renderer) text &key kind)
   (when (or (cli-renderer-status-p renderer)
             (member kind '(:approval :question :error :cancel :cancelled
-                           :warning :orchestration)
+                           :warning :diagnostic :orchestration)
                     :test #'eq))
-    (%ui-write-line (cli-renderer-error-output renderer) text)))
+    (let* ((stream-class (%cli-status-stream-class kind))
+           (formatted (%cli-prefix-status-text stream-class text)))
+      (%ui-write-line
+       (cli-renderer-error-output renderer)
+       (%cli-style-status-line renderer stream-class kind formatted)))))
 
 (defmethod cli-ui-prompt-line ((renderer cli-event-renderer) prompt)
   (let ((stream (cli-renderer-error-output renderer))
@@ -96,7 +138,8 @@
           (when (and (plusp (length streamed))
                      (not (char= (char streamed (1- (length streamed))) #\Newline)))
             (%ui-write-text (cli-renderer-output renderer) (string #\Newline))))
-        (%ui-write-line (cli-renderer-output renderer) message))))
+        (%ui-write-line (cli-renderer-output renderer)
+                        (%cli-style-assistant-text renderer message)))))
 
 (defmethod cli-ui-stop ((renderer cli-event-renderer))
   (declare (ignore renderer))
@@ -104,6 +147,7 @@
 
 (defun make-cli-event-renderer (&key input output error-output
                                      streaming-p interactive-p tty-p
+                                     (ansi-p nil ansi-p-supplied-p)
                                      (status-p nil status-p-supplied-p)
                                      tool-cards-p on-event)
   "Create a streaming CLI event renderer."
@@ -114,6 +158,9 @@
                  :streaming-p (not (null streaming-p))
                  :interactive-p (not (null interactive-p))
                  :tty-p (not (null tty-p))
+                 :ansi-p (if ansi-p-supplied-p
+                             (not (null ansi-p))
+                             (not (null tty-p)))
                  :status-p (if status-p-supplied-p
                                (not (null status-p))
                                (or tty-p streaming-p))
@@ -132,11 +179,17 @@
    (input-history :initform nil :accessor cli-tui-input-history)
    (command-names :initarg :command-names :initform nil :accessor cli-tui-command-names)
    (active-p :initform nil :accessor cli-tui-active-p)
-   (ansi-p :initarg :ansi-p :initform nil :reader cli-tui-ansi-p)
    (visible-lines :initarg :visible-lines :initform 24 :reader cli-tui-visible-lines)
    (workspace-root :initarg :workspace-root :initform nil
                    :reader cli-tui-workspace-root))
   (:documentation "Interactive terminal UI with rendering, status, and input state."))
+
+(defclass cli-tui-line-record ()
+  ((text :initarg :text :reader cli-tui-line-record-text)
+   (kind :initarg :kind :initform nil :reader cli-tui-line-record-kind)
+   (stream-class :initarg :stream-class :initform :live
+                 :reader cli-tui-line-record-stream-class))
+  (:documentation "One plain-text TUI scrollback line plus its rendering class."))
 
 (defun make-cli-tui (&key input output error-output
                          streaming-p interactive-p tty-p
@@ -170,18 +223,22 @@
     (push (subseq text start) lines)
     (nreverse lines)))
 
-(defun %tui-add-line (tui line)
-  (let ((lines (append (cli-tui-lines tui) (list line))))
+(defun %tui-add-line (tui line &key (stream-class :live) kind)
+  (let* ((entry (make-instance 'cli-tui-line-record
+                               :text (or line "")
+                               :kind kind
+                               :stream-class stream-class))
+         (lines (append (cli-tui-lines tui) (list entry))))
     (when (> (length lines) (cli-tui-line-limit tui))
       (setf lines (last lines (cli-tui-line-limit tui))))
-    (setf (cli-tui-lines tui) lines))
-  line)
+    (setf (cli-tui-lines tui) lines)
+    entry))
 
 (defun cli-tui-add-line (tui text)
   "Append TEXT (splitting newlines) to TUI scrollback and return TUI."
   (check-type tui cli-tui)
   (dolist (line (%split-lines (or text "")))
-    (%tui-add-line tui line))
+    (%tui-add-line tui line :stream-class :live :kind :user))
   tui)
 
 (defun cli-tui-set-status (tui message &key fields)
@@ -260,23 +317,37 @@
                   shown)))
     (with-output-to-string (stream)
       (dolist (line all)
-        (write-line line stream))
+        (write-line (if (typep line 'cli-tui-line-record)
+                        (cli-tui-line-record-text line)
+                        line)
+                    stream))
       (write-line (format nil "[~A]" (cli-tui-status-string tui)) stream)
       (write-string (cli-tui-prompt tui) stream)
       (finish-output stream))))
 
 (defun %tui-redraw (tui)
-  (when (and (cli-tui-active-p tui) (cli-tui-ansi-p tui))
+  (when (and (cli-tui-active-p tui) (cli-renderer-ansi-p tui))
     (let ((output (cli-renderer-output tui))
           (lines (cli-tui-lines tui))
           (current (cli-tui-current-text tui)))
       (write-string (format nil "~C[2J~C[H" #\Escape #\Escape) output)
       (let ((visible (last lines (cli-tui-visible-lines tui))))
-        (dolist (line visible)
-          (write-string line output)
+        (dolist (entry visible)
+          (let ((text (if (typep entry 'cli-tui-line-record)
+                          (cli-tui-line-record-text entry)
+                          entry)))
+            (write-string
+             (if (typep entry 'cli-tui-line-record)
+                 (%cli-style-status-line
+                  tui
+                  (cli-tui-line-record-stream-class entry)
+                  (cli-tui-line-record-kind entry)
+                  text)
+                 text)
+             output))
           (terpri output))
         (when (plusp (length current))
-          (write-string current output)
+          (write-string (%cli-style-assistant-text tui current) output)
           (terpri output)))
       (write-string (format nil "~C[7m ~A ~C[0m~%" #\Escape (cli-tui-status-string tui) #\Escape)
                     output)
@@ -288,7 +359,7 @@
   (check-type tui cli-tui)
   (unless (cli-tui-active-p tui)
     (setf (cli-tui-active-p tui) t)
-    (when (cli-tui-ansi-p tui)
+    (when (cli-renderer-ansi-p tui)
       (%ui-write-text (cli-renderer-output tui)
                       (format nil "~C[?1049h~C[2J~C[H" #\Escape #\Escape #\Escape)))
     (%tui-redraw tui))
@@ -299,7 +370,7 @@
   (check-type tui cli-tui)
   (when (cli-tui-active-p tui)
     (setf (cli-tui-active-p tui) nil)
-    (when (cli-tui-ansi-p tui)
+    (when (cli-renderer-ansi-p tui)
       (%ui-write-text (cli-renderer-output tui)
                       (format nil "~C[?1049l" #\Escape)))
     (finish-output (cli-renderer-output tui)))
@@ -313,7 +384,8 @@
           (start 0))
       (loop for index from 0 below (length combined)
             when (char= (char combined index) #\Newline)
-              do (%tui-add-line tui (subseq combined start index))
+            do (%tui-add-line tui (subseq combined start index)
+                              :stream-class :live :kind :assistant)
                  (setf start (1+ index)))
       (setf (cli-tui-current-text tui) (subseq combined start))))
   (%tui-redraw tui))
@@ -353,9 +425,10 @@
     (format nil "+-- tool ~A [~A]~A~%" tool-id phase (or rest ""))))
 
 (defmethod cli-ui-write-line ((tui cli-tui) text &key kind)
-  (declare (ignore kind))
-  (dolist (line (%split-lines (or text "")))
-    (%tui-add-line tui line))
+  (let* ((stream-class (%cli-status-stream-class kind))
+         (formatted (%cli-prefix-status-text stream-class text)))
+    (dolist (line (%split-lines formatted))
+      (%tui-add-line tui line :stream-class stream-class :kind kind)))
   (%tui-redraw tui))
 
 (defmethod cli-ui-prompt-line ((tui cli-tui) prompt)
@@ -370,10 +443,11 @@
   (if (and (cli-renderer-streaming-p tui)
            (cli-renderer-saw-text-p tui))
       (unless (zerop (length (cli-tui-current-text tui)))
-        (%tui-add-line tui (cli-tui-current-text tui))
+        (%tui-add-line tui (cli-tui-current-text tui)
+                       :stream-class :live :kind :assistant)
         (setf (cli-tui-current-text tui) ""))
       (dolist (line (%split-lines (or final-message "")))
-        (%tui-add-line tui line)))
+        (%tui-add-line tui line :stream-class :live :kind :assistant)))
   (%tui-redraw tui))
 
 (defmethod cli-ui-stop ((tui cli-tui))

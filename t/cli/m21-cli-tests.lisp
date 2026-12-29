@@ -658,8 +658,9 @@
     (let ((snapshot (cli-tui-snapshot tui)))
       (is (search "hello " snapshot))
       (is (search "tool bash" snapshot))
-      (is (search "tool bash [started]" snapshot))
-      (is (search "tool bash [finished]" snapshot))
+      (is (search "[live] +-- tool bash [started]" snapshot))
+      (is (search "[live] +-- tool bash [finished]" snapshot))
+      (is (search "[debug] [usage]" snapshot))
       (is (search "status=ready" snapshot))
       (is (search "session=s1" snapshot))
       (is (search "model=m1" snapshot))
@@ -685,3 +686,59 @@
                             :data (list :kind :text-delta :text "streamed")))
     (cli-ui-present-final renderer "streamed")
     (is (string= (format nil "streamed~%") (get-output-stream-string output)))))
+
+(test m21-cli-renderer-distinguishes-live-and-debug-output
+  (let* ((output (make-string-output-stream))
+         (error-output (make-string-output-stream))
+         (renderer (make-cli-event-renderer
+                    :input (make-string-input-stream "")
+                    :output output
+                    :error-output error-output
+                    :streaming-p t
+                    :interactive-p nil
+                    :tty-p t
+                    :ansi-p t)))
+    (cli-render-event renderer
+                      (list :sequence 1 :type :tool.started
+                            :data (list :tool-id "bash")))
+    (cli-render-event renderer
+                      (list :sequence 2 :type :assistant.usage
+                            :data (list :usage (list :prompt-tokens 3
+                                                     :completion-tokens 2
+                                                     :total-tokens 5))))
+    (cli-render-event renderer
+                      (list :sequence 3 :type :assistant.delta
+                            :data (list :kind :text-delta :text "hello")))
+    (let ((error-text (get-output-stream-string error-output))
+          (output-text (get-output-stream-string output)))
+      (is (search "[live] [tool] bash started" error-text))
+      (is (search "[debug] [usage] prompt=3 completion=2 total=5" error-text))
+      (is (search (format nil "~C[1;32m" #\Escape) error-text))
+      (is (search (format nil "~C[2;90m" #\Escape) error-text))
+      (is (search (format nil "~C[36mhello~C[0m" #\Escape #\Escape)
+                  output-text))))
+  (let* ((output (make-string-output-stream))
+         (error-output (make-string-output-stream))
+         (tui (make-cli-tui
+               :input (make-string-input-stream "")
+               :output output
+               :error-output error-output
+               :streaming-p t
+               :interactive-p t
+               :tty-p t
+               :ansi-p t)))
+    (cli-tui-enter tui)
+    (cli-render-event tui
+                      (list :sequence 1 :type :tool.started
+                            :data (list :tool-id "bash")))
+    (cli-render-event tui
+                      (list :sequence 2 :type :assistant.usage
+                            :data (list :usage (list :prompt-tokens 3
+                                                     :completion-tokens 2
+                                                     :total-tokens 5))))
+    (let ((rendered (get-output-stream-string output)))
+      (is (search "[live] +-- tool bash [started]" rendered))
+      (is (search "[debug] [usage]" rendered))
+      (is (search (format nil "~C[1;32m" #\Escape) rendered))
+      (is (search (format nil "~C[2;90m" #\Escape) rendered)))
+    (cli-tui-leave tui)))

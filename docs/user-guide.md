@@ -135,6 +135,12 @@ Terminal behavior:
 
 - `run`/`chat` stream assistant/tool/turn updates on a TTY.
   `--stream`/`--no-stream` override this; non-TTY defaults to final output only.
+- Streaming output separates user-visible live events from debug/observability
+  lines. Live status/tool/approval lines use the `[live]` prefix and live
+  colors; debug/observability lines (usage, steps, turns, orchestration,
+  compaction, stream completion, diagnostics) use the `[debug]` prefix and a
+  dim gray color. Assistant text uses the live text color. ANSI colors are
+  enabled only on TTYs and are omitted from non-TTY and JSON output.
 - `chat` defaults to the full-screen TUI on a TTY; `--plain` selects the
   line-streamed REPL.
 - Interactive approvals and questions prompt the terminal. Non-interactive

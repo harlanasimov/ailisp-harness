@@ -34,11 +34,11 @@
         (cli-ui-write-line
          renderer
          (format nil "[diagnostic] ~A" (cli-format-diagnostic-issue issue))
-         :kind :warning))
+         :kind :diagnostic))
       (cli-ui-write-line
        renderer
        "[diagnostic] Degraded components may cause tool failures; run `diagnostics summary` for details."
-       :kind :warning))))
+       :kind :diagnostic))))
 
 (defun %run-prompt (context service profile session-id prompt &key attachments content-blocks)
   (let* ((options (cli-context-options context))
