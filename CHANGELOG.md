@@ -12,6 +12,7 @@ notes live in [docs/release-notes.md](docs/release-notes.md).
   `src/cli` command-line parsing, dispatch, and generated help output to
   Clingon while preserving existing CLI options, exit codes, and handler
   behavior.
+- Pretty-printed CLI S-expression output for human-readable command results.
 
 ## [0.7.0]
 

@@ -594,6 +594,17 @@
         (is (= ailh-cli:+exit-config+ code))
         (is (search "Unknown profile key" error))))))
 
+(test cli-sexp-output-is-pretty-printed
+  (multiple-value-bind (code output error)
+      (cli-run '("errors"))
+    (is (zerop code) "errors failed: ~A" error)
+    (is (string= "" error))
+    (is (search "(:CODE :INVALID-REQUEST" output))
+    (is (> (count #\Newline output) 1)
+        "expected pretty-printed multi-line S-expression output")
+    (let ((*read-eval* nil))
+      (is (listp (read-from-string output))))))
+
 (test cli-clingon-option-parsing-and-subcommand-guards
   (cli-with-temp-dir (directory)
     (let* ((session-dir (merge-pathnames "sessions/" directory))

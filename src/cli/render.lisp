@@ -3,9 +3,10 @@
 ;;; CLI rendering, protocol helpers, and stream plumbing
 
 (defun %print-data (stream data)
+  "Print DATA as a readable, pretty-printed S-expression."
   (with-standard-io-syntax
     (let ((*print-readably* t)
-          (*print-pretty* nil)
+          (*print-pretty* t)
           (*print-circle* nil)
           (*package* (find-package '#:keyword)))
       (prin1 data stream)
