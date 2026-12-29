@@ -82,7 +82,7 @@
                  "ailh-persistence-postgres" "ailh-persistence-sqlite"
                  "ailh-persistence-sql"
                  "ailh-recovery" "ailh-security"
-                 "ailh-session" "ailh-skills" "ailh-tools" "ailh-task" "ailh-workspace"
+                 "ailh-session" "ailh-skills" "ailh-tools" "ailh-task" "ailh-memory" "ailh-workspace"
                  "ailh-workflow")
     (:application "ailh-application" "ailh-boot" "ailh-control"
                   "ailh-management"

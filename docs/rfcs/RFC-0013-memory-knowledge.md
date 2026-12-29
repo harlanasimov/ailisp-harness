@@ -5,7 +5,7 @@
 | RFC | 0013 |
 | Title | Memory Architecture and Knowledge Management |
 | Status | Draft |
-| Implementation | Planned |
+| Implementation | Refactored |
 | Category | Memory / Knowledge |
 | Version | 0.1.0 |
 | Depends On | RFC-0003, RFC-0004, RFC-0005, RFC-0006, RFC-0008, RFC-0009, RFC-0011, RFC-0015, RFC-0023 |
@@ -3033,6 +3033,46 @@ Implement:
 - External Vector / Graph Adapters.
 
 Goal: Support long-running operation and large-scale knowledge management.
+
+### 25.1 Implementation Status (RFC-0013 Refactored)
+
+RFC-0013 is **Refactored** for the initial memory and knowledge subsystem baseline:
+
+- `ailh-memory` at `src/memory/` implements working, episodic, semantic,
+  procedural, relational, and artifact memory models; memory scopes, ACLs,
+  provenance validation, lifecycle transitions, optimistic versioning,
+  deduplication, retention/expiry, and deletion purging across records,
+  versions, embeddings, vectors, and derived references.
+- Guarded writes and reads use scope ownership, tenant isolation, ACL grants,
+  shared-scope capabilities, `ailh-security` policy managers/pipelines, and
+  fail-closed authorizer/governance hooks; denied reads/writes/deletes signal
+  structured memory denial conditions.
+- Retrieval supports keyword, exact, episodic, semantic, hybrid RRF, graph, and
+  auto modes with temporal/metadata filters, explainable ranking features,
+  token-bounded `retrieve-context` projection with injected token counters, and
+  explicit untrusted/instruction-authority markers; memory data never gains
+  authority to override instructions or policy.
+- Knowledge graph entities/relations, bounded traversal, graph search,
+  summaries, deterministic/custom fact extraction, conflict detection/marking,
+  consolidation strategies, and declarative macros (`define-memory-scope`,
+  `define-memory-policy`, `define-memory-processor`,
+  `define-memory-retrieval`, `define-memory-consolidation`) are implemented.
+- `require/durable-memory-store` snapshots use `ailh-persistence` repositories,
+  persistence codecs register domain snapshots/events, and replaceable vector
+  stores/embedding providers keep concrete backends outside the memory core.
+  `:core/memory` is an opt-in core plugin in bundle `:core-memory` exposing
+  `:memory-service` v1.0, configuration domain `:memory`, event descriptors,
+  and definition descriptors; `ailh-content` remains the content/artifact
+  identity owner.
+
+Acceptance evidence: `t/memory/rfc0013-tests.lisp` (`:ailh-memory`) covers
+scope/provenance/retention/retrieval/backend, graph, consolidation, DSL,
+durable repository, and policy-denial behavior; `t/memory/memory-core-plugin-tests.lisp`
+covers `:core/memory` catalog/config/service/health; architecture,
+service-contract, and all-plugin compliance suites validate boundaries and
+documentation synchronization. PostgreSQL/pgvector and external embedding or
+graph providers remain replaceable future adapters; the in-memory store/vector
+store and repository-backed snapshot store are the baseline adapters.
 
 ---
 

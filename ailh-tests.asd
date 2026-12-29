@@ -143,6 +143,11 @@
     :pathname "task"
     :serial t
     :components ((:file "domain-tests")))
+   (:module "memory"
+    :pathname "memory"
+    :serial t
+    :components ((:file "rfc0013-tests")
+                 (:file "memory-core-plugin-tests")))
    (:module "orchestration"
     :pathname "orchestration"
     :serial t

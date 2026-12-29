@@ -432,6 +432,13 @@ the :BUILT-IN source type."
                :provided-services '((:id :run-manager :version "1.0")))
      (manifest :core/workspace "AILH-WORKSPACE:MAKE-WORKSPACE-CORE-PLUGIN" "Built-in RFC-0010 Workspace domain plugin." :system "ailh-workspace" :provided-services '((:id :workspace-service :version "1.0")))
      (manifest :core/task "AILH-TASK:MAKE-TASK-CORE-PLUGIN" "Built-in RFC-0010 Task domain plugin." :system "ailh-task" :provided-services '((:id :task-service :version "1.0")))
+    (manifest :core/memory "AILH-MEMORY:MAKE-MEMORY-CORE-PLUGIN"
+              "Built-in RFC-0013 Memory and Knowledge domain plugin."
+              :system "ailh-memory"
+              :optional-consumed-services
+              '((:id :security-manager :contract-version "1.0")
+                (:id :persistence-service :contract-version "1.0"))
+              :provided-services '((:id :memory-service :version "1.0")))
      (manifest :core/observability "AILH-OBSERVABILITY:MAKE-OBSERVABILITY-CORE-PLUGIN"
                "Built-in observability hooks core plugin." :system "ailh-observability" :provided-services '((:id :observability-hooks :version "1.0")))
      (manifest :core/skills

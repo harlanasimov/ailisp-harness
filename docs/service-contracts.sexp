@@ -445,6 +445,21 @@
     :artifact/deleted)
    :protected nil :permissions nil :notes
    "RFC-0010 Artifact domain service core plugin owning artifact metadata, lifecycle, version lineage, provenance, integrity, retention, and content-store references.")
+  (:id :memory-service :contract-version "1.0" :status :active :kind :core-service
+   :category nil :owner-system "ailh-memory" :interface-system "ailh-memory"
+   :implementation-systems nil :provider-plugin :core/memory :required-services nil
+   :optional-services (:security-manager :persistence-service) :consumer-systems nil
+   :composition-systems nil :events
+   (:kernel/service-available :kernel/service-unavailable :kernel/service-rebound
+    :memory/created :memory/validated :memory/persisted :memory/indexing-started
+    :memory/indexing-completed :memory/indexing-failed :memory/activated :memory/updated
+    :memory/superseded :memory/expired :memory/deleted :memory/accessed
+    :memory/search-executed :memory/consolidation-started :memory/consolidation-completed
+    :memory/fact-extracted :memory/conflict-detected :memory/summary-created
+    :memory/provider-state :episode/created :entity/created :entity/updated
+    :entity/deleted :relation/created :relation/deleted)
+   :protected nil :permissions nil :notes
+   "RFC-0013 memory and knowledge service core plugin owning scoped memory records, provenance, lifecycle, hybrid retrieval, token-bounded context projection, knowledge graph, consolidation, and policy-gated access.")
   (:id :context-controller :contract-version "1.0" :status :active :kind :core-service
    :category nil :owner-system "ailh-agent-protocol" :interface-system
    "ailh-agent-protocol" :implementation-systems ("ailh-context-bridge") :provider-plugin

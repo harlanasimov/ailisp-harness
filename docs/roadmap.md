@@ -86,7 +86,7 @@ target module map and status definition are recorded in
 | RFC-0010 | Session/Workspace/Task/Artifact domain | Refactored | `ailh-session` Session aggregate lifecycle/relationships, new `ailh-workspace` Workspace domain, new `ailh-task` Task domain with dependency DAG/completion criteria/retry, and `ailh-content` Artifact lifecycle/version/provenance/retention with replaceable stores and `:workspace-service`/`:task-service`/`:artifact-service` contracts; `ailh-orchestration` and `ailh-workflow` consume `ailh-task`; RFC-0010 domain events and authorization/ownership/retention checks |
 | RFC-0011 | Multi-agent orchestration | Refactored | M44A extends `ailh-orchestration` over `:run-manager`, `:task-service`/RFC-0010 tasks, security/tenant decisions, and persistence: task plans/resource requirements/assignment API, message routing/delivery/ack/retry/dead-letter/order/dedup with durable events, coordination plan/run API and restarts, Run Manager executor, scheduler deadline/capability/resource policies and per-agent limits, supervisor restart/backoff/stuck/health policies, hierarchical budget dimensions, capability delegation and tenant-isolated fail-closed selection, descriptor/registry APIs, declarative group DSL, and orchestration export/facade budgets; verified by `:ailh-rfc0011`, `:ailh-orchestration*`, and architecture suites; distributed remote worker transport remains future evolution |
 | RFC-0012 | Execution backend and security isolation | Refactored | M45A converges the Execution Service and separate execution-backend-registry, target request/result/session/state-machine models, profiles/quotas/idempotency, `:execution/submit` Effect handler, fail-closed backend selection, execution/isolation event descriptors, and adapter migration to isolation sessions and execution-context boundaries without `ailh-tools` dependency or adapter authorization; concrete container/remote transports and production OS isolation providers remain M45B/RFC-0030 |
-| RFC-0013 | Memory and knowledge | Planned | Session-level persistence only; no `ailh-memory` subsystem |
+| RFC-0013 | Memory and knowledge | Refactored | M40 implements `ailh-memory` at L2: memory record taxonomy (working/episodic/semantic/procedural/relational/artifact), scopes/ACLs/provenance/lifecycle/versioning/dedupe/retention/expiry, guarded writes and policy-gated reads through `ailh-security`, keyword/exact/episodic/semantic/hybrid-RRF/graph retrieval with explainable features and temporal filters, token-bounded untrusted context projection, knowledge graph entities/relations/bounded traversal, summaries/fact extraction/conflict handling/consolidation strategies, DSL macros, configuration schema, event/definition descriptors, persistence codecs, durable repository snapshot store, replaceable vector/embedding protocols, and opt-in `:core/memory`/`:memory-service` plugin bundle `:core-memory`; verified by `:ailh-memory`, architecture, service-contract, and all-plugin suites; PostgreSQL/pgvector and external embedding/graph providers remain future adapters |
 | RFC-0014 | Lisp-native DSL and definition versioning | Baseline | `ailh-definition-registry` descriptors/versions and `ailh-config` schema validation exist; `ailh-dsl` macros, expansion introspection, activation/audit helpers remain |
 | RFC-0015 | Persistence and event sourcing substrate | Refactored | Persistence substrate implemented with memory/file/SQLite/PostgreSQL providers: repositories/state/event/checkpoint-payload/definition-snapshot stores, transactional outbox/inbox, durable outbox dispatcher, idempotency, lease/reconciliation records, schema/migration support, domain codec/snapshot wiring, and reusable provider conformance/migration/concurrency/recovery contract tests; no capability module imports database drivers; service/event/contract inventories and docs synchronized; execution recovery semantics are owned by RFC-0028 |
 | RFC-0016 | Development environment and REPL integration | Baseline | REPL/CLI workflows and development sessions exist; mode policies, session bounds/audit, remote REPL governance, compile/load delegation, and workbench integration remain; Image/Live Programming lifecycle is owned by RFC-0025 |
@@ -438,21 +438,24 @@ Dependencies: M38 (identity/governance) and M38A. Target release: 0.8.0.
   stale-provider, missing-service, and authorization-boundary tests passing.
 - Owner/interface/dependency boundaries: [Future RFC Module Map](future-module-map.md).
 
-### M40 — Memory and knowledge (planned)
+### M40 — Memory and knowledge (refactored)
 
 Dependencies: M44A (RFC-0011), M38A, M38 (identity). Target release: 0.10.0.
 
-- [ ] Add `ailh-memory` at L2: working/episodic/semantic/procedural memory
+- [x] Add `ailh-memory` at L2: working/episodic/semantic/procedural memory
   models, scopes, provenance, permissions, retention/consolidation, hybrid
   retrieval, knowledge graph, memory definition descriptors, and backend
   protocols; adapters stay inside `src/memory/adapters/`.
-- [ ] Integrate opt-in, token-bounded retrieval with session/context/artifact
+- [x] Integrate opt-in, token-bounded retrieval with session/context/artifact
   seams and policy-gated memory operations through `ailh-security`; memory must
   never override system/developer instructions or policy, and content identity
   stays in `ailh-content`.
-- [ ] **Exit gate:** RFC-0013 becomes Refactored with scope/provenance/
+- [x] **Exit gate:** RFC-0013 becomes Refactored with scope/provenance/
   retention/retrieval/backend and policy-denial tests passing; no concrete
-  observability exporter or provider/storage implementation imports.
+  observability exporter or provider/storage implementation imports. Evidence:
+  `t/memory/rfc0013-tests.lisp` (`:ailh-memory`),
+  `t/memory/memory-core-plugin-tests.lisp` (`:core/memory`), architecture,
+  service-contract, and all-plugin compliance suites.
 - Owner/interface/dependency boundaries: [Future RFC Module Map](future-module-map.md).
 
 ### M41 — Lisp-native DSL and definition versioning (baseline)

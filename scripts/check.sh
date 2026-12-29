@@ -31,6 +31,7 @@ output="$(sbcl --noinform --non-interactive \
   --eval '(asdf:compile-system "ailh-session" :force t)' \
   --eval '(asdf:compile-system "ailh-workspace" :force t)' \
   --eval '(asdf:compile-system "ailh-task" :force t)' \
+  --eval '(asdf:compile-system "ailh-memory" :force t)' \
   --eval '(asdf:compile-system "ailh-agent-runtime" :force t)' \
   --eval '(asdf:compile-system "ailh-orchestration" :force t)' \
   --eval '(asdf:compile-system "ailh-orchestration-runtime-protocol" :force t)' \

@@ -294,7 +294,15 @@ when `XDG_DATA_HOME` is set); only active `:plugins` rows are loaded.
   `:core/identity` accepts `:service-name` (default
   `"default-identity-service"`) and `:restore-p` (default `t`), restoring
   durable identity records from the injected/context-resolved
-  `:persistence-service` when enabled. A disabled row
+  `:persistence-service` when enabled. The optional `:core/memory` plugin accepts
+  `:service-name`, `:restore-p`, `:default-mode` (`:keyword`, `:semantic`,
+  `:hybrid`, `:episodic`, `:graph`, `:exact`, or `:auto`; default `:hybrid`),
+  `:max-results` (default `20`), `:default-token-budget` (default `1024`),
+  `:require-provenance` (default `t`), and `:respect-tenant-isolation` (default
+  `t`); the `:memory` configuration domain also declares `:memory-enabled`,
+  `:memory-storage-provider`, optional `:memory-vector-store-provider` /
+  `:memory-embedding-provider`, and `:memory-consolidation-strategy`. Memory
+  remains opt-in through bundle `:core-memory` and provides `:memory-service`. A disabled row
   does not load or provide its service; a `:replace t` row can
   substitute an external descriptor such as a replacement
   `:observability-hooks` provider. Identity records persisted through

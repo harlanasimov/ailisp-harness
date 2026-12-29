@@ -139,3 +139,15 @@ Related documents:
 - `./scripts/contract-matrix.sh --check` — generated contract/event matrices
   and synced inventory/export-map/package-dependency counters.
 - `./scripts/check.sh` — full quality gate.
+
+RFC-0013 memory and knowledge contracts are implemented by `ailh-memory`
+(`src/memory/`): scoped memory records, provenance/ACL/lifecycle/versioning,
+guarded write pipeline, keyword/exact/episodic/semantic/hybrid-RRF/graph
+retrieval, token-bounded untrusted context projection, knowledge graph bounded
+traversal, summaries/fact extraction/conflict/consolidation, declarative memory
+DSL macros, configuration domain `:memory`, event/definition descriptors,
+persistence codecs, and replaceable vector/embedding/storage protocols.
+`:core/memory` is an opt-in core plugin in bundle `:core-memory` providing
+`:memory-service` v1.0; acceptance evidence is in
+`t/memory/rfc0013-tests.lisp` (`:ailh-memory`) and
+`t/memory/memory-core-plugin-tests.lisp` (`:core/memory`).

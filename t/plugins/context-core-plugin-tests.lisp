@@ -63,7 +63,7 @@
          (context-bundle
            (ailh-boot:core-plugin-bundle-assembly catalog
                                                   :bundles '(:core-context))))
-    (is (= 56 (length descriptor-ids)))
+    (is (= 57 (length descriptor-ids)))
     (dolist (id '(:core/prompt-registry
                   :core/workspace-instructions
                   :core/context-budgets

@@ -137,6 +137,10 @@
                        :provider/anthropic
                        :provider/gemini)
          :default-enabled-p nil)
+   (list :id :core-memory
+         :description "Optional RFC-0013 memory and knowledge core plugin."
+         :plugin-ids '(:core/memory)
+         :default-enabled-p nil)
    (list :id :core-example
          :description "Minimal built-in example core plugin module."
          :plugin-ids '(:core/example)

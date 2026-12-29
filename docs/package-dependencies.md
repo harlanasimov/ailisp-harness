@@ -20,7 +20,7 @@ project root can be supplied for fixture and seeded-cycle tests.
 
 ```text
 <!-- generated-package-dependencies:start -->
-Package dependency graph: 46 packages, 239 edges
+Package dependency graph: 47 packages, 247 edges
   ailh-agent-codec -> ailh-agent-runtime, ailh-event-catalog, ailh-ir, ailh-kernel, ailh-llm
   ailh-agent-protocol -> ailh-kernel
   ailh-agent-runtime -> ailh-agent-protocol, ailh-definition-registry, ailh-event-catalog, ailh-ir, ailh-kernel, ailh-llm, ailh-persistence, ailh-platform, ailh-security, ailh-telemetry, ailh-tools, ailh-transport
@@ -46,6 +46,7 @@ Package dependency graph: 46 packages, 239 edges
   ailh-llm -> ailh-config, ailh-ir, ailh-kernel, ailh-platform, ailh-telemetry
   ailh-llm-providers -> ailh-config, ailh-ir, ailh-json, ailh-kernel, ailh-llm, ailh-platform, ailh-transport
   ailh-management -> ailh-boot, ailh-config, ailh-kernel, ailh-platform
+  ailh-memory -> ailh-config, ailh-content, ailh-definition-registry, ailh-event-catalog, ailh-kernel, ailh-persistence, ailh-platform, ailh-security
   ailh-observability -> ailh-event-catalog, ailh-json, ailh-kernel, ailh-platform, ailh-session, ailh-telemetry, ailh-transport
   ailh-orchestration -> ailh-agent-runtime, ailh-definition-registry, ailh-execution-core, ailh-ir, ailh-kernel, ailh-llm, ailh-persistence, ailh-platform, ailh-security, ailh-session, ailh-task, ailh-tools
   ailh-orchestration-runtime -> ailh-agent-runtime, ailh-ir, ailh-kernel, ailh-orchestration, ailh-orchestration-runtime-protocol, ailh-platform, ailh-session, ailh-skills, ailh-tools, ailh-workflow

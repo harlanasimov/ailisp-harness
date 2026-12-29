@@ -994,3 +994,46 @@ The M44A baseline is in-process; remote agent workers and distributed message
 transport remain future evolution. Verified by `:ailh-rfc0011`,
 `:ailh-orchestration`, `:ailh-m35`, `:ailh-orchestration-conformance`,
 `:ailh-orchestration-plugins`, and `:ailh-architecture` export/facade budgets.
+
+## D62 — Implement RFC-0013 memory and knowledge as an opt-in L2 capability
+
+**Decision:** Implement memory and knowledge in a new `ailh-memory` capability
+system at `src/memory/` owning memory records (working, episodic, semantic,
+procedural, relational, artifact), scopes, ACLs, provenance, lifecycle
+validation/versioning/dedupe/expiry, policy-gated write/read/delete operations,
+keyword/exact/episodic/semantic/hybrid-RRF/graph retrieval, token-bounded
+context projection with explicit untrusted and instruction-authority markers,
+knowledge graph entities/relations/bounded traversal, summaries/fact
+extraction/conflict detection/consolidation, declarative memory DSL macros,
+configuration schema `:memory`, event/definition descriptors, and persistence
+codecs. `:core/memory` is registered as a built-in core plugin in the opt-in
+`:core-memory` bundle providing `:memory-service` v1.0; base runtime bundles
+remain unchanged.
+
+**Rationale:** Memory is a first-class structured knowledge capability, not a
+session-history cache or thin provider wrapper. Keeping it at L2 with explicit
+dependencies on kernel/platform/foundation/content/persistence/security
+protocols prevents circular dependencies and concrete provider imports while
+allowing replaceable vector stores, embedding providers, knowledge graph
+stores, and storage adapters. Requiring provenance for long-term records,
+rejecting sensitive secret persistence unless redacted, validating references
+through `ailh-content`, and checking scope/tenant/ACL/capability and optional
+`ailh-security` decisions before reads/writes/deletes preserves default-deny
+and tenant isolation. Context projection always marks memory as untrusted data
+with `instruction-authority-p nil`, so retrieved memory can never override
+system/developer instructions or policy. Durable snapshot storage layers over
+the existing RFC-0015 state-repository protocol rather than adding a parallel
+persistence stack; concrete PostgreSQL/pgvector or external embedding/graph
+providers remain future adapters. The opt-in plugin/bundle prevents memory from
+altering default runtime composition or bundle behavior.
+
+**Verification:** `t/memory/rfc0013-tests.lisp` (`:ailh-memory`) covers
+model/serialization, write pipeline/versioning/dedupe/forget, provenance and
+sensitivity redaction, tenant/scope/ACL/capability/security-policy denial,
+retrieval modes/temporal/token-bounded projection/untrusted markers, vector
+semantic/hybrid/index-failure preservation, bounded graph traversal/auth,
+facts/conflicts/summaries/consolidation/expiry, DSL, event codecs, and durable
+repository roundtrip; `t/memory/memory-core-plugin-tests.lisp` covers
+`:core/memory` catalog/config/service/health; architecture, service-contract,
+all-plugin boundary/compliance, and baseline documentation synchronization
+suites pass with RFC-0013 marked Refactored.

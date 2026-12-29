@@ -81,7 +81,7 @@
          (local-process
            (ailh-boot:core-plugin-catalog-find-descriptor
             catalog :provider/execution-local-process)))
-    (is (= 56 (length descriptor-ids)))
+    (is (= 57 (length descriptor-ids)))
     (dolist (id '(:core/security-manager :core/execution-usage-ledger
                   :core/execution-service :core/execution
                   :provider/execution-local-process

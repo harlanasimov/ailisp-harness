@@ -171,6 +171,10 @@
   :in :ailh
   :description "RFC-0010 Task domain, lifecycle, dependency DAG, completion criteria, and authorization tests.")
 
+(def-suite :ailh-memory
+  :in :ailh
+  :description "RFC-0013 Memory and knowledge model, policy, retrieval, graph, consolidation, and plugin tests.")
+
 (def-suite :ailh-workspace
   :in :ailh
   :description "RFC-0010 Workspace domain, lifecycle, resource references, retention, and authorization tests.")

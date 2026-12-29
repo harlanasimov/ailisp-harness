@@ -10,8 +10,8 @@ Regenerate with `./scripts/contract-matrix.sh --write`; verify with `--check`.
 
 | Metric | Value |
 | --- | ---: |
-| Inventory contracts | 66 |
-| Core-catalog contract entries | 61 |
+| Inventory contracts | 67 |
+| Core-catalog contract entries | 62 |
 | Protected contracts | 28 |
 | Event descriptors | 125 |
 | Key events | 83 |
@@ -70,6 +70,7 @@ Regenerate with `./scripts/contract-matrix.sh --write`; verify with `--check`.
 | `:workspace-service` | `1.0` | `:active` | `:core-service` | no | `:core/workspace` | — | — | `ailh-workspace` / `ailh-workspace` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound`, `:workspace/created`, `:workspace/activated`, `:workspace/suspended`, `:workspace/archived`, `:workspace/deleted` | — |
 | `:task-service` | `1.0` | `:active` | `:core-service` | no | `:core/task` | — | — | `ailh-task` / `ailh-task` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound`, `:task/created`, `:task/ready`, `:task/started`, `:task/completed`, `:task/failed`, `:task/cancelled`, `:task/blocked` | — |
 | `:artifact-service` | `1.0` | `:active` | `:core-service` | no | `:core/content-store` | — | `:content-store` | `ailh-content` / `ailh-content` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound`, `:artifact/created`, `:artifact/available`, `:artifact/superseded`, `:artifact/archived`, `:artifact/deleted` | — |
+| `:memory-service` | `1.0` | `:active` | `:core-service` | no | `:core/memory` | — | `:security-manager`, `:persistence-service` | `ailh-memory` / `ailh-memory` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound`, `:memory/created`, `:memory/validated`, `:memory/persisted`, `:memory/indexing-started`, `:memory/indexing-completed`, `:memory/indexing-failed`, `:memory/activated`, `:memory/updated`, `:memory/superseded`, `:memory/expired`, `:memory/deleted`, `:memory/accessed`, `:memory/search-executed`, `:memory/consolidation-started`, `:memory/consolidation-completed`, `:memory/fact-extracted`, `:memory/conflict-detected`, `:memory/summary-created`, `:memory/provider-state`, `:episode/created`, `:entity/created`, `:entity/updated`, `:entity/deleted`, `:relation/created`, `:relation/deleted` | — |
 | `:context-controller` | `1.0` | `:active` | `:core-service` | no | `:core/context` | `:context-budgets`, `:context-compaction`, `:context-spill`, `:content-store` | — | `ailh-agent-protocol` / `ailh-agent-protocol` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | `ailh-agent-runtime`, `ailh-services` |
 | `:session-persistence` | `1.0` | `:active` | `:core-service` | yes | `:core/session` | `:session-backend-provider` | `:persistence-service` | `ailh-session` / `ailh-session` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | `ailh-application`, `ailh-control`, `ailh-observability`, `ailh-orchestration`, `ailh-orchestration-runtime`, `ailh-services`, `ailh-skills`, `ailh-workflow` |
 | `:session-backend` | `1.0` | `:active` | `:core-service` | yes | `:core/session` | `:session-backend-provider` | — | `ailh-session` / `ailh-session` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | `ailh-application`, `ailh-control`, `ailh-orchestration`, `ailh-orchestration-runtime`, `ailh-services` |
